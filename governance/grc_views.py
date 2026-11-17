@@ -14,6 +14,7 @@ from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from compliance.models import AssessmentState
+from core.holders import held_by_q, holds
 from core.list_filters import PAGE_SIZE, filter_values
 from core.models import AuditEvent, CapabilityCode
 from core.navigation import navigation_read_required
@@ -132,7 +133,7 @@ def risk_treatment(request, pk):
         risk = get_object_or_404(
             GovernanceRisk.objects.filter(
                 Q(treatment_actions__task__assignee=request.user)
-                | Q(treatment_actions__finding_action__owner=request.user)
+                | held_by_q(request.user, "owner", "treatment_actions__finding_action__")
             ).distinct(),
             pk=pk,
         )
@@ -190,7 +191,7 @@ def risk_treatment(request, pk):
     from governance.services.risks import can_manage_risk
 
     can_read_documents = not assignee_view and can_manage_risk(request.user, risk)
-    can_edit = can_read_documents and request.user.pk == risk.owner_id
+    can_edit = can_read_documents and holds(request.user, risk, "owner")
     actions = risks.treatment_action_rows(
         risk.treatment_actions.select_related("task__assignee", "finding_action__owner"),
         request.user,

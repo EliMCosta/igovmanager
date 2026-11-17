@@ -12,6 +12,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import AssessmentState, ConformityResult
+from core.holders import holder_label, holder_users, holds
 from core.issues import Issue
 from core.list_filters import filter_options, filter_values, query_params
 from core.localization import localized_choice_label, localized_date
@@ -19,10 +20,19 @@ from core.models import CapabilityCode, NotificationSeverity
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
+    apply_active_unit_scope,
+    authorized_queryset,
     has_action_capability,
-    scope_queryset,
 )
-from core.review import notify, record_transition, request_subject, reviewer_queryset, settle_requests
+from core.review import (
+    notify,
+    notify_holders,
+    record_transition,
+    request_subject,
+    reviewer_queryset,
+    settle_requests,
+)
+from core.visibility import Visibility
 from governance.models import (
     GovernanceRisk,
     RiskInstitutionalOrigin,
@@ -38,11 +48,20 @@ def central_manager(user):
     return has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "update", unit_id="")
 
 
+def readable_risks(user):
+    """Risks the user reads, their visibility included (core.permissions.authorized_queryset)."""
+    return authorized_queryset(GovernanceRisk.objects.all(), user)
+
+
 def visible_risks(user):
-    base = scope_queryset(GovernanceRisk.objects.all(), user)
+    """``readable_risks`` in the page's unit analysis, and the risks of the findings the user reads."""
+    base = apply_active_unit_scope(readable_risks(user), user)
     from compliance.permissions import scoped_findings
 
-    related = RiskInstitutionalOrigin.objects.filter(finding__in=scoped_findings(user)).values("risk_id")
+    # A restricted risk stays with its audience, whatever finding it came from.
+    related = RiskInstitutionalOrigin.objects.filter(
+        finding__in=scoped_findings(user), risk__visibility=Visibility.UNIT
+    ).values("risk_id")
     return GovernanceRisk.objects.filter(Q(pk__in=base.values("pk")) | Q(pk__in=related)).distinct()
 
 
@@ -180,7 +199,7 @@ def editable_risk(actor, risk):
     from governance.services.risks import _ensure_risk_manager
 
     _ensure_risk_manager(actor, risk)
-    if actor.pk != risk.owner_id:
+    if not holds(actor, risk, "owner"):
         raise ValidationError(gettext("Only the authorized owner can maintain the treatment of risk."))
 
 
@@ -244,7 +263,7 @@ def institutionalize(risk, actor, *, finding=None, notify_managers=True, force_i
             },
         )
     if admitted:
-        recipients = {risk.owner_id: risk.owner}
+        recipients = {person.pk: person for person in holder_users(risk, "owner")}
         if notify_managers:
             recipients.update({u.pk: u for u in reviewer_queryset(roles=[CapabilityCode.GOVERNANCE_MANAGE])})
         for user in recipients.values():
@@ -292,7 +311,7 @@ def set_enterprise_matrix(risk, actor, *, include: bool, reason: str = ""):
         },
     )
     if include:
-        recipients = {risk.owner_id: risk.owner}
+        recipients = {person.pk: person for person in holder_users(risk, "owner")}
         recipients.update({u.pk: u for u in reviewer_queryset(roles=[CapabilityCode.GOVERNANCE_MANAGE])})
         for user in recipients.values():
             notify(
@@ -345,7 +364,6 @@ def inclusion_blocker(risk, checked: dict | None = None) -> str:
 
     ``checked`` remembers the owner check per (owner, unit) across a list of suggestions.
     """
-    from core.forms import person_label
     from governance.services.risks import validate_risk_owner
 
     checked = {} if checked is None else checked
@@ -360,7 +378,7 @@ def inclusion_blocker(risk, checked: dict | None = None) -> str:
         return gettext(
             "{value0}: its owner {value1} is inactive or cannot update risks in its unit; "
             "change the risk owner first."
-        ).format(value0=risk.code, value1=person_label(risk.owner))
+        ).format(value0=risk.code, value1=holder_label(risk, "owner"))
     return ""
 
 
@@ -481,12 +499,11 @@ def awaiting_decision(risk) -> Issue:
 
     No anchor: they cannot reach the owner's send or return forms.
     """
-    from core.forms import person_label
 
     return Issue(
         gettext(
             "The treatment of risk {value0} is awaiting the external decision (risk owner: {value1})."
-        ).format(value0=risk.code, value1=person_label(risk.owner))
+        ).format(value0=risk.code, value1=holder_label(risk, "owner"))
     )
 
 
@@ -615,8 +632,9 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
         "TREATMENT_RETURNED",
         metadata={"referral": str(referral.pk), "outcome": outcome},
     )
-    notify(
-        referral.risk.owner,
+    notify_holders(
+        referral.risk,
+        "owner",
         key=f"risk-return:{referral.pk}",
         # The outcome in the title, and anything but an approval asks for attention.
         title=format_lazy(
@@ -725,8 +743,9 @@ def sync_finding_treatments(finding, actor, *, risks=None, actions=None):
                     },
                 )
                 # The treatment's composition changed: its owner reviews it (and any external decision).
-                notify(
-                    risk.owner,
+                notify_holders(
+                    risk,
+                    "owner",
                     key=f"governance:risk:{risk.pk}:shared-action:{link.pk}:linked",
                     title=format_lazy(
                         gettext_lazy("Corrective action added to the treatment of {value0}"),
@@ -763,8 +782,9 @@ def detach_finding_risks(finding, actor, risk_ids):
                 "TREATMENT_FINDING_RISK_UNLINKED",
                 metadata={"finding": str(finding.pk), "actions": removed},
             )
-            notify(
-                risk.owner,
+            notify_holders(
+                risk,
+                "owner",
                 key=f"governance:risk:{risk.pk}:finding-unlinked:{finding.pk}:{timezone.now().isoformat()}",
                 title=format_lazy(gettext_lazy("Finding no longer linked to {value0}"), value0=risk.code),
                 message=gettext_lazy(
@@ -860,8 +880,9 @@ def require_shared_action_decisions(finding_action, actor):
 
 def announce_shared_action_outcome(finding_action, actor):
     for link in finding_action.risk_treatment_links.select_related("risk__owner"):
-        notify(
-            link.risk.owner,
+        notify_holders(
+            link.risk,
+            "owner",
             key=f"governance:risk:{link.risk_id}:shared-action:{link.pk}:{finding_action.status}",
             title=format_lazy(
                 gettext_lazy("Mitigation action {value0}: {value1}"),
@@ -884,8 +905,9 @@ def announce_action_outcome(task):
         return
     # Its assignee finished the action: the request to carry it out is answered.
     settle_requests(request_subject(item))
-    notify(
-        item.risk.owner,
+    notify_holders(
+        item.risk,
+        "owner",
         key=f"governance:risk:{item.risk_id}:action:{item.pk}:{task.status}:{task.updated_at.isoformat()}",
         title=format_lazy(
             gettext_lazy("Mitigation action {value0}: {value1}"),

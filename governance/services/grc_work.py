@@ -55,6 +55,7 @@ def pending_task(
     *,
     assignee=None,
     required_capability=None,
+    holder=None,
     title,
     url,
     unit_id=None,
@@ -63,7 +64,10 @@ def pending_task(
     description="",
     domain="GRC",
 ):
-    if assignee is None and required_capability is None:
+    role = holder.role_id if holder is not None and assignee is None else None
+    if role:  # a role answers: the task goes to its holders in the role's unit
+        unit_id, required_capability = holder.unit_id, None
+    if assignee is None and required_capability is None and not role:
         return None
     task, _ = upsert_source_task(
         SourceTaskSpec(
@@ -75,6 +79,7 @@ def pending_task(
             unit_id=str(unit_id) if unit_id else None,
             assignee_id=assignee.pk if assignee else None,
             required_capability_id=required_capability if assignee is None else None,
+            required_role_id=role,
             source_url=url,
             due_date=due_date,
             kind=kind,

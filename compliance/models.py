@@ -15,11 +15,14 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from compliance.lifecycle import archived, program_write
+from core.holders import holder_field, holder_problem
+from core.holders import register as register_held
 from core.identity import ImmutableIdentityModel
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
 from core.permissions import action_capability_candidates, has_action_capability, has_any_capability
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
+from core.visibility import VisibilityFields
 from governance.models import (
     Contract,
     GovernanceRisk,
@@ -830,6 +833,7 @@ class ProgramControl(TimeStampedUUIDModel):
         related_name="owned_compliance_controls",
         verbose_name=gettext_lazy("Owner"),
     )
+    owner_holder = holder_field(gettext_lazy("Owner position or role"))
     default_reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -838,6 +842,7 @@ class ProgramControl(TimeStampedUUIDModel):
         related_name="default_reviewed_compliance_controls",
         verbose_name=gettext_lazy("Default assurance reviewer"),
     )
+    default_reviewer_holder = holder_field(gettext_lazy("Default reviewer position or role"))
     target_maturity = models.PositiveSmallIntegerField(
         null=True,
         blank=True,
@@ -916,6 +921,27 @@ class ProgramControl(TimeStampedUUIDModel):
                 errors["default_reviewer"] = gettext(
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
+        if self.baseline_id:
+            unit_id = str(self.baseline.program.unit_id or "")
+            action = "create" if self._state.adding else "update"
+            if "owner" not in errors and holder_problem(
+                self, "owner", CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, action, unit_id
+            ):
+                errors["owner"] = gettext(
+                    "The operational manager does not act within the scope of the program."
+                )
+            if "default_reviewer" not in errors and holder_problem(
+                self, "default_reviewer", CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review", unit_id
+            ):
+                errors["default_reviewer"] = gettext(
+                    "The reviewer shall have the role of Conformity Manager within the scope of the program."
+                )
+        if (
+            "default_reviewer" not in errors
+            and self.owner_holder_id
+            and self.owner_holder_id == self.default_reviewer_holder_id
+        ):
+            errors["default_reviewer"] = gettext("The reviewer cannot run a campaign control.")
         if errors:
             raise ValidationError(errors)
 
@@ -946,7 +972,9 @@ class ProgramControl(TimeStampedUUIDModel):
                 "inherited",
                 "execution_mode",
                 "owner_id",
+                "owner_holder_id",
                 "default_reviewer_id",
+                "default_reviewer_holder_id",
                 "target_maturity",
                 "cadence",
                 "local_title",
@@ -1229,6 +1257,7 @@ class ControlTest(TimeStampedUUIDModel):
         related_name="default_compliance_tests",
         verbose_name=gettext_lazy("Default executor"),
     )
+    default_executor_holder = holder_field(gettext_lazy("Default executor position or role"))
     active = models.BooleanField(default=True, verbose_name=gettext_lazy("Active"))
     sort_order = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Display order"))
 
@@ -1263,6 +1292,20 @@ class ControlTest(TimeStampedUUIDModel):
                             )
                         }
                     )
+            if holder_problem(
+                self,
+                "default_executor",
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                "execute",
+                str(baseline.program.unit_id or ""),
+            ):
+                raise ValidationError(
+                    {
+                        "default_executor": gettext(
+                            "The assessor may not perform the assessment in this scope."
+                        )
+                    }
+                )
 
     @program_write("self")
     def delete(self, *args, **kwargs):
@@ -1284,7 +1327,7 @@ class CampaignStatus(models.TextChoices):
     CANCELLED = "CANCELLED", gettext_lazy("Cancelled")
 
 
-class AssessmentCampaign(TimeStampedUUIDModel):
+class AssessmentCampaign(VisibilityFields, TimeStampedUUIDModel):
     program = models.ForeignKey(
         ComplianceProgram,
         on_delete=models.PROTECT,
@@ -1432,9 +1475,12 @@ class ControlAssessment(TimeStampedUUIDModel):
     executor = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="assigned_control_assessments",
         verbose_name=gettext_lazy("Executor"),
     )
+    executor_holder = holder_field(gettext_lazy("Executor position or role"))
     reviewer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
@@ -1443,6 +1489,7 @@ class ControlAssessment(TimeStampedUUIDModel):
         related_name="review_control_assessments",
         verbose_name=gettext_lazy("Reviewer"),
     )
+    reviewer_holder = holder_field(gettext_lazy("Reviewer position or role"))
     due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     state = models.CharField(
         max_length=16,
@@ -1508,9 +1555,13 @@ class ControlAssessment(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Control assessments")
         ordering = ["state", "due_date", "program_control__control__code"]
         constraints = [
+            models.CheckConstraint(
+                condition=Q(executor__isnull=False) | Q(executor_holder__isnull=False),
+                name="assessment_executor_or_holder",
+            ),
             models.UniqueConstraint(
                 fields=["campaign", "program_control"], name="uniq_campaign_program_control"
-            )
+            ),
         ]
         indexes = [
             models.Index(fields=["state", "due_date"], name="control_assessment_due_idx"),
@@ -2033,9 +2084,12 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="owned_external_audit_diligences",
         verbose_name=gettext_lazy("Owner"),
     )
+    owner_holder = holder_field(gettext_lazy("Owner position or role"))
     status = models.CharField(
         max_length=20,
         choices=ExternalAuditDiligenceStatus.choices,
@@ -2058,10 +2112,14 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("External audit requests")
         ordering = ["status", "response_due_date", "reference"]
         constraints = [
+            models.CheckConstraint(
+                condition=Q(owner__isnull=False) | Q(owner_holder__isnull=False),
+                name="diligence_owner_or_holder",
+            ),
             models.UniqueConstraint(
                 fields=["engagement", "reference"],
                 name="uniq_external_audit_diligence_reference",
-            )
+            ),
         ]
         indexes = [
             models.Index(
@@ -2100,6 +2158,20 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                         )
                     }
                 )
+        if self.engagement_id and holder_problem(
+            self,
+            "owner",
+            CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+            "update",
+            str(self.engagement.program.unit_id or ""),
+        ):
+            raise ValidationError(
+                {
+                    "owner": gettext(
+                        "The person responsible for the audit request does not act within the program's scope."
+                    )
+                }
+            )
 
     @program_write("self")
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -2526,6 +2598,7 @@ class ComplianceFinding(TimeStampedUUIDModel):
         related_name="owned_compliance_findings",
         verbose_name=gettext_lazy("Owner"),
     )
+    owner_holder = holder_field(gettext_lazy("Owner position or role"))
     response_due_date = models.DateField(
         null=True, blank=True, verbose_name=gettext_lazy("Response due date")
     )
@@ -2643,6 +2716,20 @@ class ComplianceFinding(TimeStampedUUIDModel):
                         )
                     }
                 )
+        if self.program_id and holder_problem(
+            self,
+            "owner",
+            CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+            "create" if self._state.adding else "update",
+            str(self.program.unit_id or ""),
+        ):
+            raise ValidationError(
+                {
+                    "owner": gettext(
+                        "The person responsible for the finding does not act within the scope of the program."
+                    )
+                }
+            )
         if (
             self.pk
             and self.remediation_due_date
@@ -2705,7 +2792,11 @@ class ComplianceFinding(TimeStampedUUIDModel):
 
     @property
     def risk_link_label(self) -> str:
-        return gettext("Related institutional risks") if self.risks.exists() else gettext("Liaison with pending risk")
+        return (
+            gettext("Related institutional risks")
+            if self.risks.exists()
+            else gettext("Liaison with pending risk")
+        )
 
     @property
     def overdue(self) -> bool:
@@ -2754,9 +2845,12 @@ class FindingAction(TimeStampedUUIDModel):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="assigned_finding_actions",
         verbose_name=gettext_lazy("Owner"),
     )
+    owner_holder = holder_field(gettext_lazy("Owner position or role"))
     due_date = models.DateField(verbose_name=gettext_lazy("Deadline"))
     status = models.CharField(
         max_length=16,
@@ -2780,6 +2874,12 @@ class FindingAction(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("Finding actions")
         ordering = ["status", "due_date", "title"]
         indexes = [models.Index(fields=["status", "due_date"], name="finding_action_due_idx")]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(owner__isnull=False) | Q(owner_holder__isnull=False),
+                name="finding_action_owner_or_holder",
+            ),
+        ]
 
     @property
     def overdue(self) -> bool:
@@ -2797,16 +2897,18 @@ class FindingAction(TimeStampedUUIDModel):
         return self.status in CLOSED_ACTION_STATUSES
 
     def clean(self) -> None:
-        if not self.finding_id or not self.owner_id:
+        if not self.finding_id:
             return
-        if not self.owner.is_active:
+        action = "create" if self._state.adding else "update"
+        unit_id = str(self.finding.program.unit_id or "")
+        if self.owner_id and not self.owner.is_active:
             raise ValidationError({"owner": gettext("The person responsible for the action must be active.")})
-        if not has_action_capability(
-            self.owner,
-            CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
-            "create" if self._state.adding else "update",
-            unit_id=str(self.finding.program.unit_id or ""),
-        ):
+        if (
+            self.owner_id
+            and not has_action_capability(
+                self.owner, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, action, unit_id=unit_id
+            )
+        ) or holder_problem(self, "owner", CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, action, unit_id):
             raise ValidationError(
                 {
                     "owner": gettext(
@@ -3161,3 +3263,12 @@ from compliance.scf_reference_models import (  # noqa: E402, F401
     SCFRiskCatalogEntry,
     SCFThreatCatalogEntry,
 )
+
+register_held(ProgramControl, "owner")
+register_held(ProgramControl, "default_reviewer")
+register_held(ControlTest, "default_executor")
+register_held(ControlAssessment, "executor", ~Q(state__in=CLOSED_ASSESSMENT_STATES))
+register_held(ControlAssessment, "reviewer", ~Q(state__in=CLOSED_ASSESSMENT_STATES))
+register_held(ExternalAuditDiligence, "owner", ~Q(status=ExternalAuditDiligenceStatus.CLOSED))
+register_held(ComplianceFinding, "owner")
+register_held(FindingAction, "owner", ~Q(status__in=CLOSED_ACTION_STATUSES))

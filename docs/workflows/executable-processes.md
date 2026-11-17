@@ -86,8 +86,9 @@ The **Performer** of a user task, a manual task or a lane (`govtic:performer`), 
 | Performer | Who |
 | --- | --- |
 | **Starter** (`starter`) | The user who started the instance (for a [record event](#record-events), the person whose write raised it, such as a requester); the process owner when nobody did or an API service account did. |
-| **Process owner** (`owner`) | The process owner. |
+| **Process owner** (`owner`) | The process owner: a person, or a position followed through its occupant (not a role, since the engine acts as the owner). |
 | **User** (`user:<id>`) | The **Person** chosen: an active user of the process unit line. |
+| **Position** (`position:<id>`) | Whoever occupies the position (`core.Position`, such as the head of a unit) when the task is created; the open task moves to the next occupant. A vacant head passes to the deputy, any other vacant seat to the unit's head then deputy, then up to the units above; with every seat vacant the step raises an incident until someone is seated. |
 | **Role** (`role:<id>`) | Anyone holding the access role in the task unit (a pool task). For a task, a lane or **Create task**, approval refuses a role whose holders do not carry out tasks, such as Reader, Auditor or Administrator; a notice may go to any role. |
 | **Capability** (`capability:<code>`) | Anyone holding the capability in the task unit (a pool task). |
 | **Expression (advanced)** (`=expression`) | The person whose id the expression gives: an active user of the process unit line. |

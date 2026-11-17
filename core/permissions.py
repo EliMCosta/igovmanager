@@ -668,7 +668,28 @@ def authorized_queryset(
         ):
             condition |= Q(**{f"{field}__isnull": True})
         authorized = queryset.filter(condition)
-    return authorized
+    widen = (roles is None and capability is None) or _is_read_scope(role_values, capability)
+    return _with_visibility(queryset, authorized, user, field, widen=widen)
+
+
+def _with_visibility(queryset, authorized, user, field, *, widen):
+    """Records with a visibility (core.visibility) keep it: a restricted one is read by its audience only; a
+    read query also reaches the restricted records shown to the user outside their units."""
+    capability = getattr(queryset.model, "visibility_capability", None)
+    if capability is None or field != "unit_id":
+        return authorized
+    from .holders import held_by_q
+    from .visibility import Visibility, visible_q
+
+    visible = visible_q(
+        queryset.model, user, read=capability, manage=capability, assignees=held_by_q(user, "owner")
+    )
+    restricted = ~Q(visibility=Visibility.UNIT)
+    if widen:
+        return queryset.filter(
+            Q(pk__in=authorized.filter(visibility=Visibility.UNIT).values("pk")) | (restricted & visible)
+        )
+    return authorized.filter(~restricted | visible)
 
 
 def scope_queryset(queryset, user, field="unit_id", roles=None, capability=None):

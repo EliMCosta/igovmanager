@@ -1254,6 +1254,7 @@ def assign_task(*, actor, task: Task, assignee, reason: str = "") -> Task:
         raise ValidationError(gettext("Use the return-to-pool action and state the justification."))
     previous = task.assignee
     task.assignee = assignee
+    task.assignee_holder = None  # assigned by hand: no longer follows a position (core.holders)
     task.claimed_at = None
     task.updated_by = actor
     _require_assignable(task)
@@ -1304,6 +1305,7 @@ def claim_task(*, actor, task: Task) -> Task:
     if not user_meets_task_requirement(actor, task):
         raise PermissionDenied(gettext("You do not have the required function."))
     task.assignee = actor
+    task.assignee_holder = None
     task.claimed_at = timezone.now()
     task.updated_by = actor
     task.full_clean()
@@ -1347,6 +1349,7 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         guard_execution_reset(task)
     previous = task.assignee
     task.assignee = None
+    task.assignee_holder = None
     task.status = TaskStatus.TODO
     task.status_note = justification
     task.claimed_at = None
@@ -2166,6 +2169,7 @@ def _source_defaults(spec: SourceTaskSpec) -> dict:
         "description": description,
         "unit_id": spec.unit_id,
         "assignee_id": spec.assignee_id,
+        "assignee_holder_id": spec.assignee_holder_id,
         "required_role_id": spec.required_role_id,
         "required_capability_id": _granular_capability_id(spec.required_capability_id),
         "priority": spec.priority,

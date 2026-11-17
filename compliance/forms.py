@@ -49,10 +49,18 @@ from compliance.models import (
     TestExecution,
 )
 from compliance.permissions import can_execute_program, can_review_program
-from core.forms import label_blank_choice, person_label, picker_label
+from core.forms import label_blank_choice, picker_label
+from core.holder_forms import (
+    VISIBILITY_FIELDS,
+    VISIBILITY_SECTION,
+    HolderFormMixin,
+    add_visibility,
+    clean_visibility,
+    holderize,
+)
+from core.holders import holder_label
 from core.models import CapabilityCode, OrganizationUnit
 from core.people import people
-from core.permissions import authorized_queryset
 from core.review import reviewer_queryset
 from governance.models import (
     GovernanceRisk,
@@ -75,7 +83,7 @@ def _change(instance) -> str:
     return "create" if instance._state.adding else "update"
 
 
-class ComplianceStyledForm(forms.ModelForm):
+class ComplianceStyledForm(HolderFormMixin, forms.ModelForm):
     def _save_m2m(self):
         from governance.services.portfolio import preserve_hidden_portfolio_links
 
@@ -413,6 +421,11 @@ class ProgramControlForm(ComplianceStyledForm):
         from governance.services.portfolio import hide_retired_choices
 
         hide_retired_choices(self)
+        unit = str(unit_id or "")
+        holderize(
+            self, "owner", grant=(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, _change(self.instance), unit)
+        )
+        holderize(self, "default_reviewer", grant=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review", unit))
 
 
 class BaselineDefaultsForm(forms.Form):
@@ -458,6 +471,16 @@ class BaselineDefaultsForm(forms.Form):
             )
             self.fields["owner"].label_from_instance = picker_label
             self.fields["domains"].queryset = baseline.release.domains.all()
+            holderize(
+                self,
+                "owner",
+                grant=(
+                    CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                    "update",
+                    str(baseline.program.unit_id or ""),
+                ),
+            )
+            self.fields["owner"].widget.attrs.update({"class": "ui-select", "data-searchable": "true"})
 
 
 class BaselineScheduleForm(forms.Form):
@@ -527,6 +550,17 @@ class ControlTestForm(ComplianceStyledForm):
         else:
             self.fields["default_executor"].queryset = get_user_model().objects.none()
         self.fields["default_executor"].label_from_instance = picker_label
+        holderize(
+            self,
+            "default_executor",
+            grant=(
+                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                "execute",
+                str(control.baseline.program.unit_id or ""),
+            )
+            if control is not None
+            else None,
+        )
 
 
 class AssessmentTestForm(forms.Form):
@@ -551,6 +585,7 @@ class CampaignForm(ComplianceStyledForm):
     layout_sections = (
         {"title": gettext_lazy("Campaign"), "fields": ("name", "starts_on", "due_date", "reviewer")},
         {"title": gettext_lazy("Controls in scope"), "fields": ("domains", "sources", "controls")},
+        VISIBILITY_SECTION,
     )
 
     reviewer = forms.ModelChoiceField(
@@ -574,7 +609,7 @@ class CampaignForm(ComplianceStyledForm):
 
     class Meta:
         model = AssessmentCampaign
-        fields = ["name", "starts_on", "due_date"]
+        fields = ["name", "starts_on", "due_date", *VISIBILITY_FIELDS]
         widgets = {
             "starts_on": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
             "due_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"}),
@@ -583,6 +618,7 @@ class CampaignForm(ComplianceStyledForm):
     def __init__(self, *args, program=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.program = program
+        add_visibility(self)
         self.fields["reviewer"].queryset = reviewer_queryset(
             roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,),
             unit_id=program.unit_id if program else None,
@@ -632,7 +668,7 @@ class CampaignForm(ComplianceStyledForm):
                         "code": item.control.code,
                         "title": item.control.title,
                         "domain": item.control.domain.name,
-                        "owner": person_label(item.owner) if item.owner_id else gettext("Not allocated"),
+                        "owner": holder_label(item, "owner") or gettext("Not allocated"),
                     }
                     for item in selected_items
                 ],
@@ -680,6 +716,7 @@ class CampaignForm(ComplianceStyledForm):
 
     def clean(self):
         cleaned_data = super().clean()
+        clean_visibility(self, cleaned_data)
         if not self.errors:
             domains = cleaned_data.get("domains")
             sources = cleaned_data.get("sources")
@@ -738,6 +775,23 @@ class CampaignForm(ComplianceStyledForm):
         if controls:
             queryset = queryset.filter(pk__in=controls)
         return list(queryset)
+
+
+class CampaignVisibilityForm(ComplianceStyledForm):
+    layout_sections = ({**VISIBILITY_SECTION, "secondary": False},)
+
+    class Meta:
+        model = AssessmentCampaign
+        fields = VISIBILITY_FIELDS
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        add_visibility(self)
+
+    def clean(self):
+        cleaned = super().clean()
+        clean_visibility(self, cleaned)
+        return cleaned
 
 
 class AssessmentForm(ComplianceStyledForm):
@@ -984,12 +1038,14 @@ class AssessmentReassignForm(forms.Form):
                 program, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute"
             )
             eligible, conflicts = can_execute_program, {reviewer for _, reviewer, _ in rows}
+            grant = (CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute")
             self.fields["person"].label = gettext_lazy("New executor")
         else:
             candidates = reviewer_queryset(
                 roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id
             )
             eligible = can_review_program
+            grant = (CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review")
             conflicts = {person for executor, _, submitter in rows for person in (executor, submitter)}
             self.fields["person"].label = gettext_lazy("New reviewer")
         conflicts.add(getattr(assessment, f"{field}_id"))
@@ -998,6 +1054,7 @@ class AssessmentReassignForm(forms.Form):
             pk__in=[user.pk for user in candidates if user.pk not in conflicts and eligible(user, program)]
         )
         self.fields["person"].label_from_instance = picker_label
+        holderize(self, "person", grant=(*grant, str(program.unit_id or "")))
         self.fields["person"].widget.attrs["class"] = "ui-select"
         self.fields["reason"].widget.attrs["class"] = "ui-input"
 
@@ -1142,6 +1199,15 @@ class FindingForm(ComplianceStyledForm):
                 _change(self.instance),
                 include=[self.instance.owner_id],
             )
+            holderize(
+                self,
+                "owner",
+                grant=(
+                    CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                    _change(self.instance),
+                    str(program.unit_id or ""),
+                ),
+            )
         if self.instance.assessment_id:
             self.fields.pop("response_due_date")
         else:
@@ -1274,6 +1340,15 @@ class ExternalAuditDiligenceForm(ComplianceStyledForm):
             "update",
             include=[self.instance.owner_id],
         )
+        holderize(
+            self,
+            "owner",
+            grant=(
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                "update",
+                str(engagement.program.unit_id or ""),
+            ),
+        )
 
 
 class ExternalAuditDiligenceArtifactForm(ComplianceStyledForm):
@@ -1366,6 +1441,15 @@ class ExternalFindingForm(ComplianceStyledForm):
             _change(self.instance),
             include=[self.instance.owner_id],
         )
+        holderize(
+            self,
+            "owner",
+            grant=(
+                CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                _change(self.instance),
+                str(report.program.unit_id or ""),
+            ),
+        )
         self.fields["response_due_date"].label = gettext("Reply deadline")
         self.fields["response_due_date"].initial = report.response_due_date
         self.fields["remediation_due_date"].label = gettext("Finding deadline")
@@ -1394,6 +1478,15 @@ class FindingActionForm(ComplianceStyledForm):
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
                 _change(self.instance),
                 include=[self.instance.owner_id],
+            )
+            holderize(
+                self,
+                "owner",
+                grant=(
+                    CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+                    _change(self.instance),
+                    str(finding.program.unit_id or ""),
+                ),
             )
         self.fields["due_date"].label = gettext("Deadline of this action")
 
@@ -1509,10 +1602,9 @@ class RiskLinkForm(forms.Form):
     def __init__(self, *args, program=None, finding=None, user=None, linked=None, **kwargs):
         super().__init__(*args, **kwargs)
 
-        queryset = (
-            authorized_queryset(GovernanceRisk.objects.all(), user) if user else GovernanceRisk.objects.none()
-        )
-        from governance.services.institutional_risks import central_manager
+        from governance.services.institutional_risks import central_manager, readable_risks
+
+        queryset = readable_risks(user) if user else GovernanceRisk.objects.none()
 
         if program and program.unit_id and not (user and central_manager(user)):
             queryset = queryset.filter(unit_id=program.unit_id)
@@ -1548,10 +1640,12 @@ class ReportRequestForm(forms.Form):
         initial=ReportFormat.PDF,
     )
 
-    def __init__(self, *args, program=None, **kwargs):
+    def __init__(self, *args, program=None, user=None, **kwargs):
+        from compliance.permissions import authorized_campaigns
+
         super().__init__(*args, **kwargs)
         self.program = program
-        self.fields["campaign"].queryset = program.campaigns.all()
+        self.fields["campaign"].queryset = authorized_campaigns(user).filter(program=program)
         self.fields["campaign"].label_from_instance = lambda campaign: campaign.name
         self.fields["campaign"].widget.attrs["class"] = "ui-select"
         self.fields["format"].widget.attrs["class"] = "ui-select"

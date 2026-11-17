@@ -78096,3 +78096,105 @@ msgstr "Achado desvinculado de {value0}"
 
 msgid "Its corrective actions left the treatment. Review the treatment and the residual risk."
 msgstr "As providências corretivas dele saíram do tratamento. Revise o tratamento e o risco residual."
+
+msgid "Owner position or role"
+msgstr "Cargo ou papel do responsável"
+
+msgid "Default reviewer position or role"
+msgstr "Cargo ou papel do revisor padrão"
+
+msgid "Default executor position or role"
+msgstr "Cargo ou papel do executor padrão"
+
+msgid "Executor position or role"
+msgstr "Cargo ou papel do executor"
+
+msgid "Reviewer position or role"
+msgstr "Cargo ou papel do revisor"
+
+msgid "Campaign visibility saved."
+msgstr "Visibilidade da campanha salva."
+
+msgid "Campaign visibility"
+msgstr "Visibilidade da campanha"
+
+msgid "vacant"
+msgstr "vago"
+
+msgid "Select a valid position or role."
+msgstr "Selecione um cargo ou papel válido."
+
+msgid "{role} in {unit}"
+msgstr "{role} em {unit}"
+
+msgid "Select a valid choice."
+msgstr "Selecione uma opção válida."
+
+msgid "Whoever occupies this position can't take this on here."
+msgstr "Quem ocupa este cargo não pode assumir esta atribuição aqui."
+
+msgid "Whoever occupies these positions or holds these roles in the unit sees it."
+msgstr "Quem ocupa estes cargos ou tem estes papéis na unidade vê o registro."
+
+msgid "Its responsibles are always on the team; add other people here."
+msgstr "Os responsáveis sempre fazem parte da equipe; adicione outras pessoas aqui."
+
+msgid "For “Restricted to specific units”."
+msgstr "Para “Restrita a unidades específicas”."
+
+msgid "Position or role"
+msgstr "Cargo ou papel"
+
+msgid "Positions and roles"
+msgstr "Cargos e papéis"
+
+msgid "The position holds assignments: deactivate it instead of deleting it."
+msgstr "O cargo tem atribuições: desative-o em vez de excluí-lo."
+
+msgid "Its unit (default)"
+msgstr "Sua unidade (padrão)"
+
+msgid "Restricted to its team"
+msgstr "Restrita à equipe"
+
+msgid "Restricted to specific units"
+msgstr "Restrita a unidades específicas"
+
+msgid "Everyone with access to the module"
+msgstr "Todos com acesso ao módulo"
+
+msgid "Who manages records in its unit always sees it."
+msgstr "Quem gerencia registros da unidade sempre o vê."
+
+msgid "Visible to units"
+msgstr "Visível para as unidades"
+
+msgid "Team members"
+msgstr "Membros da equipe"
+
+msgid "Team positions and roles"
+msgstr "Cargos e papéis da equipe"
+
+msgid "Choose at least one unit."
+msgstr "Escolha pelo menos uma unidade."
+
+msgid "No active position has this id."
+msgstr "Nenhum cargo ativo tem este identificador."
+
+msgid "No one occupies this position or the seats above it."
+msgstr "Ninguém ocupa este cargo nem as chefias acima dele."
+
+msgid "Assignee position"
+msgstr "Cargo do responsável"
+
+msgid "The role doesn't grant this responsibility in the program's unit."
+msgstr "O papel não concede esta responsabilidade na unidade do programa."
+
+msgid "The position {position} isn't in this process's units."
+msgstr "O cargo {position} não está nas unidades deste processo."
+
+msgid "The role answers for open assignments: reassign them first."
+msgstr "O papel responde por atribuições em aberto: reatribua-as primeiro."
+
+msgid "A role in the unit answers for open assignments: reassign them first."
+msgstr "Um papel na unidade responde por atribuições em aberto: reatribua-as primeiro."

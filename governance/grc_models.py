@@ -215,6 +215,26 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
         return self.finding_action.owner if self.finding_action_id else self.task.assignee
 
     @property
+    def assignee_label(self) -> str:
+        """Who carries it out: the person, or the position or role a finding action is held by."""
+        from core.holders import holder_label
+
+        return (
+            holder_label(self.finding_action, "owner")
+            if self.finding_action_id
+            else holder_label(self.task, "assignee")
+        )
+
+    def held_by(self, user) -> bool:
+        from core.holders import holds
+
+        return (
+            holds(user, self.finding_action, "owner")
+            if self.finding_action_id
+            else holds(user, self.task, "assignee")
+        )
+
+    @property
     def due_date(self):
         return self.finding_action.due_date if self.finding_action_id else self.task.due_date
 

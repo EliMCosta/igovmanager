@@ -326,6 +326,8 @@ SPECTACULAR_SETTINGS = {
         "SyncStateEnum": "integrations.models.SyncState.choices",
         "WebhookStateEnum": "integrations.models.WebhookState.choices",
         "PlanningVisibilityEnum": "governance.models.PlanningVisibility.choices",
+        "RecordVisibilityEnum": "core.visibility.Visibility.choices",
+        "TestResultEnum": "compliance.models.TestResult.choices",
         "FoundationItemPhaseEnum": "governance.models.FoundationItemPhase.choices",
         "PlanningActionStatusEnum": "governance.models.PlanningActionStatus.choices",
         "ArchitectureRecordStateEnum": [

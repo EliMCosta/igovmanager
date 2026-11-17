@@ -1141,7 +1141,7 @@ def test_the_modeler_offers_people_template_fields_waited_messages_and_operable_
 
     choices = execution_choices(actors[0], process)
     assert set(choices) == {
-        *("roles", "task_roles", "capabilities", "templates", "fields", "units", "users"),
+        *("roles", "task_roles", "capabilities", "templates", "fields", "units", "users", "positions"),
         *("processes", "messages", "connectors", "task_actions", "events"),
     }
     # A task goes to a role whose holders carry out tasks (not Reader, Auditor nor Administrator); a notice

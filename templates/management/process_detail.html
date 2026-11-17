@@ -34,7 +34,7 @@
   <h2>{% translate "Overview" %}</h2>
   <p class="lead detail-prose">{{ process.description }}</p>
   <dl class="detail-grid">
-    <div><dt>{% translate "Owner" %}</dt><dd>{{ process.owner.get_full_name|default:process.owner.username }}</dd></div>
+    <div><dt>{% translate "Owner" %}</dt><dd>{{ process|assignee:"owner" }}</dd></div>
     <div>
       <dt>{% translate "Parent process" %}</dt>
       <dd>

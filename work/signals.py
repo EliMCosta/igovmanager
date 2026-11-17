@@ -11,6 +11,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from core.holders import assignments_moved
 from core.models import AccessRole, BackgroundJob, OrganizationUnit, Position, RoleAssignment
 from work.models import TaskStructure
 
@@ -113,14 +114,28 @@ def _pool_loses_last_eligible(task: Task, **exclusions) -> bool:
 
 
 def _related_user_ids(instance) -> set[int]:
+    from core.models import Holder, RoleAssignment
+
     user_model = get_user_model()
     user_ids = set()
+    roles = set()
     for field in instance._meta.concrete_fields:
-        if not field.is_relation or field.related_model is not user_model:
+        if not field.is_relation or field.related_model not in {user_model, Holder}:
             continue
         value = getattr(instance, field.attname, None)
-        if value:
+        if value and field.related_model is user_model:
             user_ids.add(value)
+        elif value:
+            roles.add(value)
+    for role_id, unit_id in Holder.objects.filter(pk__in=roles, role__isnull=False).values_list(
+        "role_id", "unit_id"
+    ):
+        # A role answers: its holders' tasks change too.
+        user_ids.update(
+            RoleAssignment.objects.filter(role_id=role_id, unit_id=unit_id, role__active=True).values_list(
+                "user_id", flat=True
+            )
+        )
     return user_ids
 
 
@@ -417,6 +432,11 @@ def protect_role_deactivation(sender, instance: AccessRole, raw=False, **kwargs)
         return
     if _open_tasks().filter(required_role_id=instance.pk).exists():
         raise ValidationError(gettext("The role is required by open tasks and cannot be disabled."))
+    from core.holders import holds_open_assignments
+    from core.models import Holder
+
+    if holds_open_assignments(Holder.objects.filter(role_id=instance.pk)):
+        raise ValidationError(gettext("The role answers for open assignments: reassign them first."))
     if TaskPoolPolicy.objects.filter(required_role_id=instance.pk).exists():
         raise ValidationError(gettext("role sets up a task pool and cannot be disabled."))
     capability_ids = set(instance.capabilities.values_list("pk", flat=True))
@@ -498,6 +518,13 @@ def protect_unit_deactivation(sender, instance: OrganizationUnit, raw=False, **k
         raise ValidationError(gettext("The unit has task pool policies and cannot be disabled."))
     if instance.positions.filter(occupant__isnull=False).exists():
         raise ValidationError(gettext("The unit has occupied positions and cannot be disabled."))
+    from core.holders import holds_open_assignments
+    from core.models import Holder
+
+    if holds_open_assignments(Holder.objects.filter(unit=instance)):
+        raise ValidationError(
+            gettext("A role in the unit answers for open assignments: reassign them first.")
+        )
 
 
 @receiver(pre_save, sender=get_user_model())
@@ -654,3 +681,31 @@ def announce_mitigation_outcome(sender, instance, created=False, raw=False, **kw
         from governance.services.institutional_risks import announce_action_outcome
 
         announce_action_outcome(instance)
+
+
+@receiver(assignments_moved)
+def reconcile_moved_assignments(sender, user_ids, **kwargs):
+    """A position changed hands: the tasks of the assignments it holds move to who answers now."""
+    from .reconciliation import reconcile_after_commit
+
+    reconcile_after_commit(user_ids)
+
+
+@receiver(post_save, sender=RoleAssignment)
+@receiver(post_delete, sender=RoleAssignment)
+def reconcile_role_holders(sender, instance: RoleAssignment, raw=False, **kwargs):
+    """Someone joined or left a role in a unit that holds assignments: the role's shared tasks follow."""
+    from core.models import Holder
+
+    from .reconciliation import reconcile_after_commit
+
+    if raw or not instance.unit_id:
+        return
+    if not Holder.objects.filter(role_id=instance.role_id, unit_id=instance.unit_id).exists():
+        return
+    members = set(
+        RoleAssignment.objects.filter(role_id=instance.role_id, unit_id=instance.unit_id).values_list(
+            "user_id", flat=True
+        )
+    )
+    reconcile_after_commit(members | {instance.user_id})

@@ -46,9 +46,10 @@ from compliance.models import (
 from compliance.permissions import can_export_program
 from compliance.services.assessment_objectives import validate_objective_links
 from compliance.services.dashboard import FindingStatus, with_finding_status
+from core.holder_api import HolderField, HolderSerializerMixin, VisibilitySerializerMixin
 from core.semver import validate as validate_semver
 from core.semver_api import SemVerSerializerMixin
-from governance.models import GovernanceRisk, GuidingDocumentKind, GuidingDocumentRevision
+from governance.models import GuidingDocumentKind, GuidingDocumentRevision
 from governance.portfolio_serializers import PortfolioReferencesMixin
 
 
@@ -279,8 +280,15 @@ class ControlResponsibilitySerializer(ProgramArchiveSerializerMixin, serializers
 
 
 class ProgramControlSerializer(
-    PortfolioReferencesMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+    HolderSerializerMixin,
+    PortfolioReferencesMixin,
+    ProgramArchiveSerializerMixin,
+    serializers.ModelSerializer,
 ):
+    holder_fields = (
+        "owner",
+        "default_reviewer",
+    )
     portfolio_fields = (
         "products",
         "applications",
@@ -347,7 +355,10 @@ class ProcedureReuseSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(read_only=True)
 
 
-class ControlTestSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+class ControlTestSerializer(
+    HolderSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+):
+    holder_fields = ("default_executor",)
     reuses = ProcedureReuseSerializer(many=True, read_only=True)
     procedure_compatible = serializers.SerializerMethodField()
 
@@ -465,7 +476,9 @@ class CampaignControlAssignmentSerializer(serializers.Serializer):
         return fields
 
 
-class CampaignSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+class CampaignSerializer(
+    VisibilitySerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+):
     controls = serializers.PrimaryKeyRelatedField(
         queryset=ProgramControl.objects.all(), many=True, required=True, write_only=True
     )
@@ -527,6 +540,10 @@ class CampaignSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
     class Meta:
         model = AssessmentCampaign
         fields = [
+            "visibility",
+            "visible_units",
+            "team_users",
+            "team_holders",
             "id",
             "program",
             "baseline",
@@ -598,6 +615,8 @@ class FindingRetestSerializer(serializers.ModelSerializer):
 
 class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     next_action = serializers.SerializerMethodField()
+    executor_holder = HolderField(read_only=True)
+    reviewer_holder = HolderField(read_only=True)
 
     @extend_schema_field(NextActionSerializer)
     def get_next_action(self, instance):
@@ -642,10 +661,9 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
         return rows
 
     def validate_risks(self, risks):
-        from core.permissions import authorized_queryset
+        from governance.services.institutional_risks import central_manager, readable_risks
 
-        visible = authorized_queryset(GovernanceRisk.objects.all(), self.context["request"].user)
-        from governance.services.institutional_risks import central_manager
+        visible = readable_risks(self.context["request"].user)
 
         if self.instance.campaign.program.unit_id and not central_manager(self.context["request"].user):
             visible = visible.filter(unit_id=self.instance.campaign.program.unit_id)
@@ -663,7 +681,9 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
             "campaign",
             "program_control",
             "executor",
+            "executor_holder",
             "reviewer",
+            "reviewer_holder",
             "due_date",
             "state",
             "result",
@@ -690,7 +710,9 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
             "campaign",
             "program_control",
             "executor",
+            "executor_holder",
             "reviewer",
+            "reviewer_holder",
             "due_date",
             "state",
             "snapshot",
@@ -750,7 +772,8 @@ class EvidenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
         ]
 
 
-class FindingSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+class FindingSerializer(HolderSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+    holder_fields = ("owner",)
     next_action = serializers.SerializerMethodField()
 
     @extend_schema_field(NextActionSerializer)
@@ -903,7 +926,12 @@ class ExternalAuditEngagementSerializer(ProgramArchiveSerializerMixin, serialize
         read_only_fields = ["status", "registered_by", "created_at", "updated_at"]
 
 
-class ExternalAuditDiligenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+class ExternalAuditDiligenceSerializer(
+    HolderSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+):
+    holder_fields = ("owner",)
+    holder_required = ("owner",)
+
     class Meta:
         model = ExternalAuditDiligence
         fields = [
@@ -1013,7 +1041,8 @@ class ExternalAuditDiligenceExtensionSerializer(ProgramArchiveSerializerMixin, s
         ]
 
 
-class ExternalFindingInputSerializer(serializers.Serializer):
+class ExternalFindingInputSerializer(HolderSerializerMixin, serializers.Serializer):
+    holder_fields = ("owner",)
     reference = serializers.CharField(max_length=120)
     title = serializers.CharField(max_length=240)
     description = serializers.CharField()
@@ -1026,7 +1055,12 @@ class ExternalFindingInputSerializer(serializers.Serializer):
     remediation_due_date = serializers.DateField(required=False, allow_null=True)
 
 
-class FindingActionSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+class FindingActionSerializer(
+    HolderSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
+):
+    holder_fields = ("owner",)
+    holder_required = ("owner",)
+
     class Meta:
         model = FindingAction
         fields = [

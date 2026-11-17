@@ -31,6 +31,7 @@ from compliance.permissions import (
     scoped_programs,
 )
 from compliance.services.findings import set_finding_risks
+from core.holders import holds
 from core.list_filters import (
     apply_sort,
     choice_filter,
@@ -536,7 +537,9 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
-            "title": gettext_lazy("Edit institutional risk") if risk else gettext_lazy("New institutional risk"),
+            "title": gettext_lazy("Edit institutional risk")
+            if risk
+            else gettext_lazy("New institutional risk"),
             "risk_planning": risk_planning,
             "risk_review": risk_review_context(planning_risk, request.user) if planning_risk else None,
             "treatment_decision_required": bool(planning_risk and requires_external_decision(planning_risk)),
@@ -636,7 +639,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
     next_action = risk_next_action(
         risk,
         planning,
-        can_act=can_manage and request.user.pk == risk.owner_id,
+        can_act=can_manage and holds(request.user, risk, "owner"),
         show_reference=can_manage,
         can_decide=can_decide,
         viewer=request.user,
@@ -685,7 +688,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_decide_acceptance": can_decide,
             # The owner moves an approved acceptance on to monitoring in one step.
             "can_start_monitoring": can_manage
-            and request.user.pk == risk.owner_id
+            and holds(request.user, risk, "owner")
             and awaits_monitoring(risk)
             and not treatment_issues(risk),
             "workflow_steps": RISK_STEPS,

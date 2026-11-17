@@ -30,6 +30,7 @@ from compliance.models import (
     FindingAction,
 )
 from compliance.permissions import can_execute_assessment, can_handle_finding_action
+from core.holders import holds
 
 MAX_EVIDENCE_SIZE = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv", ".xlsx", ".docx"}
@@ -236,7 +237,7 @@ def create_evidence(
     supersedes=None,
     valid_until=None,
 ):
-    if assessment.executor_id != actor.pk:
+    if not holds(actor, assessment, "executor"):
         raise ValidationError(gettext("Only the assigned assessor can add evidence."))
     if upload:
         original_name, size, mime_type, digest = inspect_evidence_file(upload)
@@ -256,7 +257,7 @@ def create_evidence(
         .select_related("campaign__program", "program_control__control")
         .get(pk=assessment.pk)
     )
-    if assessment.executor_id != actor.pk:
+    if not holds(actor, assessment, "executor"):
         raise ValidationError(gettext("Only the assigned assessor can add evidence."))
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
@@ -333,7 +334,7 @@ def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceAr
         .select_related("campaign__program", "program_control__control")
         .get(pk=assessment.pk)
     )
-    if assessment.executor_id != actor.pk:
+    if not holds(actor, assessment, "executor"):
         raise ValidationError(gettext("Only the assigned assessor can add evidence."))
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
@@ -459,7 +460,7 @@ def delete_evidence(*, actor, evidence: EvidenceArtifact) -> None:
             .select_related("campaign")
             .get(pk=evidence.assessment_id)
         )
-        if assessment.executor_id != actor.pk:
+        if not holds(actor, assessment, "executor"):
             raise ValidationError(gettext("Only the assigned assessor can delete the evidence."))
         if assessment.campaign.status != CampaignStatus.ACTIVE:
             raise ValidationError(gettext("End of campaign evidence cannot be deleted."))

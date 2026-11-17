@@ -426,6 +426,12 @@ urlpatterns = [
         "campaigns/<uuid:pk>/close/", views.campaign_close, name="campaign-close", item="compliance-campaigns"
     ),
     compliance_path(
+        "campaigns/<uuid:pk>/visibility/",
+        views.campaign_visibility,
+        name="campaign-visibility",
+        item="compliance-campaigns",
+    ),
+    compliance_path(
         "assessments/<uuid:pk>/remove/",
         views.assessment_remove,
         name="assessment-remove",

@@ -26,6 +26,7 @@ from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
 
 from core.api import ProtectedDeletionConflict, QueryFilter
+from core.holders import same_assignee
 from core.models import (
     AccessRole,
     AssignmentSource,
@@ -789,7 +790,7 @@ class ITProcessViewSet(LifecycleActionMixin, ScopedModelViewSet):
     def perform_update(self, serializer):
         self._check_services(serializer)
         process, data = serializer.instance, serializer.validated_data
-        moved = ("owner" in data and data["owner"].pk != process.owner_id) or (
+        moved = ("owner" in data and not same_assignee(process, "owner", data["owner"])) or (
             "unit" in data and data["unit"].pk != process.unit_id
         )
         # ponytail: read without locking the process, so a first deployment committed right after lets
@@ -3253,7 +3254,16 @@ class EnterpriseRiskMatrixInputSerializer(serializers.Serializer):
 
 
 class GovernanceRiskViewSet(ScopedModelViewSet):
-    queryset = GovernanceRisk.objects.select_related("unit", "owner", "category").prefetch_related(
+    queryset = GovernanceRisk.objects.select_related(
+        "unit",
+        "owner",
+        "category",
+        "owner_holder__position__unit",
+        "owner_holder__position__career_position",
+        "owner_holder__position__function",
+        "owner_holder__role",
+        "owner_holder__unit",
+    ).prefetch_related(
         "services",
         "processes",
         "contracts",

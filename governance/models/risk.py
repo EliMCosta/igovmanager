@@ -11,6 +11,8 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
+from core.holders import holder_field, holder_problem
+from core.holders import register as register_held
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
     GovernanceSettings,
@@ -20,6 +22,7 @@ from core.models import (  # noqa: F401  GovernanceSettings and default_alert_da
 )
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
+from core.visibility import VisibilityFields
 from governance.models.catalog import (
     Application,
     ConfigurationItem,
@@ -232,7 +235,10 @@ def risk_level(score: int, policy: RiskPolicy | None = None) -> str:
     return str(risk_level_code(score, policy).label)
 
 
-class GovernanceRisk(TimeStampedUUIDModel):
+class GovernanceRisk(VisibilityFields, TimeStampedUUIDModel):
+    visibility_capability = (
+        "governance.strategy.manage"  # CapabilityCode.GOVERNANCE_MANAGE: who reads and manages risks
+    )
     scf_risks = models.ManyToManyField(
         "compliance.SCFRiskCatalogEntry",
         blank=True,
@@ -318,9 +324,12 @@ class GovernanceRisk(TimeStampedUUIDModel):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="owned_risks",
         verbose_name=gettext_lazy("Owner"),
     )
+    owner_holder = holder_field(gettext_lazy("Owner position or role"))
     probability = models.PositiveSmallIntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(5)],
         verbose_name=gettext_lazy("Inherent probability (1–5)"),
@@ -384,12 +393,21 @@ class GovernanceRisk(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Risk")
         verbose_name_plural = gettext_lazy("Risks")
         ordering = ["status", "-impact", "-probability", "code"]
-        constraints = [models.UniqueConstraint(fields=["unit", "code"], name="uniq_risk_unit_code")]
+        constraints = [
+            models.UniqueConstraint(fields=["unit", "code"], name="uniq_risk_unit_code"),
+            models.CheckConstraint(
+                condition=Q(owner__isnull=False) | Q(owner_holder__isnull=False), name="risk_owner_or_holder"
+            ),
+        ]
 
     def clean(self) -> None:
         from governance.services.risks import validate_risk_owner
 
         validate_risk_owner(self.owner if self.owner_id else None, self.unit_id)
+        if holder_problem(self, "owner", CapabilityCode.GOVERNANCE_MANAGE, "update", self.unit_id):
+            raise ValidationError(
+                {"owner": gettext("The risk owner must be active and able to update risks in this unit.")}
+            )
         self.code = self.code.strip().upper()
         _validate_reference(
             self.category if self.category_id else None, ReferenceValueKind.RISK_CATEGORY, "category"
@@ -636,3 +654,6 @@ class GovernanceRiskAssessment(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         raise ValidationError(gettext("Risk history cannot be deleted."))
+
+
+register_held(GovernanceRisk, "owner", ~Q(status=RiskStatus.CLOSED))

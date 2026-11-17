@@ -76,7 +76,6 @@ from governance.models import (
     ContractStatus,
     FinancialEntry,
     FinancialEntryType,
-    GovernanceRisk,
     GovernanceSettings,
     IndicatorMeasurement,
     InstrumentType,
@@ -121,6 +120,7 @@ from governance.services.finance import (
     mark_fully_reversed,
     payee_key,
 )
+from governance.services.institutional_risks import visible_risks as risks_visible_to
 from governance.services.oversight import (
     approve_contract_review,
     contract_monitoring_snapshot,
@@ -420,7 +420,7 @@ def _monitoring_changes(review):
 def contract_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.management_views.finance import contract_schedule_context
 
-    visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
+    visible_risks = risks_visible_to(request.user)
     contract = get_object_or_404(
         scope_queryset(
             Contract.objects.select_related("supplier", "unit", "renewal_evaluation").prefetch_related(

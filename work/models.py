@@ -15,6 +15,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext_lazy
 
+from core.holders import holder_field
+from core.holders import register as register_held
 from core.models import (
     AccessRole,
     Capability,
@@ -754,6 +756,8 @@ class Task(TimeStampedUUIDModel):
         related_name="assigned_work_tasks",
         verbose_name=gettext_lazy("Assignee"),
     )
+    # A process step performed by a position: the assignee follows whoever occupies it (core.holders).
+    assignee_holder = holder_field(gettext_lazy("Assignee position"))
     required_role = models.ForeignKey(
         AccessRole,
         on_delete=models.PROTECT,
@@ -1626,3 +1630,5 @@ from .routine_models import (  # noqa: E402, F401
     RoutinePause,
     RoutineSchedule,
 )
+
+register_held(Task, "assignee", ~Q(status__in=TERMINAL_TASK_STATUSES))

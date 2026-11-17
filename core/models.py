@@ -1189,6 +1189,58 @@ class Position(TimeStampedUUIDModel):
             raise ValidationError(errors)
 
 
+class Holder(TimeStampedUUIDModel):
+    """Who holds an assignment when it is not a fixed person: a position (whoever occupies it, see
+    ``core.holders.resolve_position``) or an access role in a unit (everyone holding it there)."""
+
+    position = models.OneToOneField(
+        Position,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="holder",
+        verbose_name=gettext_lazy("Position"),
+    )
+    role = models.ForeignKey(
+        AccessRole,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="holders",
+        verbose_name=gettext_lazy("Access role"),
+    )
+    unit = models.ForeignKey(
+        OrganizationUnit,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="holders",
+        verbose_name=gettext_lazy("Unit"),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Position or role")
+        verbose_name_plural = gettext_lazy("Positions and roles")
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    Q(position__isnull=False, role__isnull=True, unit__isnull=True)
+                    | Q(position__isnull=True, role__isnull=False, unit__isnull=False)
+                ),
+                name="holder_position_xor_role_unit",
+            ),
+            models.UniqueConstraint(fields=["role", "unit"], name="uniq_holder_role_unit"),
+        ]
+
+    def __str__(self) -> str:
+        if self.position_id:
+            position = self.position
+            if position.leadership != PositionLeadership.NONE:
+                return f"{position.get_leadership_display()} — {position.unit.code}"
+            return str(position)
+        return gettext("{role} in {unit}").format(role=self.role.display_name, unit=self.unit.code)
+
+
 class TotpCredential(TimeStampedUUIDModel):
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL,

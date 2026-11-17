@@ -19,6 +19,8 @@ class SourceTaskSpec:
     title: str
     unit_id: str | None
     assignee_id: int | None = None
+    # The position the assignee answers for: the task follows whoever occupies it (core.holders).
+    assignee_holder_id: str | None = None
     required_role_id: str | None = None
     required_capability_id: str | None = None
     description: str = ""

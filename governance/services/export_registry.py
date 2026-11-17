@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from django.db.models import Case, QuerySet, Value, When
 from django.utils.translation import gettext, gettext_lazy
 
+from core.holders import holder_label
 from core.localization import format_date, money_label, money_number
 from core.models import CapabilityCode
 from core.permissions import (
@@ -163,7 +164,7 @@ def _risk_rows(risks):
             risk.title,
             risk.unit.code if risk.unit_id else "",
             str(risk.category) if risk.category_id else "",
-            (risk.owner.get_full_name() or risk.owner.get_username()) if risk.owner_id else "",
+            holder_label(risk, "owner"),
             risk.inherent_score,
             risk.residual_score,
             risk.get_response_display(),
@@ -222,7 +223,7 @@ def _finding_rows(findings):
             finding.source_label,
             finding.display_title,
             finding.get_severity_display(),
-            (finding.owner.get_full_name() or finding.owner.get_username()) if finding.owner_id else "",
+            holder_label(finding, "owner"),
             format_date(finding.response_due_date),
             format_date(finding.remediation_due_date),
             finding.get_risk_disposition_display(),

@@ -31,6 +31,7 @@ from compliance.forms import (
     BaselineRequirementForm,
     BaselineScheduleForm,
     CampaignForm,
+    CampaignVisibilityForm,
     ControlResponsibilityForm,
     ControlTestForm,
     DirectControlForm,
@@ -108,6 +109,7 @@ from compliance.models import (
     TestResult,
 )
 from compliance.permissions import (
+    authorized_campaigns,
     authorized_programs,
     can_coordinate_findings,
     can_create_finding_action,
@@ -126,6 +128,7 @@ from compliance.permissions import (
     can_view_program,
     downloadable_evidence,
     ensure_program_access,
+    hidden_campaigns,
     review_queue_assessments,
     scoped_assessments,
     scoped_evidence,
@@ -230,6 +233,8 @@ from compliance.services.workflow import (
 )
 from compliance.templatetags.compliance_lifecycle import followup_summary
 from core.forms import person_label
+from core.holder_forms import VISIBILITY_FIELDS
+from core.holders import assignee_ref, held_by_q, holder_label, holds, unassigned
 from core.list_filters import (
     PAGE_SIZE,
     apply_sort,
@@ -249,6 +254,7 @@ from core.permissions import (
     authorized_queryset,
     has_action_capability,
 )
+from core.visibility import visibility_payload
 from governance.services import export_registry
 from governance.services.institutional_risks import visible_risks
 
@@ -861,6 +867,7 @@ def filter_tracking_rows(user, params, *, decisions: bool = False) -> tuple:
                 "reference": item.source_label,
                 "program": item.program,
                 "owner": item.owner,
+                "owner_label": holder_label(item, "owner"),
                 "response_due_date": item.response_due_date,
                 "remediation_due_date": item.remediation_due_date,
                 "response_overdue": bool(
@@ -896,6 +903,7 @@ def filter_tracking_rows(user, params, *, decisions: bool = False) -> tuple:
                 "reference": f"{item.engagement.reference} · {item.reference}",
                 "program": item.engagement.program,
                 "owner": item.owner,
+                "owner_label": holder_label(item, "owner"),
                 "response_due_date": item.response_due_date,
                 "remediation_due_date": None,
                 "response_overdue": item.overdue,
@@ -1854,9 +1862,7 @@ def campaign_list(request: HttpRequest) -> HttpResponse:
     all_campaigns_url = request.path + (f"?{campaign_params.urlencode()}" if campaign_params else "")
     campaign_params["status"] = CampaignStatus.ACTIVE
     active_campaigns_url = f"{request.path}?{campaign_params.urlencode()}"
-    campaigns = AssessmentCampaign.objects.filter(
-        program__in=authorized_programs(request.user)
-    ).select_related("program", "baseline")
+    campaigns = authorized_campaigns(request.user).select_related("program", "baseline")
     campaigns = archive_filter(campaigns, request.GET)
     campaigns = apply_active_unit_scope(campaigns, request.user, "program__unit_id")
     query = request.GET.get("q", "").strip()
@@ -2023,6 +2029,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
                 control_executors=form.cleaned_data.get("control_executors"),
                 control_reviewers=form.cleaned_data.get("control_reviewers"),
                 finding=finding,
+                visibility={name: form.cleaned_data.get(name) for name in VISIBILITY_FIELDS},
             )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
@@ -2181,7 +2188,7 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
                         "code": item.control.code,
                         "title": item.control.title,
                         "domain": item.control.domain.name,
-                        "owner": person_label(item.owner) if item.owner_id else gettext("Not allocated"),
+                        "owner": holder_label(item, "owner") or gettext("Not allocated"),
                     }
                     for item in items
                 ],
@@ -2302,10 +2309,43 @@ def assessment_remove(request: HttpRequest, pk) -> HttpResponse:
     return redirect("compliance:campaign-detail", pk=assessment.campaign_id)
 
 
+@login_required
+def campaign_visibility(request: HttpRequest, pk) -> HttpResponse:
+    """Who sees the campaign; its program's managers change it."""
+    campaign = get_object_or_404(authorized_campaigns(request.user).select_related("program"), pk=pk)
+    ensure_program_access(request.user, campaign.program, manage=True, action="update")
+    form = CampaignVisibilityForm(request.POST or None, instance=campaign)
+    if request.method == "POST" and form.is_valid():
+        before = visibility_payload(campaign)
+        with transaction.atomic():
+            form.save()
+            AuditEvent.append(
+                action="COMPLIANCE_CAMPAIGN_VISIBILITY_CHANGED",
+                object_type="compliance.assessmentcampaign",
+                object_id=str(campaign.pk),
+                actor=request.user,
+                before=before,
+                after=visibility_payload(campaign),
+            )
+        messages.success(request, gettext("Campaign visibility saved."))
+        return redirect("compliance:campaign-detail", pk=campaign.pk)
+    return render(
+        request,
+        "compliance/form.html",
+        {
+            "form": form,
+            "title": gettext("Campaign visibility"),
+            "cancel_url": reverse("compliance:campaign-detail", args=[campaign.pk]),
+            "program": campaign.program,
+        },
+    )
+
+
 @compliance_access
 def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
-    campaign = get_object_or_404(AssessmentCampaign.objects.select_related("program", "baseline"), pk=pk)
-    ensure_program_access(request.user, campaign.program)
+    campaign = get_object_or_404(
+        authorized_campaigns(request.user).select_related("program", "baseline"), pk=pk
+    )  # its visibility (core.visibility) may show it outside the program's unit
     assessments = list(
         campaign.assessments.select_related("program_control__control", "executor", "reviewer", "removed_by")
     )
@@ -2446,7 +2486,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             )
         elif focus == "mine":
             queryset = queryset.filter(
-                executor=request.user,
+                held_by_q(request.user, "executor"),
                 campaign__status=CampaignStatus.ACTIVE,
             ).exclude(state__in=CLOSED_ASSESSMENT_STATES)
         elif focus == "review":
@@ -2487,7 +2527,7 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
     ]
     mine = pending.filter(
         Q(
-            executor=request.user,
+            held_by_q(request.user, "executor"),
             state__in=ASSESSMENT_EXECUTOR_STATES,
             campaign__program_id__in=executable_programs,
         )
@@ -2677,7 +2717,7 @@ def evidence_list(request: HttpRequest) -> HttpResponse:
         true_value="shared",
     )
     editable_assessments = scoped_assessments(request.user).filter(
-        executor=request.user,
+        held_by_q(request.user, "executor"),
         campaign__status=CampaignStatus.ACTIVE,
         state__in={
             AssessmentState.DRAFT,
@@ -2759,7 +2799,7 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
     }
     can_manage = can_manage_program(request.user, assessment.campaign.program)
     can_execute = can_execute_assessment(request.user, assessment)
-    can_add_test = editable and (can_manage or assessment.executor_id == request.user.pk)
+    can_add_test = editable and (can_manage or holds(request.user, assessment, "executor"))
     from compliance.services.journey import assessment_guidance
 
     next_action = assessment_guidance(assessment, request.user)
@@ -2768,7 +2808,7 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
         assessment.state == AssessmentState.SUBMITTED
         and assessment.campaign.status == CampaignStatus.ACTIVE
         and request.user.pk not in {assessment.executor_id, assessment.submitted_by_id}
-        and assessment.reviewer_id in {None, request.user.pk}
+        and (unassigned(assessment, "reviewer") or holds(request.user, assessment, "reviewer"))
     )
     return render(
         request,
@@ -2802,7 +2842,7 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
             "can_review": reviewer_turn and can_review_program(request.user, assessment.campaign.program),
             "can_validate": reviewer_turn
             and can_review_program(request.user, assessment.campaign.program, action="approve"),
-            "can_withdraw": assessment.executor_id == request.user.pk
+            "can_withdraw": holds(request.user, assessment, "executor")
             and assessment.state == AssessmentState.SUBMITTED
             and assessment.campaign.status == CampaignStatus.ACTIVE
             and can_execute_program(request.user, assessment.campaign.program),
@@ -3131,7 +3171,7 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
     assessment = _assessment_for_user(request, pk)
     if (
         assessment.campaign.status != CampaignStatus.ACTIVE
-        or assessment.executor_id != request.user.pk
+        or not holds(request.user, assessment, "executor")
         or assessment.state
         not in {
             AssessmentState.DRAFT,
@@ -3171,7 +3211,7 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def evidence_remove(request: HttpRequest, pk) -> HttpResponse:
     evidence = get_object_or_404(EvidenceArtifact.objects.select_related("assessment__executor"), pk=pk)
-    if not evidence.assessment_id or evidence.assessment.executor_id != request.user.pk:
+    if not evidence.assessment_id or not holds(request.user, evidence.assessment, "executor"):
         raise PermissionDenied
     assessment_id = evidence.assessment_id
     try:
@@ -4179,9 +4219,7 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
             "response_review_form": FindingResponseReviewForm(),
             "response_send_form": FindingResponseSendForm(),
             "deadline_extension_form": deadline_extension_form,
-            "next_action": finding_guidance(
-                finding, request.user, verification=verification
-            ),
+            "next_action": finding_guidance(finding, request.user, verification=verification),
             "workflow_steps": FINDING_STEPS,
             "verification": verification,
             "followup": followup,
@@ -4199,7 +4237,7 @@ def finding_edit(request: HttpRequest, pk) -> HttpResponse:
     finding = _finding_for_user(request, pk)
     if not can_edit_finding(request.user, finding):
         raise PermissionDenied
-    previous_owner_id = finding.owner_id
+    previous_owner_id = assignee_ref(finding.owner_holder or finding.owner)
     # A verified correction freezes its deadlines; owner and severity can still be set.
     form = FindingForm(
         request.POST or None, instance=finding, program=finding.program, settled=finding_settled(finding)
@@ -4619,7 +4657,7 @@ REPORT_SORT_FIELDS = {"program": "program__code", "status": "status", "date": "c
 def report_list(request: HttpRequest) -> HttpResponse:
     programs = list(scoped_programs(request.user))
     campaign_program_ids = set(
-        AssessmentCampaign.objects.filter(program__in=programs).values_list("program_id", flat=True)
+        authorized_campaigns(request.user).filter(program__in=programs).values_list("program_id", flat=True)
     )
     export_program_ids = {program.pk for program in programs if can_export_program(request.user, program)}
     eligible_programs = [
@@ -4628,8 +4666,10 @@ def report_list(request: HttpRequest) -> HttpResponse:
         if program.pk in export_program_ids
         and (program.current_baseline_id or program.pk in campaign_program_ids)
     ]
-    reports = ComplianceReport.objects.filter(program__in=programs).select_related(
-        "program", "campaign", "requested_by"
+    reports = (
+        ComplianceReport.objects.filter(program__in=programs)
+        .exclude(campaign__in=hidden_campaigns(request.user))
+        .select_related("program", "campaign", "requested_by")
     )
     query = request.GET.get("q", "").strip()
     status = request.GET.get("status", "").strip()
@@ -4721,11 +4761,13 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
     initial = {}
     if request.GET.get("campaign"):
         try:
-            campaign = get_object_or_404(program.campaigns, pk=request.GET["campaign"])
+            campaign = get_object_or_404(
+                authorized_campaigns(request.user).filter(program=program), pk=request.GET["campaign"]
+            )
         except ValidationError as exc:
             raise Http404 from exc
         initial["campaign"] = campaign.pk
-    form = ReportRequestForm(request.POST or None, program=program, initial=initial)
+    form = ReportRequestForm(request.POST or None, program=program, user=request.user, initial=initial)
     if request.method == "POST" and form.is_valid():
         formats = (
             ReportFormat.values if form.cleaned_data["format"] == "BOTH" else [form.cleaned_data["format"]]
@@ -4763,7 +4805,12 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
 
 @login_required
 def report_download(request: HttpRequest, pk) -> HttpResponse:
-    report = get_object_or_404(ComplianceReport.objects.select_related("program"), pk=pk)
+    report = get_object_or_404(
+        ComplianceReport.objects.select_related("program").exclude(
+            campaign__in=hidden_campaigns(request.user)
+        ),
+        pk=pk,
+    )
     if not can_export_program(request.user, report.program):
         raise PermissionDenied
     if report.status != ReportStatus.READY or not report.file:

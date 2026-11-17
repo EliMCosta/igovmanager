@@ -16,6 +16,7 @@ from compliance.models import (
     ProgramControl,
 )
 from compliance.services.dashboard import effective_control_rows
+from core.holders import held_by_q, holder_label, holder_users, holds
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity, Role, RoleAssignment
 from core.permissions import (
     CapabilityGrants,
@@ -26,6 +27,7 @@ from core.permissions import (
 )
 from core.review import (
     notify,
+    notify_holders,
     record_transition,
     request_subject,
     reviewer_queryset,
@@ -76,7 +78,7 @@ def _ensure_risk_manager(actor, risk: GovernanceRisk) -> None:
 
 
 def ensure_risk_treatment_owner(actor, risk: GovernanceRisk, changes: dict) -> None:
-    if actor.pk == risk.owner_id:
+    if holds(actor, risk, "owner"):
         return
     # A form error, not a denial: the editor may keep the other changes and save again.
     if changes.get("_acceptance_changed") or any(
@@ -287,7 +289,7 @@ def record_risk_snapshot(
     policy = _current_policy()
     if decision == RiskAssessmentDecision.ACCEPTANCE:
         # Only granting or changing an acceptance is the owner's; other edits carry it forward.
-        if actor.pk != risk.owner_id:
+        if not holds(actor, risk, "owner"):
             raise ValidationError(
                 gettext("Only the person responsible for the risk can register treatment or acceptance.")
             )
@@ -313,7 +315,7 @@ def record_risk_snapshot(
         "risk_factors": risk.risk_factors,
         "potential_consequences": risk.potential_consequences,
         "observations": risk.observations,
-        "owner": risk.owner.get_full_name() or risk.owner.username,
+        "owner": holder_label(risk, "owner"),
         "unit": risk.unit.name,
         "category": str(risk.category),
         "owner_id": str(risk.owner_id),
@@ -322,11 +324,11 @@ def record_risk_snapshot(
     # Only the owner's reassessment considers the control results; other edits carry them forward.
     values["reporting_snapshot"]["control_review_sources"] = (
         risk_review_context(risk)["sources"]
-        if actor.pk == risk.owner_id
+        if holds(actor, risk, "owner")
         else recorded_review_sources(risk, previous)
     )
     history = GovernanceRiskAssessment.objects.create(**values)
-    if actor.pk == risk.owner_id:
+    if holds(actor, risk, "owner"):
         settle_notifications(f"risk-review:{risk.pk}:")
     AuditEvent.append(
         action="RISK_ASSESSED",
@@ -424,7 +426,7 @@ def _sync_acceptance_decision(risk: GovernanceRisk, actor, *, previous, reopened
             occurred_at__gt=previous.created_at,
         ).exists()
     )
-    for user in risk_managers(risk, exclude=[risk.owner_id]):
+    for user in risk_managers(risk, exclude=[risk.owner_id, *(u.pk for u in holder_users(risk, "owner"))]):
         notify(
             user,
             key=f"risk-acceptance:{risk.pk}:{reopened_by.pk}:{user.pk}",
@@ -524,7 +526,7 @@ def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
             acceptance_approved_at__isnull=True,
         )
         .exclude(status=RiskStatus.CLOSED)
-        .exclude(owner=user)
+        .exclude(held_by_q(user, "owner"))
         .annotate(
             _residual=F("residual_probability") * F("residual_impact"),
             _recorder=Subquery(recorder),
@@ -593,8 +595,9 @@ def return_risk_acceptance(risk: GovernanceRisk, actor, *, reason: str) -> Gover
     # The task of the second line is done until the owner resubmits (_sync_acceptance_decision).
     finish_task(risk, actor=actor)
     settle_notifications(f"risk-acceptance:{risk.pk}:")
-    notify(
-        risk.owner,
+    notify_holders(
+        risk,
+        "owner",
         key=f"risk-acceptance-returned:{risk.pk}:{timezone.now().isoformat()}",
         title=format_lazy(gettext_lazy("Risk acceptance returned: {value0}"), value0=risk.code),
         message=reason,
@@ -629,8 +632,9 @@ def approve_risk_acceptance(risk: GovernanceRisk, actor) -> GovernanceRisk:
         risk, actor, "RISK_ACCEPTANCE_APPROVED", metadata={"residual_score": risk.residual_score}
     )
     settle_notifications(f"risk-acceptance:{risk.pk}:")
-    notify(
-        risk.owner,
+    notify_holders(
+        risk,
+        "owner",
         key=f"risk-acceptance-approved:{risk.pk}:{risk.acceptance_approved_at.isoformat()}",
         title=format_lazy(gettext_lazy("Risk acceptance approved: {value0}"), value0=risk.code),
         message=gettext_lazy(
@@ -665,7 +669,7 @@ def assess_risk(
     lock_graph()
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
-    if actor.pk != risk.owner_id:
+    if not holds(actor, risk, "owner"):
         raise PermissionDenied(
             gettext("The assessment shall be recorded by the person responsible for the risk.")
         )
@@ -724,7 +728,7 @@ def start_monitoring(risk: GovernanceRisk, actor) -> GovernanceRiskAssessment:
     lock_graph()
     risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
     _ensure_risk_manager(actor, risk)
-    if actor.pk != risk.owner_id:
+    if not holds(actor, risk, "owner"):
         # Only the owner is offered the button: anything else is a forged request.
         raise PermissionDenied
     if risk.response == RiskResponse.ACCEPT and acceptance_expired(risk):
@@ -834,8 +838,9 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
             GovernanceRisk.objects.filter(pk=link.risk_id, next_review__gt=timezone.localdate()).update(
                 next_review=timezone.localdate()
             )
-            notify(
-                link.risk.owner,
+            notify_holders(
+                link.risk,
+                "owner",
                 key=f"risk-control-removed:{baseline.pk}:{link.pk}",
                 title=format_lazy(gettext_lazy("Re-assess risk {value0}"), value0=f"{link.risk.code}"),
                 message=format_lazy(
@@ -924,7 +929,7 @@ def risk_next_action(
 
     if risk.status == RiskStatus.CLOSED:
         return {"action": gettext("Risk closed"), "responsible": "", "step": 4}
-    result = {"responsible": person_label(risk.owner), "can_act": can_act}
+    result = {"responsible": holder_label(risk, "owner"), "can_act": can_act}
     pending = list(treatment_issues(risk, show_reference=show_reference))
     if pending and not show_reference:
         pending = [awaiting_decision(risk)]
@@ -1117,12 +1122,13 @@ def risk_next_action(
             if risk.due_date
             else gettext("Carry out the treatment")
         )
-        assignees = {item.assignee.pk: item.assignee for item in open_actions if item.assignee is not None}
+        assignees = [item.assignee_label for item in open_actions if item.assignee_label]
         if assignees:
-            # Whoever carries out the open tasks acts now, not the owner.
+            # Whoever carries out the open tasks (a person, a position or a role) acts now, not the owner.
             result = {
-                "responsible": ", ".join(dict.fromkeys(person_label(user) for user in assignees.values())),
-                "can_act": can_act or (viewer is not None and viewer.pk in assignees),
+                "responsible": ", ".join(dict.fromkeys(assignees)),
+                "can_act": can_act
+                or (viewer is not None and any(item.held_by(viewer) for item in open_actions)),
             }
         return {
             **result,
@@ -1132,7 +1138,7 @@ def risk_next_action(
                 Issue(
                     gettext("{value0} — {value1}, due {value2}").format(
                         value0=item.label,
-                        value1=person_label(item.assignee) if item.assignee else "—",
+                        value1=item.assignee_label or "—",
                         value2=format_date(item.due_date),
                     ),
                     url=treatment,
@@ -1166,7 +1172,7 @@ def schedule_risk_reviews() -> dict:
         ):
             continue
         attention += 1
-        recipients = {risk.owner.pk: risk.owner}
+        recipients = {person.pk: person for person in holder_users(risk, "owner")}
         if posture["escalation_required"]:
             recipients.update({user.pk: user for user in reviewer_queryset(roles=RISK_WRITE_ROLES)})
         # One notice per situation: a new review date or reason notifies again, a new day does not.

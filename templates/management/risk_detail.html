@@ -9,7 +9,7 @@
       <span class="ui-badge ui-tone-{% if risk.status == 'OPEN' %}info{% elif risk.status == 'TREATING' %}warning{% elif risk.status == 'CLOSED' %}success{% else %}secondary{% endif %}">{{ risk.get_status_display }}</span>{% if risk.treatment_overdue %}
       <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if risk.response == 'ACCEPT' and risk_policy and risk.residual_score > risk_policy.appetite_limit %}
       <span class="ui-badge ui-tone-warning">{% translate "Above appetite" %}</span>{% endif %}
-      <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ risk.owner.get_full_name|default:risk.owner.username|initials }}</span>{{ risk.owner.get_full_name|default:risk.owner.username }}</span>
+      <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ risk|assignee:"owner"|initials }}</span>{{ risk|assignee:"owner" }}</span>
       <span class="ui-chip">{{ risk.unit }}</span>
     </div>
   </div>
@@ -122,7 +122,7 @@
     <section class="panel">
       <div class="panel-heading"><h2>{% translate "Responsibility and treatment" %}</h2></div>
       <dl class="detail-grid">
-        <div><dt>{% translate "Owner" %}</dt><dd>{{ risk.owner.get_full_name|default:risk.owner.username }}</dd></div>
+        <div><dt>{% translate "Owner" %}</dt><dd>{{ risk|assignee:"owner" }}</dd></div>
         <div><dt>{% translate "Response" %}</dt><dd>{{ risk.get_response_display }}</dd></div>{% if risk.response == 'ACCEPT' and risk.acceptance_approved_by %}
         <div><dt>{% translate "Acceptance approved by" %}</dt><dd>{{ risk.acceptance_approved_by|person_label }} · {{ risk.acceptance_approved_at|date:"SHORT_DATE_FORMAT" }}</dd></div>{% endif %}
         <div>
@@ -285,7 +285,7 @@
           <tbody>
             {% for finding in source_findings %}
             <tr>
-              <td data-label="{% translate "Finding" %}">{% module_link "compliance:finding-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}<small class="block text-muted">{% translate "Responsible:" %} {{ finding.owner|person_label|default:_("Not allocated") }}</small></td>
+              <td data-label="{% translate "Finding" %}">{% module_link "compliance:finding-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{{ finding.display_title }}</a>{% endmodule_link %}<small class="block text-muted">{% translate "Responsible:" %} {{ finding|assignee:"owner"|default:_("Not allocated") }}</small></td>
               <td data-label="{% translate "Corrections" %}" class="ui-cell-numeric">{{ finding.actions_done }}/{{ finding.actions_total }}</td>
               <td data-label="{% translate "Verification" %}">{% if finding.verification_state %}{% include "compliance/_finding_verification.html" with state=finding.verification_state %}{% else %}—{% endif %}</td>
               <td data-label="{% translate "Approved assessments" %}">{% for assessment in finding.visible_assessments %}<span class="block">{% module_link "compliance:assessment-detail" %}<a href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{{ assessment.program_control.control.code|record_code }}</a>{% endmodule_link %} · <strong>{{ assessment.get_result_display }}</strong> · {{ assessment.approved_at|date:"SHORT_DATE_FORMAT" }}</span>{% empty %}—{% endfor %}</td>

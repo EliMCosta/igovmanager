@@ -26,6 +26,7 @@ from compliance.models import (
 )
 from compliance.services.assessment_objectives import objective_review_rows
 from core.forms import person_label
+from core.holders import holder_label
 from core.spreadsheets import safe_csv_writer
 
 
@@ -102,7 +103,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 "result_label": assessment.get_result_display(),
                 "maturity": assessment.actual_maturity,
                 "target_maturity": effective_control.target_maturity,
-                "executor": person_label(assessment.executor),
+                "executor": holder_label(assessment, "executor"),
                 "approver": person_label(assessment.approved_by) if assessment.approved_by else "",
                 "approved_at": assessment.approved_at.isoformat() if assessment.approved_at else "",
                 "justification": assessment.justification,
@@ -161,7 +162,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "severity_label": finding.get_severity_display(),
             "risk_link": _risk_link(finding),
             "followup": finding_followup(finding),
-            "owner": person_label(finding.owner) if finding.owner else "",
+            "owner": holder_label(finding, "owner"),
             "response_due_date": (finding.response_due_date.isoformat() if finding.response_due_date else ""),
             "remediation_due_date": (
                 finding.remediation_due_date.isoformat() if finding.remediation_due_date else ""

@@ -20,7 +20,7 @@
       {% else %}<p>{% translate "The status of related controls and assessments is available in the relevant compliance record." %}</p>{% endif %}
     </li>
     <li><strong>{% translate "Risks" %}</strong> — {% translate "Define the treatment and any applicable actions. An external decision, when required, is separate from planning approval. Completing an action does not itself verify a control or reassess residual risk." %}
-      {% if risk and not risk_planning %}<p>{% translate "Risk owner:" %} {{ risk.owner|person_label }}. {% if treatment_decision_required %}{% translate "An external decision is required for this treatment." %}{% else %}{% translate "An external treatment decision is not required by the current risk rule." %}{% endif %}</p>{% endif %}
+      {% if risk and not risk_planning %}<p>{% translate "Risk owner:" %} {{ risk|assignee:"owner" }}. {% if treatment_decision_required %}{% translate "An external decision is required for this treatment." %}{% else %}{% translate "An external treatment decision is not required by the current risk rule." %}{% endif %}</p>{% endif %}
     </li>
   </ol>
   {% if overview_pending %}<p>{% translate "Next planning item:" %} {{ overview_pending.0.message }} · {% translate "Responsible:" %} {{ overview_pending.0.owner.get_full_name|default:overview_pending.0.owner }}.</p>

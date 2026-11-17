@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Q
+from django.db.models import CharField, Exists, OuterRef, Q, Value
+from django.db.models.functions import Cast, Replace
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext, gettext_lazy
 
@@ -85,6 +86,43 @@ REASSIGNMENT_SERVICES = {
 }
 
 
+def _hidden_sources(user, grants=None) -> dict:
+    """Model label -> the restricted records (core.visibility) behind responsibility tasks ``user`` doesn't
+    read: campaigns and what follows them (assessments, findings, actions), risks and processes. Lazy."""
+    from compliance.models import ComplianceFinding, ControlAssessment, FindingAction
+    from compliance.permissions import hidden_campaigns
+    from core.visibility import hidden_records
+    from governance.models import GovernanceRisk, ITProcess
+
+    campaigns = hidden_campaigns(user, grants)
+    return {
+        "compliance.assessmentcampaign": campaigns,
+        "compliance.controlassessment": ControlAssessment.objects.filter(campaign__in=campaigns),
+        "compliance.compliancefinding": ComplianceFinding.objects.filter(assessment__campaign__in=campaigns),
+        "compliance.findingaction": FindingAction.objects.filter(finding__assessment__campaign__in=campaigns),
+        "governance.governancerisk": hidden_records(GovernanceRisk, user, grants),
+        "governance.itprocess": hidden_records(ITProcess, user, grants),
+    }
+
+
+def _bare_id(expression):
+    # A UUID as text without hyphens, alike on PostgreSQL and SQLite (which stores it as 32 hex digits).
+    return Replace(expression, Value("-"), Value(""))
+
+
+def _hidden_sources_q(user, grants) -> Q:
+    """Tasks whose source is a restricted record ``user`` doesn't read, in SQL (``has_key``: NULL-safe)."""
+    hidden = Q(pk__in=[])
+    for label, records in _hidden_sources(user, grants).items():
+        same = records.annotate(_bare=_bare_id(Cast("pk", CharField()))).filter(
+            _bare=_bare_id(OuterRef("source_object_id"))
+        )
+        hidden |= Q(source_snapshot__has_key="model_label", source_snapshot__model_label=label) & Q(
+            Exists(same)
+        )
+    return hidden
+
+
 class ResponsibilitySourceAdapter:
     def __init__(self, source_type: str):
         self.source_type = source_type
@@ -109,6 +147,9 @@ class ResponsibilitySourceAdapter:
             has_action_capability(user, capability, "read", unit_id=unit_scope)
             for capability in DOMAIN_CAPABILITIES.get(domain, ())
         ):
+            return False
+        hidden = _hidden_sources(user).get(task.source_snapshot.get("model_label", "").casefold())
+        if hidden is not None and hidden.filter(pk=task.source_object_id).exists():
             return False
         if task.source_snapshot.get("model_label", "").casefold() == "governance.planningneed":
             from governance.models import PlanningNeed, PlanningVisibility
@@ -135,6 +176,8 @@ class ResponsibilitySourceAdapter:
         for domain, capabilities in DOMAIN_CAPABILITIES.items():
             for capability in capabilities:
                 visible |= Q(source_snapshot__domain_key=domain) & grants.scope_q(capability, "read")
+        # Restricted records the user doesn't read keep their tasks hidden too.
+        visible &= ~_hidden_sources_q(user, grants)
         # Restricted planning records keep their object-level rules in can_view.
         # has_key keeps the negation in source_visibility_q NULL-safe.
         return visible, Q(

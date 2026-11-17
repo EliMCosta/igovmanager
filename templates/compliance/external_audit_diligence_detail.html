@@ -11,7 +11,7 @@
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ diligence.status|status_class }}">{% if next_action.step == 4 %}{% translate "Reply approved, awaiting dispatch" %}{% else %}{{ diligence|archive_status:diligence.get_status_display }}{% endif %}</span>
       <span class="ui-chip">{% translate "Received in" %} {{ diligence.received_on|date:"SHORT_DATE_FORMAT" }}</span>
-      <span class="ui-chip">{% translate "Responsible:" %} {{ diligence.owner|person_label }}</span>
+      <span class="ui-chip">{% translate "Responsible:" %} {{ diligence|assignee:"owner" }}</span>
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link diligence diligence.responses.all diligence.artifacts.all %}

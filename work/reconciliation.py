@@ -262,6 +262,9 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             current_followers = {
                 item["_candidate_user_id"] for item in candidates if item["group"] == "follow"
             }
+            if primary.get("_role_held"):
+                # A role in a unit answers: its other holders follow the one shared task.
+                current_followers |= {item["_candidate_user_id"] for item in leads} - {assignee_id}
             followers = current_followers if full else (old_followers - affected_ids) | current_followers
             if (
                 primary["group"] == "follow"

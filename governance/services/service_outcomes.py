@@ -8,10 +8,12 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from core.holders import holder_label
 from core.models import CapabilityCode
 from core.permissions import scope_queryset
-from governance.models import ChangeAssessment, GovernanceRisk, PlanningAction, PlanningImprovement
+from governance.models import ChangeAssessment, PlanningAction, PlanningImprovement
 from governance.service_management_models import ServiceAgreement, ServiceImprovement, ServiceObservation
+from governance.services.institutional_risks import visible_risks
 from governance.services.service_management import visible
 from integrations.operational_models import OperationalRecord
 
@@ -117,7 +119,7 @@ def improvement_queue(actor, service=None):
             {
                 "title": str(finding),
                 "origin": _("Compliance finding"),
-                "owner": person_label(finding.owner),
+                "owner": holder_label(finding, "owner"),
                 "due": None,
                 "url": reverse("compliance:finding-detail", args=[finding.pk]),
             }
@@ -126,7 +128,7 @@ def improvement_queue(actor, service=None):
     from work.permissions import task_queryset_for_user
 
     actions = (
-        RiskTreatmentAction.objects.filter(risk__in=scope_queryset(GovernanceRisk.objects.all(), actor))
+        RiskTreatmentAction.objects.filter(risk__in=visible_risks(actor))
         .filter(
             Q(task__in=task_queryset_for_user(actor).exclude(status__in=["DONE", "CANCELLED"]))
             | Q(
@@ -141,7 +143,7 @@ def improvement_queue(actor, service=None):
             {
                 "title": action.label,
                 "origin": _("Risk treatment"),
-                "owner": person_label(action.assignee),
+                "owner": action.assignee_label,
                 "due": action.due_date,
                 "url": action.link_url,
             }

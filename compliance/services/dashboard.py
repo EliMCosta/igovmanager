@@ -49,6 +49,7 @@ from compliance.permissions import (
     scoped_programs,
 )
 from core.forms import person_label
+from core.holders import held_by_q, holder_label
 from core.localization import localized_date
 from core.models import CapabilityCode, RoleAssignment
 from core.permissions import has_action_capability
@@ -585,7 +586,7 @@ def build_compliance_dashboard(user) -> dict:
         .distinct()
         .count(),
         "late_diligences": open_diligences.filter(response_due_date__lt=today).count(),
-        "my_assessments": operational_assessments.filter(executor=user).order_by(
+        "my_assessments": operational_assessments.filter(held_by_q(user, "executor")).order_by(
             "-program_control__control__weight", "due_date"
         )[:8],
         # Every unit, as the decision list counts them.
@@ -667,7 +668,7 @@ def diligence_next_action(
         in {ExternalAuditDiligenceStatus.UNDER_REVIEW, ExternalAuditDiligenceStatus.RESPONDED}
         else ""
     )
-    owner = person_label(diligence.owner)
+    owner = holder_label(diligence, "owner")
     guidance = {
         ExternalAuditDiligenceStatus.RECEIVED: (
             gettext("Gather documents and prepare the answer"),
@@ -794,7 +795,7 @@ def external_audit_followups(engagement) -> list[dict]:
                         "kind": gettext("Finding actions"),
                         "url": url + "#finding-actions",
                         "action": gettext("Define the finding actions"),
-                        "responsible": _person(finding.owner),
+                        "responsible": holder_label(finding, "owner"),
                         "due_date": finding.remediation_due_date,
                     }
                 )
@@ -806,7 +807,7 @@ def external_audit_followups(engagement) -> list[dict]:
                             "kind": gettext("Finding action"),
                             "url": url + "#finding-actions",
                             "action": gettext("Carry out and verify the finding action"),
-                            "responsible": _person(action.owner),
+                            "responsible": holder_label(action, "owner"),
                             "due_date": action.due_date,
                         }
                     )

@@ -6,7 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext
 
-from .models import AssignmentSource, Position, Role, RoleAssignment
+from .holders import resync_positions
+from .models import AssignmentSource, Holder, Position, Role, RoleAssignment
 from .sod import lock_access_changes
 
 
@@ -65,10 +66,15 @@ def save_position(position: Position, roles=None) -> Position:
         if previous_occupant_id != position.occupant_id:
             sync_position_roles(previous_occupant_id)
         sync_position_roles(position.occupant_id)
+        resync_positions()
     return position
 
 
 def delete_position(position: Position) -> None:
     if position.occupant_id:
         raise ValidationError(gettext("Vacate the position before deleting it."))
+    if Holder.objects.filter(position=position).exists():
+        raise ValidationError(
+            gettext("The position holds assignments: deactivate it instead of deleting it.")
+        )
     position.delete()

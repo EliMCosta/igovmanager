@@ -7,7 +7,8 @@ from django.utils.translation import gettext, gettext_lazy
 from compliance.lifecycle import program_write
 from compliance.models import ComplianceFinding, FindingAction, FindingDisposition
 from compliance.permissions import can_create_finding_action, can_manage_program
-from core.review import notify, record_transition
+from core.holders import unassigned
+from core.review import notify_holders, record_transition
 
 
 def _pending_task(item, finding):
@@ -16,6 +17,7 @@ def _pending_task(item, finding):
     return pending_task(
         item,
         assignee=finding.owner,
+        holder=finding.owner_holder,
         title=format_lazy(
             "{}: {}", gettext_lazy("Analyze need for control adjustment"), finding.source_label
         ),
@@ -33,11 +35,12 @@ def create_pending(finding, actor):
     # Graph before rows and audit, as every compliance write on these records takes them.
     lock_graph()
     item, created = FindingDisposition.objects.get_or_create(finding=finding)
-    if created and finding.owner_id:
+    if created and not unassigned(finding, "owner"):
         item.task = _pending_task(item, finding)
         item.save(update_fields=["task"])
-        notify(
-            finding.owner,
+        notify_holders(
+            finding,
+            "owner",
             key=f"finding-disposition:{finding.pk}",
             title=gettext_lazy("Analyze need for control adjustment"),
             message=finding.display_title_lazy,

@@ -73,6 +73,7 @@ from governance.models import (
     RiskStatus,
     Service,
 )
+from governance.services.institutional_risks import return_treatment, send_treatment
 from governance.services.planning import decide_plan_revision, submit_plan_revision
 from tests.support.testbed_data._shared import (
     INSTITUTIONAL_CONTROL_CODES,
@@ -652,6 +653,27 @@ def _seed_compliance(context: SyntheticContext) -> None:
         justification="Aguardar a validação jurídica da resposta formal.",
     )
     decide_deadline_extension(deadline, carla, approve=True, notes="Prorrogação única aprovada.")
+    # The action is part of the treatment of DEMO-RISK-02, whose exposure needs an external decision.
+    referral = send_treatment(
+        access_risk,
+        bruno,
+        authority="Comitê de Governança Digital",
+        reference="CGD-DEMO-RISCO-02",
+        sent_on=context.today - timedelta(days=10),
+        expected_on=context.today,
+    )
+    return_treatment(
+        referral,
+        admin,
+        outcome="APPROVED",
+        decided_on=context.today - timedelta(days=5),
+        notes="Tratamento aprovado com a revisão extraordinária de acessos.",
+        document=_pdf_upload(
+            "demo-risk-02-decision.pdf",
+            title="CGD-DEMO-RISCO-02 — Decisão do comitê",
+            content="O Comitê de Governança Digital aprova o tratamento do risco DEMO-RISK-02, incluindo a revisão extraordinária de acessos privilegiados.",
+        ),
+    )
     transition_finding_action(action, diego, FindingActionStatus.IN_PROGRESS)
     create_action_evidence(
         actor=diego,

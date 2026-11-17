@@ -41,6 +41,7 @@ from compliance.permissions import (
 from compliance.permissions import (
     scoped_findings as scoped_compliance_findings,
 )
+from core.holders import held_by_q, holds, unassigned
 from core.localization import localized_choice_label, localized_date, localized_money, localized_number
 from core.models import CapabilityCode, OrganizationUnit, RoleAssignment
 from core.permissions import (
@@ -170,6 +171,12 @@ def _responsibility_item(*, source, assignment_field: str, next_step: str = "", 
         "_source_model": source._meta.label_lower,
         "_source_object_id": str(source.pk),
         "_assignment_field": assignment_field,
+        # Held by a role in a unit (a holder and no single person answering): its holders share one task.
+        "_role_held": bool(
+            assignment_field
+            and getattr(source, f"{assignment_field}_holder_id", None)
+            and getattr(source, f"{assignment_field}_id", None) is None
+        ),
         # A source without a description of its own is described by its next step, never by a
         # bare status (GRC-15): only workflow steps pass one.
         "_source_description": getattr(source, "description", next_step) or "",
@@ -247,7 +254,9 @@ def _personal_task_candidates(
         )
     _, high_threshold, critical_threshold = _risk_policy_thresholds()
     for item in records.get("risks", []):
-        if item.owner_id != user.pk or (item.residual_score < high_threshold and not item.review_overdue):
+        if not holds(user, item, "owner") or (
+            item.residual_score < high_threshold and not item.review_overdue
+        ):
             continue
         candidates.append(
             _responsibility_item(
@@ -406,7 +415,7 @@ def _personal_task_candidates(
         )
     for item in records.get("processes", []):
         if (
-            item.owner_id != user.pk
+            not holds(user, item, "owner")
             or item.lifecycle == Lifecycle.RETIRED
             or (not item.review_overdue and item.next_review > horizon)
         ):
@@ -537,7 +546,7 @@ def _personal_task_candidates(
     if compliance_access:
         for item in records.get("diligences", []):
             # Under review the second line holds the decision task; a return reopens this one.
-            if item.owner_id != user.pk or item.status not in {
+            if not holds(user, item, "owner") or item.status not in {
                 ExternalAuditDiligenceStatus.RECEIVED,
                 ExternalAuditDiligenceStatus.IN_PROGRESS,
             }:
@@ -564,7 +573,7 @@ def _personal_task_candidates(
                 )
             )
         for item in records.get("actions", []):
-            if item.owner_id != user.pk or item.status in CLOSED_ACTION_STATUSES:
+            if not holds(user, item, "owner") or item.status in CLOSED_ACTION_STATUSES:
                 continue
             candidates.append(
                 _responsibility_item(
@@ -591,9 +600,9 @@ def _personal_task_candidates(
             # Executor and reviewer get distinct task identities tied to who is
             # currently holding the assessment, so reassigning one role doesn't
             # drop the other's task (see reconciliation dedup on identity).
-            if item.executor_id == user.pk:
+            if holds(user, item, "executor") and item.state in ASSESSMENT_EXECUTOR_STATES:
                 assignment_field, identity, group = "executor", f"{item.pk}:executor", "execute"
-            elif item.reviewer_id == user.pk:
+            elif holds(user, item, "reviewer"):
                 assignment_field, identity, group = "reviewer", f"{item.pk}:reviewer", "review"
             else:
                 # No designated reviewer: a pool task for anyone with review capability.
@@ -618,7 +627,7 @@ def _personal_task_candidates(
             )
         for item in records.get("findings", []):
             state, urgency, due_date = _finding_priority_details(item, today=today)
-            if item.owner_id != user.pk:
+            if not holds(user, item, "owner"):
                 continue
             candidates.append(
                 _responsibility_item(
@@ -1683,7 +1692,7 @@ def collect_open_responsibilities(
     _, high_threshold, _ = _risk_policy_thresholds()
     records["risks"] = list(
         _scoped(GovernanceRisk.objects.exclude(status=RiskStatus.CLOSED), selected_unit, unit_ids)
-        .filter(owner=user)
+        .filter(held_by_q(user, "owner"))
         .annotate(
             _dashboard_score=ExpressionWrapper(
                 F("residual_probability") * F("residual_impact"),
@@ -1750,7 +1759,7 @@ def collect_open_responsibilities(
     )
     records["processes"] = list(
         _scoped(ITProcess.objects.all(), selected_unit, unit_ids)
-        .filter(owner=user, next_review__lte=horizon)
+        .filter(held_by_q(user, "owner"), next_review__lte=horizon)
         .exclude(lifecycle=Lifecycle.RETIRED)
         .select_related("unit")
     )
@@ -1932,7 +1941,7 @@ def collect_open_responsibilities(
 
         personal_findings = (
             scoped_compliance_findings(user)
-            .filter(owner=user)
+            .filter(held_by_q(user, "owner"))
             .exclude(program__status=ProgramStatus.ARCHIVED)
         )
         if selected_unit is not None:
@@ -1945,7 +1954,7 @@ def collect_open_responsibilities(
         personal_diligences = (
             scoped_compliance_diligences(user)
             .filter(
-                owner=user,
+                held_by_q(user, "owner"),
                 status__in=[ExternalAuditDiligenceStatus.RECEIVED, ExternalAuditDiligenceStatus.IN_PROGRESS],
             )
             .exclude(engagement__program__status=ProgramStatus.ARCHIVED)
@@ -1957,8 +1966,8 @@ def collect_open_responsibilities(
         records["diligences"] = list(personal_diligences.select_related("engagement__program__unit"))
         personal_actions = (
             FindingAction.objects.filter(
+                held_by_q(user, "owner"),
                 finding__in=scoped_compliance_findings(user),
-                owner=user,
             )
             .exclude(status__in=CLOSED_ACTION_STATUSES)
             .exclude(finding__program__status=ProgramStatus.ARCHIVED)
@@ -1986,11 +1995,11 @@ def collect_open_responsibilities(
         records["assessments"] = [
             item
             for item in open_assessments
-            if (item.executor_id == user.pk and item.state in ASSESSMENT_EXECUTOR_STATES)
-            or (item.state == AssessmentState.SUBMITTED and item.reviewer_id == user.pk)
+            if (holds(user, item, "executor") and item.state in ASSESSMENT_EXECUTOR_STATES)
+            or (item.state == AssessmentState.SUBMITTED and holds(user, item, "reviewer"))
             or (
                 item.state == AssessmentState.SUBMITTED
-                and item.reviewer_id is None
+                and unassigned(item, "reviewer")
                 and can_review_program(user, item.campaign.program, action="review")
             )
         ]

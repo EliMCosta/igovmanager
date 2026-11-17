@@ -3,7 +3,6 @@ from __future__ import annotations
 from copy import copy
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
@@ -12,6 +11,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import exceptions, serializers
 
 from compliance.models import ProgramControl, SCFRiskCatalogEntry, SCFThreatCatalogEntry
+from core.holder_api import HolderSerializerMixin, VisibilitySerializerMixin, set_value
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
@@ -128,6 +128,7 @@ from governance.portfolio_serializers import (
     CatalogueVersionsMixin,
     PortfolioReferencesMixin,
 )
+from governance.services.institutional_risks import readable_risks
 from governance.services.objectives import resolve_objective_definition
 from governance.services.planning_access import can_view_cycle
 from governance.services.topology import (
@@ -144,7 +145,7 @@ class ValidatedModelSerializer(SemVerSerializerMixin, PortfolioReferencesMixin, 
         for key, value in attrs.items():
             field = instance._meta.get_field(key)
             if not field.many_to_many:
-                setattr(instance, key, value)
+                set_value(instance, key, value)  # an assignment may name a position or a role
         try:
             instance.full_clean(exclude=[] if self.instance else None, validate_unique=False)
         except DjangoValidationError as exc:
@@ -604,9 +605,7 @@ class PlanningRiskUpdateSerializer(serializers.ModelSerializer):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
         if request and request.user.is_authenticated:
-            self.fields["linked_risk"].queryset = authorized_queryset(
-                GovernanceRisk.objects.all(), request.user
-            )
+            self.fields["linked_risk"].queryset = readable_risks(request.user)
         else:
             self.fields["linked_risk"].queryset = GovernanceRisk.objects.none()
 
@@ -1035,9 +1034,7 @@ class PlanningRiskSerializer(PlanRevisionStateMixin, PlanningStrategicThemeSeria
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
         if request and request.user.is_authenticated:
-            self.fields["linked_risk"].queryset = authorized_queryset(
-                GovernanceRisk.objects.all(), request.user
-            )
+            self.fields["linked_risk"].queryset = readable_risks(request.user)
         else:
             self.fields["linked_risk"].queryset = GovernanceRisk.objects.none()
 
@@ -1158,7 +1155,12 @@ class ManagedServicesField(ProcessServicesField):
         return queryset.filter(managing_processes=process)
 
 
-class ITProcessSerializer(LifecycleFieldMixin, ValidatedModelSerializer):
+class ITProcessSerializer(
+    HolderSerializerMixin, VisibilitySerializerMixin, LifecycleFieldMixin, ValidatedModelSerializer
+):
+    holder_fields = ("owner",)
+    holder_without_roles = ("owner",)  # the engine acts as the process owner
+    holder_required = ("owner",)
     services = ProcessServicesField(required=False)
     managed_services = ManagedServicesField(required=False)
     review_overdue = serializers.BooleanField(read_only=True)
@@ -2268,7 +2270,14 @@ class GovernanceRiskAssessmentInputSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=RiskStatus.choices, required=False)
 
 
-class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedModelSerializer):
+class GovernanceRiskSerializer(
+    HolderSerializerMixin,
+    VisibilitySerializerMixin,
+    ScopedProcessesRepresentationMixin,
+    ValidatedModelSerializer,
+):
+    holder_fields = ("owner",)
+    holder_required = ("owner",)
     scf_risk_ids = serializers.PrimaryKeyRelatedField(
         source="scf_risks", queryset=SCFRiskCatalogEntry.objects.all(), many=True, required=False
     )
@@ -2324,14 +2333,8 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
         return data
 
     def validate(self, attrs):
-        from governance.services.risks import validate_risk_owner
-
-        owner = attrs.get("owner", getattr(self.instance, "owner", None))
-        unit = attrs.get("unit", getattr(self.instance, "unit", None))
-        try:
-            validate_risk_owner(owner, unit.pk if unit else None)
-        except ModelValidationError as exc:
-            raise serializers.ValidationError(exc.message_dict) from exc
+        # The owner (a person, or whoever a position or role names) is checked by GovernanceRisk.clean, which
+        # ValidatedModelSerializer runs once HolderSerializerMixin swapped the holder in.
         controls = attrs.pop("program_control_ids", serializers.empty)
         accepted_until = attrs.pop("accepted_until", serializers.empty)
         rationale = attrs.pop("rationale", serializers.empty)
@@ -2382,6 +2385,10 @@ class GovernanceRiskSerializer(ScopedProcessesRepresentationMixin, ValidatedMode
             "category",
             "unit",
             "owner",
+            "visibility",
+            "visible_units",
+            "team_users",
+            "team_holders",
             "probability",
             "impact",
             "inherent_score",

@@ -83,7 +83,7 @@
           <td data-label="{% translate "Program" %}">
             {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' row.program.pk %}{% endscope_link %}">{{ row.program.code|record_code }}</a>{% endmodule_link %}
           </td>
-          <td data-label="{% translate "Owner" %}">{{ row.owner|person_label|default:"—" }}</td>
+          <td data-label="{% translate "Owner" %}">{% if row.owner_label %}{{ row.owner_label }}{% else %}{{ row.owner|person_label|default:"—" }}{% endif %}</td>
           <td data-label="{% translate "Reply deadline" %}" class="ui-cell-numeric">
             {% if row.response_due_date %}<span{% if row.response_overdue %} class="text-danger"{% endif %}>{{ row.response_due_date|date:"SHORT_DATE_FORMAT" }}</span>{% else %}—{% endif %}
           </td>

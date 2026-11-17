@@ -17,7 +17,8 @@ from compliance.models import (
     TestResult,
 )
 from compliance.permissions import can_review_program
-from core.review import notify, record_transition
+from core.holders import held_by_q, holds, unassigned
+from core.review import notify_holders, record_transition
 
 
 def current_confirmations():
@@ -38,10 +39,10 @@ def correction_returned(finding):
 def can_confirm_correction(user, finding):
     # The finding owner answers for the remediation, so they cannot be its independent reviewer.
     return (
-        finding.owner_id != user.pk
+        not holds(user, finding, "owner")
         and can_review_program(user, finding.program, action="approve")
         and not finding.actions.exclude(status=FindingActionStatus.CANCELLED)
-        .filter(Q(owner=user) | Q(completed_by=user) | Q(evidence__uploaded_by=user))
+        .filter(held_by_q(user, "owner") | Q(completed_by=user) | Q(evidence__uploaded_by=user))
         .exists()
     )
 
@@ -107,11 +108,12 @@ def confirm_correction(finding, actor, *, result, notes):
             "controls": sorted(str(pk) for pk in controls),
         },
     )
-    if result == TestResult.FAIL and finding.owner_id:
+    if result == TestResult.FAIL and not unassigned(finding, "owner"):
         from django.urls import reverse
 
-        notify(
-            finding.owner,
+        notify_holders(
+            finding,
+            "owner",
             key=f"correction-returned:{confirmation.pk}",
             title=gettext("Correction returned for adjustment"),
             message=confirmation.notes,

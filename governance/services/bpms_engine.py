@@ -34,6 +34,7 @@ from django.utils.translation import gettext_lazy
 from core.audit import audit_actor_id, serialize_instance
 from core.audit import digest as audit_digest
 from core.forms import person_label
+from core.holders import holder_for, resolve_position
 from core.models import (
     AccessRole,
     AuditEvent,
@@ -44,6 +45,7 @@ from core.models import (
     Notification,
     NotificationSeverity,
     OrganizationUnit,
+    Position,
     RoleAssignment,
     ServiceAccount,
 )
@@ -2362,13 +2364,16 @@ def _operators(instance):
     at most 50 in all; a test run's only to the owner and the person who started it (the starter of its notify
     actions), not to the other operators of the unit."""
     process = instance.process
+    owner = [process.owner] if process.owner_id else []  # a position line wholly vacant answers for no one
     if instance.is_test:
         starters = _recipients("starter", instance)
-        return [process.owner, *(user for user in starters if user.pk != process.owner_id)]
+        return [*owner, *(user for user in starters if user.pk != process.owner_id)]
     others = eligible_users({process.unit_id}, capability=CapabilityCode.PROCESSES_MANAGE, action="execute")
+    if process.owner_id:
+        others = others.exclude(pk=process.owner_id)
     # ponytail: in pk order, holders of a global role can crowd out the unit's own operators once the 50 cap
     # binds; order the holders of a role at the process unit first if that ever happens.
-    return [process.owner, *others.exclude(pk=process.owner_id).order_by("pk")[: MAX_RECIPIENTS - 1]]
+    return [*owner, *others.order_by("pk")[: MAX_RECIPIENTS - len(owner)]]
 
 
 # Platform tasks ----------------------------------------------------------------------------
@@ -2396,8 +2401,15 @@ def _people(performer, instance):
         starter = instance.started_by_id
         if starter and not ServiceAccount.objects.filter(user_id=starter).exists():
             return {"assignee_id": starter}
-        return {"assignee_id": instance.process.owner_id}
+        performer = "owner"
     if performer == "owner":
+        if not instance.process.owner_id:  # a position line wholly vacant
+            raise ExpressionError(_("No one occupies this position or the seats above it."))
+        if instance.process.owner_holder_id and instance.process.owner_holder.position_id:
+            return {
+                "assignee_id": instance.process.owner_id,
+                "assignee_holder_id": instance.process.owner_holder_id,
+            }
         return {"assignee_id": instance.process.owner_id}
     if performer.startswith(
         BINDING
@@ -2409,6 +2421,18 @@ def _people(performer, instance):
     kind, _sep, reference = performer.partition(":")
     if kind == "user":
         return {"assignee_id": _user(reference, instance)}
+    if kind == "position":  # whoever occupies it, the vacancy passing up the unit line (core.holders)
+        position = (
+            Position.objects.filter(pk=reference, active=True).select_related("unit", "occupant").first()
+        )
+        if position and str(position.unit_id) not in unit_line(instance.process.unit_id):
+            raise ExpressionError(
+                _("The position {position} isn't in this process's units.").format(position=position)
+            )
+        person = resolve_position(position) if position else None
+        if person is None:
+            raise ExpressionError(_("No one occupies this position or the seats above it."))
+        return {"assignee_id": person, "assignee_holder_id": holder_for(position=position).pk}
     if kind == "role":
         role = AccessRole.objects.filter(id=reference, active=True).values_list("pk", flat=True).first()
         if role is None:
@@ -3017,6 +3041,8 @@ def _create_task(token, params):
         origin=TaskOrigin.MODULE,
         enforce_required=False,  # generated work: its executor fills the template's required fields
     )
+    if people.get("assignee_holder_id"):  # a position's task follows whoever occupies it (core.holders)
+        Task.objects.filter(pk=task.pk).update(assignee_holder_id=people["assignee_holder_id"])
     # Whoever create_task names as its creator, the process made it.
     record_transition(
         task, None, "BPMS_TASK_CREATED", metadata={"by_process": True, "instance": str(instance.pk)}

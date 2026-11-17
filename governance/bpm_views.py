@@ -20,7 +20,7 @@ from django.views.decorators.http import require_http_methods
 
 from core.forms import person_label, picker_label
 from core.issues import Issue
-from core.models import AccessRole, AuditEvent, Capability, CapabilityCode, OrganizationUnit
+from core.models import AccessRole, AuditEvent, Capability, CapabilityCode, Holder, OrganizationUnit, Position
 from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
@@ -508,6 +508,13 @@ def execution_choices(actor, process):
         },
         "units": [[str(unit.pk), str(unit)] for unit in units],
         "users": [[str(user.pk), picker_label(user)] for user in people],
+        # A position performs through whoever occupies it, the vacancy passing up the unit line.
+        "positions": [
+            [str(position.pk), str(Holder(position=position))]
+            for position in Position.objects.filter(active=True, unit_id__in=line).select_related(
+                "unit", "career_position", "function"
+            )
+        ],
         "processes": [[row.code, f"{row.code} — {row.name}"] for row in processes],
         "messages": bpms_engine.waited_messages(processes),
         "connectors": [[row.code, row.name] for row in usable_connectors(process.unit_id)],

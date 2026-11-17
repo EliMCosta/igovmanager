@@ -5,6 +5,7 @@ from django.db.models import Q, QuerySet
 from rest_framework.permissions import BasePermission
 
 from compliance.lifecycle import archived
+from core.holders import held_by_q, holds, unassigned_q
 from core.models import CapabilityCode
 from core.permissions import (
     action_capability_candidates,
@@ -13,6 +14,7 @@ from core.permissions import (
     has_action_capability,
     permitted_unit_ids,
 )
+from core.visibility import Visibility, visible_q
 
 COMPLIANCE_CAPABILITY = CapabilityCode.COMPLIANCE_VIEW
 COMPLIANCE_ASSURANCE_CAPABILITY = CapabilityCode.COMPLIANCE_ASSURANCE_READ
@@ -87,6 +89,55 @@ def authorized_programs(user, capability=COMPLIANCE_CAPABILITY):
         return scoped_programs(user, capability=capability)
 
 
+def scoped_campaigns(user, grants=None) -> QuerySet:
+    """Campaigns the user reads: by their visibility (core.visibility), their team being the people who
+    created them or answer for one of their assessments."""
+    from compliance.models import AssessmentCampaign, ComplianceFinding, ControlAssessment, FindingAction
+
+    answered = ControlAssessment.objects.filter(
+        held_by_q(user, "executor") | held_by_q(user, "reviewer")
+    ).values("campaign_id")
+    # Who answers for a finding of the campaign, or for one of its actions, reads it too.
+    finding_owner = ComplianceFinding.objects.filter(held_by_q(user, "owner")).values(
+        "assessment__campaign_id"
+    )
+    action_owner = FindingAction.objects.filter(held_by_q(user, "owner")).values(
+        "finding__assessment__campaign_id"
+    )
+    visible = visible_q(
+        AssessmentCampaign,
+        user,
+        read=_read_capability(user),
+        manage=CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+        unit_field="program__unit_id",
+        assignees=Q(created_by=user) | Q(pk__in=answered) | Q(pk__in=finding_owner) | Q(pk__in=action_owner),
+        grants=grants,
+    )
+    return apply_active_unit_scope(
+        AssessmentCampaign.objects.filter(visible).select_related("program"), user, "program__unit_id"
+    )
+
+
+def authorized_campaigns(user, grants=None) -> QuerySet:
+    from core.unit_scope import authorization_only
+
+    with authorization_only(user):
+        return scoped_campaigns(user, grants)
+
+
+def hidden_campaigns(user, grants=None) -> QuerySet:
+    """Restricted campaigns the user doesn't read: their assessments, findings and evidence stay hidden."""
+    from compliance.models import AssessmentCampaign
+
+    return AssessmentCampaign.objects.exclude(visibility=Visibility.UNIT).exclude(
+        pk__in=authorized_campaigns(user, grants).values("pk")
+    )
+
+
+def can_view_campaign(user, campaign) -> bool:
+    return authorized_campaigns(user).filter(pk=campaign.pk).exists()
+
+
 def can_view_program(user, program) -> bool:
     if not user.is_authenticated:
         return False
@@ -133,7 +184,7 @@ def can_execute_assessment(user, assessment) -> bool:
     from compliance.models import AssessmentState, CampaignStatus
 
     return (
-        assessment.executor_id == user.pk
+        holds(user, assessment, "executor")
         and can_execute_program(user, assessment.campaign.program)
         and assessment.campaign.status == CampaignStatus.ACTIVE
         and assessment.state
@@ -192,7 +243,7 @@ def can_handle_diligence(user, diligence, *, action: str = "update") -> bool:
 def can_prepare_diligence_response(user, diligence, *, action: str = "update") -> bool:
     return bool(
         (
-            diligence.owner_id == user.pk
+            holds(user, diligence, "owner")
             and can_coordinate_findings(user, diligence.engagement.program, action=action)
         )
         or can_manage_external_audit(user, diligence.engagement.program, action=action)
@@ -200,7 +251,7 @@ def can_prepare_diligence_response(user, diligence, *, action: str = "update") -
 
 
 def can_create_finding_action(user, finding) -> bool:
-    return finding.owner_id == user.pk and can_coordinate_findings(
+    return holds(user, finding, "owner") and can_coordinate_findings(
         user,
         finding.program,
         action="create",
@@ -212,7 +263,7 @@ def can_edit_finding(user, finding) -> bool:
 
 
 def can_handle_finding_action(user, action, *, permission_action: str = "update") -> bool:
-    return user.pk in {action.owner_id, action.finding.owner_id} and can_coordinate_findings(
+    return (holds(user, action, "owner") or holds(user, action.finding, "owner")) and can_coordinate_findings(
         user,
         action.finding.program,
         action=permission_action,
@@ -250,6 +301,16 @@ def scoped_assessments(user) -> QuerySet:
         "program_control__control",
         "executor",
         "reviewer",
+        "executor_holder__position__unit",
+        "executor_holder__position__career_position",
+        "executor_holder__position__function",
+        "executor_holder__role",
+        "executor_holder__unit",
+        "reviewer_holder__position__unit",
+        "reviewer_holder__position__career_position",
+        "reviewer_holder__position__function",
+        "reviewer_holder__role",
+        "reviewer_holder__unit",
     )
     read_capability = _read_capability(user)
     if not has_action_capability(user, read_capability, "read"):
@@ -258,7 +319,11 @@ def scoped_assessments(user) -> QuerySet:
         authorized = queryset
     else:
         unit_ids = permitted_unit_ids(user, capability=read_capability)
-        authorized = queryset.filter(campaign__program__unit_id__in=unit_ids)
+        # A campaign shown outside its unit (core.visibility) brings its assessments along.
+        authorized = queryset.filter(
+            Q(campaign__program__unit_id__in=unit_ids) | Q(campaign__in=authorized_campaigns(user))
+        )
+    authorized = authorized.exclude(campaign__in=hidden_campaigns(user))
     return apply_active_unit_scope(authorized, user, "campaign__program__unit_id")
 
 
@@ -283,7 +348,7 @@ def review_queue_assessments(user) -> QuerySet:
         )
         .exclude(executor=user)
         .exclude(submitted_by=user)
-        .filter(Q(reviewer=user) | Q(reviewer__isnull=True))
+        .filter(held_by_q(user, "reviewer") | unassigned_q("reviewer"))
         .order_by("submitted_at", "pk")
     )
 
@@ -297,6 +362,11 @@ def scoped_findings(user) -> QuerySet:
         "assessment__campaign",
         "external_report",
         "owner",
+        "owner_holder__position__unit",
+        "owner_holder__position__career_position",
+        "owner_holder__position__function",
+        "owner_holder__role",
+        "owner_holder__unit",
     )
     read_capability = _read_capability(user)
     if not has_action_capability(user, read_capability, "read"):
@@ -304,7 +374,12 @@ def scoped_findings(user) -> QuerySet:
     if globally_scoped(user, capability=read_capability):
         authorized = queryset
     else:
-        authorized = queryset.filter(program__in=authorized_programs(user, capability=read_capability))
+        # A campaign shown outside its unit (core.visibility) brings its findings along.
+        authorized = queryset.filter(
+            Q(program__in=authorized_programs(user, capability=read_capability))
+            | Q(assessment__campaign__in=authorized_campaigns(user))
+        )
+    authorized = authorized.exclude(assessment__campaign__in=hidden_campaigns(user))
     return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 
@@ -372,7 +447,14 @@ def scoped_evidence(user) -> QuerySet:
             program__unit_programs__unit_id__in=unit_ids,
             shared_with_descendants=True,
         )
-    authorized = queryset.filter(visible).distinct()
+    hidden = hidden_campaigns(user)
+    # Corrective-action evidence has no assessment of its own: it follows its finding's campaign.
+    authorized = (
+        queryset.filter(visible)
+        .exclude(assessment__campaign__in=hidden)
+        .exclude(finding_action__finding__assessment__campaign__in=hidden)
+        .distinct()
+    )
     return apply_active_unit_scope(authorized, user, "program__unit_id")
 
 

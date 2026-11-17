@@ -5,7 +5,7 @@
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ risk.code|record_code }}</span>
     <h1>{% translate "Treatment" %}</h1>
-    <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk.owner|person_label }}</p>
+    <p class="page-header-description">{{ risk.title }} {% translate "· Owner:" %} {{ risk|assignee:"owner" }}</p>
   </div>
   {% if not assignee_view %}<div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{% translate "Back to risk" %}</a>{% endmodule_link %}
@@ -15,7 +15,7 @@
 {% if risk.status != 'CLOSED' %}
 <section class="panel mb-4" aria-labelledby="treatment-sequence-title">
   <h2 class="text-base" id="treatment-sequence-title">{% translate "Before executing the treatment" %}</h2>
-  <p>{% translate "Treatment coordinated by:" %} {{ risk.owner|person_label }}</p>
+  <p>{% translate "Treatment coordinated by:" %} {{ risk|assignee:"owner" }}</p>
   {% if treatment_planning_status == 'authorized' %}<p>{% translate "Planning coverage is authorized for this risk." %}</p>
   {% elif treatment_planning_status == 'pending' %}<p class="ui-alert ui-alert-warning">{% if risk.status == 'OPEN' %}{% translate "The treatment waits for an authorized planning action." %}{% else %}{% translate "Current planning coverage is not authorized. Review it on the risk page." %}{% endif %}</p>
   {% elif treatment_planning_status == 'not_required' %}<p>{% translate "Planning coverage is not required by the current configuration." %}</p>

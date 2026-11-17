@@ -33,10 +33,12 @@ from compliance.permissions import (
 )
 from compliance.services.evidence import inspect_evidence_file
 from compliance.services.findings import open_review_task
+from core.holders import assignee_ref, set_assignee
 from core.localization import localized_choice_label, localized_date
 from core.models import CapabilityCode, NotificationSeverity
 from core.review import (
     notify,
+    notify_holders,
     record_transition,
     request_subject,
     reviewer_queryset,
@@ -169,13 +171,14 @@ def create_external_audit_diligence(
         request_text=request_text.strip(),
         received_on=received_on,
         response_due_date=response_due_date,
-        owner=owner,
     )
+    set_assignee(diligence, "owner", owner)
     diligence.full_clean()
     diligence.save()
-    notify(
-        recipient=owner,
-        key=f"external-audit-diligence-assigned:{diligence.pk}:{owner.pk}",
+    notify_holders(
+        diligence,
+        "owner",
+        key=f"external-audit-diligence-assigned:{diligence.pk}",
         title=format_lazy(gettext_lazy("Audit request assigned: {value0}"), value0=f"{diligence.reference}"),
         message=format_lazy(
             gettext_lazy("The answer shall be sent by {value0}."),
@@ -212,20 +215,24 @@ def reassign_diligence(
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))
-    previous_id = diligence.owner_id
-    diligence.owner = owner
+    previous_id = assignee_ref(diligence.owner_holder or diligence.owner)
+    set_assignee(diligence, "owner", owner)
     diligence.full_clean()
-    diligence.save(update_fields=["owner", "updated_at"])
-    notify(
-        recipient=owner,
-        key=f"external-audit-diligence-reassigned:{diligence.pk}:{diligence.updated_at.isoformat()}:{owner.pk}",
+    diligence.save(update_fields=["owner", "owner_holder", "updated_at"])
+    notify_holders(
+        diligence,
+        "owner",
+        key=f"external-audit-diligence-reassigned:{diligence.pk}:{diligence.updated_at.isoformat()}",
         title=format_lazy(gettext_lazy("Audit request assigned: {value0}"), value0=f"{diligence.reference}"),
         message=reason,
         link=reverse("compliance:external-audit-diligence-detail", kwargs={"pk": diligence.pk}),
         about=diligence,
     )
     record_transition(
-        diligence, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
+        diligence,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": assignee_ref(owner), "reason": reason},
     )
     return diligence
 
@@ -491,8 +498,9 @@ def send_diligence_response(
     response.diligence.status = ExternalAuditDiligenceStatus.RESPONDED
     response.diligence.save(update_fields=["status", "updated_at"])
     record_transition(response, actor, "SEND", metadata={"delivery_reference": response.delivery_reference})
-    notify(
-        recipient=response.diligence.owner,
+    notify_holders(
+        response.diligence,
+        "owner",
         key=f"external-audit-diligence-response-sent:{response.pk}",
         title=format_lazy(gettext_lazy("Reply sent: {value0}"), value0=f"{response.diligence.reference}"),
         message=format_lazy(

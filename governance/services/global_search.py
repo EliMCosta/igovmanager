@@ -217,12 +217,9 @@ def _compliance_programs(user, query):
 
 
 def _campaigns(user, query):
-    from compliance.models import AssessmentCampaign
-    from compliance.permissions import scoped_programs
+    from compliance.permissions import scoped_campaigns
 
-    campaigns = AssessmentCampaign.objects.filter(program__in=scoped_programs(user)).filter(
-        Q(name__icontains=query) | Q(program__code__icontains=query)
-    )
+    campaigns = scoped_campaigns(user).filter(Q(name__icontains=query) | Q(program__code__icontains=query))
     return [
         (
             f"{campaign.program.code} · {campaign.name}",

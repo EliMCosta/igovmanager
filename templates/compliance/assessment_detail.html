@@ -22,7 +22,7 @@
   <span class="eyebrow">{% translate "Next action" %}</span>
   <h2 id="assessment-waiting-title">{% translate "Awaiting second-line review" %}</h2>
   <dl class="detail-grid">
-    <div><dt>{% translate "Reviewer" %}</dt><dd>{{ assessment.reviewer|person_label|default:_("Available second-line reviewers") }}</dd></div>
+    <div><dt>{% translate "Reviewer" %}</dt><dd>{{ assessment|assignee:"reviewer"|default:_("Available second-line reviewers") }}</dd></div>
     <div><dt>{% translate "Assessment deadline" %}</dt><dd>{{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</dd></div>
     <div><dt>{% translate "Submitted version" %}</dt><dd>{{ assessment.submitted_at|date:"SHORT_DATETIME_FORMAT" }}</dd></div>
   </dl>
@@ -63,11 +63,11 @@
         </div>
         <div>
           <dt>{% term "first_line" %}</dt>
-          <dd>{{ assessment.executor|person_label }}</dd>
+          <dd>{{ assessment|assignee:"executor" }}</dd>
         </div>
         <div>
           <dt>{% term "second_line_reviewer" %}</dt>
-          <dd>{{ assessment.approved_by|default:assessment.reviewer|person_label|default:_("Review by the 2nd line") }}</dd>
+          <dd>{% if assessment.approved_by %}{{ assessment.approved_by|person_label }}{% else %}{{ assessment|assignee:"reviewer"|default:_("Review by the 2nd line") }}{% endif %}</dd>
         </div>
         <div class="detail-field-wide">
           <dt>{% translate "Reason" %}</dt>
@@ -97,7 +97,7 @@
         <p>{% translate "No linked risk." %}</p>
         {% endif %}
         {% endfor %}
-        <p>{% translate "Control owner:" %} {{ assessment.program_control.owner|person_label }}{% translate ". Responsible for acknowledging and resolving internal findings." %}</p>
+        <p>{% translate "Control owner:" %} {{ assessment.program_control|assignee:"owner" }}{% translate ". Responsible for acknowledging and resolving internal findings." %}</p>
       </div>
     </details>
     {% endwith %}
@@ -211,7 +211,7 @@
   {% if can_validate %}{% module_link "compliance:assessment-review" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-review' assessment.pk 'approve' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_errors.html" with form=review_form %}{% include "management/_form_field.html" with field=review_form.notes field_class="mb-2" %}{% if review_form.can_coordinate %}
   <details class="my-4"{% if review_form.errors %} open{% endif %}>
     <summary>{% translate "Forward correction in this review" %}</summary>
-    <p>{% translate "Finder's owner:" %} <strong>{{ assessment.program_control.owner|person_label }}</strong>{% translate ". The linked risks will be transferred automatically. The owner can also register the actions." %}</p>
+    <p>{% translate "Finder's owner:" %} <strong>{{ assessment.program_control|assignee:"owner" }}</strong>{% translate ". The linked risks will be transferred automatically. The owner can also register the actions." %}</p>
     {% for field in review_form %}{% if field.name != 'notes' %}{% include "management/_form_field.html" with field_class="mb-2" %}{% endif %}{% endfor %}
   </details>
   {% endif %}<p>{% translate "Validate the assessment, preserving its technical result:" %} <strong>{{ assessment.get_result_display }}</strong></p><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate assessment") %}</button> <button class="ui-button ui-button-secondary" type="submit" name="next" value="1">{% include "_action_icon.html" with name="check" label=_("Validate and open next") %}</button></form>{% endmodule_link %}{% endif %}

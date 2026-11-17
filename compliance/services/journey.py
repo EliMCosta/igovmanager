@@ -9,7 +9,7 @@ from compliance.lifecycle import archived
 from compliance.models import CLOSED_ACTION_STATUSES, CLOSED_ASSESSMENT_STATES, ControlAssessment
 from compliance.permissions import can_execute_program, can_manage_program, can_review_program
 from compliance.services.procedures import approved_tests
-from core.forms import person_label
+from core.holders import holder_label, holds, unassigned
 from core.issues import Issue
 from core.models import CapabilityCode, Role
 from core.permissions import has_action_capability, has_role
@@ -19,9 +19,18 @@ def control_readiness(item, *, on_date=None, busy=None):
     on_date = on_date or timezone.localdate()
     program = item.baseline.program
     tests = approved_tests(item)
-    executor = tests[0].default_executor if tests else None
-    if not executor or not executor.is_active or not can_execute_program(executor, program):
-        executor = item.owner
+
+    def eligible(person):
+        return bool(person and person.is_active and can_execute_program(person, program))
+
+    def role_held(holder):
+        return bool(holder and holder.role_id)
+
+    executor, executor_holder = (
+        (tests[0].default_executor, tests[0].default_executor_holder) if tests else (None, None)
+    )
+    if not (eligible(executor) or (not executor and role_held(executor_holder))):
+        executor, executor_holder = item.owner, item.owner_holder
     reason = ""
     if program.unit_id and item.execution_mode != "LOCAL":
         reason = "central"
@@ -30,9 +39,9 @@ def control_readiness(item, *, on_date=None, busy=None):
         for exception in item.exceptions.all()
     ):
         reason = "exception"
-    elif not item.owner_id or not item.owner.is_active:
+    elif unassigned(item, "owner") or (item.owner_id and not item.owner.is_active):
         reason = "owner"
-    elif not executor or not executor.is_active or not can_execute_program(executor, program):
+    elif not (eligible(executor) or (not executor and role_held(executor_holder))):
         reason = "executor"
     elif (
         busy
@@ -57,7 +66,17 @@ def control_readiness(item, *, on_date=None, busy=None):
         )
         else None
     )
-    return {"reason": reason, "tests": tests, "executor": executor, "reviewer": reviewer}
+    reviewer_holder = getattr(item, "default_reviewer_holder", None)
+    if not (reviewer or role_held(reviewer_holder)):
+        reviewer_holder = None
+    return {
+        "reason": reason,
+        "tests": tests,
+        "executor": executor,
+        "executor_holder": executor_holder,
+        "reviewer": reviewer,
+        "reviewer_holder": reviewer_holder,
+    }
 
 
 REASONS = {
@@ -103,7 +122,7 @@ def assessment_guidance(assessment, user, *, include_pending=True):
             or can_review_program(user, assessment.campaign.program, action="approve")
         )
         and user.pk not in {assessment.executor_id, assessment.submitted_by_id}
-        and assessment.reviewer_id in {None, user.pk}
+        and (unassigned(assessment, "reviewer") or holds(user, assessment, "reviewer"))
     )
     result = assessment_next_action(assessment, can_execute=execute and include_pending)
     result["deadline"] = assessment.due_date if result.get("responsible") else None
@@ -134,10 +153,10 @@ def assessment_roles(assessment, user, *, guidance, scope_roles):
         )
     manager, auditor = scope_roles[unit_id]
     roles = []
-    if assessment.executor_id == user.pk:
+    if holds(user, assessment, "executor"):
         roles.append(gettext("Executor"))
-    if assessment.reviewer_id == user.pk or (
-        assessment.reviewer_id is None and assessment.state == "SUBMITTED" and guidance["can_act"]
+    if holds(user, assessment, "reviewer") or (
+        unassigned(assessment, "reviewer") and assessment.state == "SUBMITTED" and guidance["can_act"]
     ):
         roles.append(gettext("Reviewer"))
     if manager:
@@ -247,7 +266,7 @@ def finding_guidance(finding, user, *, verification=None):
                     gettext("Conclude action"),
                     action.due_date,
                 )
-                value.update(action=action.title, responsible=person_label(action.owner))
+                value.update(action=action.title, responsible=holder_label(action, "owner"))
         elif verification.get("confirmations") and verification["state"] == "not_verified":
             if can_create_finding_action(user, finding):
                 target = reverse("compliance:finding-action-create", args=[finding.pk])

@@ -10,7 +10,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop, ngettext, ngettext_lazy, pgettext
 
 from core.forms import person_label
-from core.models import AccessRole, Capability, OrganizationUnit
+from core.models import AccessRole, Capability, Holder, OrganizationUnit, Position
 from governance import models as m
 from governance.services import bpms_events
 from governance.services.bpmn_ids import code_number
@@ -165,6 +165,9 @@ def record_names(graph):
     return {
         "responsibility": {item["key"]: item["name"] for item in graph.get("responsibilities", ())},
         "user": named(get_user_model().objects, "pk", person_label, referenced("user:")),
+        "position": named(
+            Position.objects, "pk", lambda row: str(Holder(position=row)), referenced("position:")
+        ),
         "role": named(AccessRole.objects, "id", lambda row: row.display_name, referenced("role:")),
         "capability": named(
             Capability.objects, "code", lambda row: row.display_name, referenced("capability:")
@@ -242,6 +245,8 @@ def performer_text(value, names, lane=None):
         text = f"{_('Expression')} · {value}"
     elif kind == "user":
         text = names["user"].get(reference, value)
+    elif kind == "position":
+        text = f"{_('Position')} · {names['position'].get(reference, reference)}"
     elif kind in {"role", "capability"}:
         text = f"{_('Role') if kind == 'role' else _('Capability')} · {names[kind].get(reference, reference)}"
     else:

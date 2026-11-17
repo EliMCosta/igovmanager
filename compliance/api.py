@@ -65,8 +65,11 @@ from compliance.permissions import (
     can_manage_program,
     can_register_external_report,
     can_review_program,
+    can_view_campaign,
     can_view_catalog_imports,
+    hidden_campaigns,
     scoped_assessments,
+    scoped_campaigns,
     scoped_evidence,
     scoped_external_audit_diligences,
     scoped_external_audit_engagements,
@@ -162,9 +165,13 @@ from compliance.services.workflow import (
     submit_assessment,
 )
 from core.api import QueryFilter
+from core.holder_api import set_value
+from core.holder_forms import VISIBILITY_FIELDS
+from core.holders import assignee_ref, holds
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import has_action_capability
 from core.semver_api import require_semver
+from core.visibility import visibility_payload
 
 
 def _translate_validation(exc):
@@ -280,7 +287,7 @@ class ProgramViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
                 "processes",
                 "contracts",
             }:
-                setattr(item, field, value)
+                set_value(item, field, value)
         if not can_manage_program(self.request.user, item):
             raise PermissionDenied
         try:
@@ -431,7 +438,7 @@ class DraftRelatedViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet):
             instance = serializer.instance
             for field, value in serializer.validated_data.items():
                 if not instance._meta.get_field(field).many_to_many:
-                    setattr(instance, field, value)
+                    set_value(instance, field, value)
             try:
                 instance.full_clean()
             except DjangoValidationError as exc:
@@ -548,7 +555,7 @@ class ProgramControlViewSet(
                     "processes",
                     "contracts",
                 }:
-                    setattr(item, field, value)
+                    set_value(item, field, value)
             try:
                 item.full_clean(exclude=["services", "processes", "contracts"])
             except DjangoValidationError as exc:
@@ -593,7 +600,7 @@ class ControlResponsibilityViewSet(ComplianceViewSetMixin, viewsets.ModelViewSet
         if target.pk != item.program_control_id:
             raise ValidationError({"program_control": gettext("The assignment can't change control.")})
         for field, value in serializer.validated_data.items():
-            setattr(item, field, value)
+            set_value(item, field, value)
         try:
             item.full_clean()
         except DjangoValidationError as exc:
@@ -634,7 +641,9 @@ class TestViewSet(
             raise PermissionDenied
         if baseline.state == BaselineState.SUPERSEDED:
             raise ValidationError(gettext("Superseded baselines are immutable."))
-        candidate = ControlTest(**serializer.validated_data)
+        candidate = ControlTest()
+        for key, value in serializer.validated_data.items():
+            set_value(candidate, key, value)  # the default executor may be a position or a role
         try:
             candidate.full_clean()
         except DjangoValidationError as exc:
@@ -672,7 +681,7 @@ class TestViewSet(
         }
         if metadata:
             for field, value in metadata.items():
-                setattr(item, field, value)
+                set_value(item, field, value)
             try:
                 item.full_clean()
             except DjangoValidationError as exc:
@@ -686,9 +695,7 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = CampaignSerializer
 
     def get_queryset(self):
-        return AssessmentCampaign.objects.filter(
-            program__in=scoped_programs(self.request.user)
-        ).select_related("program", "baseline")
+        return scoped_campaigns(self.request.user).select_related("program", "baseline")
 
     def create(self, request):
         serializer = self.get_serializer(data=request.data)
@@ -715,10 +722,37 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
                 control_executors=control_executors or None,
                 control_reviewers=control_reviewers or None,
                 finding=serializer.validated_data.get("finding"),
+                visibility={name: serializer.validated_data.get(name) for name in VISIBILITY_FIELDS},
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)
         return Response(self.get_serializer(campaign).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["post"])
+    def visibility(self, request, pk=None):
+        """Who sees the campaign (visibility, visible_units, team_users, team_holders); its program's managers
+        change it."""
+        campaign = self.get_object()
+        if not can_manage_program(request.user, campaign.program, action="update"):
+            raise PermissionDenied
+        serializer = self.get_serializer(campaign, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        before = visibility_payload(campaign)
+        with transaction.atomic():
+            campaign.visibility = serializer.validated_data.get("visibility", campaign.visibility)
+            campaign.save(update_fields=["visibility", "updated_at"])
+            for name in ("visible_units", "team_users", "team_holders"):
+                if name in serializer.validated_data:
+                    getattr(campaign, name).set(serializer.validated_data[name])
+            AuditEvent.append(
+                action="COMPLIANCE_CAMPAIGN_VISIBILITY_CHANGED",
+                object_type="compliance.assessmentcampaign",
+                object_id=str(campaign.pk),
+                actor=request.user,
+                before=before,
+                after=visibility_payload(campaign),
+            )
+        return Response(self.get_serializer(campaign).data)
 
     @action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
@@ -777,7 +811,7 @@ class AssessmentViewSet(
             raise ValidationError(gettext("The campaign is not running."))
         if not can_execute_assessment(self.request.user, assessment):
             raise PermissionDenied
-        if assessment.executor_id != self.request.user.pk or assessment.state in {
+        if not holds(self.request.user, assessment, "executor") or assessment.state in {
             AssessmentState.SUBMITTED,
             AssessmentState.APPROVED,
         }:
@@ -861,7 +895,7 @@ class TestExecutionViewSet(
             raise ValidationError(gettext("The campaign is not running."))
         if not can_execute_assessment(self.request.user, assessment):
             raise PermissionDenied
-        if assessment.executor_id != self.request.user.pk or assessment.state in {
+        if not holds(self.request.user, assessment, "executor") or assessment.state in {
             AssessmentState.SUBMITTED,
             AssessmentState.APPROVED,
         }:
@@ -894,7 +928,7 @@ class EvidenceViewSet(
             if assessment:
                 if assessment.campaign.status != CampaignStatus.ACTIVE:
                     raise ValidationError(gettext("The campaign is not running."))
-                if assessment.executor_id != self.request.user.pk or assessment.state not in {
+                if not holds(self.request.user, assessment, "executor") or assessment.state not in {
                     AssessmentState.DRAFT,
                     AssessmentState.IN_PROGRESS,
                     AssessmentState.RETURNED,
@@ -928,7 +962,7 @@ class EvidenceViewSet(
         serializer.instance = item
 
     def perform_destroy(self, instance):
-        if instance.assessment_id and instance.assessment.executor_id != self.request.user.pk:
+        if instance.assessment_id and not holds(self.request.user, instance.assessment, "executor"):
             raise PermissionDenied
         if instance.finding_action_id and not can_handle_finding_action(
             self.request.user,
@@ -1403,10 +1437,10 @@ class FindingViewSet(
             )
         if risks is not None and not risks and item.risks.exists():
             raise ValidationError({"risks": gettext("The finding should maintain at least one linked risk.")})
-        previous_owner_id = item.owner_id
+        previous_owner_id = assignee_ref(item.owner_holder or item.owner)
         for field, value in serializer.validated_data.items():
             if field != "risks":
-                setattr(item, field, value)
+                set_value(item, field, value)
         item.risk_disposition = disposition
         try:
             item.full_clean(exclude=["risks"])
@@ -1678,8 +1712,10 @@ class ReportViewSet(
     serializer_class = ReportSerializer
 
     def get_queryset(self):
-        return ComplianceReport.objects.filter(program__in=scoped_programs(self.request.user)).select_related(
-            "program", "campaign"
+        return (
+            ComplianceReport.objects.filter(program__in=scoped_programs(self.request.user))
+            .exclude(campaign__in=hidden_campaigns(self.request.user))
+            .select_related("program", "campaign")
         )
 
     def perform_create(self, serializer):
@@ -1687,7 +1723,9 @@ class ReportViewSet(
         if not can_export_program(self.request.user, program):
             raise PermissionDenied
         campaign = serializer.validated_data.get("campaign")
-        if campaign and campaign.program_id != program.pk:
+        if campaign and (
+            campaign.program_id != program.pk or not can_view_campaign(self.request.user, campaign)
+        ):
             raise ValidationError({"campaign": gettext("The campaign must belong to the program.")})
         if not campaign and not program.current_baseline_id:
             raise ValidationError(gettext("The program needs to have an active baseline to generate report."))

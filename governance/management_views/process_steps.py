@@ -214,6 +214,7 @@ def editor_choices(user, process, steps, responsibilities):
             ],
         ),
         (_("People"), [(f"user:{pk}", label) for pk, label in offered["users"]]),
+        (_("Positions"), [(f"position:{pk}", label) for pk, label in offered["positions"]]),
         (_("Role pools"), [(f"role:{pk}", label) for pk, label in offered["task_roles"]]),
         (_("Capability pools"), [(f"capability:{code}", label) for code, label in offered["capabilities"]]),
     ]

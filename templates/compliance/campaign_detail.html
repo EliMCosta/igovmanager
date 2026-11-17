@@ -16,6 +16,7 @@
   {% if can_manage or can_export %}<details class="sensitive-action">
     <summary class="ui-button ui-button-secondary">{% translate "Campaign administration" %}</summary>
     <div class="panel mt-2">
+  {% if can_manage %}{% module_link "compliance:campaign-visibility" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:campaign-visibility' campaign.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Visibility") %}</a>{% endmodule_link %}{% endif %}
   {% if can_manage and campaign.status == 'ACTIVE' and open_count and progress.approved %}
     <details class="sensitive-action">
       <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="archive" label=_("Close with open items") %}</summary>

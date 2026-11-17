@@ -11,6 +11,8 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
+from core.holders import holder_field, holder_problem
+from core.holders import register as register_held
 from core.models import (  # noqa: F401  GovernanceSettings and default_alert_days are re-exported
     CapabilityCode,
     GovernanceSettings,
@@ -18,6 +20,7 @@ from core.models import (  # noqa: F401  GovernanceSettings and default_alert_da
     TimeStampedUUIDModel,
     default_alert_days,
 )
+from core.visibility import VisibilityFields
 from governance.process_links import validate_workflow_keys
 
 
@@ -488,7 +491,10 @@ class Product(TimeStampedUUIDModel):
         return self.name
 
 
-class ITProcess(TimeStampedUUIDModel):
+class ITProcess(VisibilityFields, TimeStampedUUIDModel):
+    visibility_capability = (
+        "portfolio.processes.manage"  # CapabilityCode.PROCESSES_MANAGE: who reads and manages processes
+    )
     workflow_keys = models.JSONField(
         default=list,
         blank=True,
@@ -555,9 +561,12 @@ class ITProcess(TimeStampedUUIDModel):
     owner = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name="owned_it_processes",
         verbose_name=gettext_lazy("Owner"),
     )
+    owner_holder = holder_field(gettext_lazy("Owner position or role"))
     parent = models.ForeignKey(
         "self",
         on_delete=models.PROTECT,
@@ -607,6 +616,10 @@ class ITProcess(TimeStampedUUIDModel):
         verbose_name_plural = gettext_lazy("IT processes")
         ordering = ["code", "name"]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(owner__isnull=False) | models.Q(owner_holder__isnull=False),
+                name="process_owner_or_holder",
+            ),
             models.CheckConstraint(
                 condition=models.Q(
                     classification_level__in=["", "CATEGORY", "PROCESS_GROUP", "PROCESS", "ACTIVITY", "TASK"]
@@ -678,6 +691,8 @@ class ITProcess(TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         self._validate_classification()
+        if holder_problem(self, "owner", CapabilityCode.PROCESSES_MANAGE, "update", self.unit_id):
+            raise ValidationError({"owner": gettext("No one occupies this position or the seats above it.")})
         _validate_reference(
             self.category if self.category_id else None,
             ReferenceValueKind.PROCESS_CATEGORY,
@@ -833,3 +848,6 @@ def _validate_reference(value: ReferenceValue | None, kind: str, field: str) -> 
                 )
             }
         )
+
+
+register_held(ITProcess, "owner", ~models.Q(lifecycle=Lifecycle.RETIRED), keep_last=True)

@@ -45,7 +45,7 @@
             {% include "compliance/_assessment_roles.html" %}
           </td>
           <td data-label="{% translate "Campaign" %}">{{ item.campaign.name }}</td>
-          <td data-label="{% translate "Assessor" %}">{{ item.executor|person_label }}</td>
+          <td data-label="{% translate "Assessor" %}">{{ item|assignee:"executor" }}</td>
           <td data-label="{% translate "Deadline" %}" class="ui-cell-numeric">{{ item.due_date|date:"SHORT_DATE_FORMAT" }}{% if item.overdue %}{{ item.due_date|due_hint }}{% endif %}</td>
           <td data-label="{% translate "Next step" %}">{{ item.guidance.action }}<small class="block text-muted">{% translate "Next in charge:" %} {{ item.guidance.responsible|default:"—" }}</small></td>
           <td data-label="{% translate "Result" %}">{{ item.get_result_display|default:"—" }}</td>

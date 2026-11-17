@@ -33,7 +33,7 @@ class TrackingRowSerializer(serializers.Serializer):
     url = serializers.CharField(help_text="The record's page")
 
     def get_owner(self, row) -> str:
-        return person_label(row["owner"])
+        return row.get("owner_label") or person_label(row["owner"])
 
 
 class _RowsViewSet(viewsets.GenericViewSet):

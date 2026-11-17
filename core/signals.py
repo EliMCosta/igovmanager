@@ -19,6 +19,8 @@ from .models import (
     BackgroundJob,
     Capability,
     Notification,
+    OrganizationUnit,
+    Position,
     Role,
     TotpCredential,
     TotpEnrollmentAuthorization,
@@ -30,6 +32,49 @@ from .models import (
 def ensure_user_identity_metadata(sender, instance, created=False, raw=False, **kwargs):
     if created and not raw:
         UserIdentity.objects.get_or_create(user=instance)
+
+
+@receiver(pre_save, sender=get_user_model())
+def note_activation_change(sender, instance, raw=False, update_fields=None, **kwargs):
+    # A login saves last_login only: no change of who answers, so no rescan of the held assignments.
+    instance._activation_changed = (
+        not raw
+        and instance.pk is not None
+        and (update_fields is None or "is_active" in update_fields)
+        and sender.objects.filter(pk=instance.pk).exclude(is_active=instance.is_active).exists()
+    )
+
+
+@receiver(post_save, sender=get_user_model())
+def resync_held_assignments(sender, instance, created=False, raw=False, **kwargs):
+    """An occupant (de)activated changes who answers for their position's assignments."""
+    if (
+        not created
+        and not raw
+        and getattr(instance, "_activation_changed", False)
+        and Position.objects.filter(occupant=instance).exists()
+    ):
+        from .holders import resync_positions
+
+        resync_positions()
+
+
+@receiver(pre_save, sender=OrganizationUnit)
+def note_unit_move(sender, instance, raw=False, **kwargs):
+    instance._parent_moved = (
+        not raw
+        and instance.pk is not None
+        and sender.objects.filter(pk=instance.pk).exclude(parent_id=instance.parent_id).exists()
+    )
+
+
+@receiver(post_save, sender=OrganizationUnit)
+def resync_after_unit_move(sender, instance, created=False, raw=False, **kwargs):
+    """A unit moved changes the line a vacant seat passes up."""
+    if not created and not raw and getattr(instance, "_parent_moved", False):
+        from .holders import resync_positions
+
+        resync_positions()
 
 
 @receiver(post_migrate)

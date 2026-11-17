@@ -17,6 +17,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 from weasyprint import HTML
 
+from core.holders import holder_label
 from core.localization import (
     freeze_text,
     localized_choice_label,
@@ -274,7 +275,7 @@ def risk_rows(report):
                 "event": historical_value("title", risk.title),
                 "factors": historical_value("risk_factors", risk.risk_factors),
                 "consequences": historical_value("potential_consequences", risk.potential_consequences),
-                "owner": historical_value("owner", risk.owner.get_full_name() or risk.owner.username),
+                "owner": historical_value("owner", holder_label(risk, "owner")),
                 "unit": historical_value("unit", risk.unit.name),
                 "category": historical_value("category", reference_label(risk.category, translatable=True)),
                 "observations": historical_value("observations", risk.observations),
@@ -403,7 +404,7 @@ def performance_rows(report):
             else gettext_lazy("Not enough history"),
             "owner": gettext_lazy("Not enough history")
             if historical_missing
-            else person_label(finding.owner) or "—",
+            else holder_label(finding, "owner") or "—",
             "status": gettext_lazy("Historical finding"),
             "due_date": localized_date(finding.remediation_due_date)
             if not historical_missing
@@ -418,7 +419,7 @@ def performance_rows(report):
                 "type": gettext_lazy("Action"),
                 "id": str(action.pk),
                 "event": action.title if not missing else gettext_lazy("Not enough history"),
-                "owner": person_label(action.owner) if not missing else gettext_lazy("Not enough history"),
+                "owner": holder_label(action, "owner") if not missing else gettext_lazy("Not enough history"),
                 "status": localized_choice_label(action, "status")
                 if not missing
                 else gettext_lazy("Not enough history"),
@@ -479,7 +480,7 @@ def performance_rows(report):
             "event": risk.title
             if risk.updated_at.date() <= report.as_of
             else gettext_lazy("Not enough history"),
-            "owner": person_label(risk.owner)
+            "owner": holder_label(risk, "owner")
             if risk.updated_at.date() <= report.as_of
             else gettext_lazy("Not enough history"),
             "status": localized_choice_label(risk, "status")

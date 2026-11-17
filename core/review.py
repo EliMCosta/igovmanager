@@ -217,3 +217,13 @@ def record_transition(instance, actor, action: str, *, metadata: dict | None = N
         request_id=audit_request_id.get(),
         metadata=metadata or {},
     )
+
+
+def notify_holders(obj, field: str, *, key: str, **kwargs):
+    """``notify`` whoever answers for ``obj.field``: its person, or each holder of its role (one key each)."""
+    from core.holders import holder_users
+
+    people = holder_users(obj, field)
+    pooled = getattr(obj, f"{field}_id") is None
+    for person in people:
+        notify(person, key=f"{key}:{person.pk}" if pooled else key, **kwargs)

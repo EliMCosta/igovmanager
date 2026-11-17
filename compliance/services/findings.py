@@ -37,11 +37,13 @@ from compliance.permissions import (
 )
 from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import inspect_evidence_file
+from core.holders import assignee_ref, holder_label, same_assignee, set_assignee, unassigned
 from core.localization import localized_choice_label, localized_date
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
 from core.permissions import action_capability_candidates
 from core.review import (
     notify,
+    notify_holders,
     record_transition,
     request_subject,
     reviewer_queryset,
@@ -74,7 +76,7 @@ def sync_owner_task(finding: ComplianceFinding, actor) -> None:
     """Without an owner, the program coordination gets a task to assign one; setting it closes the task."""
     from governance.services.grc_work import finish_task, pending_task
 
-    if finding.owner_id:
+    if not unassigned(finding, "owner"):
         finish_task(finding, actor=actor)
         return
     coordinators = action_capability_candidates(CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "reassign")[0]
@@ -181,8 +183,9 @@ def link_finding_risks(finding: ComplianceFinding, actor, risks) -> ComplianceFi
 
         institutionalize(risk, actor, finding=finding)
         if risk.pk not in previous_ids:
-            notify(
-                recipient=risk.owner,
+            notify_holders(
+                risk,
+                "owner",
                 key=f"compliance-finding-risk:{finding.pk}:{risk.pk}",
                 title=format_lazy(gettext_lazy("New finding linked to risk {value0}"), value0=f"{risk.code}"),
                 message=gettext_lazy(
@@ -288,10 +291,10 @@ def create_external_finding(
         description=description.strip(),
         recommendation=recommendation.strip(),
         severity=severity,
-        owner=owner,
         response_due_date=response_due_date or report.response_due_date,
         remediation_due_date=remediation_due_date,
     )
+    set_assignee(finding, "owner", owner)
     finding.full_clean()
     finding.save()
     if related_controls:
@@ -300,8 +303,9 @@ def create_external_finding(
             raise ValidationError(gettext("Select controls of the program's current baseline."))
         finding.related_controls.set(related_controls)
     sync_owner_task(finding, actor)
-    notify(
-        recipient=finding.owner,
+    notify_holders(
+        finding,
+        "owner",
         key=f"compliance-external-finding-assigned:{finding.pk}:{finding.owner_id}",
         title=format_lazy(
             gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}"
@@ -345,16 +349,17 @@ def create_finding_action(
         finding=finding,
         title=title.strip(),
         description=description.strip(),
-        owner=owner,
         due_date=due_date,
     )
+    set_assignee(action, "owner", owner)
     action.full_clean()
     action.save()
     from governance.services.institutional_risks import sync_finding_treatments
 
     sync_finding_treatments(finding, actor, actions=[action])
-    notify(
-        recipient=action.owner,
+    notify_holders(
+        action,
+        "owner",
         key=f"compliance-finding-action-assigned:{action.pk}:{action.owner_id}",
         title=format_lazy(gettext_lazy("Assigned action: {value0}"), value0=f"{action.title}"),
         message=format_lazy(
@@ -383,10 +388,10 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))
-    previous_id = finding.owner_id
-    finding.owner = owner
+    previous_id = assignee_ref(finding.owner_holder or finding.owner)
+    set_assignee(finding, "owner", owner)
     finding.full_clean()
-    finding.save(update_fields=["owner", "updated_at"])
+    finding.save(update_fields=["owner", "owner_holder", "updated_at"])
     refresh_pending(finding)
     announce_finding_owner(finding, actor, previous_id, reason=reason)
     return finding
@@ -394,11 +399,11 @@ def reassign_finding(finding: ComplianceFinding, actor, owner, *, reason: str) -
 
 def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, reason: str) -> None:
     """Tell the new owner and record the reassignment; edits that change the owner call it too."""
-    owner = finding.owner
+    owner = finding.owner_holder or finding.owner
     sync_owner_task(finding, actor)
-    if finding.owner_id == previous_id:
+    if assignee_ref(owner) == previous_id:
         return
-    if owner is None:
+    if unassigned(finding, "owner"):
         return
     title = (
         format_lazy(gettext_lazy("External finding attributed: {value0}"), value0=f"{finding.reference}")
@@ -408,16 +413,20 @@ def announce_finding_owner(finding: ComplianceFinding, actor, previous_id, *, re
             value0=f"{finding.assessment.program_control.control.code}",
         )
     )
-    notify(
-        recipient=owner,
-        key=f"compliance-finding-reassigned:{finding.pk}:{finding.updated_at.isoformat()}:{owner.pk}",
+    notify_holders(
+        finding,
+        "owner",
+        key=f"compliance-finding-reassigned:{finding.pk}:{finding.updated_at.isoformat()}",
         title=title,
         message=reason,
         link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}),
         about=finding,
     )
     record_transition(
-        finding, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
+        finding,
+        actor,
+        "REASSIGN",
+        metadata={"from": previous_id, "to": assignee_ref(owner), "reason": reason},
     )
 
 
@@ -440,20 +449,21 @@ def reassign_finding_action(action: FindingAction, actor, owner, *, reason: str)
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))
-    previous_id = action.owner_id
-    action.owner = owner
+    previous_id = assignee_ref(action.owner_holder or action.owner)
+    set_assignee(action, "owner", owner)
     action.full_clean()
-    action.save(update_fields=["owner", "updated_at"])
-    notify(
-        recipient=owner,
-        key=f"compliance-finding-action-reassigned:{action.pk}:{action.updated_at.isoformat()}:{owner.pk}",
+    action.save(update_fields=["owner", "owner_holder", "updated_at"])
+    notify_holders(
+        action,
+        "owner",
+        key=f"compliance-finding-action-reassigned:{action.pk}:{action.updated_at.isoformat()}",
         title=format_lazy(gettext_lazy("Assigned action: {value0}"), value0=f"{action.title}"),
         message=reason,
         link=reverse("compliance:finding-detail", kwargs={"pk": action.finding_id}),
         about=action,
     )
     record_transition(
-        action, actor, "REASSIGN", metadata={"from": previous_id, "to": owner.pk, "reason": reason}
+        action, actor, "REASSIGN", metadata={"from": previous_id, "to": assignee_ref(owner), "reason": reason}
     )
     return action
 
@@ -484,7 +494,7 @@ def edit_finding_action(
         )
     if action.status in CLOSED_ACTION_STATUSES:
         raise ValidationError(gettext("Completed actions are immutable."))
-    if action.owner_id != owner.pk:
+    if not same_assignee(action, "owner", owner):
         action = reassign_finding_action(action, actor, owner, reason=gettext("Action edited"))
     action.title = title.strip()
     action.description = description.strip()
@@ -1146,7 +1156,6 @@ def finding_next_action(
     """
     if archived(finding):
         return {"action": gettext("Read only — program archived."), "responsible": "", "step": 0}
-    from core.forms import person_label
     from core.issues import Issue
     from core.localization import format_date
 
@@ -1205,7 +1214,7 @@ def finding_next_action(
                 viewer_decides=True, decide_url=reverse("compliance:finding-edit", kwargs={"pk": finding.pk})
             )
         return result
-    owner = person_label(finding.owner)
+    owner = holder_label(finding, "owner")
     if not finding.risks.exists():
         triage_due = finding.assessment.risk_triage_due_date if finding.assessment_id else None
         return {
@@ -1254,12 +1263,14 @@ def finding_next_action(
         return {
             "action": action,
             # Whoever executes the open actions acts now, not the finding's owner.
-            "responsible": ", ".join(dict.fromkeys(person_label(item.owner) for item in open_actions)),
+            "responsible": ", ".join(dict.fromkeys(holder_label(item, "owner") for item in open_actions)),
             "step": 3,
             "pending": [
                 Issue(
                     gettext("{value0} — {value1}, due {value2}").format(
-                        value0=item.title, value1=person_label(item.owner), value2=format_date(item.due_date)
+                        value0=item.title,
+                        value1=holder_label(item, "owner"),
+                        value2=format_date(item.due_date),
                     ),
                     url=page + "#finding-actions",
                 )

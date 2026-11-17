@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from core.holders import holds
 from core.issues import Issue
 from core.localization import localized_date
 from core.permissions import scope_queryset
@@ -186,7 +187,7 @@ def _coverage_subject(actor, risk, baseline, indicator=None, project=None, conti
     if risk:
         from governance.services.risks import can_manage_risk
 
-        return risk.unit_id, actor.pk == risk.owner_id or can_manage_risk(actor, risk)
+        return risk.unit_id, holds(actor, risk, "owner") or can_manage_risk(actor, risk)
     from compliance.permissions import can_manage_program
 
     return baseline.program.unit_id, can_manage_program(actor, baseline.program, action="update")

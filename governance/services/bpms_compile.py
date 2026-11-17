@@ -21,7 +21,8 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, gettext_noop
 
 from core.forms import person_label
-from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit, Role
+from core.holders import resolve_position
+from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit, Position, Role
 from core.permissions import action_capability_candidates, has_action_capability
 from governance import models as m
 from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
@@ -174,6 +175,7 @@ def _performer(value, empty=None, bindings=None):
     kind, _sep, reference = value.partition(":")
     lookups = {
         "user": (get_user_model(), {"pk": reference, "is_active": True}, _("No active user has this id.")),
+        "position": (Position, {"pk": reference, "active": True}, _("No active position has this id.")),
         "role": (AccessRole, {"id": reference, "active": True}, _("No active access role has this id.")),
         "capability": (Capability, {"code": reference}, _("No capability has this code.")),
     }
@@ -960,6 +962,22 @@ def _cannot_perform(performer, unit):
         return role and _("The role {role} cannot carry out tasks: choose a role that can.").format(
             role=role.display_name
         )
+    if kind == "position" and unit:
+        # Whoever occupies it now (or the seat above when vacant), and only a position of the unit line.
+        try:
+            position = (
+                Position.objects.filter(pk=reference, active=True).select_related("unit", "occupant").first()
+            )
+            unit_pk = getattr(unit, "pk", unit)
+        except (ValueError, ValidationError):  # a malformed id, refused as such
+            return None
+        if position is None:
+            return None
+        if str(position.unit_id) not in unit_line(unit_pk):
+            return _("The position {position} isn't in this process's units.").format(position=position)
+        occupant = resolve_position(position)
+        reference = str(occupant) if occupant else ""
+        kind = "user"
     if kind != "user" or not (reference.isascii() and reference.isdigit()) or not unit:
         return None
     person = get_user_model().objects.filter(pk=reference, is_active=True).first()

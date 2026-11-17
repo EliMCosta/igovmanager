@@ -24,6 +24,14 @@ from django.utils.translation import get_language, gettext, gettext_lazy
 from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
 from core.forms import label_blank_choice, picker_label
+from core.holder_forms import (
+    VISIBILITY_FIELDS,
+    VISIBILITY_SECTION,
+    HolderFormMixin,
+    add_visibility,
+    clean_visibility,
+    holderize,
+)
 from core.localization import (
     format_date,
     format_money,
@@ -769,7 +777,7 @@ class FieldlessErrorsMixin:
         super().add_error(field, error)
 
 
-class StyledModelForm(FieldlessErrorsMixin, forms.ModelForm):
+class StyledModelForm(FieldlessErrorsMixin, HolderFormMixin, forms.ModelForm):
     def _save_m2m(self):
         from governance.services.portfolio import preserve_hidden_portfolio_links
 
@@ -1045,6 +1053,7 @@ class ITProcessForm(StyledModelForm):
             "fields": ("rto_hours", "rpo_hours", "last_review", "next_review", "document_url"),
         },
         {"title": gettext_lazy("Execution"), "fields": ("flow_type", "default_for_flow_type")},
+        VISIBILITY_SECTION,
     )
     field_presentation = {"code": {"size": "medium"}, "name": {"size": "wide"}}
 
@@ -1148,6 +1157,9 @@ class ITProcessForm(StyledModelForm):
                 ).values_list("pk", flat=True)
         self.fields["parent"].queryset = parent_queryset.order_by("code", "name")
         self._runs_for()
+        # The engine acts as the process owner (consent, service steps): a person or a position, not a role.
+        holderize(self, "owner", roles=False)
+        add_visibility(self)
 
     def _runs_for(self):
         """A process whose version in force is a list of steps may run for a kind of record (a contract renewal);
@@ -1183,6 +1195,7 @@ class ITProcessForm(StyledModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        clean_visibility(self, cleaned)
         if "flow_type" in self.fields and not cleaned.get("flow_type"):
             cleaned["default_for_flow_type"] = False  # a default of no kind of record means nothing
         from governance.services.bpms_engine import default_change_problem
@@ -1212,6 +1225,7 @@ class ITProcessForm(StyledModelForm):
     class Meta:
         model = ITProcess
         fields = [
+            *VISIBILITY_FIELDS,
             "code",
             "name",
             "description",
@@ -3048,6 +3062,7 @@ class GovernanceRiskForm(StyledModelForm):
             ),
             "secondary": True,
         },
+        VISIBILITY_SECTION,
     )
     field_presentation = {
         "code": {"size": "medium"},
@@ -3143,6 +3158,12 @@ class GovernanceRiskForm(StyledModelForm):
             eligible_risk_owners(selected, any_unit=not self.is_bound and not selected),
             [self.instance.owner_id],
         )
+        holderize(
+            self,
+            "owner",
+            grant=(CapabilityCode.GOVERNANCE_MANAGE, "update", str(selected)) if selected else None,
+        )
+        add_visibility(self)
 
         # UUID PKs are pre-populated on unsaved instances; only load state for saved risks.
         if self.instance and self.instance.pk and not self.instance._state.adding:
@@ -3247,11 +3268,13 @@ class GovernanceRiskForm(StyledModelForm):
             # Choosing oneself as owner clears it only when the acceptance is the issue.
             if accepting_for_owner and not treating_for_owner:
                 self.add_error("owner", message)
+        clean_visibility(self, cleaned)
         return cleaned
 
     class Meta:
         model = GovernanceRisk
         fields = [
+            *VISIBILITY_FIELDS,
             "code",
             "title",
             "description",

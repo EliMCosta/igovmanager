@@ -3,6 +3,7 @@ from __future__ import annotations
 import calendar
 from datetime import date, timedelta
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
@@ -53,16 +54,28 @@ from compliance.services.assessment_objectives import objective_snapshot, object
 from compliance.services.finding_retests import retest_submission_issues
 from compliance.services.procedures import test_snapshot
 from core.audit import digest
+from core.holders import (
+    assignee_ref,
+    holder_label,
+    holder_users,
+    holds,
+    resolved_user_id,
+    role_grants,
+    set_assignee,
+    unassigned,
+)
 from core.issues import Issue
 from core.localization import localized_choice_label, localized_date
 from core.models import (
     AuditEvent,
     CapabilityCode,
+    Holder,
     NotificationSeverity,
 )
 from core.permissions import action_capability_candidates, has_action_capability
 from core.review import (
     notify,
+    notify_holders,
     overdue_milestone,
     record_transition,
     request_subject,
@@ -70,6 +83,7 @@ from core.review import (
     settle_notifications,
     settle_requests,
 )
+from core.visibility import Visibility
 
 # ponytail: fixed recurrence window; upgrade to a per-program cadence setting if programs ever need
 # their own recurrence lead time.
@@ -87,9 +101,22 @@ def _program_reviewers(program):
     return reviewer_queryset(roles=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,), unit_id=program.unit_id)
 
 
+def _assessment_people(assessment) -> set:
+    """Who answers for the assessment's execution and review: its people and the holders of their roles."""
+    people = {assessment.executor_id, assessment.reviewer_id}
+    for field in ("executor", "reviewer"):
+        people |= {person.pk for person in holder_users(assessment, field)}
+    return people - {None}
+
+
 def _reconcile_review_pool(assessment) -> None:
     """Open or close the shared review task now: saving reconciles only the people on the record."""
     if assessment.reviewer_id:
+        return
+    if not unassigned(assessment, "reviewer"):  # a role reviews: its holders' tasks
+        from work.reconciliation import reconcile_responsibilities
+
+        reconcile_responsibilities(_assessment_people(assessment))
         return
     # ponytail: rebuilds every program reviewer's whole responsibility set on each submit, return,
     # withdraw and approval, so the cost grows with reviewers x their open items (bench_reconcile:
@@ -165,6 +192,7 @@ def start_campaign(
     control_executors=None,
     control_reviewers=None,
     finding=None,
+    visibility=None,
 ) -> AssessmentCampaign:
     from work.project_services import lock_graph
 
@@ -189,7 +217,7 @@ def start_campaign(
     require_baseline(baseline, on_date=starts_on)
     queryset = baseline.controls.select_related(
         "control", "owner", "default_reviewer", "baseline__program"
-    ).filter(owner__isnull=False)
+    ).filter(Q(owner__isnull=False) | Q(owner_holder__isnull=False))
     queryset = _without_effective_exceptions(queryset, starts_on)
     if program.unit_id:
         queryset = queryset.filter(execution_mode=ExecutionMode.LOCAL)
@@ -243,6 +271,7 @@ def start_campaign(
     for item in items:
         readiness = control_readiness(item, on_date=starts_on)
         executor_override = executors_map.get(str(item.pk))
+        executor_holder = reviewer_holder = None
         if executor_override is not None:
             if not (executor_override.is_active and can_execute_program(executor_override, program)):
                 raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
@@ -254,13 +283,16 @@ def start_campaign(
                         control=item.control.code
                     )
                 )
-            executor = readiness["executor"]
+            executor, executor_holder = readiness["executor"], readiness.get("executor_holder")
         item_reviewer = reviewers_map.get(str(item.pk))
         if item_reviewer is None:
             default_rev = readiness.get("reviewer")
-            if default_rev and default_rev.pk != executor.pk:
+            if default_rev and default_rev.pk != getattr(executor, "pk", None):
                 item_reviewer = default_rev
-        if item_reviewer is None:
+                reviewer_holder = readiness.get("reviewer_holder")
+            elif not default_rev and readiness.get("reviewer_holder"):
+                reviewer_holder = readiness["reviewer_holder"]
+        if item_reviewer is None and reviewer_holder is None:
             item_reviewer = reviewer
         if item_reviewer and (not item_reviewer.is_active or not can_review_program(item_reviewer, program)):
             raise ValidationError(
@@ -268,9 +300,11 @@ def start_campaign(
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
             )
-        if item_reviewer and executor.pk == item_reviewer.pk:
+        if item_reviewer and executor and executor.pk == item_reviewer.pk:
             raise ValidationError(gettext("The reviewer cannot run a campaign control."))
-        plan[item.pk] = (readiness["tests"], executor, item_reviewer)
+        if executor_holder and reviewer_holder and executor_holder.pk == reviewer_holder.pk:
+            raise ValidationError(gettext("The reviewer cannot run a campaign control."))
+        plan[item.pk] = (readiness["tests"], executor, item_reviewer, executor_holder, reviewer_holder)
     campaign = AssessmentCampaign.objects.create(
         program=program,
         baseline=baseline,
@@ -279,16 +313,21 @@ def start_campaign(
         due_date=due_date,
         status=CampaignStatus.ACTIVE,
         created_by=actor,
+        visibility=(visibility or {}).get("visibility") or Visibility.UNIT,
     )
+    for name in ("visible_units", "team_users", "team_holders"):
+        getattr(campaign, name).set((visibility or {}).get(name) or [])
     # Callers tell the user which selected controls were left out because they're already open.
     campaign.skipped_control_codes = busy_codes
     for item in items:
-        active_tests, executor, item_reviewer = plan[item.pk]
+        active_tests, executor, item_reviewer, executor_holder, reviewer_holder = plan[item.pk]
         assessment = ControlAssessment.objects.create(
             campaign=campaign,
             program_control=item,
             executor=executor,
             reviewer=item_reviewer,
+            executor_holder=executor_holder,
+            reviewer_holder=reviewer_holder,
             due_date=due_date,
             snapshot=assessment_snapshot(
                 item,
@@ -307,8 +346,9 @@ def start_campaign(
                 revision=test.approved_revision,
                 test_snapshot=test_snapshot(test),
             )
-        notify(
-            executor,
+        notify_holders(
+            assessment,
+            "executor",
             key=f"compliance-assigned:{assessment.pk}",
             title=format_lazy(gettext_lazy("Assigned assessment: {value0}"), value0=f"{item.control.code}"),
             message=format_lazy(
@@ -344,7 +384,7 @@ def cancel_campaign(
         raise ValidationError(gettext("Give the reason for the cancellation."))
     open_items = list(campaign.assessments.exclude(state__in=CLOSED_ASSESSMENT_STATES))
     has_pool_submitted = any(
-        item.state == AssessmentState.SUBMITTED and item.reviewer_id is None for item in open_items
+        item.state == AssessmentState.SUBMITTED and unassigned(item, "reviewer") for item in open_items
     )
     campaign.status = CampaignStatus.CANCELLED
     campaign.cancelled_by = actor
@@ -373,8 +413,8 @@ def cancel_campaign(
 
     # Executor and reviewer tasks derive from assessments of running campaigns; close them now.
     people = set()
-    for executor_id, reviewer_id in campaign.assessments.values_list("executor_id", "reviewer_id"):
-        people |= {executor_id, reviewer_id}
+    for item in campaign.assessments.select_related("executor_holder", "reviewer_holder"):
+        people |= _assessment_people(item)
     if has_pool_submitted:
         people.update(_program_reviewers(campaign.program).values_list("pk", flat=True))
         people.update(
@@ -408,38 +448,65 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))
+    picked = user
+    holder = picked if isinstance(picked, Holder) else None
+    person = picked if holder is None else None
+    if holder is not None and holder.position_id:
+        person = get_user_model().objects.filter(pk=resolved_user_id(holder)).first()
+        if person is None:
+            raise ValidationError(gettext("No one occupies this position or the seats above it."))
+    if holder is not None and holder.role_id:
+        capability, action = (
+            (CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute")
+            if field == "executor"
+            else (CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review")
+        )
+        if not role_grants(holder, capability, action, str(program.unit_id or "")):
+            raise ValidationError(
+                gettext("The role doesn't grant this responsibility in the program's unit.")
+            )
     if field == "executor":
-        if not (user.is_active and can_execute_program(user, program)):
+        if person is not None and not (person.is_active and can_execute_program(person, program)):
             raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
-        conflict = assessment.reviewer_id == user.pk
+        conflict = (person is not None and holds(person, assessment, "reviewer")) or (
+            holder is not None and assessment.reviewer_holder_id == holder.pk
+        )
     else:
-        if not (user.is_active and can_review_program(user, program)):
+        if person is not None and not (person.is_active and can_review_program(person, program)):
             raise ValidationError(
                 gettext(
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
             )
-        conflict = user.pk in {assessment.executor_id, assessment.submitted_by_id}
+        conflict = (
+            person is not None and person.pk in {assessment.executor_id, assessment.submitted_by_id}
+        ) or (holder is not None and assessment.executor_holder_id == holder.pk)
     # Separation of duties applies per control assessment: the reviewer cannot run the same control.
     if conflict:
         raise ValidationError(gettext("The reviewer cannot run a campaign control."))
-    previous_id = getattr(assessment, f"{field}_id")
-    setattr(assessment, field, user)
+    previous_id = assignee_ref(getattr(assessment, f"{field}_holder") or getattr(assessment, field))
+    previous_people = _assessment_people(assessment)
+    set_assignee(assessment, field, picked)
     assessment.updated_at = timezone.now()
     # save() rejects SUBMITTED -> SUBMITTED, and a submitted assessment is exactly the one whose
     # reviewer needs replacing; write the field directly and synchronize the tasks the signal would.
     ControlAssessment.objects.filter(pk=assessment.pk).update(
-        **{field: user, "updated_at": assessment.updated_at}
+        **{
+            f"{field}_id": getattr(assessment, f"{field}_id"),
+            f"{field}_holder": holder,
+            "updated_at": assessment.updated_at,
+        }
     )
     from work.reconciliation import reconcile_responsibilities
 
-    if reconcile_responsibilities({previous_id, user.pk} - {None})["failures"]:
+    if reconcile_responsibilities((previous_people | _assessment_people(assessment)) - {None})["failures"]:
         raise ValidationError(
             gettext("The responsibility was saved, but your core task could not be synchronized.")
         )
-    notify(
-        user,
-        key=f"compliance-reassigned:{assessment.pk}:{assessment.updated_at.isoformat()}:{user.pk}",
+    notify_holders(
+        assessment,
+        field,
+        key=f"compliance-reassigned:{assessment.pk}:{assessment.updated_at.isoformat()}",
         title=format_lazy(
             gettext_lazy("Assigned assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
         ),
@@ -451,7 +518,7 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
         assessment,
         actor,
         "REASSIGN",
-        metadata={"field": field, "from": previous_id, "to": user.pk, "reason": reason},
+        metadata={"field": field, "from": previous_id, "to": assignee_ref(picked), "reason": reason},
     )
     return assessment
 
@@ -507,8 +574,8 @@ def _advance_next_due(assessment: ControlAssessment, start: date, *, only_due: b
 
 
 def _remove(assessment: ControlAssessment, actor, reason: str) -> None:
-    was_pool_submitted = assessment.state == AssessmentState.SUBMITTED and assessment.reviewer_id is None
-    people = {assessment.executor_id, assessment.reviewer_id} - {None}
+    was_pool_submitted = assessment.state == AssessmentState.SUBMITTED and unassigned(assessment, "reviewer")
+    people = _assessment_people(assessment)
     assessment.state = AssessmentState.REMOVED
     assessment.removed_by = actor
     assessment.removed_at = timezone.now()
@@ -612,7 +679,7 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         .select_related("campaign__program")
         .get(pk=assessment.pk)
     )
-    if assessment.executor_id != actor.pk and not can_manage_program(
+    if not holds(actor, assessment, "executor") and not can_manage_program(
         actor,
         assessment.campaign.program,
         action="create",
@@ -624,7 +691,7 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         AssessmentState.RETURNED,
     }:
         raise ValidationError(gettext("Tests can no longer be added to this assessment."))
-    if assessment.executor_id == actor.pk and not can_execute_assessment(actor, assessment):
+    if holds(actor, assessment, "executor") and not can_execute_assessment(actor, assessment):
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     test = ControlTest.objects.filter(
         pk=test_id,
@@ -747,7 +814,6 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
     """Who acts next on the evaluation; while it is open, what still blocks its submission."""
     if archived(assessment):
         return {"action": gettext("Read only — program archived."), "responsible": "", "step": 0}
-    from core.forms import person_label
     from core.issues import Issue
 
     if assessment.state == AssessmentState.APPROVED:
@@ -759,11 +825,7 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
             "step": 0,
         }
     if assessment.state == AssessmentState.SUBMITTED:
-        reviewer = (
-            person_label(assessment.reviewer)
-            if assessment.reviewer_id
-            else gettext("Second-line compliance reviewers")
-        )
+        reviewer = holder_label(assessment, "reviewer") or gettext("Second-line compliance reviewers")
         return {"action": gettext("Review the evaluation"), "responsible": reviewer, "step": 2}
     action = (
         gettext("Address the return and submit the evaluation again")
@@ -777,7 +839,7 @@ def assessment_next_action(assessment: ControlAssessment, *, can_execute: bool =
     url = reverse("compliance:assessment-execute", kwargs={"pk": assessment.pk})
     return {
         "action": action,
-        "responsible": person_label(assessment.executor),
+        "responsible": holder_label(assessment, "executor"),
         "step": 1,
         "pending": [
             Issue(issue, url=f"{url}#{issue.anchor}") for issue in assessment_submission_issues(assessment)
@@ -791,7 +853,6 @@ def campaign_next_action(campaign: AssessmentCampaign, assessments) -> dict:
     """Who acts now on the campaign: the executors while assessments are with them, then the reviewers."""
     if archived(campaign):
         return {"action": gettext("Read only — program archived."), "responsible": "", "step": 0}
-    from core.forms import person_label
     from core.issues import Issue
 
     if campaign.status != CampaignStatus.ACTIVE:
@@ -802,7 +863,8 @@ def campaign_next_action(campaign: AssessmentCampaign, assessments) -> dict:
     # ponytail: names everyone who acts now; a campaign spread over many people gets a long line.
     responsible = ", ".join(
         dict.fromkeys(
-            person_label(item.in_charge) if item.in_charge else gettext("Second-line compliance reviewers")
+            holder_label(item, "executor" if item.state in ASSESSMENT_EXECUTOR_STATES else "reviewer")
+            or gettext("Second-line compliance reviewers")
             for item in executing or open_items
         )
     )
@@ -839,7 +901,7 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     )
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
-    if assessment.executor_id != actor.pk:
+    if not holds(actor, assessment, "executor"):
         raise ValidationError(gettext("Only the assigned assessor may submit the assessment."))
     if not can_execute_assessment(actor, assessment):
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
@@ -871,7 +933,9 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
     # The assessment and any return of it are answered; the reviewers' turn starts.
     settle_requests(request_subject(assessment))
     reviewers = (
-        [assessment.reviewer] if assessment.reviewer_id else _program_reviewers(assessment.campaign.program)
+        holder_users(assessment, "reviewer")
+        if not unassigned(assessment, "reviewer")
+        else _program_reviewers(assessment.campaign.program)
     )
     for reviewer in reviewers:
         notify(
@@ -989,7 +1053,7 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str, *, secti
         action="review",
     ):
         raise ValidationError(gettext("You cannot review assessments in this scope."))
-    if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
+    if not unassigned(assessment, "reviewer") and not holds(actor, assessment, "reviewer"):
         raise ValidationError(gettext("The assessment is assigned to another reviewer."))
     if not has_action_capability(
         actor,
@@ -1015,8 +1079,9 @@ def return_assessment(assessment: ControlAssessment, actor, notes: str, *, secti
     settle_notifications(f"compliance-submitted:{assessment.pk}:")
     settle_requests(request_subject(assessment))
     _reconcile_review_pool(assessment)
-    notify(
-        assessment.executor,
+    notify_holders(
+        assessment,
+        "executor",
         key=f"compliance-returned:{assessment.pk}:{assessment.updated_at.isoformat()}",
         title=format_lazy(
             gettext_lazy("Returned assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
@@ -1042,7 +1107,7 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
     )
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
-    if assessment.executor_id != actor.pk:
+    if not holds(actor, assessment, "executor"):
         raise ValidationError(gettext("Only the assigned assessor may withdraw the assessment."))
     if not can_execute_program(actor, assessment.campaign.program):
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
@@ -1055,9 +1120,10 @@ def withdraw_assessment(assessment: ControlAssessment, actor, *, reason: str) ->
     assessment.state = AssessmentState.RETURNED
     assessment.save(update_fields=["state", "updated_at"])
     _reconcile_review_pool(assessment)
-    if assessment.reviewer_id:
-        notify(
-            assessment.reviewer,
+    if not unassigned(assessment, "reviewer"):
+        notify_holders(
+            assessment,
+            "reviewer",
             key=f"compliance-withdrawn:{assessment.pk}:{assessment.updated_at.isoformat()}",
             title=format_lazy(
                 gettext_lazy("Assessment withdrawn: {value0}"),
@@ -1101,7 +1167,7 @@ def approve_assessment(
         action="approve",
     ):
         raise ValidationError(gettext("You cannot review assessments in this scope."))
-    if assessment.reviewer_id and assessment.reviewer_id != actor.pk:
+    if not unassigned(assessment, "reviewer") and not holds(actor, assessment, "reviewer"):
         raise ValidationError(gettext("The assessment is assigned to another reviewer."))
     if not has_action_capability(
         actor,
@@ -1141,7 +1207,14 @@ def approve_assessment(
     _reconcile_review_pool(assessment)
     if has_finding:
         owner = assessment.program_control.owner
-        if not (
+        owner_holder = assessment.program_control.owner_holder  # a position or role keeps answering
+        program_unit = str(assessment.campaign.program.unit_id or "")
+        if owner_holder is not None and owner_holder.role_id:
+            if not role_grants(
+                owner_holder, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create", program_unit
+            ):
+                owner_holder = None
+        elif not (
             owner is not None
             and owner.is_active
             and not owner.is_superuser
@@ -1149,10 +1222,10 @@ def approve_assessment(
                 owner,
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
                 "create",
-                unit_id=str(assessment.campaign.program.unit_id or ""),
+                unit_id=program_unit,
             )
         ):
-            owner = None
+            owner, owner_holder = None, None
         finding, created = ComplianceFinding.objects.get_or_create(
             assessment=assessment,
             defaults={
@@ -1160,6 +1233,7 @@ def approve_assessment(
                 "title": f"{assessment.program_control.control.code} — {assessment.get_result_display()}",
                 "description": assessment.justification or assessment.program_control.control.title,
                 "owner": owner,
+                "owner_holder": owner_holder,
             },
         )
         assessment_risks = list(assessment.risks.all())
@@ -1182,9 +1256,10 @@ def approve_assessment(
 
             sync_owner_task(finding, actor)
             sync_risk_triage_task(finding, actor)
-            if finding.owner_id:
-                notify(
-                    finding.owner,
+            if not unassigned(finding, "owner"):
+                notify_holders(
+                    finding,
+                    "owner",
                     key=f"compliance-finding-assigned:{finding.pk}:{finding.owner_id}",
                     title=format_lazy(
                         gettext_lazy("Finding control {value0}"),
@@ -1198,8 +1273,9 @@ def approve_assessment(
                 )
     _advance_next_due(assessment, timezone.localdate(assessment.approved_at))
     _complete_if_done(assessment.campaign)
-    notify(
-        assessment.executor,
+    notify_holders(
+        assessment,
+        "executor",
         key=f"compliance-approved:{assessment.pk}",
         title=format_lazy(
             gettext_lazy("Approved assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
@@ -1658,8 +1734,7 @@ def schedule_compliance_work() -> dict:
         if days not in {7, 3, 1, 0}:
             continue
         recipients = {exception.requested_by}
-        if exception.program_control.owner_id:
-            recipients.add(exception.program_control.owner)
+        recipients.update(holder_users(exception.program_control, "owner"))
         for recipient in recipients:
             notify(
                 recipient,
@@ -1700,8 +1775,9 @@ def schedule_compliance_work() -> dict:
             if days not in {7, 3, 1, 0}:
                 continue
             occurrence = today.isoformat()
-        notify(
-            diligence.owner,
+        notify_holders(
+            diligence,
+            "owner",
             key=f"external-audit-diligence-due:{diligence.pk}:{occurrence}:{diligence.owner_id}",
             title=format_lazy(
                 "{}: {}",
@@ -1785,7 +1861,11 @@ def schedule_compliance_work() -> dict:
             occurrence = today.isoformat()
         # Without an owner the reviewers get the reminders; once overdue the escalation below reaches them.
         recipients = (
-            [finding.owner] if finding.owner_id else [] if overdue else _program_reviewers(finding.program)
+            holder_users(finding, "owner")
+            if not unassigned(finding, "owner")
+            else []
+            if overdue
+            else _program_reviewers(finding.program)
         )
         for recipient in recipients:
             notify(
@@ -1839,8 +1919,9 @@ def schedule_compliance_work() -> dict:
             if days not in {7, 3, 1, 0}:
                 continue
             occurrence = today.isoformat()
-        notify(
-            action.owner,
+        notify_holders(
+            action,
+            "owner",
             key=f"compliance-finding-action:{action.pk}:{occurrence}:{action.owner_id}",
             title=format_lazy(
                 "{}: {}",
@@ -1871,8 +1952,9 @@ def schedule_compliance_work() -> dict:
         milestone = overdue_milestone((today - assessment.due_date).days)
         if milestone is None:
             continue
-        notify(
-            assessment.executor,
+        notify_holders(
+            assessment,
+            "executor",
             key=f"compliance-overdue:{assessment.pk}:{assessment.due_date}:{milestone}:{assessment.executor_id}",
             title=format_lazy(
                 gettext_lazy("Overdue assessment: {value0}"),
@@ -1887,10 +1969,10 @@ def schedule_compliance_work() -> dict:
         )
     due_items = _without_effective_exceptions(
         ProgramControl.objects.filter(
+            ~Q(owner__isnull=True, owner_holder__isnull=True),
             baseline__state=BaselineState.ACTIVE,
             baseline__program__status=ProgramStatus.ACTIVE,
             next_due__lte=today,
-            owner__isnull=False,
         ).filter(Q(baseline__program__unit__isnull=True) | Q(execution_mode=ExecutionMode.LOCAL)),
         today,
     )
@@ -1940,8 +2022,9 @@ def schedule_compliance_work() -> dict:
             except ValidationError as exc:
                 planning_coverage[item.baseline_id] = " ".join(exc.messages)
         if planning_coverage[item.baseline_id]:
-            notify(
-                item.owner,
+            notify_holders(
+                item,
+                "owner",
                 key=f"compliance-planning-required:{item.baseline_id}:{today}:{item.owner_id}",
                 title=gettext_lazy("Internal evaluation depends on planning"),
                 message=planning_coverage[item.baseline_id],
@@ -1955,6 +2038,9 @@ def schedule_compliance_work() -> dict:
         active_tests = readiness["tests"]
         if readiness["reason"]:
             continue
+        creator = item.owner or next(iter(holder_users(item, "owner")), None)
+        if creator is None:
+            continue
         campaign, _ = AssessmentCampaign.objects.get_or_create(
             program=item.baseline.program,
             baseline=item.baseline,
@@ -1962,17 +2048,19 @@ def schedule_compliance_work() -> dict:
             starts_on=today,
             due_date=recurrence_due_date,
             status=CampaignStatus.ACTIVE,
-            defaults={"created_by": item.owner},
+            defaults={"created_by": creator},
         )
-        default_reviewer = readiness.get("reviewer")
-        if default_reviewer and default_reviewer.pk == readiness["executor"].pk:
-            default_reviewer = None
+        default_reviewer, reviewer_holder = readiness.get("reviewer"), readiness.get("reviewer_holder")
+        if default_reviewer and default_reviewer.pk == getattr(readiness["executor"], "pk", None):
+            default_reviewer = reviewer_holder = None
         assessment, was_created = ControlAssessment.objects.get_or_create(
             campaign=campaign,
             program_control=item,
             defaults={
                 "executor": readiness["executor"],
+                "executor_holder": readiness.get("executor_holder"),
                 "reviewer": default_reviewer,
+                "reviewer_holder": reviewer_holder,
                 "due_date": recurrence_due_date,
                 "snapshot": assessment_snapshot(
                     item,
@@ -1991,8 +2079,9 @@ def schedule_compliance_work() -> dict:
                     revision=test.approved_revision,
                     test_snapshot=test_snapshot(test),
                 )
-            notify(
-                readiness["executor"],
+            notify_holders(
+                assessment,
+                "executor",
                 key=f"compliance-due:{assessment.pk}",
                 title=format_lazy(
                     gettext_lazy("Assessment due soon: {value0}"), value0=f"{item.control.code}"

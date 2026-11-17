@@ -12,7 +12,7 @@
     <div class="detail-header-meta">
       {% with summary=followup_summary %}{% if summary %}<span class="ui-badge {% if summary.next %}ui-tone-warning{% else %}ui-tone-success{% endif %}">{% if summary.next %}{% translate "Pending:" %} {% term summary.next plain_text=True %}{% else %}{% translate "Follow-up complete" %}{% endif %}</span>{% endif %}{% endwith %}
       <span class="ui-badge ui-tone-{{ finding.severity|status_class }}">{{ finding.get_severity_display }}</span>
-      <span class="ui-chip">{% if finding.owner %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ finding.owner.get_full_name|default:finding.owner.username|initials }}</span>{{ finding.owner.get_full_name|default:finding.owner.username }}{% else %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#user"></use></svg>{% translate "Not allocated" %}{% endif %}</span>
+      <span class="ui-chip">{% if finding.owner or finding.owner_holder_id %}<span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ finding|assignee:"owner"|initials }}</span>{{ finding|assignee:"owner" }}{% else %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#user"></use></svg>{% translate "Not allocated" %}{% endif %}</span>
       <span class="ui-chip"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#calendar"></use></svg>{{ finding.remediation_due_date|date:"SHORT_DATE_FORMAT"|default:_("Not defined") }}{% if finding.overdue %}{{ finding.remediation_due_date|due_hint }}{% endif %}</span>
     </div>
     <p class="page-header-description detail-prose">{{ finding.description }}</p>
@@ -40,7 +40,7 @@
         <div><dt>{% translate "Severity" %}</dt><dd>{{ finding.get_severity_display }}</dd></div>
         <div>
           <dt>{% term "finding_owner" %}</dt>
-          <dd>{{ finding.owner|person_label|default:_("Not allocated") }}</dd>
+          <dd>{{ finding|assignee:"owner"|default:_("Not allocated") }}</dd>
         </div>
         {% if finding.external_report %}
         <div>
@@ -74,7 +74,7 @@
           <strong>{{ action.title }}</strong><span>{{ action|archive_status:action.get_status_display }}</span>
         </div>
         <p class="detail-prose">{{ action.description }}</p>
-        <p class="text-sm">{% translate "Responsible:" %} {{ action.owner|person_label }} {% translate "· deadline" %} {{ action.due_date|date:"SHORT_DATE_FORMAT" }}{% if action.overdue %} · <span class="text-danger">{% translate "late" %}</span>{% endif %}
+        <p class="text-sm">{% translate "Responsible:" %} {{ action|assignee:"owner" }} {% translate "· deadline" %} {{ action.due_date|date:"SHORT_DATE_FORMAT" }}{% if action.overdue %} · <span class="text-danger">{% translate "late" %}</span>{% endif %}
         </p>
         {% if action.completion_notes %}
         <p>

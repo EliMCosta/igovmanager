@@ -77598,3 +77598,138 @@ msgstr "Hallazgo desvinculado de {value0}"
 
 msgid "Its corrective actions left the treatment. Review the treatment and the residual risk."
 msgstr "Sus acciones correctivas salieron del tratamiento. Revise el tratamiento y el riesgo residual."
+
+msgid "Owner position or role"
+msgstr "Cargo o rol del responsable"
+
+msgid "Default reviewer position or role"
+msgstr "Cargo o rol del revisor predeterminado"
+
+msgid "Default executor position or role"
+msgstr "Cargo o rol del ejecutor predeterminado"
+
+msgid "Executor position or role"
+msgstr "Cargo o rol del ejecutor"
+
+msgid "Reviewer position or role"
+msgstr "Cargo o rol del revisor"
+
+msgid "Campaign visibility saved."
+msgstr "Visibilidad de la campaña guardada."
+
+msgid "Campaign visibility"
+msgstr "Visibilidad de la campaña"
+
+msgid "vacant"
+msgstr "vacante"
+
+msgid "Select a valid position or role."
+msgstr "Seleccione un cargo o rol válido."
+
+msgid "{role} in {unit}"
+msgstr "{role} en {unit}"
+
+msgid "Select a valid choice."
+msgstr "Seleccione una opción válida."
+
+msgid "Whoever occupies this position can't take this on here."
+msgstr "Quien ocupa este cargo no puede asumir esta asignación aquí."
+
+msgid "Whoever occupies these positions or holds these roles in the unit sees it."
+msgstr "Quien ocupa estos cargos o tiene estos roles en la unidad ve el registro."
+
+msgid "Its responsibles are always on the team; add other people here."
+msgstr "Los responsables siempre forman parte del equipo; agregue otras personas aquí."
+
+msgid "For “Restricted to specific units”."
+msgstr "Para “Restringida a unidades específicas”."
+
+msgid "Position or role"
+msgstr "Cargo o rol"
+
+msgid "Positions and roles"
+msgstr "Cargos y roles"
+
+msgid "The position holds assignments: deactivate it instead of deleting it."
+msgstr "El cargo tiene asignaciones: desactívelo en lugar de eliminarlo."
+
+msgid "Its unit (default)"
+msgstr "Su unidad (predeterminado)"
+
+msgid "Restricted to its team"
+msgstr "Restringida a su equipo"
+
+msgid "Restricted to specific units"
+msgstr "Restringida a unidades específicas"
+
+msgid "Everyone with access to the module"
+msgstr "Todos con acceso al módulo"
+
+msgid "Who manages records in its unit always sees it."
+msgstr "Quien gestiona registros de su unidad siempre lo ve."
+
+msgid "Visible to units"
+msgstr "Visible para las unidades"
+
+msgid "Team members"
+msgstr "Miembros del equipo"
+
+msgid "Team positions and roles"
+msgstr "Cargos y roles del equipo"
+
+msgid "Choose at least one unit."
+msgstr "Elija al menos una unidad."
+
+msgid "No active position has this id."
+msgstr "Ningún cargo activo tiene este identificador."
+
+msgid "No one occupies this position or the seats above it."
+msgstr "Nadie ocupa este cargo ni las jefaturas superiores."
+
+msgid "Assignee position"
+msgstr "Cargo del responsable"
+
+msgid "Control results are available for the next risk reassessment."
+msgstr "Hay resultados de controles disponibles para la próxima reevaluación del riesgo."
+
+msgid "Corrective actions from related findings are linked automatically, preserving their owner, deadline and evidence. Required treatment approvals still apply."
+msgstr "Las acciones correctivas de los hallazgos relacionados se vinculan automáticamente, conservando responsable, plazo y evidencias. Las aprobaciones exigidas para el tratamiento siguen vigentes."
+
+msgid "Keep or update the risk assessment and justify the decision. No new control test is created."
+msgstr "Mantenga o actualice la evaluación del riesgo y justifique la decisión. No se creará ninguna nueva prueba de control."
+
+msgid "Reassess risk by"
+msgstr "Reevaluar el riesgo antes de"
+
+msgid "Reassess the risk using periodic control results and existing evidence. Record whether the assessment and treatment remain appropriate; do not repeat control tests."
+msgstr "Reevalúe el riesgo con los resultados periódicos de los controles y las evidencias existentes. Registre si la evaluación y el tratamiento siguen siendo adecuados, sin repetir pruebas de los controles."
+
+msgid "Reassess using these results"
+msgstr "Reevaluar con estos resultados"
+
+msgid "Reassessment integrated with controls"
+msgstr "Reevaluación integrada con los controles"
+
+msgid "Record reassessment using existing control results"
+msgstr "Registrar la reevaluación con los resultados existentes de los controles"
+
+msgid "Use periodic control results and existing evidence. Reassess by this date or earlier if the context changes; do not repeat control tests. For accepted risks, respect the acceptance validity."
+msgstr "Aproveche los resultados periódicos de los controles y las evidencias existentes. Reevalúe antes de esta fecha, o antes si cambia el contexto, sin repetir pruebas de los controles. Para riesgos aceptados, respete la vigencia de la aceptación."
+
+msgid "Use the approved results and their existing evidence to maintain or update probability, consequences and treatment. No new campaign or control test is required."
+msgstr "Aproveche los resultados aprobados y sus evidencias para mantener o actualizar la probabilidad, las consecuencias y el tratamiento. No es necesario crear otra campaña ni prueba de control."
+
+msgid "View assessment and existing evidence"
+msgstr "Ver evaluación y evidencias existentes"
+
+msgid "The role doesn't grant this responsibility in the program's unit."
+msgstr "El rol no concede esta responsabilidad en la unidad del programa."
+
+msgid "The position {position} isn't in this process's units."
+msgstr "El cargo {position} no está en las unidades de este proceso."
+
+msgid "The role answers for open assignments: reassign them first."
+msgstr "El rol responde por asignaciones abiertas: reasígnelas primero."
+
+msgid "A role in the unit answers for open assignments: reassign them first."
+msgstr "Un rol en la unidad responde por asignaciones abiertas: reasígnelas primero."

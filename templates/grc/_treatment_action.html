@@ -1,6 +1,6 @@
 {% load i18n igovmanager %}
 <p>
   {% if item.link_url %}{% module_link item.link_url %}<a href="{% scope_link %}{{ item.link_url }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}{% else %}{{ item.label }}{% endif %}
-  · {{ item.assignee|person_label }} · {{ item.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.get_status_display }}
+  · {{ item.assignee_label|default:"—" }} · {{ item.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.get_status_display }}
   {% if item.finding_action_id %} · {% translate "Shared with the finding" %}{% endif %}
 </p>

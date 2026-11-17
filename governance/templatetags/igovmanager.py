@@ -71,6 +71,14 @@ def person_label(user):
 
 
 @register.filter
+def assignee(record, field):
+    """Who answers for ``record.field``: "Unit head — TIC (Ana)", "Risk manager in TIC", or the person."""
+    from core.holders import holder_label
+
+    return holder_label(record, field) if record is not None else ""
+
+
+@register.filter
 def picker_label(user):
     """Return "Full name (login)" for a person picker option, or an empty string for None."""
     return _picker_label(user) if user else ""

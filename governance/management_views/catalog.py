@@ -21,6 +21,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.forms import picker_label
+from core.holders import holds
 from core.list_filters import (
     apply_sort,
     choice_filter,
@@ -57,7 +58,6 @@ from governance.management_views.process_instances import execution_context
 from governance.models import (
     ContinuityPlan,
     FinancialEntryType,
-    GovernanceRisk,
     ITProcess,
     Lifecycle,
     PerformanceIndicator,
@@ -70,6 +70,7 @@ from governance.models import (
 from governance.process_catalog import platform_process_groups
 from governance.services import bpms_engine, process_execution
 from governance.services.contracts import scoped_suppliers
+from governance.services.institutional_risks import visible_risks as risks_visible_to
 from governance.services.objectives import objective_catalog
 from governance.services.portfolio import allowed_lifecycle_targets, hide_retired_choices
 from governance.services.topology import (
@@ -198,7 +199,7 @@ def service_create(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def service_detail(request: HttpRequest, pk) -> HttpResponse:
-    visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
+    visible_risks = risks_visible_to(request.user)
     service = get_object_or_404(
         scope_queryset(
             Service.objects.select_related("unit", "owner").prefetch_related(
@@ -596,7 +597,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.services import bpm, process_monitoring
 
     visible_processes = scope_queryset(ITProcess.objects.all(), request.user)
-    visible_risks = scope_queryset(GovernanceRisk.objects.all(), request.user)
+    visible_risks = risks_visible_to(request.user)
     visible_indicators = scope_queryset(
         PerformanceIndicator.objects.select_related("unit_of_measure"), request.user
     )
@@ -655,7 +656,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             process.lifecycle == Lifecycle.RETIRING
             and target[0] == Lifecycle.RETIRED
             and not critical
-            and request.user.pk != process.owner_id
+            and not holds(request.user, process, "owner")
         )
     ]
     readable_workflows = process_execution.readable_processes(request.user)

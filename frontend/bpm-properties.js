@@ -18,7 +18,7 @@ const TEXT = 'Text; {name} inserts a value.';
 const LINES = 'One name=value per line. Text is taken as written; {name} inserts a value; start with = to compute.';
 const DUE = 'Days are working days (P3D is three working days, a week is five); months are calendar months.';
 const TEMPLATE = 'task-template:';
-const PREFIX = { user: 'user:', role: 'role:', capability: 'capability:', expression: '=' };
+const PREFIX = { user: 'user:', position: 'position:', role: 'role:', capability: 'capability:', expression: '=' };
 const TIMERS = ['timeDuration', 'timeDate', 'timeCycle'];
 const CYCLE = /^R(\d*)\/(.*\/)?([^/]*)$/;  // R<times>/[<start>/]<step>
 
@@ -151,15 +151,15 @@ ExecutionProperties.prototype.getGroups = function (element) {
       const value = binding.getValue();
       const kind = !value ? '' : value.startsWith('=') ? 'expression' : ['starter', 'owner'].includes(value) || value.startsWith('binding:') ? value : value.split(':')[0];
       add(id, label, { getValue: () => kind, setValue: chosen => binding.setValue(PREFIX[chosen] ?? chosen), options: [
-        { value: '', label: t(empty) }, ...[['starter', 'Starter'], ['owner', 'Process owner'], ['user', 'User'], ['role', 'Role'],
+        { value: '', label: t(empty) }, ...[['starter', 'Starter'], ['owner', 'Process owner'], ['user', 'User'], ['position', 'Position'], ['role', 'Role'],
           ['capability', 'Capability'], ['expression', 'Expression (advanced)']].map(([option, text]) => ({ value: option, label: t(text) })),
         ...bound.filter(item => item.key).map(item => ({ value: `binding:${item.key}`, label: t('Set when starting · {name}', { name: item.name || item.key }) }))] });
       const prefix = PREFIX[kind];
       if (!prefix) return;
       const part = { getValue: () => binding.getValue().slice(prefix.length), setValue: text => binding.setValue(prefix + (text || '')) };
       if (kind === 'expression') add(`${id}-expression`, 'Expression', { ...part, description: 'An expression giving the user id.' });
-      else add(`${id}-${kind}`, { user: 'Person', role: 'Role', capability: 'Capability' }[kind],
-        { ...part, options: options(choices[{ user: 'users', role: roles, capability: 'capabilities' }[kind]], 'Choose') });
+      else add(`${id}-${kind}`, { user: 'Person', position: 'Position', role: 'Role', capability: 'Capability' }[kind],
+        { ...part, options: options(choices[{ user: 'users', position: 'positions', role: roles, capability: 'capabilities' }[kind]], 'Choose') });
     };
 
     if (switchable) {

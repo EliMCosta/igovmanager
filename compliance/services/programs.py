@@ -32,6 +32,7 @@ from compliance.models import (
     SCFControl,
 )
 from compliance.permissions import can_manage_program, can_review_program
+from core.holders import assignee_ref, same_assignee, set_assignee, unassigned
 from core.models import AuditEvent, RoleAssignment
 from governance.models import (
     GuidingDocumentKind,
@@ -216,6 +217,11 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
                     if parent_item and parent_item.execution_mode == ExecutionMode.CENTRAL
                     else None
                 ),
+                owner_holder=(
+                    parent_item.owner_holder
+                    if parent_item and parent_item.execution_mode == ExecutionMode.CENTRAL
+                    else None
+                ),
                 target_maturity=parent_item.target_maturity if parent_item else None,
                 cadence=parent_item.cadence if parent_item else data["control"].cadence,
                 next_due=parent_item.next_due if parent_item else None,
@@ -270,7 +276,7 @@ def baseline_default_changes(
     changes = []
     for item in items:
         new = {}
-        if (not only_unset or item.owner_id is None) and item.owner_id != owner.pk:
+        if (not only_unset or unassigned(item, "owner")) and not same_assignee(item, "owner", owner):
             new["owner"] = owner
         if (not only_unset or item.target_maturity is None) and item.target_maturity != target_maturity:
             new["target_maturity"] = target_maturity
@@ -320,19 +326,22 @@ def apply_baseline_defaults(
     )
     for item, new in changes:
         for field, value in new.items():
-            setattr(item, field, value)
+            if field == "owner":
+                set_assignee(item, "owner", value)
+            else:
+                setattr(item, field, value)
         item.full_clean(exclude=["services", "processes", "contracts"])
         item.save()
 
-        if "owner" in new:
+        if "owner" in new and item.owner_id:
             # save() above already get_or_create's the R role and fills A when
             # unset; here we drop a stale A left over from the previous owner.
             item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE).exclude(
-                user_id=owner.pk
+                user_id=item.owner_id
             ).delete()
             if not item.responsibilities.filter(responsibility=ResponsibilityKind.ACCOUNTABLE).exists():
                 ControlResponsibility.objects.create(
-                    program_control=item, user=owner, responsibility=ResponsibilityKind.ACCOUNTABLE
+                    program_control=item, user_id=item.owner_id, responsibility=ResponsibilityKind.ACCOUNTABLE
                 )
 
     AuditEvent.append(
@@ -343,7 +352,7 @@ def apply_baseline_defaults(
         source="WEB",
         after={
             "updated_controls": len(changes),
-            "owner": str(owner.pk),
+            "owner": assignee_ref(owner),
             "target_maturity": target_maturity,
             "execution_mode": execution_mode or "",
             "cadence": cadence or "",
@@ -449,8 +458,8 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         .count()
     )
     owner_issues = sum(
-        not item.owner_id
-        or not item.owner.is_active
+        unassigned(item, "owner")
+        or (item.owner_id and not item.owner.is_active)
         or bool(
             item.default_reviewer_id
             and (
@@ -476,7 +485,10 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         accountable_count = sum(
             assignment.responsibility == ResponsibilityKind.ACCOUNTABLE for assignment in responsibilities
         )
-        invalid_rasci = item.owner_id not in responsible_ids or accountable_count != 1
+        # A position or role owner holds R by being the owner: the people behind it change.
+        invalid_rasci = (
+            not item.owner_holder_id and item.owner_id not in responsible_ids
+        ) or accountable_count != 1
         for assignment in responsibilities:
             if (
                 assignment.responsibility not in ResponsibilityKind.values
@@ -681,11 +693,11 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
     if baseline.controls.filter(exceptions__status=ExceptionStatus.REQUESTED).exists():
         raise ValidationError(gettext("Decide all exception requests before activating the baseline."))
     for item in items:
-        if item.owner_id is None:
+        if unassigned(item, "owner"):
             raise ValidationError(
                 gettext("Define the controller {value0}.").format(value0=f"{item.control.code}")
             )
-        if not item.owner.is_active:
+        if item.owner_id and not item.owner.is_active:
             raise ValidationError(
                 gettext("The controller {value0} is inactive.").format(value0=f"{item.control.code}")
             )
@@ -713,7 +725,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
             for assignment in responsibilities
             if assignment.responsibility == ResponsibilityKind.ACCOUNTABLE
         ]
-        if item.owner_id not in responsible_ids:
+        if not item.owner_holder_id and item.owner_id not in responsible_ids:
             raise ValidationError(
                 gettext("The operational controller {value0} must have R role.").format(
                     value0=f"{item.control.code}"
@@ -1016,8 +1028,11 @@ def create_next_baseline(
             if not old:
                 continue
             item.execution_mode = old.execution_mode
-            item.owner = old.owner
-            item.default_reviewer = old.default_reviewer
+            item.owner, item.owner_holder = old.owner, old.owner_holder
+            item.default_reviewer, item.default_reviewer_holder = (
+                old.default_reviewer,
+                old.default_reviewer_holder,
+            )
             item.target_maturity = old.target_maturity
             item.cadence = old.cadence
             item.next_due = old.next_due
@@ -1030,14 +1045,14 @@ def create_next_baseline(
                 if not set(errors).issubset({"owner", "default_reviewer"}):
                     raise
                 if "owner" in errors:
-                    item.owner = None
+                    item.owner = item.owner_holder = None
                     warnings.append(
                         gettext(
                             "Responsible for {value0} was not copied; select an active person in the scope."
                         ).format(value0=f"{item.control.code}")
                     )
                 if "default_reviewer" in errors:
-                    item.default_reviewer = None
+                    item.default_reviewer = item.default_reviewer_holder = None
                     warnings.append(
                         gettext(
                             "Default assurance reviewer for {value0} was not copied; select an active reviewer in the scope."
