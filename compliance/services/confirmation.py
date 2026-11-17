@@ -120,5 +120,20 @@ def confirm_correction(finding, actor, *, result, notes):
             link=reverse("compliance:finding-detail", args=[finding.pk]),
             about=finding,
         )
+    if result == TestResult.PASS:
+        from django.urls import reverse
+
+        for risk in finding.risks.all():
+            notify_holders(
+                risk,
+                "owner",
+                key=f"risk-review:{risk.pk}:correction:{confirmation.pk}",
+                title=gettext("Correction confirmed: reassess the linked risk"),
+                message=gettext(
+                    "Review the corrective evidence and record your risk reassessment. The residual risk is unchanged."
+                ),
+                link=reverse("management:risk-detail", args=[risk.pk]),
+                about=risk,
+            )
     reconcile_verification_tasks()
     return confirmation

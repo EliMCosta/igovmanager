@@ -252,8 +252,8 @@ msgid "SCF catalogs provide standard risk and threat references. Each institutio
 msgstr "SCF catalogs provide standard risk and threat references. Each institutional risk describes its own scenario, scope, owner, assessment and treatment."
 
 #. Institutional risk terminology.
-msgid "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred."
-msgstr "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred."
+msgid "Findings record evidence from control assessments or external audits and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred."
+msgstr "Findings record evidence from control assessments or external audits and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred."
 
 #. Institutional risk terminology.
 msgid "Link this finding to an institutional risk scenario. SCF catalog references are associated in the risk record; probability, impact and treatment are assessed in risk management."
@@ -397,3 +397,111 @@ msgstr "Describe the possible effects of the event on institutional objectives, 
 
 msgid "This correction was returned; record new corrective work before another decision."
 msgstr "This correction was returned; record new corrective work before another decision."
+
+msgid "Severity to classify"
+msgstr "Severity to classify"
+
+msgid "Work to perform"
+msgstr "Work to perform"
+
+msgid "Complete the proposal or leave all its fields empty."
+msgstr "Complete the proposal or leave all its fields empty."
+
+msgid "Propose a corrective action (optional)"
+msgstr "Propose a corrective action (optional)"
+
+msgid "Describe the correction once. After approval, the finding owner can confirm or adjust this proposal, including its responsibility and deadline."
+msgstr "Describe the correction once. After approval, the finding owner can confirm or adjust this proposal, including its responsibility and deadline."
+
+msgid "Proposed corrective action"
+msgstr "Proposed corrective action"
+
+msgid "Proposed by"
+msgstr "Proposed by"
+
+msgid "The finding owner decides the corrective action after assessment approval."
+msgstr "The finding owner decides the corrective action after assessment approval."
+
+#, python-format
+msgid "Proposal from %(author)s. Check the pre-filled data before recording your decision."
+msgstr "Proposal from %(author)s. Check the pre-filled data before recording your decision."
+
+msgid "Correction confirmed: reassess the linked risk"
+msgstr "Correction confirmed: reassess the linked risk"
+
+msgid "Review the corrective evidence and record your risk reassessment. The residual risk is unchanged."
+msgstr "Review the corrective evidence and record your risk reassessment. The residual risk is unchanged."
+
+msgid "Classify the severity of the finding."
+msgstr "Classify the severity of the finding."
+
+msgid "Classify the exposure and justify its priority in the reason below."
+msgstr "Classify the exposure and justify its priority in the reason below."
+
+msgid "Address the immediate defect and its cause. Include resources, proof of success and recurrence prevention."
+msgstr "Address the immediate defect and its cause. Include resources, proof of success and recurrence prevention."
+
+msgid "The action plan establishes the finding deadline if none is set. Extending an agreed deadline requires a justified extension."
+msgstr "The action plan establishes the finding deadline if none is set. Extending an agreed deadline requires a justified extension."
+
+msgid "Classify the exposure in the corrective measures decision; this does not require risk triage."
+msgstr "Classify the exposure in the corrective measures decision; this does not require risk triage."
+
+msgid "Record the scope, period, population, sample and selection method. Compare observed privileges with documented authorizations; an account inventory alone does not prove authorization."
+msgstr "Record the scope, period, population, sample and selection method. Compare observed privileges with documented authorizations; an account inventory alone does not prove authorization."
+
+msgid "Justify the result against each objective and the maturity level against the published criteria. A sample pass rate is not a maturity level."
+msgstr "Justify the result against each objective and the maturity level against the published criteria. A sample pass rate is not a maturity level."
+
+msgid "Identify the change, affected assets, execution date and before/after evidence. Explain how the cause was addressed and who will monitor recurrence."
+msgstr "Identify the change, affected assets, execution date and before/after evidence. Explain how the cause was addressed and who will monitor recurrence."
+
+msgid "Identify the evidence, scope and checks performed, including correction of the cause. Confirm or return with reasons. Request targeted tests when evidence is insufficient; a complete new campaign is not mandatory."
+msgstr "Identify the evidence, scope and checks performed, including correction of the cause. Confirm or return with reasons. Request targeted tests when evidence is insufficient; a complete new campaign is not mandatory."
+
+msgid "Required when changing status or reassessing. Justify probability and impact separately against the risk matrix, cite evidence and explain the next review date. A completed action does not automatically reduce risk."
+msgstr "Required when changing status or reassessing. Justify probability and impact separately against the risk matrix, cite evidence and explain the next review date. A completed action does not automatically reduce risk."
+
+msgid "Record the response and monitoring plan: data source, indicator, target, frequency, owner and threshold for escalation or reassessment. Address the causes and required resources."
+msgstr "Record the response and monitoring plan: data source, indicator, target, frequency, owner and threshold for escalation or reassessment. Address the causes and required resources."
+
+msgid "Use current control results and evidence. Reassess by this date or earlier if the context changes. Request targeted tests when needed; a complete new campaign is not mandatory. For accepted risks, respect the acceptance validity."
+msgstr "Use current control results and evidence. Reassess by this date or earlier if the context changes. Request targeted tests when needed; a complete new campaign is not mandatory. For accepted risks, respect the acceptance validity."
+
+msgid "Correction decision record"
+msgstr "Correction decision record"
+
+msgid "Corrective action record"
+msgstr "Corrective action record"
+
+msgctxt "process reference"
+msgid "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate."
+msgstr "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate."
+
+msgctxt "process reference"
+msgid "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation. Record the decision on the finding page, pre-filled from the approved assessment's proposal, which the owner confirms or edits. A new action may describe the work to perform; its owner may be a person, position or eligible role. The decision and the new action are recorded in one transaction, and a failed submission keeps the typed values. Classify severity and justify priority in this decision, without a separate risk-triage step. If no finding deadline exists, derive it from the action plan; do not extend an agreed deadline. Include immediate correction, cause, resources, evidence and recurrence prevention."
+msgstr "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation. Record the decision on the finding page, pre-filled from the approved assessment's proposal, which the owner confirms or edits. A new action may describe the work to perform; its owner may be a person, position or eligible role. The decision and the new action are recorded in one transaction, and a failed submission keeps the typed values. Classify severity and justify priority in this decision, without a separate risk-triage step. If no finding deadline exists, derive it from the action plan; do not extend an agreed deadline. Include immediate correction, cause, resources, evidence and recurrence prevention."
+
+msgctxt "process reference"
+msgid "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation."
+msgstr "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation."
+
+msgctxt "process reference"
+msgid "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory."
+msgstr "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory."
+
+msgctxt "process reference"
+msgid "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself."
+msgstr "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself."
+
+msgctxt "process reference"
+msgid "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots."
+msgstr "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots."
+
+msgctxt "process reference"
+msgid "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones."
+msgstr "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones."
+
+msgctxt "process reference"
+msgid "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory."
+msgstr "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory."

@@ -342,6 +342,7 @@ def test_baseline_reconciles_risk_links_and_flags_removed_controls(local_baselin
     posture = risk_control_posture(risk)
     assert posture["retired_count"] == 1
     assert posture["untested_count"] == 0
+    assert [row["result"] for row in posture["controls"]].count("RETIRED") == 1
     reassess = Notification.objects.get(recipient=risk.owner, title=f"Re-assess risk {risk.code}")
     assert reassess.about == f"governance.governancerisk:{risk.pk}" and reassess.read_at is None
     # The owner's new assessment answers the request.

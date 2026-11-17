@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "version": "2.5.7",
-  "verified_against": "Independent correction confirmation, automatic finding treatment links and risk reassessment using control results, 2026-11-15",
+  "version": "2.5.9",
+  "verified_against": "Assessment correction proposals, single-step finding disposition and correction confirmation on the finding page, 2026-11-17",
   "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -23237,6 +23237,7 @@
       ],
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/services/confirmation.py#confirm_correction",
         "compliance/services/findings.py#create_finding_action",
         "compliance/services/findings.py#link_finding_risks",
         "governance/jobs.py#grc_report_schedule",
@@ -23604,13 +23605,14 @@
       "level_label": "Activity",
       "parent": "risk-treatment",
       "operational_category": "GOVERNANCE",
-      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.",
+      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.",
       "purpose": "Follow treatment and reassess",
       "inputs": "Treatment progress and current exposure",
       "outputs": "Updated treatment and reassessment",
       "actor": "Risk owner",
       "element_id": "Activity_follow",
       "sources": [
+        "compliance/services/confirmation.py#confirm_correction",
         "governance/services/institutional_risks.py#announce_action_outcome",
         "governance/services/institutional_risks.py#require_treatment",
         "governance/services/institutional_risks.py#validate_risk_progress"
@@ -23657,18 +23659,19 @@
       "level_label": "Task",
       "parent": "risk-treatment-follow",
       "operational_category": "GOVERNANCE",
-      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.",
+      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.",
       "purpose": "Follow treatment and reassess",
       "inputs": "Treatment progress and current exposure",
       "outputs": "Updated treatment and reassessment",
       "actor": "Risk owner",
       "element_id": "Activity_risk_treatment_follow_1",
       "sources": [
+        "compliance/services/confirmation.py#confirm_correction",
         "governance/services/institutional_risks.py#announce_action_outcome",
-        "governance/services/institutional_risks.py#validate_risk_progress",
-        "governance/services/institutional_risks.py#require_treatment"
+        "governance/services/institutional_risks.py#require_treatment",
+        "governance/services/institutional_risks.py#validate_risk_progress"
       ],
-      "instructions": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.",
+      "instructions": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to follow treatment and reassess: Treatment progress and current exposure.",
@@ -25059,7 +25062,7 @@
       "level_label": "Activity",
       "parent": "control-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
+      "description": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.",
       "purpose": "Perform the assessment",
       "inputs": "Assigned control assessment",
       "outputs": "Assessment results and evidence",
@@ -25123,7 +25126,7 @@
       "level_label": "Task",
       "parent": "control-assessment-prepare",
       "operational_category": "GOVERNANCE",
-      "description": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion.",
+      "description": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate.",
       "purpose": "Perform the assessment",
       "inputs": "Assigned control assessment",
       "outputs": "Assessment methods and results",
@@ -25134,7 +25137,7 @@
         "compliance/services/workflow.py#add_assessment_test",
         "compliance/views.py#assessment_execute"
       ],
-      "instructions": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion.",
+      "instructions": "Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Assigned control assessment available.",
@@ -27628,7 +27631,7 @@
       "level_label": "Activity",
       "parent": "finding-response",
       "operational_category": "GOVERNANCE",
-      "description": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation.",
+      "description": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory.",
       "purpose": "Review and confirm correction evidence",
       "inputs": "Completed corrective actions, current evidence and linked controls",
       "outputs": "Correction state and outstanding follow-up obligations",
@@ -27724,7 +27727,7 @@
       "level_label": "Task",
       "parent": "finding-response-confirm",
       "operational_category": "GOVERNANCE",
-      "description": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable.",
+      "description": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation.",
       "purpose": "Determine correction and follow-up state",
       "inputs": "Completed corrective actions, current evidence and linked controls",
       "outputs": "Correction state and outstanding follow-up obligations",
@@ -27738,7 +27741,7 @@
         "compliance/services/findings.py#finding_verifications",
         "compliance/services/followup.py"
       ],
-      "instructions": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable.",
+      "instructions": "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Correction evidence or review decision changed",
@@ -28955,7 +28958,7 @@
       "level_label": "Activity",
       "parent": "compliance-reports",
       "operational_category": "GOVERNANCE",
-      "description": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.",
+      "description": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots.",
       "purpose": "Generate scoped artifact",
       "inputs": "Authorized source records and format",
       "outputs": "Generated report artifact",
@@ -29010,7 +29013,7 @@
       "level_label": "Task",
       "parent": "compliance-reports-generate",
       "operational_category": "GOVERNANCE",
-      "description": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.",
+      "description": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots.",
       "purpose": "Generate scoped artifact",
       "inputs": "Authorized source records and format",
       "outputs": "Generated report artifact",
@@ -29023,7 +29026,7 @@
         "governance/jobs.py#grc_report_generate",
         "governance/services/grc_reports.py#generate_report"
       ],
-      "instructions": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.",
+      "instructions": "Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Ready to generate scoped artifact: Authorized source records and format.",
@@ -47134,6 +47137,7 @@
       "trigger": "Deficient control assessment approved",
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/review_views.py#DispositionForm",
         "compliance/services/dispositions.py#create_pending",
         "compliance/services/dispositions.py#decide_disposition",
         "compliance/services/dispositions.py#refresh_pending"
@@ -47327,7 +47331,7 @@
       "level_label": "Activity",
       "parent": "finding-dispositions",
       "operational_category": "GOVERNANCE",
-      "description": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation.",
+      "description": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation. Record the decision on the finding page, pre-filled from the approved assessment's proposal, which the owner confirms or edits. A new action may describe the work to perform; its owner may be a person, position or eligible role. The decision and the new action are recorded in one transaction, and a failed submission keeps the typed values. Classify severity and justify priority in this decision, without a separate risk-triage step. If no finding deadline exists, derive it from the action plan; do not extend an agreed deadline. Include immediate correction, cause, resources, evidence and recurrence prevention.",
       "purpose": "Decide the finding disposition",
       "inputs": "Pending disposition and finding evidence",
       "outputs": "Disposition decision and rationale",
@@ -47367,6 +47371,7 @@
       ],
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/review_views.py#DispositionForm",
         "compliance/services/dispositions.py#decide_disposition"
       ],
       "trigger": "Pending disposition or finding page analysis"
@@ -47379,10 +47384,10 @@
       "level_label": "Task",
       "parent": "finding-dispositions-decide",
       "operational_category": "GOVERNANCE",
-      "description": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation.",
+      "description": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation. Record the decision on the finding page, pre-filled from the approved assessment's proposal, which the owner confirms or edits. A new action may describe the work to perform; its owner may be a person, position or eligible role. The decision and the new action are recorded in one transaction, and a failed submission keeps the typed values. Classify severity and justify priority in this decision, without a separate risk-triage step. If no finding deadline exists, derive it from the action plan; do not extend an agreed deadline. Include immediate correction, cause, resources, evidence and recurrence prevention.",
       "purpose": "Choose CORRECT, REPLAN or KEEP",
       "actor": "Finding owner with applicable authority",
-      "instructions": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation.",
+      "instructions": "Record a rationale. CORRECT or REPLAN requires an existing non-cancelled action of this finding or a new action with title, owner and deadline. Revalidate the owner and selected action when confirming. REPLAN additionally requires program-management authority; KEEP retains the control with justification without accepting risk or proving conformity. The finding page offers the analysis while no decision exists; verified correction does not waive this obligation. Record the decision on the finding page, pre-filled from the approved assessment's proposal, which the owner confirms or edits. A new action may describe the work to perform; its owner may be a person, position or eligible role. The decision and the new action are recorded in one transaction, and a failed submission keeps the typed values. Classify severity and justify priority in this decision, without a separate risk-triage step. If no finding deadline exists, derive it from the action plan; do not extend an agreed deadline. Include immediate correction, cause, resources, evidence and recurrence prevention.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Pending disposition or finding page analysis",
@@ -47399,6 +47404,7 @@
       ],
       "sources": [
         "compliance/lifecycle.py",
+        "compliance/review_views.py#DispositionForm",
         "compliance/services/dispositions.py#decide_disposition"
       ],
       "element_id": "Activity_finding_dispositions_decide_decide",
@@ -53829,7 +53835,7 @@
       "level_label": "Task",
       "parent": "finding-response-confirm",
       "operational_category": "GOVERNANCE",
-      "description": "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation.",
+      "description": "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory.",
       "purpose": "Review and confirm correction evidence",
       "inputs": "Completed corrective actions, current evidence and linked controls",
       "outputs": "Correction state and outstanding follow-up obligations",
@@ -53840,7 +53846,7 @@
         "compliance/services/confirmation.py#can_confirm_correction",
         "compliance/services/confirmation.py#confirm_correction"
       ],
-      "instructions": "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation.",
+      "instructions": "Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Correction evidence or review decision changed",

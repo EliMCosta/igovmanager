@@ -27,7 +27,7 @@ def correction(catalog_factory, user_factory, unit):
     executor, campaign, first = running_campaign(catalog_factory, user_factory, unit)
     reviewer = user_factory(role=Role.COMPLIANCE_MANAGER)
     finding = ComplianceFinding.objects.create(
-        program=campaign.program, assessment=first, title="Excess privileges", owner=executor
+        program=campaign.program, assessment=first, title="Excess privileges", owner=executor, severity="HIGH"
     )
     finding.risks.add(create_risk(unit, executor))
     FindingDisposition.objects.create(

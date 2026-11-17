@@ -815,7 +815,12 @@ class AssessmentForm(ComplianceStyledForm):
             "risk_triage_due_date": forms.DateInput(attrs={"type": "date"}),
         }
         help_texts = {
-            "examination_notes": gettext_lazy("Identify the material examined and record what you observed."),
+            "examination_notes": gettext_lazy(
+                "Record the scope, period, population, sample and selection method. Compare observed privileges with documented authorizations; an account inventory alone does not prove authorization."
+            ),
+            "justification": gettext_lazy(
+                "Justify the result against each objective and the maturity level against the published criteria. A sample pass rate is not a maturity level."
+            ),
             "interview_notes": gettext_lazy(
                 "Identify the participants or roles, the date and what you learned."
             ),
@@ -845,6 +850,64 @@ class AssessmentForm(ComplianceStyledForm):
             self.fields["justification"].label = gettext("Deficiency observed")
         elif self.instance.result == ConformityResult.NOT_APPLICABLE:
             self.fields["justification"].label = gettext("Justification")
+
+
+class CorrectionProposalForm(forms.Form):
+    """Optional assessed proposal. The finding owner still decides the actual action."""
+
+    title = forms.CharField(label=gettext_lazy("Action"), max_length=240, required=False)
+    description = forms.CharField(
+        label=gettext_lazy("Work to perform"), required=False, widget=forms.Textarea(attrs={"rows": 3})
+    )
+    owner = forms.ModelChoiceField(
+        label=gettext_lazy("Owner"), queryset=get_user_model().objects.none(), required=False
+    )
+    due_date = forms.DateField(
+        label=gettext_lazy("Deadline"),
+        required=False,
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+    )
+
+    def __init__(self, *args, assessment, **kwargs):
+        kwargs.setdefault("prefix", "proposal")
+        kwargs.setdefault("initial", assessment.correction_proposal)
+        super().__init__(*args, **kwargs)
+        program = assessment.campaign.program
+        self.fields["owner"].queryset = _active_users_for_program(
+            program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"
+        )
+        self.fields["owner"].label_from_instance = picker_label
+        holderize(
+            self,
+            "owner",
+            grant=(CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create", str(program.unit_id or "")),
+        )
+
+    def clean(self):
+        data = super().clean()
+        if any(data.values()):
+            for field in ("title", "description", "owner", "due_date"):
+                if not data.get(field) and field not in self.errors:
+                    self.add_error(field, gettext("Complete the proposal or leave all its fields empty."))
+        return data
+
+    def proposal(self, actor):
+        from core.holder_forms import holder_value
+
+        if not any(self.cleaned_data.values()):
+            return {}
+        data = self.cleaned_data
+        return {
+            "title": data["title"],
+            "description": data["description"],
+            "owner": str(holder_value(data["owner"])),
+            "owner_label": picker_label(data["owner"])
+            if hasattr(data["owner"], "get_full_name")
+            else str(data["owner"]),
+            "due_date": data["due_date"].isoformat(),
+            "author_id": actor.pk,
+            "author_label": picker_label(actor),
+        }
 
 
 class FindingRetestForm(ComplianceStyledForm):
@@ -1469,6 +1532,11 @@ class FindingActionForm(ComplianceStyledForm):
         model = FindingAction
         fields = ["title", "description", "owner", "due_date"]
         widgets = {"due_date": forms.DateInput(format="%Y-%m-%d", attrs={"type": "date"})}
+        help_texts = {
+            "description": gettext_lazy(
+                "Address the immediate defect and its cause. Include resources, proof of success and recurrence prevention."
+            )
+        }
 
     def __init__(self, *args, finding=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -1566,7 +1634,13 @@ class FindingResponseSendForm(forms.Form):
 
 
 class FindingActionCompletionForm(forms.Form):
-    completion_notes = forms.CharField(label=gettext_lazy("Conclusion of action"), widget=forms.Textarea)
+    completion_notes = forms.CharField(
+        label=gettext_lazy("Conclusion of action"),
+        widget=forms.Textarea,
+        help_text=gettext_lazy(
+            "Identify the change, affected assets, execution date and before/after evidence. Explain how the cause was addressed and who will monitor recurrence."
+        ),
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

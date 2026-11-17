@@ -17,6 +17,7 @@ from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 # Whole codes whose last word alone would mislead.
 ACTION_LABELS = {
+    "WORKFLOW_CORRECTION_PROPOSAL": gettext_lazy("Proposed corrective action"),
     "WORKFLOW_SOLUTION_SELECTION_INHERITED": pgettext_lazy(
         "audit action", "Solution choice inherited unchanged from the previous version"
     ),

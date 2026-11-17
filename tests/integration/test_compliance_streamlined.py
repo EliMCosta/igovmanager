@@ -223,7 +223,13 @@ def test_review_assigns_correction_without_changing_control_owner(client, execut
     response = client.post(disposition_url, {"action": action.pk, "decision": "CORRECT"})
     assert response.status_code == 200 and "rationale" in response.context["form"].errors
     response = client.post(
-        disposition_url, {"action": action.pk, "decision": "CORRECT", "rationale": "Use the existing action"}
+        disposition_url,
+        {
+            "action": action.pk,
+            "decision": "CORRECT",
+            "severity": "HIGH",
+            "rationale": "Use the existing action",
+        },
     )
     assert response.status_code == 302 and finding.disposition.action_id == action.pk
     assert finding.actions.count() == 1

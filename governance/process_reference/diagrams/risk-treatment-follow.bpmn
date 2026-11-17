@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Follow treatment and reassess" processRef="Process_risk-treatment-follow" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-follow" isExecutable="false">
-    <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+    <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_risk_treatment_follow_1" name="Follow treatment and reassess">
-      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

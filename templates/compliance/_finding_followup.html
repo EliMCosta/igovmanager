@@ -16,14 +16,23 @@
   </details>
 </section>
 {% if can_analyze_adjustment %}
-<details class="panel mb-4" id="finding-disposition" tabindex="-1"{% if followup.risks == 'linked' %} open{% endif %}>
+<details class="panel mb-4" id="finding-disposition" tabindex="-1"{% if followup.risks == 'linked' or disposition_form.errors %} open{% endif %}>
   <summary id="finding-disposition-title">{% translate "Decide the corrective measures and planning adjustment" %}</summary>
   <div class="mt-4">
   <p>{% translate "Use an existing action or define its owner and deadline. Keeping the plan does not accept risk or prove conformity." %}</p>
-  {% module_link "compliance:finding-disposition" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% csrf_token %}
+  {% if disposition_form.proposal %}<p class="ui-alert ui-alert-info">{% blocktranslate with author=disposition_form.proposal.author_label %}Proposal from {{ author }}. Check the pre-filled data before recording your decision.{% endblocktranslate %}</p>{% endif %}
+  {% module_link "compliance:finding-disposition" hide %}<form data-disposition-form method="post" action="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% csrf_token %}
+    <input type="hidden" name="inline" value="1">
     {% include "management/_form_fields.html" with form=disposition_form %}
     <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record decision") %}</button>
   </form>{% endmodule_link %}
   </div>
+</details>
+{% elif finding.disposition and finding.disposition.decision != 'PENDING' %}
+<details class="panel mb-4" id="finding-disposition-record">
+  <summary>{% translate "Decide the corrective measures and planning adjustment" %} · {{ finding.disposition.get_decision_display }}</summary>
+  <p class="detail-prose">{{ finding.disposition.rationale }}</p>
+  <p class="text-sm">{{ finding.disposition.decided_by|person_label }} · {{ finding.disposition.updated_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+  {% if finding.disposition.action_id %}<a href="#finding-action-{{ finding.disposition.action_id }}">{{ finding.disposition.action.title }}</a>{% endif %}
 </details>
 {% endif %}

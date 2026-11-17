@@ -39,6 +39,12 @@ def followup_summary(followup):
         else gettext("Awaiting verification"),
     )
     items = [
+        (
+            "finding_priority",
+            followup.get("classification") != "pending",
+            gettext("Recorded"),
+            gettext("Pending"),
+        ),
         ("risk_triage", followup["risks"] == "linked", gettext("Linked"), gettext("Pending")),
         ("disposition", followup["disposition"] == "decided", gettext("Recorded"), gettext("Pending")),
         ("actions", followup["actions"] == "clear", gettext("No open actions"), gettext("Open actions")),

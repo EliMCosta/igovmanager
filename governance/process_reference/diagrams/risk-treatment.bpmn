@@ -86,7 +86,7 @@
       <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_follow" name="Follow treatment and reassess" calledElement="Process_risk-treatment-follow">
-      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.</bpmn:documentation>
       <bpmn:incoming>Flow_16</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
@@ -270,7 +270,7 @@
     <bpmn:participant id="risk-treatment-follow__Pool" name="Follow treatment and reassess" processRef="Process_risk-treatment-follow" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-treatment-follow" isExecutable="false">
-    <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+    <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.</bpmn:documentation>
     <bpmn:laneSet id="risk-treatment-follow__LaneSet">
       <bpmn:lane id="risk-treatment-follow__Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>risk-treatment-follow__Event_start</bpmn:flowNodeRef>
@@ -283,7 +283,7 @@
       <bpmn:outgoing>risk-treatment-follow__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="risk-treatment-follow__Activity_risk_treatment_follow_1" name="Follow treatment and reassess">
-      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required.</bpmn:documentation>
+      <bpmn:documentation>Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.</bpmn:documentation>
       <bpmn:incoming>risk-treatment-follow__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-treatment-follow__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

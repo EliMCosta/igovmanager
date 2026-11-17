@@ -1232,6 +1232,7 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
             "retired_count": 0,
             "maturity": {"current": None, "target": None, "gap": None},
             "finding_count": finding_count,
+            "controls": [],
         }
 
     programs = ComplianceProgram.objects.filter(pk__in={control.baseline.program_id for control in controls})
@@ -1250,6 +1251,7 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
     evaluated_count = 0
     origin_evaluated_count = 0
     suspended_count = 0
+    control_rows = []
     today = timezone.localdate()
     for control in controls:
         row = rows.get(control.pk)
@@ -1279,6 +1281,16 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
             result = "UNTESTED"
         result_counts[result] += 1
         weighted_result_totals[result] += weight
+        control_rows.append(
+            {
+                "id": str(control.pk),
+                "code": control.control.code,
+                "title": control.control.title,
+                "program": control.baseline.program.name,
+                "weight": weight,
+                "result": result,
+            }
+        )
         # The row reads a unit's CENTRAL control cycle from the parent program it adopted.
         if row["retest_due"] if row else (control.next_due and control.next_due < today):
             overdue_count += 1
@@ -1301,6 +1313,7 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
             "gap": sum(maturity_gaps) / len(maturity_gaps) if maturity_gaps else None,
         },
         "finding_count": finding_count,
+        "controls": control_rows,
     }
 
 

@@ -22,7 +22,7 @@ class ConfirmationForm(forms.Form):
     notes = forms.CharField(
         label=gettext_lazy("Evidence review and conclusion"),
         help_text=gettext_lazy(
-            "Explain what you checked in the action evidence and why the correction is confirmed or returned."
+            "Identify the evidence, scope and checks performed, including correction of the cause. Confirm or return with reasons. Request targeted tests when evidence is insufficient; a complete new campaign is not mandatory."
         ),
         widget=forms.Textarea(attrs={"class": "ui-input", "rows": 4}),
     )
@@ -47,6 +47,10 @@ def finding_confirm(request, pk):
                 else gettext("Correction returned with the reviewer's explanation."),
             )
             return redirect("compliance:finding-detail", pk=pk)
+    if request.method == "POST" and request.POST.get("inline") == "1":
+        from compliance.views import finding_detail
+
+        return finding_detail(request, pk, confirmation_form=form)
     actions = (
         finding.actions.exclude(status="CANCELLED")
         .prefetch_related("evidence")

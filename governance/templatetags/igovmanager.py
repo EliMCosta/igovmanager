@@ -245,6 +245,12 @@ GLOSSARY = {
         gettext_lazy("Owner"),
         gettext_lazy("First-line owner: the person who answers for the finding and its corrective actions."),
     ),
+    "finding_priority": (
+        gettext_lazy("Severity"),
+        gettext_lazy(
+            "Classify the exposure in the corrective measures decision; this does not require risk triage."
+        ),
+    ),
     "pdtic": (
         gettext_lazy("IT Tactical Plan (PDTIC)"),
         gettext_lazy(

@@ -37,9 +37,7 @@ class _StrictCharField(serializers.CharField):
         return super().to_internal_value(data)
 
 
-class RevisionSerializer(
-    SemVerSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer
-):
+class RevisionSerializer(SemVerSerializerMixin, ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     class Meta:
         model = ControlTestRevision
         fields = [
@@ -63,9 +61,7 @@ class RevisionSerializer(
 
 class ProcedureRevisionDraftInputSerializer(serializers.Serializer):
     test = serializers.UUIDField()
-    semver = _StrictCharField(
-        max_length=80, required=False, allow_blank=True, trim_whitespace=False
-    )
+    semver = _StrictCharField(max_length=80, required=False, allow_blank=True, trim_whitespace=False)
     name = _StrictCharField(max_length=240, required=False, trim_whitespace=False)
     objective = _StrictCharField(required=False, trim_whitespace=False)
     procedure = _StrictCharField(required=False, trim_whitespace=False)
@@ -91,9 +87,11 @@ class ProcedureRevisionReviewInputSerializer(serializers.Serializer):
 
 @extend_schema_serializer(component_name="FindingDispositionInput")
 class FindingDispositionInputSerializer(serializers.Serializer):
+    severity = serializers.ChoiceField(choices=["LOW", "MEDIUM", "HIGH", "CRITICAL"], required=False)
     decision = serializers.ChoiceField(choices=["CORRECT", "REPLAN", "KEEP"])
     rationale = _StrictCharField(trim_whitespace=False)
     title = _StrictCharField(required=False, allow_blank=True, trim_whitespace=False)
+    description = _StrictCharField(required=False, allow_blank=True, trim_whitespace=False)
     action = serializers.UUIDField(required=False, allow_null=True)
     owner = serializers.IntegerField(required=False, allow_null=True)
     due_date = serializers.DateField(required=False, allow_null=True)
@@ -222,8 +220,12 @@ class FindingDispositionViewSet(ComplianceViewSetMixin, viewsets.ViewSet):
         serializer = FindingDispositionInputSerializer(data=raw)
         serializer.is_valid(raise_exception=True)
         form = DispositionForm(raw, actor=request.user, finding=finding)
+        # Older API clients may omit the new field; an unclassified finding
+        # remains pending in every follow-up projection until classified.
+        form.fields["severity"].required = False
         if not form.is_valid():
             raise ValidationError(form.errors)
+        form.cleaned_data["severity"] = form.cleaned_data["severity"] or None
         if form.cleaned_data["decision"] == "REPLAN":
             require_modules(request, "compliance-programs")
         try:

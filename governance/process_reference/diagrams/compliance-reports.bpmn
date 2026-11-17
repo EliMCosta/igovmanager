@@ -118,7 +118,7 @@
       <bpmn:outgoing>Flow_28</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_generate" name="Generate scoped artifact" calledElement="Process_compliance-reports-generate">
-      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
+      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots.</bpmn:documentation>
       <bpmn:incoming>Flow_28</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:callActivity>
@@ -298,7 +298,7 @@
     <bpmn:participant id="compliance-reports-generate__Pool" name="Generate scoped artifact" processRef="Process_compliance-reports-generate" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-reports-generate" isExecutable="false">
-    <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
+    <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots.</bpmn:documentation>
     <bpmn:laneSet id="compliance-reports-generate__LaneSet">
       <bpmn:lane id="compliance-reports-generate__Lane_0" name="Worker">
         <bpmn:flowNodeRef>compliance-reports-generate__Event_start</bpmn:flowNodeRef>
@@ -311,7 +311,7 @@
       <bpmn:outgoing>compliance-reports-generate__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="compliance-reports-generate__Activity_compliance_reports_generate_1" name="Generate scoped artifact">
-      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out.</bpmn:documentation>
+      <bpmn:documentation>Build the export from the program's authorized records, or render the validated GRC snapshot to CSV and PDF after checking its hash; record file hashes and mark the report READY. A failure marks it FAILED and the job retries automatically with growing delays until its attempts run out. Freeze corrective action and confirmation history in the export, including reviewer, date, rationale, controls and exact evidence identifiers and hashes. Preserve the original assessment result and prior report snapshots.</bpmn:documentation>
       <bpmn:incoming>compliance-reports-generate__Flow_1</bpmn:incoming>
       <bpmn:outgoing>compliance-reports-generate__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

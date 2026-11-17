@@ -3120,7 +3120,10 @@ class GovernanceRiskForm(StyledModelForm):
             "Only the risk owner can record acceptance or treatment."
         )
         self.fields["rationale"].help_text = gettext_lazy(
-            "Required when you change the status or reassess the risk."
+            "Required when changing status or reassessing. Justify probability and impact separately against the risk matrix, cite evidence and explain the next review date. A completed action does not automatically reduce risk."
+        )
+        self.fields["treatment_plan"].help_text = gettext_lazy(
+            "Record the response and monitoring plan: data source, indicator, target, frequency, owner and threshold for escalation or reassessment. Address the causes and required resources."
         )
         from governance.services.risks import RISK_ASSESSMENT_FIELDS
 
@@ -3185,7 +3188,7 @@ class GovernanceRiskForm(StyledModelForm):
             "Review on or before the acceptance validity ({date})"
         )
         review.widget.attrs["data-review-hint"] = review.help_text = gettext(
-            "Use periodic control results and existing evidence. Reassess by this date or earlier if the context changes; do not repeat control tests. For accepted risks, respect the acceptance validity."
+            "Use current control results and evidence. Reassess by this date or earlier if the context changes. Request targeted tests when needed; a complete new campaign is not mandatory. For accepted risks, respect the acceptance validity."
         )
         try:
             limit = self["response"].value() == "ACCEPT" and self.fields["accepted_until"].to_python(

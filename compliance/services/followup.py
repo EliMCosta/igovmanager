@@ -10,6 +10,7 @@ from compliance.models import (
     FindingDisposition,
     FindingResponse,
     FindingRetest,
+    FindingSeverity,
     SCFControl,
 )
 from compliance.services.finding_retests import approved_finding_retests
@@ -85,6 +86,7 @@ def with_followup(queryset):
 def pending_followup_q():
     return (
         Q(owner__isnull=True)
+        | Q(severity=FindingSeverity.UNTRIAGED)
         | Q(followup_has_risks=False)
         | Q(followup_decided=False)
         | Q(followup_open_actions=True)
@@ -108,6 +110,7 @@ def finding_followup(finding):
     )
     result = {
         "owner": "assigned" if finding.owner_id else "pending",
+        "classification": "pending" if finding.severity == FindingSeverity.UNTRIAGED else "classified",
         "risks": "linked" if finding.followup_has_risks else "pending",
         "disposition": "decided" if finding.followup_decided else "pending",
         "actions": "pending" if finding.followup_open_actions else "clear",

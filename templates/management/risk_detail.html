@@ -241,7 +241,7 @@
         {% empty %}<p>{% translate "No registered action." %}</p>{% endfor %}
       </section>
     </section>
-    {% with controls=risk.program_controls.all %}
+    {% with controls=risk_posture.controls %}
     <details class="panel" id="risk-controls"{% if controls|length <= 5 %} open{% endif %}>
       <summary>{% translate "Related controls" %} ({{ controls|length }}) · {% blocktranslate count count=risk_posture.finding_count %}{{ count }} recorded finding{% plural %}{{ count }} recorded findings{% endblocktranslate %}</summary>
       {% if controls %}<div data-scroll-region class="ui-table-scroll mt-3">
@@ -251,14 +251,16 @@
               <th>{% translate "Control" %}</th>
               <th>{% translate "Program" %}</th>
               <th class="ui-cell-numeric">{% translate "Weight" %}</th>
+              <th>{% translate "Result" %}</th>
             </tr>
           </thead>
           <tbody>
             {% for item in controls %}
             <tr>
-              <td data-label="{% translate "Control" %}"><strong>{{ item.control.code|record_code }}</strong> · {{ item.control.title }}</td>
-              <td data-label="{% translate "Program" %}">{{ item.baseline.program.name }}</td>
-              <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.control.weight }}</td>
+              <td data-label="{% translate "Control" %}"><strong>{{ item.code|record_code }}</strong> · {{ item.title }}</td>
+              <td data-label="{% translate "Program" %}">{{ item.program }}</td>
+              <td data-label="{% translate "Weight" %}" class="ui-cell-numeric">{{ item.weight }}</td>
+              <td data-label="{% translate "Result" %}">{% if item.result == "CONFORMS" %}<span class="ui-badge ui-tone-success">{% translate "Compliant" %}</span>{% elif item.result == "PARTIAL" %}<span class="ui-badge ui-tone-warning">{% translate "Partially compliant" %}</span>{% elif item.result == "NONCONFORMING" %}<span class="ui-badge ui-tone-danger">{% translate "Not conforming" %}</span>{% elif item.result == "NOT_APPLICABLE" %}{% translate "Not applicable" %}{% elif item.result == "EXCEPTION" %}<span class="ui-badge ui-tone-warning">{% translate "Exception" %}</span>{% elif item.result == "RETIRED" %}<span class="ui-badge ui-tone-secondary">{% translate "Retired" %}</span>{% else %}{% translate "Not evaluated" %}{% endif %}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -270,7 +272,7 @@
     {% if source_findings %}
     <details class="panel" id="risk-findings"{% if source_findings|length <= 5 %} open{% endif %}>
       <summary>{% translate "Conformity findings linked" %} ({{ source_findings|length }})</summary>
-      <p class="ui-hint mt-3">{% translate "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred." %}</p>
+      <p class="ui-hint mt-3">{% translate "Findings record evidence from control assessments or external audits and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred." %}</p>
       <p class="text-sm text-muted mt-3">{% translate "Counted apart from the directly linked controls. Closing the risk does not fulfill compliance obligations." %}</p>
       <div data-scroll-region class="ui-table-scroll operational-table">
         <table class="ui-table ui-table-compact">

@@ -5,7 +5,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.lifecycle import program_write
-from compliance.models import ComplianceFinding, FindingAction, FindingDisposition
+from compliance.models import ComplianceFinding, FindingAction, FindingDisposition, FindingSeverity
 from compliance.permissions import can_create_finding_action, can_manage_program
 from core.holders import unassigned
 from core.review import notify_holders, record_transition
@@ -21,7 +21,7 @@ def _pending_task(item, finding):
         title=format_lazy(
             "{}: {}", gettext_lazy("Analyze need for control adjustment"), finding.source_label
         ),
-        url=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
+        url=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}) + "#finding-disposition",
         unit_id=finding.program.unit_id,
         due_date=finding.remediation_due_date,
     )
@@ -44,7 +44,7 @@ def create_pending(finding, actor):
             key=f"finding-disposition:{finding.pk}",
             title=gettext_lazy("Analyze need for control adjustment"),
             message=finding.display_title_lazy,
-            link=reverse("compliance:finding-disposition", kwargs={"pk": finding.pk}),
+            link=reverse("compliance:finding-detail", kwargs={"pk": finding.pk}) + "#finding-disposition",
             about=item,
         )
     return item
@@ -62,7 +62,17 @@ def refresh_pending(finding):
 @program_write("finding")
 @transaction.atomic
 def decide_disposition(
-    finding, actor, *, decision, rationale, owner=None, due_date=None, title="", action=None
+    finding,
+    actor,
+    *,
+    decision,
+    rationale,
+    owner=None,
+    due_date=None,
+    title="",
+    action=None,
+    description="",
+    severity=None,
 ):
     from work.project_services import lock_graph
 
@@ -81,6 +91,10 @@ def decide_disposition(
     item = FindingDisposition.objects.select_for_update().get(pk=item.pk)
     if item.decision != "PENDING" or decision not in {"CORRECT", "REPLAN", "KEEP"} or not rationale.strip():
         raise ValidationError(gettext("Select a destination and justify the pending decision."))
+    if severity is not None:
+        if severity not in FindingSeverity.values or severity == FindingSeverity.UNTRIAGED:
+            raise ValidationError(gettext("Classify the severity of the finding."))
+        finding.severity = severity
     if decision != "KEEP":
         if action:
             action = FindingAction.objects.select_for_update().get(pk=action.pk)
@@ -97,11 +111,18 @@ def decide_disposition(
                 finding=finding,
                 actor=actor,
                 title=title,
-                description=rationale,
+                description=description.strip() or rationale,
                 owner=owner,
                 due_date=due_date,
             )
         item.action = action
+        # Establish one outer deadline from the existing action plan. Later changes
+        # still use the extension workflow; never silently extend an agreed date.
+        if not finding.remediation_due_date:
+            finding.remediation_due_date = max(
+                finding.actions.exclude(status="CANCELLED").values_list("due_date", flat=True)
+            )
+    finding.save(update_fields=["severity", "remediation_due_date", "updated_at"])
     if decision == "REPLAN":
         from compliance.services.programs import create_next_baseline
 
@@ -127,6 +148,11 @@ def decide_disposition(
         finding,
         actor,
         "FINDING_DISPOSITION",
-        metadata={"decision": decision, "baseline": str(item.baseline_id or "")},
+        metadata={
+            "decision": decision,
+            "baseline": str(item.baseline_id or ""),
+            "severity": finding.severity,
+            "remediation_due_date": str(finding.remediation_due_date or ""),
+        },
     )
     return item

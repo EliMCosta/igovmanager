@@ -1,0 +1,13 @@
+{% load i18n igovmanager %}
+{% if proposal %}
+<details class="panel mb-4" id="correction-proposal">
+  <summary>{% translate "Proposed corrective action" %} · {{ proposal.title }}</summary>
+  <p class="detail-prose">{{ proposal.description }}</p>
+  <dl class="detail-grid">
+    <div><dt>{% translate "Proposed by" %}</dt><dd>{{ proposal.author_label }}</dd></div>
+    <div><dt>{% translate "Owner" %}</dt><dd>{{ proposal.owner_label }}</dd></div>
+    <div><dt>{% translate "Deadline" %}</dt><dd>{{ proposal.due_date|localized_date }}</dd></div>
+  </dl>
+  <p class="ui-hint">{% translate "The finding owner decides the corrective action after assessment approval." %}</p>
+</details>
+{% endif %}

@@ -40,7 +40,7 @@
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_prepare" name="Perform the assessment" calledElement="Process_control-assessment-prepare">
-      <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+      <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
       <bpmn:incoming>Flow_13</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -125,7 +125,7 @@
     <bpmn:participant id="control-assessment-prepare__Pool" name="Perform the assessment" processRef="Process_control-assessment-prepare" />
   </bpmn:collaboration>
   <bpmn:process id="Process_control-assessment-prepare" isExecutable="false">
-    <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
+    <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate. Attach new evidence or reuse earlier evidence for conforming or partial results. Describe the deficiency for partial or nonconforming results and justify not-applicable ones.</bpmn:documentation>
     <bpmn:laneSet id="control-assessment-prepare__LaneSet">
       <bpmn:lane id="control-assessment-prepare__Lane_0" name="First-line executor">
         <bpmn:flowNodeRef>control-assessment-prepare__Event_start</bpmn:flowNodeRef>
@@ -139,7 +139,7 @@
       <bpmn:outgoing>control-assessment-prepare__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="control-assessment-prepare__Activity_control_assessment_prepare_1" name="Record assessment work">
-      <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion.</bpmn:documentation>
+      <bpmn:documentation>Record examination and interview work separately. When a test is appropriate, compare the observed and expected results in its approved procedure snapshot. Record the results of the SCF objectives captured for the assessment and the overall conclusion. Optionally propose one corrective action with its work description, an eligible person, position or role, and a deadline; leave every proposal field empty or complete them all. The proposal keeps its author, is frozen on approval and assigns no work by itself. Record scope, period, population and selection method. Compare actual privileges with documented role authorizations. Justify maturity against SCF criteria, independently from the sample pass rate.</bpmn:documentation>
       <bpmn:incoming>control-assessment-prepare__Flow_1</bpmn:incoming>
       <bpmn:outgoing>control-assessment-prepare__Flow_2</bpmn:outgoing>
     </bpmn:userTask>

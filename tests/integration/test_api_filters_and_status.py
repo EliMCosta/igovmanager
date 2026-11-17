@@ -220,7 +220,7 @@ def findings(user_factory, unit, catalog_factory):
     overdue = finding("F-LATE", response_due_date=today - timedelta(days=1))
     # Replied late: a sent reply is no longer overdue.
     replied = {"response_due_date": today - timedelta(days=2), "risk_disposition": "LINKED"}
-    closed = finding("F-DONE", target_report=other_source, **replied)
+    closed = finding("F-DONE", target_report=other_source, severity=FindingSeverity.MEDIUM, **replied)
     closed.risks.add(risk)
     FindingResponse.objects.create(
         finding=closed, revision=1, response_text="R", status=FindingResponseStatus.SENT, prepared_by=owner

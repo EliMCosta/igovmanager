@@ -71,7 +71,7 @@ def test_followup_requires_risk_decision_and_verification(client, catalog_factor
 
     manager, campaign, first = running_campaign(catalog_factory, user_factory, unit)
     finding = ComplianceFinding.objects.create(
-        program=campaign.program, assessment=first, title="Gap", owner=manager
+        program=campaign.program, assessment=first, title="Gap", owner=manager, severity="HIGH"
     )
     query = ComplianceFinding.objects.filter(pk=finding.pk)
     assert pending_finding_followups(query).exists()

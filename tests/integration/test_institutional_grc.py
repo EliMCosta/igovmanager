@@ -166,6 +166,7 @@ def test_finding_owner_can_decide_disposition(grc_case, user_factory, client, de
     assert "REPLAN" not in dict(form.fields["decision"].choices)
     payload = {
         "decision": decision,
+        "severity": "HIGH",
         "rationale": "Control owner analysis",
         "title": "Apply correction",
         "owner": owner.pk,
@@ -284,6 +285,7 @@ def test_disabled_programs_block_replanning_without_changing_finding(grc_case, c
     client.force_login(manager)
     payload = {
         "decision": "REPLAN",
+        "severity": "HIGH",
         "rationale": "Review the control",
         "title": "Prepare revision",
         "owner": manager.pk,

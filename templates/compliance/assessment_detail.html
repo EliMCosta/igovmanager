@@ -16,6 +16,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "compliance/_correction_proposal.html" with proposal=assessment.correction_proposal %}
 {% if return_context %}{% include "compliance/_assessment_return_guidance.html" with execution=False %}{% endif %}
 {% if assessment.state == 'SUBMITTED' and not assessment|program_archived %}
 <section class="panel mb-4" id="assessment-waiting" tabindex="-1" aria-labelledby="assessment-waiting-title">

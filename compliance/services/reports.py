@@ -40,6 +40,31 @@ def _risk_link(finding: ComplianceFinding) -> str:
     )
 
 
+def _confirmation_record(confirmation, current_ids):
+    """Freeze the decision and the exact evidence reviewed, including earlier returns."""
+    return {
+        "id": str(confirmation.pk),
+        "reviewer": person_label(confirmation.reviewer),
+        "reviewer_id": str(confirmation.reviewer_id),
+        "created_at": confirmation.created_at.isoformat(),
+        "result": confirmation.result,
+        "result_label": confirmation.get_result_display(),
+        "current": confirmation.pk in current_ids,
+        "notes": confirmation.notes,
+        "controls": [control.code for control in confirmation.controls.all()],
+        "evidence": [
+            {
+                "id": str(e.pk),
+                "title": e.title,
+                "sha256": e.sha256,
+                "original_name": e.original_name,
+                "url": e.url if e.kind == EvidenceKind.LINK else "",
+            }
+            for e in confirmation.evidence.all()
+        ],
+    }
+
+
 def build_report_snapshot(report: ComplianceReport) -> dict:
     program = report.program
     baseline = report.campaign.baseline if report.campaign_id else program.current_baseline
@@ -107,6 +132,8 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 "approver": person_label(assessment.approved_by) if assessment.approved_by else "",
                 "approved_at": assessment.approved_at.isoformat() if assessment.approved_at else "",
                 "justification": assessment.justification,
+                "examination_notes": assessment.examination_notes,
+                "correction_proposal": assessment.correction_proposal,
             }
         )
         for evidence in assessment.evidence.all():
@@ -136,13 +163,26 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "external_report",
             "owner",
         )
-        .prefetch_related("risks", "actions__evidence", "responses")
+        .prefetch_related(
+            "risks",
+            "actions__evidence",
+            "actions__completed_by",
+            "responses",
+            "confirmations__reviewer",
+            "confirmations__controls",
+            "confirmations__evidence",
+        )
     )
     if report.campaign_id:
         finding_queryset = finding_queryset.filter(assessment__campaign=report.campaign)
     from compliance.services.followup import finding_followup, with_followup
 
     finding_queryset = with_followup(finding_queryset)
+    from compliance.services.confirmation import current_confirmations
+
+    current_ids = set(
+        current_confirmations().filter(finding__in=finding_queryset).values_list("pk", flat=True)
+    )
     findings = [
         {
             "id": str(finding.pk),
@@ -172,6 +212,22 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 finding.responses.all()[0].get_status_display() if finding.responses.all() else ""
             ),
             "risks": [risk.code for risk in finding.risks.all()],
+            "confirmations": [_confirmation_record(c, current_ids) for c in finding.confirmations.all()],
+            "action_records": [
+                {
+                    "id": str(a.pk),
+                    "title": a.title,
+                    "description": a.description,
+                    "owner": holder_label(a, "owner"),
+                    "status": a.status,
+                    "status_label": a.get_status_display(),
+                    "due_date": a.due_date.isoformat(),
+                    "completed_by": person_label(a.completed_by) if a.completed_by else "",
+                    "completed_at": a.completed_at.isoformat() if a.completed_at else "",
+                    "completion_notes": a.completion_notes,
+                }
+                for a in finding.actions.all()
+            ],
         }
         for finding in finding_queryset
     ]
@@ -301,6 +357,69 @@ def _csv_content(snapshot: dict) -> bytes:
                 item.get("followup", {}).get("disposition", ""),
             ]
         )
+    writer.writerow([])
+    writer.writerow([gettext("Correction decision record")])
+    writer.writerow(
+        [
+            gettext("Reference"),
+            gettext("Reviewer"),
+            gettext("Date"),
+            gettext("Result"),
+            gettext("Current"),
+            gettext("Controls"),
+            gettext("Evidence review and conclusion"),
+            gettext("Evidence"),
+            "SHA-256",
+        ]
+    )
+    for finding in snapshot["findings"]:
+        for decision in finding.get("confirmations", []):
+            writer.writerow(
+                [
+                    finding["control"],
+                    decision["reviewer"],
+                    decision["created_at"],
+                    decision["result_label"],
+                    decision["current"],
+                    ", ".join(decision["controls"]),
+                    decision["notes"],
+                    "; ".join(
+                        f"{e['id']}: {e['title']} ({e['original_name'] or e['url']})"
+                        for e in decision["evidence"]
+                    ),
+                    "; ".join(e["sha256"] for e in decision["evidence"]),
+                ]
+            )
+    writer.writerow([])
+    writer.writerow([gettext("Corrective action record")])
+    writer.writerow(
+        [
+            gettext("Reference"),
+            gettext("Action"),
+            gettext("Work to perform"),
+            gettext("Owner"),
+            gettext("Deadline"),
+            gettext("Status"),
+            gettext("Completed by"),
+            gettext("Date"),
+            gettext("Conclusion of action"),
+        ]
+    )
+    for finding in snapshot["findings"]:
+        for action in finding.get("action_records", []):
+            writer.writerow(
+                [
+                    finding["control"],
+                    action["title"],
+                    action["description"],
+                    action["owner"],
+                    action["due_date"],
+                    action.get("status_label", action["status"]),
+                    action["completed_by"],
+                    action["completed_at"],
+                    action["completion_notes"],
+                ]
+            )
     writer.writerow([])
     writer.writerow([gettext("MANIFESTMENT OF EVIDENCE")])
     writer.writerow(

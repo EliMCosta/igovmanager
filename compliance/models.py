@@ -1519,6 +1519,7 @@ class ControlAssessment(TimeStampedUUIDModel):
     examination_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Examination record"))
     interview_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Interview record"))
     objective_results = models.JSONField(default=list, blank=True)
+    correction_proposal = models.JSONField(default=dict, blank=True, editable=False)
     snapshot = models.JSONField(default=dict, editable=False, verbose_name=gettext_lazy("Snapshot"))
     submitted_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1988,7 +1989,7 @@ class EvidenceArtifact(TimeStampedUUIDModel):
 
 
 class FindingSeverity(models.TextChoices):
-    UNTRIAGED = "UNTRIAGED", gettext_lazy("Untriaged")
+    UNTRIAGED = "UNTRIAGED", gettext_lazy("Severity to classify")
     LOW = "LOW", gettext_lazy("Low")
     MEDIUM = "MEDIUM", gettext_lazy("Medium")
     HIGH = "HIGH", gettext_lazy("High")

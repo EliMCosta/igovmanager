@@ -118,6 +118,12 @@
 </section>
 <hr>
 {% endif %}
+<details class="panel mb-4" id="assessment-proposal"{% if proposal_form.errors or assessment.correction_proposal %} open{% endif %}>
+  <summary>{% translate "Propose a corrective action (optional)" %}</summary>
+  <p>{% translate "Describe the correction once. After approval, the finding owner can confirm or adjust this proposal, including its responsibility and deadline." %}</p>
+  <input type="hidden" name="proposal-present" value="1">
+  {% include "management/_form_fields.html" with form=proposal_form %}
+</details>
 <div data-assessment-edit-group="evidence"><h2 class="text-base" id="assessment-evidence" data-assessment-section data-focus-on-arrival tabindex="-1">{% translate "Evidence" %}</h2>
 {% for item in assessment.evidence.all %}
 <p>

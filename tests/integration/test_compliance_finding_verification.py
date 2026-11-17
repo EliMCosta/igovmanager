@@ -429,6 +429,8 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
     manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
     finding = _external_finding(manager, first)
     finding.related_controls.clear()
+    finding.severity = "HIGH"
+    finding.save(update_fields=["severity"])
     FindingAction.objects.create(
         finding=finding,
         title="Fix",
@@ -460,10 +462,15 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
     assert not page.context["next_action"]["action_url"]
     client.force_login(user_factory(role="COMPLIANCE_MANAGER"))
     page = client.get(url)
-    assert page.context["next_action"]["action_url"] == reverse(
-        "compliance:finding-confirm", args=[finding.pk]
-    )
+    assert page.context["next_action"]["action_url"] == url + "#finding-confirmation"
+    assert 'id="finding-confirmation"' in page.text
+    assert reverse("compliance:finding-confirm", args=[finding.pk]) in page.text
     assert client.get(page.context["next_action"]["action_url"]).status_code == 200
+    # Without corrective work there is no confirmation panel, so the journey must not link to it.
+    finding.actions.update(status=FindingActionStatus.CANCELLED)
+    page = client.get(url)
+    assert page.context["next_action"]["action_url"] != url + "#finding-confirmation"
+    assert 'id="finding-confirmation"' not in page.text
     client.force_login(user_factory(role="AUDITOR"))
     assert not client.get(url).context["next_action"]["action_url"]
 
@@ -471,6 +478,57 @@ def test_external_finding_without_controls_asks_to_link_them_and_hides_assessmen
     FindingDisposition.objects.filter(finding=finding).update(decision="KEEP")
     client.force_login(manager)
     assert "Analyze control adjustment" not in client.get(url).text
+
+
+def test_external_audit_finding_maps_to_risk_through_correction_and_confirmation(
+    client, catalog_factory, user_factory, unit
+):
+    from compliance.services.confirmation import confirm_correction
+    from compliance.services.findings import transition_finding_action
+    from compliance.services.followup import finding_followup
+    from core.models import Notification
+    from tests.support.risk_governance import create_risk
+
+    manager, _campaign_obj, first = running_campaign(catalog_factory, user_factory, unit)
+    finding = _external_finding(manager, first)
+    risk = create_risk(unit, manager)
+    client.force_login(manager)
+    client.post(reverse("compliance:finding-link-risks", args=[finding.pk]), {"risks": [risk.pk]})
+    assert list(finding.risks.all()) == [risk]
+    assert finding_followup(finding)["risks"] == "linked"
+
+    response = client.post(
+        reverse("compliance:finding-disposition", args=[finding.pk]),
+        {
+            "inline": "1",
+            "decision": "CORRECT",
+            "severity": "HIGH",
+            "rationale": "Auditor reported weak passwords",
+            "title": "Enforce password policy",
+            "description": "Apply policy and monitor recurrence",
+            "owner": manager.pk,
+            "due_date": timezone.localdate().isoformat(),
+        },
+    )
+    assert response.status_code == 302
+    finding.refresh_from_db()
+    action = finding.actions.get()
+    assert finding.severity == "HIGH" and finding.remediation_due_date == action.due_date
+    assert action.risk_treatment_links.filter(risk=risk).exists()
+
+    transition_finding_action(
+        action,
+        manager,
+        "COMPLETED",
+        completion_notes="Policy enforced",
+        evidence={"title": "Policy export", "url": "https://example.org/policy"},
+    )
+    confirmation = confirm_correction(
+        finding, user_factory(role="COMPLIANCE_MANAGER"), result="PASS", notes="Checked policy export"
+    )
+    assert Notification.objects.filter(
+        dedup_key__startswith=f"risk-review:{risk.pk}:correction:{confirmation.pk}"
+    ).exists()
 
 
 @pytest.mark.locale("en")

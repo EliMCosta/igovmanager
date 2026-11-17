@@ -18,9 +18,8 @@
     <p class="page-header-description detail-prose">{{ finding.description }}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="2">{% audit_history_link finding finding.responses.all finding.actions.all action_evidence %}
-    {% if can_analyze_adjustment and next_action.action_label != _("Decide the corrective measures and planning adjustment") %}{% module_link "compliance:finding-disposition" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Analyze control adjustment") %}</a>{% endmodule_link %}{% endif %}
     {% if finding.external_report %}{% module_link "compliance:external-report-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:external-report-detail' finding.external_report.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View source report") %}</a>{% endmodule_link %}{% endif %}
-    {% if can_edit and next_action.action_label != _("People responsible and deadlines") %}{% module_link "compliance:finding-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-edit' finding.pk %}{% endscope_link %}">{% translate "People responsible and deadlines" %}</a>{% endmodule_link %}{% endif %}{% if can_add_action %}{% module_link "compliance:finding-action-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add action") %}</a>{% endmodule_link %}{% endif %}{% if can_request_extension %}{% module_link "compliance:finding-deadline-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-deadline-extension-request' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="send" label=_("Request extension") %}</a>{% endmodule_link %}{% endif %}
+    {% if can_edit and next_action.action_label != _("People responsible and deadlines") %}{% module_link "compliance:finding-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-edit' finding.pk %}{% endscope_link %}">{% translate "People responsible and deadlines" %}</a>{% endmodule_link %}{% endif %}{% if can_add_action and not can_analyze_adjustment %}{% module_link "compliance:finding-action-create" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add action") %}</a>{% endmodule_link %}{% endif %}{% if can_request_extension %}{% module_link "compliance:finding-deadline-extension-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-deadline-extension-request' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="send" label=_("Request extension") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -66,7 +65,7 @@
     <section class="panel">
       <div class="panel-heading">
         <h2 class="text-base" id="finding-actions">{% translate "2. Corrective actions and evidence" %}</h2>
-        {% if can_add_action %}{% module_link "compliance:finding-action-create" %}<a href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
+        {% if can_add_action and not can_analyze_adjustment %}{% module_link "compliance:finding-action-create" %}<a href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
       </div>
       {% for action in finding.actions.all %}
       <article class="border rounded p-4 mb-4" id="finding-action-{{ action.pk }}" tabindex="-1">
@@ -100,6 +99,7 @@
           </details>
           {% endmodule_link %}
           <label class="ui-label mt-2" for="action-notes-{{ action.pk }}">{% translate "Conclusion" %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span></label><textarea class="ui-input mb-2" id="action-notes-{{ action.pk }}" name="completion_notes" required>{{ action.completion_form.completion_notes.value|default:"" }}</textarea>
+          <p class="ui-hint">{% translate "Identify the change, affected assets, execution date and before/after evidence. Explain how the cause was addressed and who will monitor recurrence." %}</p>
           <p class="text-sm">{% translate "You can attach the proof and complete it directly. Start action is optional." %} {% if action.completion_form %}{% translate "Evidence is required to complete the action; attach the file again." %}{% else %}{% translate "Evidence is required to complete the action." %}{% endif %}</p>
           <button class="ui-button ui-button-small ui-button-success" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude action") %}</button>
         </form>{% endmodule_link %}
@@ -152,6 +152,17 @@
       <p>{% translate "No response submitted." %}</p>
       {% endfor %}
     </section>{% endif %}
+    {% if can_confirm %}{% module_link "compliance:finding-confirm" hide %}
+    <section class="panel" id="finding-confirmation" tabindex="-1">
+      <h2 class="text-base">{% translate "Confirm correction" %}</h2>
+      <p>{% translate "Review the completed actions and their evidence, then confirm the correction or return it with an explanation. No new assessment is required." %}</p>
+      <form method="post" action="{% scope_link %}{% url 'compliance:finding-confirm' finding.pk %}{% endscope_link %}">{% csrf_token %}
+        <input type="hidden" name="inline" value="1">
+        {% include "management/_form_fields.html" with form=confirmation_form %}
+        <button class="ui-button ui-button-primary" type="submit">{% translate "Record decision" %}</button>
+      </form>
+    </section>
+    {% endmodule_link %}{% endif %}
     {% record_discussion "finding" finding %}
   </div>
 
@@ -175,7 +186,7 @@
         {% if linked_control_ids or finding.assessment_id %}{% translate "An independent reviewer confirms the correction using the evidence attached to its completed actions. No new assessment is required." %}{% else %}{% translate "Link the controls concerned so the correction can be confirmed." %}{% endif %}
       </p>
       {% endif %}
-      {% if can_confirm %}{% module_link "compliance:finding-confirm" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:finding-confirm' finding.pk %}{% endscope_link %}">{% translate "Confirm correction" %}</a>{% endmodule_link %}{% endif %}
+      {% if can_confirm %}{% module_link "compliance:finding-confirm" hide %}<a class="ui-button ui-button-secondary" href="#finding-confirmation">{% translate "Confirm correction" %}</a>{% endmodule_link %}{% endif %}
       {% if finding.related_controls.all %}
       <p class="text-sm">{% translate "Related controls:" %} {% for control in finding.related_controls.all %}{{ control.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}
       </p>
@@ -187,9 +198,9 @@
       {% endmodule_link %}{% endif %}
     </section>
     <section class="panel">
-      <h2 class="text-base" id="finding-risks" tabindex="-1">{% term "risk_triage" %}</h2>
+      <h2 class="text-base" id="finding-risks" tabindex="-1">{% translate "Related risks" %}</h2>
       {% if finding.risks.all %}
-      <p class="ui-hint">{% translate "Findings record evidence from control assessments and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred." %}</p>
+      <p class="ui-hint">{% translate "Findings record evidence from control assessments or external audits and may reveal weaknesses related to this scenario. A finding alone does not prove that the risk event occurred." %}</p>
       <p>{{ finding.get_risk_disposition_display }}</p>
       {% else %}
       <div class="ui-alert ui-alert-danger" role="status">
@@ -266,3 +277,5 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
+
+{% block scripts %}{% load static %}<script src="{% static 'js/compliance-disposition.js' %}" defer></script>{% endblock %}

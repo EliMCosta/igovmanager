@@ -274,11 +274,19 @@ def finding_guidance(finding, user, *, verification=None):
         elif followup["verification"] == "controls_missing":
             if can_coordinate_findings(user, program) and finding_control_choices(finding).exists():
                 target, label = page + "#finding-link-controls", gettext("Link controls")
+        elif followup["classification"] == "pending":
+            if edit:
+                target, label = (
+                    reverse("compliance:finding-edit", args=[finding.pk]),
+                    gettext("Classify the severity of the finding."),
+                )
         elif followup["verification"] != "verified" and followup["verification_work"] == "idle":
             from compliance.services.confirmation import can_confirm_correction
 
-            if can_confirm_correction(user, finding):
-                target = reverse("compliance:finding-confirm", args=[finding.pk])
+            # Same gate as the finding page's confirmation panel: corrective work must exist.
+            has_actions = any(item.status != "CANCELLED" for item in finding.actions.all())
+            if has_actions and can_confirm_correction(user, finding):
+                target = page + "#finding-confirmation"
                 label = gettext("Confirm correction")
 
         if followup["response"] == "pending":

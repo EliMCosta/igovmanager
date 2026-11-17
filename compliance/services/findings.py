@@ -1286,6 +1286,13 @@ def finding_next_action(
             "step": 4,
             "pending": [Issue(gettext("Link controls"), url=page + "#finding-link-controls")] + waiting,
         }
+    if followup["classification"] == "pending":
+        return {
+            "action": gettext("Classify the severity of the finding."),
+            "responsible": owner,
+            "step": 3,
+            "pending": waiting,
+        }
     if verification and verification["state"] == VERIFIED and finding_reply_open(finding):
         return {
             "action": gettext("Prepare and send the external response"),

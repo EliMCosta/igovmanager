@@ -1,7 +1,7 @@
 # POP – Avaliação de Controles
 
 **Procedimento Operacional Padrão – [ÓRGÃO]/[UNIDADE]**
-Processo de referência: GOVTIC-5.2.2 – Executar e analisar avaliações de controles (catálogo de processos do iGovManager, versão 2.5.7)
+Processo de referência: GOVTIC-5.2.2 – Executar e analisar avaliações de controles (catálogo de processos do iGovManager, versão 2.5.9)
 
 ## 1. OBJETIVO
 
@@ -73,6 +73,8 @@ II - aprovar a avaliação ou devolvê-la com o motivo da correção.
 
 4.6. Os papéis de cada etapa seguem a Matriz RACI do Anexo C.
 
+4.7. No cenário de segurança de infraestrutura, D. Reis é a primeira linha: opera, avalia, vincula o risco e executa as providências. D. Pessoa é a segunda linha: aprova ou devolve a avaliação e confirma ou devolve a correção. Não há revisão adicional obrigatória por F. Tabosa. As atribuições são configuradas no controle/campanha, não fixadas pelo nome da pessoa no código. O executor não pode aprovar a própria avaliação nem confirmar a própria correção.
+
 ## 5. PROCEDIMENTOS
 
 5.1. As etapas abaixo seguem o fluxograma do Anexo A. Cada etapa termina em um ponto de controle do Anexo B.
@@ -113,15 +115,23 @@ Responsável: executor da primeira linha.
 
 5.4.1. Registrar separadamente o trabalho de exame e de entrevista.
 
+Registrar também escopo, período, população, amostra e método de seleção. Para IAC-10, comparar privilégios efetivos com papéis e autorizações documentadas. Inventário e vínculo funcional, isoladamente, não comprovam autorização.
+
 5.4.2. Para cada teste vinculado, comparar o resultado observado com o esperado no procedimento aprovado e registrar Passou ou Falhou, ou informar o motivo para não executá-lo.
 
 5.4.3. Registrar o resultado de cada objetivo de avaliação com justificativa. Objetivos aplicáveis precisam de exame, entrevista ou teste concluído que os sustente. Um objetivo não atendido impede a conclusão Conforme.
 
 5.4.4. Registrar a conclusão geral e a maturidade atual do controle. Uma conclusão Não aplicável justificada cobre todo o controle e dispensa testes e maturidade.
 
+Justificar a maturidade pelos critérios da edição SCF capturada na avaliação; não converter percentual de sucesso dos testes em nível de maturidade. Uma correção confirmada preserva o resultado original e não promove automaticamente a maturidade.
+
 5.4.5. Anexar evidência nova ou reaproveitar evidência vigente do programa. Os resultados Conforme e Parcial exigem evidência vigente. Os resultados Parcial e Não conforme exigem descrição da deficiência.
 
 5.4.6. Para teste com falha ou resultado Parcial ou Não conforme, vincular ao menos um risco ou pedir triagem de risco com motivo e prazo.
+
+5.4.7. Opcionalmente, registrar uma proposta de providência com descrição, responsável (pessoa, cargo ou papel habilitado) e prazo. A proposta mantém sua autoria. Após a aprovação da avaliação, o responsável operacional pelo achado confirma ou ajusta os dados e registra a decisão e a providência em uma única operação.
+
+A decisão inclui a severidade e sua justificativa, sem criar triagem de risco. A descrição da providência trata o defeito e a causa, recursos, comprovação e prevenção de recorrência. Se ainda não existir prazo para o achado, o sistema usa o maior prazo das ações existentes; prazos já acordados só mudam pelo fluxo próprio. Registros antigos sem severidade permanecem com acompanhamento pendente.
 
 Ponto de controle PC3: métodos, resultados, conclusão e evidências registrados.
 

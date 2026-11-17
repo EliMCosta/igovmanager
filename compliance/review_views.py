@@ -14,6 +14,7 @@ from compliance.models import (
     ControlTest,
     ControlTestRevision,
     FindingAction,
+    FindingSeverity,
 )
 from compliance.permissions import (
     can_create_finding_action,
@@ -116,6 +117,12 @@ def test_revisions(request, pk):
 
 
 class DispositionForm(FieldlessErrorsMixin, forms.Form):
+    severity = forms.ChoiceField(
+        label=gettext_lazy("Severity"),
+        choices=[("", gettext_lazy("Select…"))]
+        + [(value, label) for value, label in FindingSeverity.choices if value != FindingSeverity.UNTRIAGED],
+        help_text=gettext_lazy("Classify the exposure and justify its priority in the reason below."),
+    )
     action = forms.ModelChoiceField(
         label=gettext_lazy("Existing action"), queryset=FindingAction.objects.none(), required=False
     )
@@ -130,7 +137,15 @@ class DispositionForm(FieldlessErrorsMixin, forms.Form):
         ],
     )
     rationale = forms.CharField(label=gettext_lazy("Reason"), widget=forms.Textarea(attrs={"rows": 3}))
-    title = forms.CharField(label=gettext_lazy("Action"), required=False)
+    title = forms.CharField(label=gettext_lazy("Action"), max_length=240, required=False)
+    description = forms.CharField(
+        label=gettext_lazy("Work to perform"),
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+        help_text=gettext_lazy(
+            "Address the immediate defect and its cause. Include resources, proof of success and recurrence prevention."
+        ),
+    )
     owner = forms.ModelChoiceField(
         label=gettext_lazy("Owner"), queryset=get_user_model().objects.none(), required=False
     )
@@ -138,12 +153,21 @@ class DispositionForm(FieldlessErrorsMixin, forms.Form):
         label=gettext_lazy("Deadline"),
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        help_text=gettext_lazy(
+            "The action plan establishes the finding deadline if none is set. Extending an agreed deadline requires a justified extension."
+        ),
     )
 
     def __init__(self, *args, actor, finding, **kwargs):
         super().__init__(*args, **kwargs)
+        if finding.severity != FindingSeverity.UNTRIAGED:
+            self.initial.setdefault("severity", finding.severity)
+            if self.is_bound and "severity" not in self.data:
+                self.data = self.data.copy()
+                self.data["severity"] = finding.severity
         from compliance.forms import _active_users_for_program
         from core.forms import picker_label
+        from core.holder_forms import holderize
         from core.models import CapabilityCode
 
         actions = finding.actions.exclude(status="CANCELLED")
@@ -160,10 +184,30 @@ class DispositionForm(FieldlessErrorsMixin, forms.Form):
             finding.program, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create"
         )
         self.fields["owner"].label_from_instance = picker_label
+        self.proposal = finding.assessment.correction_proposal if finding.assessment_id else {}
+        if self.proposal and not self.is_bound:
+            for name in ("title", "description", "owner", "due_date"):
+                self.initial.setdefault(name, self.proposal.get(name))
+        holderize(
+            self,
+            "owner",
+            grant=(CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create", str(finding.program.unit_id or "")),
+        )
+        self.has_actions = actions.exists()
+        if not self.has_actions:
+            self.fields["action"].widget = forms.HiddenInput()
         if not can_manage_program(actor, finding.program):
             self.fields["decision"].choices = [
                 choice for choice in self.fields["decision"].choices if choice[0] != "REPLAN"
             ]
+        if self.is_bound and (self.data.get("decision") == "KEEP" or self.data.get("action")):
+            # Existing actions and KEEP need no new assignment; ignore the hidden proposal fields.
+            unused = ["title", "description", "owner", "due_date"]
+            if self.data.get("decision") == "KEEP":
+                unused.append("action")
+            self.data = self.data.copy()
+            for name in unused:
+                self.data[name] = ""
 
 
 @login_required
@@ -192,6 +236,10 @@ def finding_disposition(request, pk):
         form.fields["decision"].choices = [
             choice for choice in form.fields["decision"].choices if choice[0] != "REPLAN"
         ]
+    if request.method == "POST" and request.POST.get("inline") == "1":
+        from compliance.views import finding_detail
+
+        return finding_detail(request, pk, disposition_form=form)
     return render(
         request,
         "grc/disposition.html",

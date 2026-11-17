@@ -8,6 +8,9 @@ h1 { color: #0c5c54; font-size: 18pt; } h2 { margin-top: 18px; }
 table { width: 100%; border-collapse: collapse; }
 th, td { border: 1px solid #ccd7d5; padding: 5px; vertical-align: top; }
 th { background: #e9f3f1; text-align: left; } .hash { font-family: monospace; font-size: 7pt; }
+td, p { overflow-wrap: anywhere; } h3 { break-after: avoid; }
+.decision { border-left: 3px solid #0c5c54; padding-left: 10px; }
+.date { white-space: nowrap; }
 </style></head><body>
 <h1>{% translate "Compliance report" %} — {{ snapshot.program.name }}</h1>
 <p>SCF {{ snapshot.catalog_version }} · {% translate "Baseline" %} {{ snapshot.baseline.revision }} {% translate "· SHA-256" %} {{ snapshot.baseline.snapshot_hash }}</p>
@@ -52,12 +55,33 @@ th { background: #e9f3f1; text-align: left; } .hash { font-family: monospace; fo
 <td>{{ item.severity_label }}</td>
 <td>{{ item.risk_link }}{% if item.followup %}<br>{% translate "Correction verification" %}: {% if item.followup.verification == "verified" %}{% translate "Correction verified" %}{% elif item.followup.verification == "not_verified" %}{% translate "Not verified" %}{% else %}{% translate "Awaiting verification" %}{% endif %}<br>{% translate "Corrective measures decision" %}: {% if item.followup.disposition == "decided" %}{% translate "Recorded" %}{% else %}{% translate "Pending" %}{% endif %}{% endif %}</td>
 <td>{{ item.owner }}</td>
-<td>{{ item.response_due_date|localized_date }}</td>
+<td class="date">{{ item.response_due_date|localized_date }}</td>
 <td>{{ item.latest_response_status }}</td>
-<td>{{ item.remediation_due_date|localized_date }}</td>
+<td class="date">{{ item.remediation_due_date|localized_date }}</td>
 <td>{{ item.remediation_plan }}</td>
 <td>{{ item.risks|join:", " }}</td>
 </tr>{% endfor %}</tbody></table>
+{% for item in snapshot.results %}
+<h3>{{ item.control }} · {% translate "Reason" %}</h3>
+<p>{{ item.justification|linebreaksbr }}</p>
+{% if item.examination_notes %}<p>{{ item.examination_notes|linebreaksbr }}</p>{% endif %}
+{% endfor %}
+{% for finding in snapshot.findings %}
+{% if finding.action_records %}<h2>{{ finding.control }} · {% translate "Corrective action record" %}</h2>{% endif %}
+{% for action in finding.action_records %}
+<h3>{{ action.title }}</h3><p>{{ action.description|linebreaksbr }}</p>
+<p>{% translate "Owner" %}: {{ action.owner }} · {% translate "Deadline" %}: {{ action.due_date|localized_date }} · {{ action.status_label|default:action.status }}</p>
+<p>{% translate "Completed by" %}: {{ action.completed_by }} · {{ action.completed_at }}<br>{{ action.completion_notes|linebreaksbr }}</p>
+{% endfor %}
+{% if finding.confirmations %}<h2>{{ finding.control }} · {% translate "Correction decision record" %}</h2>{% endif %}
+{% for decision in finding.confirmations %}<div class="decision">
+<h3>{{ decision.result_label }} · {{ decision.reviewer }}</h3>
+<p>{{ decision.created_at }} · {% translate "Current" %}: {{ decision.current|yesno }} · {% translate "Controls" %}: {{ decision.controls|join:", " }}</p>
+<p>{{ decision.notes|linebreaksbr }}</p>
+{% for evidence in decision.evidence %}<p>{{ evidence.title }} · {{ evidence.original_name|default:evidence.url }}<br>
+{% translate "Evidence" %}: {{ evidence.id }}<br><span class="hash">SHA-256: {{ evidence.sha256|default:"—" }}</span></p>{% endfor %}
+</div>{% endfor %}
+{% endfor %}
 <h2>{% translate "Evidence manifest" %}</h2><p>{% translate "Evidence files are not included in this report." %}</p>
 <table>
   <thead>

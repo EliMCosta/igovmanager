@@ -34,6 +34,7 @@ from compliance.forms import (
     CampaignVisibilityForm,
     ControlResponsibilityForm,
     ControlTestForm,
+    CorrectionProposalForm,
     DirectControlForm,
     EvidenceForm,
     ExceptionForm,
@@ -2899,6 +2900,8 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     data = request.POST if request.method == "POST" else None
     form = AssessmentForm(data, instance=assessment, user=request.user)
+    proposal_form = CorrectionProposalForm(data, assessment=assessment)
+    update_proposal = request.method == "POST" and "proposal-present" in request.POST
     retest = getattr(assessment, "finding_retest", None)
     retest_form = FindingRetestForm(data, instance=retest, prefix="retest") if retest else None
     tests = assessment.test_runs.all()
@@ -2934,6 +2937,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         valid = all(
             [
                 form.is_valid(),
+                not update_proposal or proposal_form.is_valid(),
                 formset.is_valid(),
                 evidence_form.is_valid(),
                 retest_form is None or retest_form.is_valid(),
@@ -2947,10 +2951,29 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                 with transaction.atomic():
                     item = form.save(commit=False)
                     item.state = AssessmentState.IN_PROGRESS
+                    previous_proposal = item.correction_proposal
+                    if update_proposal:
+                        proposal = proposal_form.proposal(request.user)
+                        # A save with unchanged values retains the original proposer.
+                        fields = ("title", "description", "owner", "due_date")
+                        if any(proposal.get(key) != previous_proposal.get(key) for key in fields):
+                            item.correction_proposal = proposal
                     item.objective_results = [
                         outcome for row in objective_forms if (outcome := row.outcome())
                     ]
                     item.save()
+                    if item.correction_proposal != previous_proposal:
+                        from core.review import record_transition
+
+                        record_transition(
+                            item,
+                            request.user,
+                            "CORRECTION_PROPOSAL",
+                            metadata={
+                                "previous": previous_proposal,
+                                "proposal": item.correction_proposal,
+                            },
+                        )
                     form.save_m2m()
                     formset.save()
                     added_evidence = None
@@ -3022,6 +3045,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "assessment": assessment,
             "return_context": assessment_return_context(assessment),
             "form": form,
+            "proposal_form": proposal_form,
             "formset": formset,
             "objective_forms": objective_forms,
             "retest_form": retest_form,
@@ -4138,7 +4162,16 @@ def finding_list(request: HttpRequest) -> HttpResponse:
 
 
 @compliance_access
-def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_forms=None) -> HttpResponse:
+def finding_detail(
+    request: HttpRequest,
+    pk,
+    *,
+    response_form=None,
+    completion_forms=None,
+    disposition_form=None,
+    confirmation_form=None,
+) -> HttpResponse:
+    from compliance.confirmation_views import ConfirmationForm
     from compliance.review_views import DispositionForm
     from compliance.services.journey import finding_guidance
 
@@ -4179,6 +4212,8 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
         verification["state"] != "verified"
         and can_confirm_correction(request.user, finding)
         and not correction_returned(finding)
+        and finding.actions.exclude(status="CANCELLED").exists()
+        and not finding.actions.exclude(status__in=["COMPLETED", "CANCELLED"]).exists()
     )
     followup = finding_followup(finding)
     return render(
@@ -4186,7 +4221,10 @@ def finding_detail(request: HttpRequest, pk, *, response_form=None, completion_f
         "compliance/finding_detail.html",
         {
             "finding": finding,
-            "disposition_form": DispositionForm(actor=request.user, finding=finding),
+            "disposition_form": disposition_form
+            if disposition_form is not None
+            else DispositionForm(actor=request.user, finding=finding),
+            "confirmation_form": confirmation_form if confirmation_form is not None else ConfirmationForm(),
             "can_coordinate": can_coordinate_findings(request.user, finding.program),
             "can_edit": can_edit,
             "can_confirm": can_confirm,
