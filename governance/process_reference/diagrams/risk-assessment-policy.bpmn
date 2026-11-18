@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Prepare and approve risk policy" processRef="Process_risk-assessment-policy" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-policy" isExecutable="false">
-    <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
+    <bpmn:documentation>Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Global governance policy author">
         <bpmn:flowNodeRef>Activity_risk_assessment_policy_prepare</bpmn:flowNodeRef>
@@ -16,7 +16,7 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:userTask id="Activity_risk_assessment_policy_prepare" name="Prepare a risk-policy draft">
-      <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.</bpmn:documentation>
+      <bpmn:documentation>Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

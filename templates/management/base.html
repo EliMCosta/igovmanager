@@ -84,14 +84,15 @@
         <button class="sidebar-collapse" type="button" data-sidebar-collapse aria-controls="managementSidebar" aria-expanded="true" aria-label="{% translate "Collapse menu" %}" title="{% translate "Collapse menu" %}">
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#sidebar"></use></svg>
         </button>
+        {% with user_name=request.user.get_full_name|default:request.user.username position=request.user.position %}
         <div class="topbar-context">
-          <strong>{% translate "Management area" %}</strong>
-          <span>{% translate "ICT governance" %}</span>
+          <strong>{{ user_name }}</strong>
+          {% if position %}<span>{{ position.career_position.name }}{% if position.function %} · {{ position.function.name }}{% endif %}</span>{% endif %}
+          {% if account_roles|length == 1 %}<span>{{ account_roles.0.display_name }}</span>{% elif account_roles %}<span>{% translate "Access roles" %} ({{ account_roles|length }})</span>{% endif %}
         </div>
 
         {% include "management/_analysis_selector.html" %}
 
-        {% with user_name=request.user.get_full_name|default:request.user.username %}
         <div class="topbar-actions">
           <button class="topbar-search" type="button" data-dialog-open="command-palette" aria-label="{% translate "Search pages and records" %}" aria-keyshortcuts="Control+K Meta+K" title="{% translate "Search pages and records (Ctrl+K)" %}">
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg>
@@ -114,6 +115,7 @@
                 <span class="ui-avatar ui-avatar-lg" aria-hidden="true">{{ user_name|slice:':1' }}</span>
                 <span class="user-menu-identity-copy">
                   <strong>{{ user_name }}</strong>
+                  {% for role in account_roles %}<span>{{ role.display_name }}</span>{% endfor %}
                   {% if request.user.email %}<span>{{ request.user.email }}</span>{% endif %}
                 </span>
               </div>

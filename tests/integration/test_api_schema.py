@@ -20,6 +20,17 @@ def test_schema_has_distinct_domain_components_and_complete_project_review_types
     assert not any(path.startswith("/api/v1/management/architecture/") for path in schema["paths"])
 
     assert set(components["RiskProgram"]["properties"]) == {"id", "code", "name"}
+    policy = components["RiskPolicy"]["properties"]
+    assert policy["category_tolerances"] == {
+        "type": "array",
+        "items": {"$ref": "#/components/schemas/RiskCategoryTolerance"},
+        "readOnly": True,
+    }
+    level_schema = [{"$ref": "#/components/schemas/CriticalityEnum"}]
+    for field in ("appetite_level", "capacity_level", "escalation_level"):
+        assert policy[field].get("allOf", [policy[field]]) == level_schema
+    assert components["CriticalityEnum"]["enum"] == ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    assert components["RiskCategoryTolerance"]["properties"]["unit"]["nullable"] is True
     assert "current_baseline" in components["Program"]["properties"]
     assert "period_start" in components["GRCReport"]["properties"]
     assert components["FindingFollowup"]["properties"]["response"] == {

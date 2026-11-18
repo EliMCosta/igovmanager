@@ -9315,8 +9315,8 @@ msgstr "Controles de conformidade relacionados"
 msgid "Inform until the acceptance of the risk remains valid."
 msgstr "Informe até quando a aceitação do risco permanece válida."
 
-msgid "Record the justification for the assessment or acceptance of the risk."
-msgstr "Registre a justificativa da avaliação ou da aceitação do risco."
+msgid "Saving an assessment adds it to the history automatically. If the rating stays the same, explain why here."
+msgstr "Ao salvar, a avaliação entra automaticamente no histórico. Se o nível de risco continuar o mesmo, explique aqui o motivo."
 
 msgid "Select the compliance controls that treat this risk."
 msgstr "Selecione os controles de conformidade que tratam este risco."
@@ -21460,10 +21460,10 @@ msgid "No evidence attached."
 msgstr "Nenhuma evidência anexada."
 
 msgid ""
-"Fill out a title and choose a file or link. To add more evidence, save and "
+"Enter a title and attach a file. To add more evidence, save and "
 "continue on this screen."
 msgstr ""
-"Preencha um título e escolha um arquivo ou link. Para adicionar mais "
+"Informe um título e anexe um arquivo. Para adicionar mais "
 "evidências, salve e continue nesta tela."
 
 msgid "Save and submit"
@@ -78330,3 +78330,903 @@ msgstr "Registre separadamente o exame e a entrevista. Quando couber teste, comp
 msgctxt "process reference"
 msgid "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory."
 msgstr "Determinar a correção pela confirmação independente vigente ou pelo reteste direcionado aprovado mais recente de cada controle relacionado. Novas providências não canceladas invalidam a confirmação anterior. Preservar as decisões e avaliações históricas. A correção verificada congela o prazo de remediação; o acompanhamento ainda exige responsável, riscos vinculados, decisão sobre providências, ausência de ações pendentes e resposta externa enviada quando aplicável. A severidade não classificada permanece pendente de acompanhamento mesmo após a confirmação independente da correção. Revisar as evidências vigentes de todas as providências concluídas e não canceladas do achado. Registrar PASS para confirmar ou FAIL para devolver, explicando as evidências e a conclusão. O revisor não pode ser responsável pelo achado ou por uma providência, ter concluído uma providência ou enviado suas evidências. A devolução notifica o responsável pelo achado e exige novas providências antes de outra decisão. Esta confirmação não exige nova campanha ou teste de controle. Registrar a decisão na página do achado. A confirmação notifica os responsáveis pelos riscos vinculados para reavaliá-los; o risco residual nunca muda automaticamente. Solicite verificações direcionadas se as evidências atuais forem insuficientes, incluindo comprovação do tratamento da causa. Uma nova campanha completa não é obrigatória."
+
+#: core/localization.py:325
+msgid "Environmental"
+msgstr "Ambiental"
+
+#: core/localization.py:326
+msgid "Legal"
+msgstr "Legal"
+
+#: core/localization.py:327
+msgid "Technological"
+msgstr "Tecnológico"
+
+#: core/localization.py:328
+msgid "Social"
+msgstr "Social"
+
+#: core/localization.py:329
+msgid "Economic"
+msgstr "Econômico"
+
+#: core/localization.py:330
+msgid "Political"
+msgstr "Político"
+
+#: core/localization.py:333
+msgid "Emergency or public calamity"
+msgstr "Emergência ou calamidade pública"
+
+#: core/localization.py:337
+msgid "Technology"
+msgstr "Tecnologia"
+
+#: governance/forms.py:3060
+msgid "Prioritization"
+msgstr "Priorização"
+
+#: governance/forms.py:3148
+msgid "Select the objectives of the organizational plan this risk may affect."
+msgstr "Selecione os objetivos do plano institucional que este risco pode afetar."
+
+#: governance/forms.py:3150
+msgid "Odd weight from 1 to 9 set by the risk governance body; priority = inherent severity × weight."
+msgstr "Peso ímpar de 1 a 9 definido pela instância de governança de riscos; prioridade = severidade inerente × peso."
+
+#: governance/forms.py:3152
+msgid "Record why the governance body chose this weight."
+msgstr "Registre por que a instância de governança escolheu este peso."
+
+#: governance/forms.py:3512
+msgid "Probability × impact matrix"
+msgstr "Matriz probabilidade × impacto"
+
+#: governance/forms.py:3515
+msgid "Choose the level of each cell. Levels need not follow probability × impact, but they cannot fall as probability or impact rises."
+msgstr "Escolha o nível de cada célula. Os níveis não precisam seguir probabilidade × impacto, mas não podem diminuir quando a probabilidade ou o impacto aumentam."
+
+#: governance/forms.py:3519
+msgid "Probability scale"
+msgstr "Escala de probabilidade"
+
+#: governance/forms.py:3522
+msgid "Name and describe each probability value; the percentage is optional."
+msgstr "Nomeie e descreva cada valor de probabilidade; o percentual é opcional."
+
+#: governance/forms.py:3525
+msgid "Impact scale"
+msgstr "Escala de impacto"
+
+#: governance/forms.py:3528
+msgid "Name and describe each impact value."
+msgstr "Nomeie e descreva cada valor de impacto."
+
+#: governance/forms.py:3533
+msgid "Risk criteria"
+msgstr "Critérios de risco"
+
+#: governance/forms.py:3537
+msgid "Appetite, capacity and tolerance"
+msgstr "Apetite, capacidade e tolerância"
+
+#: governance/forms.py:3549
+msgid "Highest level the organization accepts without another risk manager's approval."
+msgstr "Maior nível que a organização aceita sem aprovação de outro gestor de riscos."
+
+#: governance/forms.py:3552
+msgid "Highest level the organization can absorb: above it, the risk cannot be accepted and must be treated."
+msgstr "Maior nível que a organização consegue absorver: acima dele, o risco não pode ser aceito e deve ser tratado."
+
+#: governance/forms.py:3555
+msgid "Level from which the risk requires a decision of the organizational governance body."
+msgstr "Nível a partir do qual o risco exige decisão da instância de governança institucional."
+
+#: governance/forms.py:3557
+msgid "Suggests when each risk is reassessed."
+msgstr "Sugere quando cada risco é reavaliado."
+
+#: governance/grc_forms.py:279
+msgid "Cause or consequence addressed"
+msgstr "Causa ou consequência tratada"
+
+#: governance/grc_forms.py:284
+msgid "Why"
+msgstr "Por quê"
+
+#: governance/grc_forms.py:287
+msgid "How"
+msgstr "Como"
+
+#: governance/grc_forms.py:289
+msgid "Where"
+msgstr "Onde"
+
+#: governance/grc_forms.py:290
+msgid "Expected deliverable"
+msgstr "Produto a entregar"
+
+#: governance/grc_forms.py:292
+msgid "Planned cost (how much)"
+msgstr "Custo previsto (quanto)"
+
+#: governance/grc_forms.py:374
+msgid "PDF of the deliverable. A delivered action needs a file or an address."
+msgstr "PDF do produto. Uma ação entregue precisa de arquivo ou endereço."
+
+#: governance/grc_forms.py:377
+msgid "Only for an undelivered or incomplete action: the renegotiated deadline replaces the task's."
+msgstr "Somente para ação não entregue ou incompleta: o prazo repactuado substitui o da tarefa."
+
+#: governance/grc_models.py:207
+msgid "Planned cost"
+msgstr "Custo previsto"
+
+#: governance/grc_models.py:210
+msgid "Actual cost"
+msgstr "Custo realizado"
+
+#: governance/grc_models.py:233
+msgid "Choose a cause or consequence of this risk."
+msgstr "Escolha uma causa ou consequência deste risco."
+
+#: governance/grc_models.py:295
+msgctxt "contingency status"
+msgid "Closed"
+msgstr "Encerrado"
+
+#: governance/grc_models.py:312
+msgid "Activation trigger"
+msgstr "Gatilho de acionamento"
+
+#: governance/grc_models.py:314
+msgid "Actions (what, who, where, how)"
+msgstr "Ações (o quê, quem, onde, como)"
+
+#: governance/grc_models.py:315
+msgid "Describe each action with its owner, place, method and timing (5W2H)."
+msgstr "Descreva cada ação com responsável, local, método e prazo (5W2H)."
+
+#: governance/grc_models.py:331
+msgid "Reserved resources"
+msgstr "Recursos reservados"
+
+#: governance/grc_models.py:334
+msgid "Resources used"
+msgstr "Recursos utilizados"
+
+#: governance/grc_models.py:342
+msgid "Business continuity plan"
+msgstr "Plano de continuidade de negócios"
+
+#: governance/grc_models.py:362
+msgid "Activation notes"
+msgstr "Registro do acionamento"
+
+#: governance/grc_models.py:365
+msgid "Risk contingency plan"
+msgstr "Plano de contingência do risco"
+
+#: governance/grc_models.py:366
+msgid "Risk contingency plans"
+msgstr "Planos de contingência do risco"
+
+#: governance/grc_models.py:378
+msgid "The continuity plan must belong to the risk unit."
+msgstr "O plano de continuidade deve pertencer à unidade do risco."
+
+#: governance/grc_models.py:390
+msgid "Delivered"
+msgstr "Entregue"
+
+#: governance/grc_models.py:391
+msgid "Not delivered"
+msgstr "Não entregue"
+
+#: governance/grc_models.py:393
+msgid "Needs complement"
+msgstr "Necessidade de complementação"
+
+#: governance/grc_models.py:406
+msgid "Treatment action"
+msgstr "Ação de tratamento"
+
+#: governance/grc_models.py:408
+msgid "End of the period reviewed"
+msgstr "Fim do período avaliado"
+
+#: governance/grc_models.py:415
+msgid "Evidence SHA-256"
+msgstr "SHA-256 da evidência"
+
+#: governance/grc_models.py:421
+msgid "Administrative process"
+msgstr "Processo administrativo"
+
+#: governance/grc_models.py:422
+msgid "Number of the electronic process (e.g. SEI) holding the deliverable."
+msgstr "Número do processo eletrônico (ex.: SEI) que contém o produto."
+
+#: governance/grc_models.py:425
+msgid "Complement required"
+msgstr "Complementação necessária"
+
+#: governance/grc_models.py:426
+msgid "Renegotiated deadline"
+msgstr "Prazo repactuado"
+
+#: governance/grc_models.py:432
+msgid "Actual cost so far"
+msgstr "Custo realizado até o momento"
+
+#: governance/grc_models.py:442
+msgid "Treatment action review"
+msgstr "Avaliação de ação de tratamento"
+
+#: governance/grc_models.py:443
+msgid "Treatment action reviews"
+msgstr "Avaliações de ações de tratamento"
+
+#: governance/grc_models.py:456
+msgid "A delivered action needs its evidence."
+msgstr "Uma ação entregue precisa de evidência."
+
+#: governance/grc_models.py:458
+msgid "Say what the deliverable still lacks."
+msgstr "Informe o que ainda falta no produto."
+
+#: governance/grc_models.py:464
+msgid "Only an undelivered or incomplete action has its deadline renegotiated."
+msgstr "Somente ação não entregue ou incompleta tem o prazo repactuado."
+
+#: governance/grc_models.py:470
+msgid "The renegotiated deadline must be in the future."
+msgstr "O prazo repactuado deve ser futuro."
+
+#: governance/grc_models.py:475
+msgid "Action reviews are kept as recorded."
+msgstr "As avaliações de ações são mantidas como registradas."
+
+#: governance/grc_models.py:642
+msgid "Homologation"
+msgstr "Homologação"
+
+#: governance/grc_models.py:651
+msgid "Homologation recorded by"
+msgstr "Homologação registrada por"
+
+#: governance/grc_models.py:654
+msgid "Homologation recorded at"
+msgstr "Homologação registrada em"
+
+#: governance/grc_models.py:711
+msgid "A recorded homologation is kept as it was."
+msgstr "Uma homologação registrada é mantida como está."
+
+#: governance/grc_views.py:186
+msgid "Treatment action review recorded."
+msgstr "Avaliação da ação de tratamento registrada."
+
+#: governance/grc_views.py:189
+msgid "Contingency plan saved."
+msgstr "Plano de contingência salvo."
+
+#: governance/grc_views.py:194
+msgid "Contingency plan activated."
+msgstr "Plano de contingência acionado."
+
+#: governance/grc_views.py:200
+msgid "Contingency plan closed."
+msgstr "Plano de contingência encerrado."
+
+#: governance/grc_views.py:572
+msgid "Homologation recorded."
+msgstr "Homologação registrada."
+
+#: governance/grc_models.py
+msgid "Detached at"
+msgstr "Desvinculada em"
+
+#: governance/services/institutional_risks.py
+msgid "This treatment action is no longer active."
+msgstr "Esta ação de tratamento não está mais ativa."
+
+#: templates/grc/treatment.html
+msgid "Removed treatment actions"
+msgstr "Ações de tratamento desvinculadas"
+
+#: governance/management_views/planning.py:1198
+#, python-format
+msgid "Required to submit the plan when the risk level reaches %(level)s."
+msgstr "Obrigatório para enviar o plano quando o nível do risco atingir %(level)s."
+
+#: governance/management_views/planning.py:1201
+#, python-format
+msgid "Required to submit the plan when no corporate risk is linked and the risk level stays below %(level)s."
+msgstr "Obrigatório para enviar o plano quando nenhum risco corporativo estiver vinculado e o nível do risco ficar abaixo de %(level)s."
+
+#: governance/models/catalog.py:53
+msgid "Risk factor type"
+msgstr "Tipo de fator de risco"
+
+#: governance/models/risk.py:102
+msgid "Rare"
+msgstr "Rara"
+
+#: governance/models/risk.py:103
+msgid "Unlikely"
+msgstr "Improvável"
+
+#: governance/models/risk.py:104
+msgid "Possible"
+msgstr "Possível"
+
+#: governance/models/risk.py:105
+msgid "Likely"
+msgstr "Provável"
+
+#: governance/models/risk.py:106
+msgid "Almost certain"
+msgstr "Quase certa"
+
+#: governance/models/risk.py:109
+msgid "Very low"
+msgstr "Muito baixo"
+
+#: governance/models/risk.py:111
+msgid "Moderate"
+msgstr "Moderado"
+
+#: governance/models/risk.py:113
+msgid "Very high"
+msgstr "Muito alto"
+
+#: governance/models/risk.py:120
+msgid "Assign a level to each of the 25 matrix cells."
+msgstr "Atribua um nível a cada uma das 25 células da matriz."
+
+#: governance/models/risk.py:124
+msgid "The matrix holds an unknown level."
+msgstr "A matriz contém um nível desconhecido."
+
+#: governance/models/risk.py:134
+#, python-brace-format
+msgid "The level cannot fall as probability or impact rises (cell {value0} × {value1})."
+msgstr "O nível não pode diminuir quando a probabilidade ou o impacto aumentam (célula {value0} × {value1})."
+
+#: governance/models/risk.py:143
+msgid "Describe at most five scale values."
+msgstr "Descreva no máximo cinco valores da escala."
+
+#: governance/models/risk.py:147
+msgid "Percentages range from 0 to 100."
+msgstr "Os percentuais vão de 0 a 100."
+
+#: governance/models/risk.py:174
+msgid "Risk appetite"
+msgstr "Apetite a riscos"
+
+#: governance/models/risk.py:180
+msgid "Risk capacity"
+msgstr "Capacidade de riscos"
+
+#: governance/models/risk.py:186
+msgid "Escalation level"
+msgstr "Nível de escalonamento"
+
+#: governance/models/risk.py:191
+msgid "Risk reassessment interval (months)"
+msgstr "Intervalo de reavaliação dos riscos (meses)"
+
+#: governance/models/risk.py:249
+msgid "Capacity cannot be below appetite."
+msgstr "A capacidade não pode ficar abaixo do apetite."
+
+#: governance/models/risk.py:251
+msgid "Escalation cannot occur below capacity."
+msgstr "O escalonamento não pode ocorrer abaixo da capacidade."
+
+#: governance/models/risk.py:421
+msgid "Unit (blank: whole organization)"
+msgstr "Unidade (em branco: toda a organização)"
+
+#: governance/models/risk.py:424
+msgid "Highest acceptable level"
+msgstr "Maior nível aceitável"
+
+#: governance/models/risk.py:429
+msgid "Category risk tolerance"
+msgstr "Tolerância a riscos da categoria"
+
+#: governance/models/risk.py:430
+msgid "Category risk tolerances"
+msgstr "Tolerâncias a riscos por categoria"
+
+#: governance/models/risk.py:448
+msgid "A tolerance cannot exceed the policy capacity."
+msgstr "A tolerância não pode exceder a capacidade da política."
+
+#: governance/models/risk.py:486
+#, python-brace-format
+msgid "The residual level exceeds the tolerance for this risk category ({value0}): treat the risk or formally review the policy."
+msgstr "O nível residual excede a tolerância desta categoria de risco ({value0}): trate o risco ou revise formalmente a política."
+
+#: governance/models/risk.py:560
+msgid "Risk context"
+msgstr "Contexto do risco"
+
+#: governance/models/risk.py:562
+msgid "Where and when the event may occur: process, activity, environment."
+msgstr "Onde e quando o evento pode ocorrer: processo, atividade, ambiente."
+
+#: governance/models/risk.py:653
+msgid "Organizational objectives affected"
+msgstr "Objetivos institucionais afetados"
+
+#: governance/models/risk.py:660
+msgid "Priority weight"
+msgstr "Peso de prioridade"
+
+#: governance/models/risk.py:662
+msgid "Priority rationale"
+msgstr "Justificativa da prioridade"
+
+#: governance/models/risk.py:842
+msgid "Cause (risk factor)"
+msgstr "Causa (fator de risco)"
+
+#: governance/models/risk.py:843
+msgid "Consequence"
+msgstr "Consequência"
+
+#: governance/models/risk.py:874
+msgid "Factor type"
+msgstr "Tipo de fator"
+
+#: governance/models/risk.py:880
+msgid "Risk cause or consequence"
+msgstr "Causa ou consequência do risco"
+
+#: governance/models/risk.py:881
+msgid "Risk causes and consequences"
+msgstr "Causas e consequências do risco"
+
+#: governance/models/risk.py:889
+msgid "Say whether the cause is external or internal."
+msgstr "Informe se a causa é externa ou interna."
+
+#: governance/services/grc_reports.py:78
+msgid "Classified causes and consequences"
+msgstr "Causas e consequências classificadas"
+
+#: governance/services/grc_reports.py:80
+msgid "Priority score"
+msgstr "Pontuação de prioridade"
+
+#: governance/services/grc_reports.py:81
+msgid "Appetite and capacity"
+msgstr "Apetite e capacidade"
+
+#: governance/services/grc_reports.py:82
+msgid "Category tolerance"
+msgstr "Tolerância da categoria"
+
+#: governance/services/grc_reports.py:83
+msgid "Within category tolerance"
+msgstr "Dentro da tolerância da categoria"
+
+#: governance/services/grc_reports.py:84
+msgid "Response cost (planned / actual)"
+msgstr "Custo da resposta (previsto / realizado)"
+
+#: governance/services/grc_reports.py:85
+msgid "Contingency resources (reserved / used)"
+msgstr "Recursos de contingência (reservados / utilizados)"
+
+#: governance/services/grc_reports.py:86
+msgid "Latest action reviews"
+msgstr "Últimas avaliações das ações"
+
+#: governance/services/grc_reports.py:484
+#, python-brace-format
+msgid "{delivered}/{reviewed} delivered"
+msgstr "{delivered}/{reviewed} entregues"
+
+#: governance/services/grc_reports.py:1050
+msgid "Only organizational risk management records the homologation."
+msgstr "Somente a gestão institucional de riscos registra a homologação."
+
+#: governance/services/grc_reports.py:1053
+msgid "Only a validated risk report is homologated."
+msgstr "Somente um relatório de riscos validado é homologado."
+
+#: governance/services/grc_reports.py:1055
+msgid "This report is already homologated."
+msgstr "Este relatório já está homologado."
+
+#: governance/services/grc_reports.py:1062
+msgid "Choose a return of this report that carries the deliberation document."
+msgstr "Escolha um retorno deste relatório que contenha o documento da deliberação."
+
+#: governance/services/institutional_risks.py:848
+msgid "A closed contingency plan is kept as it was."
+msgstr "Um plano de contingência encerrado é mantido como está."
+
+#: governance/services/institutional_risks.py:867
+msgid "Only a ready contingency plan can be activated."
+msgstr "Somente um plano de contingência pronto pode ser acionado."
+
+#: governance/services/institutional_risks.py:869
+msgid "Describe the event that activates the plan."
+msgstr "Descreva o evento que aciona o plano."
+
+#: governance/services/institutional_risks.py:880
+#, python-brace-format
+msgid "Contingency plan activated: {value0}"
+msgstr "Plano de contingência acionado: {value0}"
+
+#: governance/services/institutional_risks.py:895
+msgid "Only an activated contingency plan can be closed."
+msgstr "Somente um plano de contingência acionado pode ser encerrado."
+
+#: governance/services/institutional_risks.py:940
+msgid "Only organizational risk management reviews treatment actions."
+msgstr "Somente a gestão institucional de riscos avalia ações de tratamento."
+
+#: governance/services/institutional_risks.py:945
+msgid "This corrective action follows its finding's deadline: request the extension on the finding."
+msgstr "Esta ação corretiva segue o prazo do seu achado: solicite a prorrogação no achado."
+
+#: governance/services/institutional_risks.py:975
+#, python-brace-format
+msgid "Treatment action reviewed: {value0}"
+msgstr "Ação de tratamento avaliada: {value0}"
+
+#: governance/services/institutional_risks.py:1007
+#, python-brace-format
+msgid "Review the treatment actions of {value0}"
+msgstr "Avalie as ações de tratamento de {value0}"
+
+#: governance/services/institutional_risks.py:1009
+#, python-brace-format
+msgid "{value0} treatment actions have no review for the quarter ended {value1}."
+msgstr "{value0} ações de tratamento sem avaliação no trimestre encerrado em {value1}."
+
+#: governance/services/risks.py:903
+msgid "Above appetite, within capacity"
+msgstr "Acima do apetite, dentro da capacidade"
+
+#: governance/services/risks.py:904
+msgid "Above capacity"
+msgstr "Acima da capacidade"
+
+#: governance/services/risks.py:953
+msgid "Policy capacity"
+msgstr "Capacidade da política"
+
+#: governance/services/risks.py:1018
+#, python-brace-format
+msgid "Residual level {value0} ≥ escalation level {value1}: an external decision is required."
+msgstr "Nível residual {value0} ≥ nível de escalonamento {value1}: é necessária decisão externa."
+
+#: governance/templates/widgets/risk_level_matrix.html:4
+msgid "Rows: impact (highest on top). Columns: probability."
+msgstr "Linhas: impacto (maior no topo). Colunas: probabilidade."
+
+#: governance/templates/widgets/risk_level_matrix.html:6
+msgid "Impact \\ Probability"
+msgstr "Impacto \\ Probabilidade"
+
+#: governance/templates/widgets/risk_level_matrix.html:13
+#, python-format
+msgid "Level for probability %(probability)s and impact %(impact)s"
+msgstr "Nível para probabilidade %(probability)s e impacto %(impact)s"
+
+#: governance/templates/widgets/risk_scale.html:5
+msgid "Percentage"
+msgstr "Percentual"
+
+#: governance/templates/widgets/risk_scale.html:11
+#, python-format
+msgid "Name of value %(value)s"
+msgstr "Nome do valor %(value)s"
+
+#: governance/templates/widgets/risk_scale.html:12
+#, python-format
+msgid "Description of value %(value)s"
+msgstr "Descrição do valor %(value)s"
+
+#: governance/templates/widgets/risk_scale.html:13
+#, python-format
+msgid "Percentage of value %(value)s"
+msgstr "Percentual do valor %(value)s"
+
+#: templates/grc/_treatment_action.html:9
+msgid "Addresses"
+msgstr "Trata"
+
+#: templates/grc/_treatment_action.html:14
+msgid "Cost (planned / actual)"
+msgstr "Custo (previsto / realizado)"
+
+#: templates/grc/report_detail.html:111
+#, python-format
+msgid "Homologated by %(authority)s (%(reference)s) on %(when)s."
+msgstr "Homologado por %(authority)s (%(reference)s) em %(when)s."
+
+#: templates/grc/report_detail.html:118
+msgid "Record as the homologation"
+msgstr "Registrar como homologação"
+
+#: templates/grc/treatment.html:68
+#, python-format
+msgid "Last review (period ended %(when)s): %(outcome)s"
+msgstr "Última avaliação (período encerrado em %(when)s): %(outcome)s"
+
+#: templates/grc/treatment.html:71
+msgid "Review this action for the period"
+msgstr "Avaliar esta ação no período"
+
+#: templates/grc/treatment.html:72
+msgid "Record review"
+msgstr "Registrar avaliação"
+
+#: templates/grc/treatment.html:85
+msgid "Contingency plans"
+msgstr "Planos de contingência"
+
+#: templates/grc/treatment.html:86
+msgid "What to do once the risk event happens, and the resources reserved for it."
+msgstr "O que fazer quando o evento de risco ocorrer, e os recursos reservados para isso."
+
+#: templates/grc/treatment.html:88
+msgid "Planned response cost"
+msgstr "Custo previsto da resposta"
+
+#: templates/grc/treatment.html:89
+msgid "Actual response cost"
+msgstr "Custo realizado da resposta"
+
+#: templates/grc/treatment.html:90
+msgid "Reserved for contingency"
+msgstr "Reservado para contingência"
+
+#: templates/grc/treatment.html:91
+msgid "Contingency resources used"
+msgstr "Recursos de contingência utilizados"
+
+#: templates/grc/treatment.html:101
+msgid "Event that activates the plan"
+msgstr "Evento que aciona o plano"
+
+#: templates/grc/treatment.html:101
+msgid "Activate plan"
+msgstr "Acionar plano"
+
+#: templates/grc/treatment.html:103
+msgid "Close plan"
+msgstr "Encerrar plano"
+
+#: templates/grc/treatment.html:106
+msgid "No contingency plan."
+msgstr "Nenhum plano de contingência."
+
+#: templates/grc/treatment.html:109
+msgid "Add contingency plan"
+msgstr "Adicionar plano de contingência"
+
+#: templates/grc/treatment.html:110
+msgid "Save contingency plan"
+msgstr "Salvar plano de contingência"
+
+#: templates/management/_risk_acceptance_rules.html:3
+#, python-format
+msgid "Policy v%(version)s: appetite %(appetite)s, capacity %(capacity)s, escalation level %(escalation)s."
+msgstr "Política v%(version)s: apetite %(appetite)s, capacidade %(capacity)s, nível de escalonamento %(escalation)s."
+
+#: templates/management/_risk_acceptance_rules.html:4
+msgid "Above capacity, beyond the category tolerance or at the escalation level, the risk cannot be accepted"
+msgstr "Acima da capacidade, além da tolerância da categoria ou no nível de escalonamento, o risco não pode ser aceito"
+
+#: templates/management/_risk_category_tolerances.html:4
+msgid "Tolerance by risk category"
+msgstr "Tolerância por categoria de risco"
+
+#: templates/management/_risk_category_tolerances.html:5
+msgid "Highest acceptable level for a category, whatever the appetite. A unit entry applies to the unit and the units below it; leave the unit blank for the whole organization. Without an entry, the capacity applies."
+msgstr "Maior nível aceitável para uma categoria, independentemente do apetite. Uma entrada por unidade vale para a unidade e as subordinadas; deixe a unidade em branco para toda a organização. Sem entrada, vale a capacidade."
+
+#: templates/management/_risk_factors_formset.html:4
+msgid "Structured causes and consequences"
+msgstr "Causas e consequências estruturadas"
+
+#: templates/management/_risk_factors_formset.html:5
+msgid "List each cause (risk factor) with its environment and type, and each consequence. Treatment actions can then address a specific cause or consequence."
+msgstr "Liste cada causa (fator de risco) com seu ambiente e tipo, e cada consequência. As ações de tratamento poderão então tratar uma causa ou consequência específica."
+
+#: templates/management/_risk_policy_matrix.html:3
+msgid "Probability × impact matrix and scales"
+msgstr "Matriz probabilidade × impacto e escalas"
+
+#: templates/management/_risk_score_summary.html:7
+msgid "Above capacity: the risk cannot be accepted"
+msgstr "Acima da capacidade: o risco não pode ser aceito"
+
+#: templates/management/_risk_score_summary.html:7
+msgid "At or above the escalation level: an external decision is required"
+msgstr "No nível de escalonamento ou acima: é necessária decisão externa"
+
+#: templates/management/guiding_document_detail.html:195
+msgid "Risks to this objective:"
+msgstr "Riscos a este objetivo:"
+
+#: templates/management/risk_detail.html:210
+#, python-format
+msgid "Inherent severity %(score)s × weight %(weight)s = %(priority)s"
+msgstr "Severidade inerente %(score)s × peso %(weight)s = %(priority)s"
+
+#: templates/management/risk_detail.html:210
+msgid "Not weighted by the risk governance body"
+msgstr "Sem peso definido pela instância de governança de riscos"
+
+#: templates/management/risk_detail.html:234
+msgid "appetite and capacity"
+msgstr "apetite e capacidade"
+
+#: templates/management/risk_detail.html:234
+msgid "Appetite is the level the organization accepts without another approval; capacity is the highest level it can absorb. Both are compared with the residual level."
+msgstr "Apetite é o nível que a organização aceita sem outra aprovação; capacidade é o maior nível que ela consegue absorver. Ambos são comparados com o nível residual."
+
+#: templates/management/risk_detail.html:241
+msgid "category tolerance"
+msgstr "tolerância da categoria"
+
+#: templates/management/risk_detail.html:241
+msgid "Highest acceptable level for this risk category in this unit, defined by the risk policy."
+msgstr "Maior nível aceitável para esta categoria de risco nesta unidade, definido pela política de riscos."
+
+#: templates/management/risk_detail.html:244
+msgid "within"
+msgstr "dentro"
+
+#: templates/management/risk_detail.html:244
+msgid "exceeded"
+msgstr "excedida"
+
+#: templates/management/risk_list.html:47
+msgid "weight"
+msgstr "peso"
+
+#: templates/management/risk_policy_list.html:38
+msgid "Category tolerances"
+msgstr "Tolerâncias por categoria"
+
+#: templates/management/risk_policy_list.html:39
+msgid "Capacity applies to every category"
+msgstr "A capacidade vale para todas as categorias"
+
+#: templates/management/risk_policy_list.html:53
+msgid "Appetite / capacity / escalation"
+msgstr "Apetite / capacidade / escalonamento"
+
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record. Optionally classify each cause as external or internal with its factor type, list each consequence, describe the risk context and link the organizational objectives it affects. Organizational risk management sets a priority weight (1, 3, 5, 7 or 9) with its rationale; priority is the inherent severity multiplied by that weight."
+msgstr "Cadastre o risco na unidade com um responsável que possa atualizar riscos nela e vincule os controles afetados. O mesmo formulário registra probabilidade, impacto e resposta, e salvar registra a primeira avaliação; só o responsável pode registrar uma aceitação. Os gestores do planejamento vinculam as ações do planejamento: peça-lhes cobertura na página do risco quando ele precisar de tratamento. Descrever separadamente o evento de risco, suas causas e fatores e suas consequências potenciais. As referências de riscos e ameaças do SCF apoiam o cenário; não substituem o registro do risco institucional. Opcionalmente, classificar cada causa como externa ou interna com seu tipo de fator, listar cada consequência, descrever o contexto do risco e vincular os objetivos institucionais afetados. A gestão institucional de riscos define um peso de prioridade (1, 3, 5, 7 ou 9) com sua justificativa; a prioridade é a severidade inerente multiplicada por esse peso."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead."
+msgstr "Só o responsável pelo risco registra uma aceitação, com justificativa, data de vigência futura e revisão até essa data, dentro da capacidade da política e da tolerância da sua categoria, e abaixo do nível de escalonamento. Acima do apetite, ela aguarda a aprovação da segunda linha antes do monitoramento; um risco marcado para decisão externa aguarda essa decisão no lugar."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Actor is the risk owner; residual level within the capacity and the category tolerance and below the escalation level of the policy in effect."
+msgstr "O ator é o responsável pelo risco; nível residual dentro da capacidade e da tolerância da categoria e abaixo do nível de escalonamento da política em vigor."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Actor is the risk owner. Under treatment: a planning action linked to the risk and authorized by an approved plan or urgent authorization; the approved external decision when the risk is flagged or at the escalation level."
+msgstr "O ator é o responsável pelo risco. Em tratamento: uma ação do planejamento vinculada ao risco e autorizada por um plano aprovado ou por autorização urgente; a decisão externa aprovada quando o risco estiver marcado ou no nível de escalonamento."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers."
+msgstr "Cada avaliação salva mantém um registro imutável com a versão da política, o tipo de decisão, as pontuações, os níveis, o enquadramento quanto ao apetite e à tolerância, o peso de prioridade, a resposta, as datas, a situação e a justificativa, e registra RISK_ASSESSED. Uma aceitação acima do apetite abre a tarefa de decisão da segunda linha e notifica os demais gestores de riscos da unidade."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. Each action may state the cause or consequence it addresses, why, how, where, its deliverable and planned cost. Record contingency plans with their trigger, actions, owner, reserved resources and an optional continuity plan; activating one notifies its owner and closing it records the resources used."
+msgstr "O responsável pelo risco registra o plano de tratamento e cria uma tarefa de mitigação ou vincula uma providência em aberto de um achado relacionado. A providência compartilhada mantém o responsável, o prazo, a situação e a evidência no achado. O responsável pelo risco pode remover o vínculo com uma justificativa ou cancelar uma tarefa de mitigação em aberto. Um risco encerrado fica disponível para consulta. As providências do achado normalmente são vinculadas automaticamente. Usar o compartilhamento manual somente para uma providência elegível ainda não vinculada, inclusive para restaurar uma associação removida. Cada ação pode indicar a causa ou consequência que trata, por quê, como, onde, o produto a entregar e o custo previsto. Registrar planos de contingência com gatilho, ações, responsável, recursos reservados e um plano de continuidade opcional; o acionamento notifica o responsável e o encerramento registra os recursos utilizados."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself. Each quarter, organizational risk management reviews every open action as delivered, not delivered, in progress or needing complement, with evidence for a delivery; an undelivered or incomplete standalone task may get a renegotiated deadline, while a finding action follows the finding's deadline extension."
+msgstr "Acompanhe as ações de mitigação e reavalie o risco conforme a evidência mudar. As mudanças de situação passam pela avaliação de riscos: Em tratamento exige uma ação do planejamento autorizada, e tratamento, monitoramento e encerramento exigem a decisão externa aprovada do tratamento atual quando ela for exigida. A confirmação da correção de um achado vinculado notifica o responsável pelo risco para reavaliá-lo; os valores residuais só mudam por uma reavaliação registrada. Justifique probabilidade, impacto e próxima revisão. Registre fonte do monitoramento, indicador, meta, frequência, responsável e gatilho de escalonamento. Uma ação concluída não comprova, sozinha, eficácia sustentada. A cada trimestre, a gestão institucional de riscos avalia cada ação em aberto como entregue, não entregue, em andamento ou com necessidade de complementação, com evidência para a entrega; uma tarefa própria não entregue ou incompleta pode ter o prazo repactuado, enquanto uma providência de achado segue a prorrogação de prazo do achado."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task. Organizational risk management may then record the homologation of a validated risk report by choosing a received return that carries the deliberation document."
+msgstr "O revisor designado, diferente do redator, valida o instantâneo íntegro ou o devolve com um motivo; a validação enfileira a geração dos arquivos e a devolução dá ao redator uma tarefa de ajuste. A gestão institucional de riscos pode então registrar a homologação de um relatório de riscos validado escolhendo um retorno recebido que contenha o documento da deliberação."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers."
+msgstr "Criar ou revisar uma política em rascunho com matriz de níveis probabilidade × impacto, escalas descritas, níveis de apetite, capacidade e escalonamento, tolerância por categoria de risco e unidade, intervalo de reavaliação dos riscos, data de vigência e data de revisão. Políticas aprovadas e substituídas são imutáveis; preparar um novo rascunho para regras alteradas. Criar um rascunho notifica os aprovadores de governança global."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Level matrix, scales, appetite, capacity, category tolerances and validity"
+msgstr "Matriz de níveis, escalas, apetite, capacidade, tolerâncias por categoria e vigência"
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Saved DRAFT policy version with level matrix, scales, levels, category tolerances, validity, notes, creator and audited saves."
+msgstr "Versão da política salva em DRAFT com matriz de níveis, escalas, níveis, tolerâncias por categoria, vigência, notas, criador e gravações auditadas."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "DRAFT policy; global governance approval permission; actor did not create or save the draft; a monotonic level matrix, appetite ≤ capacity ≤ escalation and a valid date configuration."
+msgstr "Política em DRAFT; permissão global de aprovação de governança; o ator não criou nem salvou o rascunho; matriz de níveis monotônica, apetite ≤ capacidade ≤ escalonamento e configuração válida de datas."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Governance update permission in the risk unit; actor is not the owner or the acceptance recorder; acceptance above appetite and below the escalation level, not flagged for external decision, not yet returned."
+msgstr "Permissão de atualização de governança na unidade do risco; o ator não é o responsável nem quem registrou a aceitação; aceitação acima do apetite e abaixo do nível de escalonamento, não marcada para decisão externa e ainda não devolvida."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter."
+msgstr "Todos os dias, para cada risco aberto, manter a tarefa de aceitação da segunda linha aberta exatamente enquanto uma aceitação a aguardar, e notificar o responsável quando a revisão vencer ou a aceitação deixar de ser válida; no nível de escalonamento ou acima, os gestores de riscos também são notificados. Um aviso por situação. Notificar também o responsável quando resultados efetivos de controles aprovados ainda não foram considerados na avaliação do risco, mesmo antes do prazo de reavaliação. O registro de nova avaliação encerra essas notificações de revisão. Após cada trimestre, os gestores institucionais de riscos são lembrados uma vez das ações de tratamento sem avaliação naquele trimestre."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. Each action may state the cause or consequence it addresses, why, how, where, its deliverable and planned cost. Record contingency plans with their trigger, actions, owner, reserved resources and an optional continuity plan; activating one notifies its owner and closing it records the resources used. When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required."
+msgstr "O responsável pelo risco registra o plano de tratamento e cria uma tarefa de mitigação ou vincula uma providência em aberto de um achado relacionado. A providência compartilhada mantém o responsável, o prazo, a situação e a evidência no achado. O responsável pelo risco pode remover o vínculo com uma justificativa ou cancelar uma tarefa de mitigação em aberto. Um risco encerrado fica disponível para consulta. As providências do achado normalmente são vinculadas automaticamente. Usar o compartilhamento manual somente para uma providência elegível ainda não vinculada, inclusive para restaurar uma associação removida. Cada ação pode indicar a causa ou consequência que trata, por quê, como, onde, o produto a entregar e o custo previsto. Registrar planos de contingência com gatilho, ações, responsável, recursos reservados e um plano de continuidade opcional; o acionamento notifica o responsável e o encerramento registra os recursos utilizados. Ao vincular riscos a um achado ou criar uma providência, vincular automaticamente as providências não canceladas ao tratamento dos riscos relacionados ainda abertos. Manter execução, responsável, prazo, status e evidências únicos no achado. Preservar exclusões justificadas; ignorar programas arquivados e riscos encerrados. Esses vínculos não concedem autorização de planejamento ou tratamento; alterações no conjunto de providências continuam sujeitas à decisão externa vigente quando exigida."
+
+#: governance/process_reference/catalog.json
+msgctxt "process reference"
+msgid "Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective."
+msgstr "Criar ou revisar uma política em rascunho com matriz de níveis probabilidade × impacto, escalas descritas, níveis de apetite, capacidade e escalonamento, tolerância por categoria de risco e unidade, intervalo de reavaliação dos riscos, data de vigência e data de revisão. Políticas aprovadas e substituídas são imutáveis; preparar um novo rascunho para regras alteradas. Criar um rascunho notifica os aprovadores de governança global. Um aprovador de governança global que não seja nenhum de seus autores (quem a criou e todos que salvaram o rascunho) aprova o rascunho completo; as políticas aprovadas anteriores passam a substituídas, exceto a que vigora até uma data de vigência posterior, e as avaliações a usam a partir da vigência."
+
+#: governance/grc_models.py:294
+msgid "Activated"
+msgstr "Acionado"
+
+#: core/models.py core/access_control.py
+msgid "Compliance executor"
+msgstr "Executor de conformidade"
+
+#: core/access_control.py
+msgid "First line: runs the control assessments assigned to them and records evidence. Does not configure programs or campaigns."
+msgstr "Primeira linha: executa as avaliações de controle atribuídas a ela e registra evidências. Não configura programas nem campanhas."
+
+#: compliance/services/workflow.py
+msgid "Only the program manager can add tests after the campaign starts."
+msgstr "Somente o gestor do programa pode adicionar testes após o início da campanha."
+
+#: compliance/services/workflow.py
+msgid "Only tests with an approved procedure can be added to the assessment."
+msgstr "Somente testes com procedimento aprovado podem ser adicionados à avaliação."
+
+#: templates/compliance/assessment_execute.html
+msgid "A test was approved after the campaign started. Ask the program manager to add it to this assessment."
+msgstr "Um teste foi aprovado após o início da campanha. Peça ao gestor do programa para incluí-lo nesta avaliação."
+
+msgid "Attach the evidence file."
+msgstr "Anexe o arquivo da evidência."
+
+#, python-format
+msgid "Test: %(name)s"
+msgstr "Teste: %(name)s"
+
+msgid "Occupant temporarily absent"
+msgstr "Ocupante temporariamente afastado"
+
+msgid "During leave, open position assignments follow the substitution order. Clear on return."
+msgstr "Durante o afastamento, as atribuições em aberto seguem a ordem de substituição. Desmarque no retorno."
+
+msgid "View campaign assessments"
+msgstr "Ver avaliações da campanha"

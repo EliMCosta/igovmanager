@@ -40,7 +40,7 @@ from compliance.services.workflow import (
 from core.models import AuditEvent, Notification, Role
 from governance.services.grc_work import close_stale
 from tests.support.client import institutional_url
-from tests.support.compliance import _passive_pdf_bytes, configured_baseline
+from tests.support.compliance import _passive_pdf_bytes, configured_baseline, evidence_file
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.lock_order import wait_for_database_lock as wait_for_database_lock
 from tests.support.planning_helpers import plan_execution
@@ -78,7 +78,7 @@ def archive_case(catalog_factory, user_factory, settings, tmp_path):
         program=program,
         assessment=assessment,
         title="Preserved evidence",
-        url="https://example.org/evidence",
+        upload=evidence_file("https://example.org/evidence"),
     )
     engagement = create_external_audit_engagement(
         program=program,

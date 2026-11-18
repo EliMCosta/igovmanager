@@ -128,7 +128,8 @@ def improvement_queue(actor, service=None):
     from work.permissions import task_queryset_for_user
 
     actions = (
-        RiskTreatmentAction.objects.filter(risk__in=visible_risks(actor))
+        RiskTreatmentAction.objects.active()
+        .filter(risk__in=visible_risks(actor))
         .filter(
             Q(task__in=task_queryset_for_user(actor).exclude(status__in=["DONE", "CANCELLED"]))
             | Q(

@@ -37,8 +37,18 @@ def test_campaign_pending_rows_show_roles_and_real_action_gates(client, case, ac
     assert page.context["progress"]["total"] == 3
     assert page.context["progress"]["approved"] == 1
     assert page.context["next_action"]["can_act"] is bool(expected)
+    first = page.context["visible_assessments"][0]
+    panel = page.context["next_action"]
+    assert panel["control_code"] == first.program_control.control.code
+    assert panel["responsible"] == first.guidance["responsible"]
+    assert panel["step"] == first.guidance["step"]
+    assert panel["action"] == (first.guidance["action"] if expected else "Pending control assessments")
     if expected:
-        assert str(getattr(case, expected).pk) in page.context["next_action"]["action_url"]
+        assert first.pk == getattr(case, expected).pk
+        assert first.guidance["action_url"] != panel["action_url"]
+    assert page.context["next_action"]["action_url"] == "#campaign-assessments"
+    assert 'href="#campaign-assessments"' in page.text
+    assert 'id="campaign-assessments"' in page.text
 
 
 def test_campaign_defaults_to_pending_and_keeps_history_and_scope(client, case):
@@ -49,6 +59,7 @@ def test_campaign_defaults_to_pending_and_keeps_history_and_scope(client, case):
     assert page.context["visible_assessments"][0].pk == case.draft.pk
     history = client.get(url, {"assessments": "all"})
     assert len(history.context["visible_assessments"]) == 4
+    assert history.context["next_action"]["action_url"] == "?assessments=pending#campaign-assessments"
     assert client.get(url, {"assessments": "invalid"}).context["assessment_selection"] == "pending"
     client.force_login(case.outsider)
     assert client.get(url).status_code in {403, 404}

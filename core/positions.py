@@ -52,13 +52,17 @@ def save_position(position: Position, roles=None) -> Position:
     """
     if roles is not None and any(role.pk == Role.ADMIN for role in roles):
         raise ValidationError({"default_roles": gettext("The administrator role is only global.")})
-    previous_occupant_id = None
-    if not position._state.adding:
-        previous_occupant_id = (
-            Position.objects.filter(pk=position.pk).values_list("occupant_id", flat=True).first()
-        )
     with transaction.atomic():
         lock_access_changes()
+        previous_occupant_id = None
+        if not position._state.adding:
+            previous_occupant_id = (
+                Position.objects.filter(pk=position.pk).values_list("occupant_id", flat=True).first()
+            )
+        if not position.occupant_id or (
+            previous_occupant_id and previous_occupant_id != position.occupant_id
+        ):
+            position.temporarily_absent = False
         position.full_clean()
         position.save()
         if roles is not None:

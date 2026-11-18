@@ -2366,7 +2366,6 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
     pending.sort(
         key=lambda item: (not item.guidance["can_act"], item.due_date, item.program_control.control.code)
     )
-    mine = [item for item in pending if item.guidance["can_act"]]
     default_selection = (
         "pending"
         if campaign.status == CampaignStatus.ACTIVE and campaign.program.status != ProgramStatus.ARCHIVED
@@ -2376,9 +2375,18 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
     if selection not in {"pending", "all"}:
         selection = default_selection
     visible_assessments = {"pending": pending, "all": assessments}[selection]
-    next_action = (
-        mine[0].guidance if mine else {**campaign_next_action(campaign, assessments), "can_act": False}
-    )
+    if pending and default_selection == "pending":
+        # The pending table already puts this reader's actionable assessments first.
+        next_action = pending[0].guidance.copy()
+        next_action["control_code"] = pending[0].program_control.control.code
+        if not next_action["can_act"]:
+            next_action["action"] = gettext("Pending control assessments")
+        next_action["action_label"] = gettext("View campaign assessments")
+        next_action["action_url"] = (
+            "#campaign-assessments" if selection == "pending" else "?assessments=pending#campaign-assessments"
+        )
+    else:
+        next_action = {**campaign_next_action(campaign, assessments), "can_act": False}
     progress = {
         "total": in_scope,
         "approved": counts[AssessmentState.APPROVED],
@@ -2410,7 +2418,6 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
             ],
             "progress": progress,
             "open_count": in_scope - counts[AssessmentState.APPROVED],
-            # The reader's actionable assessment comes first, using the detail's action gates.
             "next_action": next_action,
             "workflow_steps": ASSESSMENT_STEPS,
             "can_manage": can_manage_program(request.user, campaign.program),
@@ -2800,7 +2807,8 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
     }
     can_manage = can_manage_program(request.user, assessment.campaign.program)
     can_execute = can_execute_assessment(request.user, assessment)
-    can_add_test = editable and (can_manage or holds(request.user, assessment, "executor"))
+    # Tests are fixed at campaign start; only the program manager adds an approved test afterwards.
+    can_add_test = editable and can_manage_program(request.user, assessment.campaign.program, action="create")
     from compliance.services.journey import assessment_guidance
 
     next_action = assessment_guidance(assessment, request.user)
@@ -2912,7 +2920,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
     )
     source_choices = [
         *AssessmentMethod.choices,
-        *((str(run.pk), run.reference_label) for run in tests),
+        *((str(run.pk), gettext("Test: %(name)s") % {"name": run.reference_label}) for run in tests),
     ]
     existing_outcomes = {row["code"]: row for row in assessment.objective_results}
     objective_forms = [
@@ -2986,7 +2994,6 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
                             title=data["title"],
                             description=data["description"],
                             upload=data["file"],
-                            url=data["url"],
                             erl_code=data["erl_code"],
                             shared=data["shared_with_descendants"],
                             supersedes=data["supersedes"],
@@ -3047,6 +3054,8 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "form": form,
             "proposal_form": proposal_form,
             "formset": formset,
+            # An approved test not yet in the assessment (approved after the campaign started).
+            "late_approved_tests": AssessmentTestForm(assessment=assessment).fields["test"].queryset.exists(),
             "objective_forms": objective_forms,
             "retest_form": retest_form,
             "evidence_form": evidence_form,
@@ -3214,7 +3223,6 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
                 title=form.cleaned_data["title"],
                 description=form.cleaned_data["description"],
                 upload=form.cleaned_data["file"],
-                url=form.cleaned_data["url"],
                 erl_code=form.cleaned_data["erl_code"],
                 shared=form.cleaned_data["shared_with_descendants"],
                 supersedes=form.cleaned_data["supersedes"],
@@ -4395,9 +4403,7 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
         raise PermissionDenied
     form = FindingActionCompletionForm(request.POST) if target == FindingActionStatus.COMPLETED else None
     evidence_form = None
-    if form is not None and (
-        request.FILES or any(request.POST.get(key) for key in ("title", "description", "url"))
-    ):
+    if form is not None and (request.FILES or any(request.POST.get(key) for key in ("title", "description"))):
         require_modules(request, "compliance-evidence")
         evidence_form = FindingActionEvidenceForm(request.POST, request.FILES)
     valid = all([form is None or form.is_valid(), evidence_form is None or evidence_form.is_valid()])
@@ -4416,9 +4422,7 @@ def finding_action_move(request: HttpRequest, pk, target: str) -> HttpResponse:
             proof = None
             if evidence_form is not None:
                 data = evidence_form.cleaned_data
-                proof = dict(
-                    title=data["title"], description=data["description"], upload=data["file"], url=data["url"]
-                )
+                proof = dict(title=data["title"], description=data["description"], upload=data["file"])
             transition_finding_action(
                 action,
                 request.user,
@@ -4516,14 +4520,13 @@ def finding_action_evidence_upload(request: HttpRequest, pk) -> HttpResponse:
                 title=form.cleaned_data["title"],
                 description=form.cleaned_data["description"],
                 upload=form.cleaned_data["file"],
-                url=form.cleaned_data["url"],
             )
         except ValidationError as exc:
             messages.error(request, _error_message(exc))
         else:
             messages.success(request, gettext("Evidence of action added."))
     else:
-        messages.error(request, gettext("Please provide exactly a valid file or link."))
+        messages.error(request, "; ".join(sum(form.errors.values(), [])))
     return redirect("compliance:finding-detail", pk=action.finding_id)
 
 

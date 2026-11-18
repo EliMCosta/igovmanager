@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
-  "version": "2.5.9",
-  "verified_against": "Assessment correction proposals, single-step finding disposition and correction confirmation on the finding page, 2026-11-17",
+  "version": "2.5.10",
+  "verified_against": "Risk criteria by level, category tolerance, priority weight, structured causes, 5W2H actions, contingency plans, quarterly action reviews and report homologation, 2026-11-17",
   "classification": "iGovManager hierarchy inspired by APQC; no official PCF element mapping.",
   "entries": [
     {
@@ -22487,6 +22487,7 @@
         "governance/jobs.py#risk_reviews",
         "governance/management_views/risks.py#risk_edit",
         "governance/management_views/risks.py#risk_policy_edit",
+        "governance/services/institutional_risks.py#remind_action_reviews",
         "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/institutional_risks.py#supersede_stale_referrals",
         "governance/services/institutional_risks.py#validate_risk_progress",
@@ -22566,7 +22567,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.",
+      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record. Optionally classify each cause as external or internal with its factor type, list each consequence, describe the risk context and link the organizational objectives it affects. Organizational risk management sets a priority weight (1, 3, 5, 7 or 9) with its rationale; priority is the inherent severity multiplied by that weight.",
       "purpose": "Register risk and ownership",
       "inputs": "Risk event, causes, potential consequences, unit, eligible owner and affected controls",
       "outputs": "Registered risk with controls and its first assessment",
@@ -22622,7 +22623,7 @@
       "level_label": "Task",
       "parent": "risk-assessment-identify",
       "operational_category": "GOVERNANCE",
-      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.",
+      "description": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record. Optionally classify each cause as external or internal with its factor type, list each consequence, describe the risk context and link the organizational objectives it affects. Organizational risk management sets a priority weight (1, 3, 5, 7 or 9) with its rationale; priority is the inherent severity multiplied by that weight.",
       "purpose": "Register risk and ownership",
       "inputs": "Risk event, causes, potential consequences, unit, eligible owner and affected controls",
       "outputs": "Registered risk with controls and its first assessment",
@@ -22636,7 +22637,7 @@
         "governance/services/risks.py#set_risk_controls",
         "governance/services/risks.py#validate_risk_owner"
       ],
-      "instructions": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.",
+      "instructions": "Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record. Optionally classify each cause as external or internal with its factor type, list each consequence, describe the risk context and link the organizational objectives it affects. Organizational risk management sets a priority weight (1, 3, 5, 7 or 9) with its rationale; priority is the inherent severity multiplied by that weight.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Risk identified from the risk list, a compliance finding or a failed control test",
@@ -22760,7 +22761,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.",
+      "description": "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.",
       "purpose": "Record time-bounded acceptance",
       "inputs": "Exposure within acceptance limits",
       "outputs": "Time-bounded risk acceptance",
@@ -22813,7 +22814,7 @@
       "level_label": "Task",
       "parent": "risk-assessment-acceptance",
       "operational_category": "GOVERNANCE",
-      "description": "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.",
+      "description": "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.",
       "purpose": "Record time-bounded acceptance",
       "inputs": "Exposure within acceptance limits",
       "outputs": "Time-bounded risk acceptance",
@@ -22824,11 +22825,11 @@
         "governance/services/risks.py#acceptance_awaits_decision",
         "governance/services/risks.py#assess_risk"
       ],
-      "instructions": "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.",
+      "instructions": "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record time-bounded acceptance: Exposure within acceptance limits.",
-      "prerequisites": "Actor is the risk owner; residual exposure within tolerance and below the escalation threshold of the policy in effect.",
+      "prerequisites": "Actor is the risk owner; residual level within the capacity and the category tolerance and below the escalation level of the policy in effect.",
       "completion_evidence": "ACCEPTANCE assessment snapshot with validity date, review date and justification; second-line decision task when above appetite.",
       "destinations": [
         {
@@ -22917,7 +22918,7 @@
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to record treatment or escalation: Exposure requiring treatment or escalation.",
-      "prerequisites": "Actor is the risk owner. Under treatment: a planning action linked to the risk and authorized by an approved plan or urgent authorization; the approved external decision when the risk is flagged or at the escalation threshold.",
+      "prerequisites": "Actor is the risk owner. Under treatment: a planning action linked to the risk and authorized by an approved plan or urgent authorization; the approved external decision when the risk is flagged or at the escalation level.",
       "completion_evidence": "TREATMENT or REASSESSMENT assessment snapshot with response, treatment plan and status.",
       "destinations": [
         {
@@ -22938,7 +22939,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.",
+      "description": "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.",
       "purpose": "Preserve assessment snapshot",
       "inputs": "Assessment and policy in effect",
       "outputs": "Risk snapshot and second-line decision task when needed",
@@ -22989,7 +22990,7 @@
       "level_label": "Task",
       "parent": "risk-assessment-history",
       "operational_category": "GOVERNANCE",
-      "description": "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.",
+      "description": "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.",
       "purpose": "Preserve assessment snapshot",
       "inputs": "Assessment and policy in effect",
       "outputs": "Risk snapshot and second-line decision task when needed",
@@ -22998,7 +22999,7 @@
       "sources": [
         "governance/services/risks.py#record_risk_snapshot"
       ],
-      "instructions": "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.",
+      "instructions": "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Risk registered or saved with a changed assessed field",
@@ -23241,9 +23242,11 @@
         "compliance/services/findings.py#create_finding_action",
         "compliance/services/findings.py#link_finding_risks",
         "governance/jobs.py#grc_report_schedule",
+        "governance/services/institutional_risks.py#activate_contingency",
         "governance/services/institutional_risks.py#add_treatment_task",
         "governance/services/institutional_risks.py#announce_action_outcome",
         "governance/services/institutional_risks.py#cancel_treatment_task",
+        "governance/services/institutional_risks.py#close_contingency",
         "governance/services/institutional_risks.py#inclusion_blocker",
         "governance/services/institutional_risks.py#institutionalize",
         "governance/services/institutional_risks.py#is_confirmed_mcr",
@@ -23251,6 +23254,8 @@
         "governance/services/institutional_risks.py#require_treatment",
         "governance/services/institutional_risks.py#requires_external_decision",
         "governance/services/institutional_risks.py#return_treatment",
+        "governance/services/institutional_risks.py#review_treatment_action",
+        "governance/services/institutional_risks.py#save_contingency_plan",
         "governance/services/institutional_risks.py#schedule_referral_followups",
         "governance/services/institutional_risks.py#send_treatment",
         "governance/services/institutional_risks.py#shareable_finding_actions",
@@ -23310,7 +23315,7 @@
       "level_label": "Activity",
       "parent": "risk-treatment",
       "operational_category": "GOVERNANCE",
-      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.",
+      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. Each action may state the cause or consequence it addresses, why, how, where, its deliverable and planned cost. Record contingency plans with their trigger, actions, owner, reserved resources and an optional continuity plan; activating one notifies its owner and closing it records the resources used. When risks are linked to a finding or a corrective action is created, automatically link its non-cancelled actions to the treatment of related open risks. Keep one execution, owner, deadline, status and evidence on the finding. Preserve justified removals; skip archived programs and closed risks. These links do not grant planning or treatment authorization; changes to the action set remain subject to the current external decision when required.",
       "purpose": "Define treatment and actions",
       "inputs": "Risk response and accountable actors",
       "outputs": "Treatment plan and linked tasks",
@@ -23319,9 +23324,12 @@
       "sources": [
         "compliance/services/findings.py#create_finding_action",
         "compliance/services/findings.py#link_finding_risks",
+        "governance/services/institutional_risks.py#activate_contingency",
         "governance/services/institutional_risks.py#add_treatment_task",
         "governance/services/institutional_risks.py#cancel_treatment_task",
+        "governance/services/institutional_risks.py#close_contingency",
         "governance/services/institutional_risks.py#link_finding_treatment",
+        "governance/services/institutional_risks.py#save_contingency_plan",
         "governance/services/institutional_risks.py#shareable_finding_actions",
         "governance/services/institutional_risks.py#sync_finding_treatments"
       ],
@@ -23394,7 +23402,7 @@
       "level_label": "Task",
       "parent": "risk-treatment-plan",
       "operational_category": "GOVERNANCE",
-      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association.",
+      "description": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. Each action may state the cause or consequence it addresses, why, how, where, its deliverable and planned cost. Record contingency plans with their trigger, actions, owner, reserved resources and an optional continuity plan; activating one notifies its owner and closing it records the resources used.",
       "purpose": "Define treatment and actions",
       "inputs": "Risk response and accountable actors",
       "outputs": "Treatment plan and linked tasks",
@@ -23404,9 +23412,12 @@
         "governance/services/institutional_risks.py#add_treatment_task",
         "governance/services/institutional_risks.py#cancel_treatment_task",
         "governance/services/institutional_risks.py#link_finding_treatment",
-        "governance/services/institutional_risks.py#shareable_finding_actions"
+        "governance/services/institutional_risks.py#shareable_finding_actions",
+        "governance/services/institutional_risks.py#save_contingency_plan",
+        "governance/services/institutional_risks.py#activate_contingency",
+        "governance/services/institutional_risks.py#close_contingency"
       ],
-      "instructions": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association.",
+      "instructions": "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions. Finding actions are normally linked automatically. Use manual sharing only for an eligible unlinked action, including restoring a removed association. Each action may state the cause or consequence it addresses, why, how, where, its deliverable and planned cost. Record contingency plans with their trigger, actions, owner, reserved resources and an optional continuity plan; activating one notifies its owner and closing it records the resources used.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to define treatment and actions: Risk response and accountable actors.",
@@ -23605,7 +23616,7 @@
       "level_label": "Activity",
       "parent": "risk-treatment",
       "operational_category": "GOVERNANCE",
-      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.",
+      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself. Each quarter, organizational risk management reviews every open action as delivered, not delivered, in progress or needing complement, with evidence for a delivery; an undelivered or incomplete standalone task may get a renegotiated deadline, while a finding action follows the finding's deadline extension.",
       "purpose": "Follow treatment and reassess",
       "inputs": "Treatment progress and current exposure",
       "outputs": "Updated treatment and reassessment",
@@ -23615,6 +23626,7 @@
         "compliance/services/confirmation.py#confirm_correction",
         "governance/services/institutional_risks.py#announce_action_outcome",
         "governance/services/institutional_risks.py#require_treatment",
+        "governance/services/institutional_risks.py#review_treatment_action",
         "governance/services/institutional_risks.py#validate_risk_progress"
       ],
       "trigger": "Ready to follow treatment and reassess: Treatment progress and current exposure.",
@@ -23659,7 +23671,7 @@
       "level_label": "Task",
       "parent": "risk-treatment-follow",
       "operational_category": "GOVERNANCE",
-      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.",
+      "description": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself. Each quarter, organizational risk management reviews every open action as delivered, not delivered, in progress or needing complement, with evidence for a delivery; an undelivered or incomplete standalone task may get a renegotiated deadline, while a finding action follows the finding's deadline extension.",
       "purpose": "Follow treatment and reassess",
       "inputs": "Treatment progress and current exposure",
       "outputs": "Updated treatment and reassessment",
@@ -23669,9 +23681,10 @@
         "compliance/services/confirmation.py#confirm_correction",
         "governance/services/institutional_risks.py#announce_action_outcome",
         "governance/services/institutional_risks.py#require_treatment",
-        "governance/services/institutional_risks.py#validate_risk_progress"
+        "governance/services/institutional_risks.py#validate_risk_progress",
+        "governance/services/institutional_risks.py#review_treatment_action"
       ],
-      "instructions": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself.",
+      "instructions": "Follow the mitigation actions and reassess the risk as evidence changes. Status changes go through risk assessment: Under treatment needs an authorized planning action, and treatment, monitoring and closure need the approved external decision of the current treatment when one is required. A confirmed correction of a linked finding notifies the risk owner to reassess; residual values change only through a recorded reassessment. Justify probability, impact and the next review date. Record monitoring source, indicator, target, frequency, owner and escalation trigger. A completed action does not establish sustained effectiveness by itself. Each quarter, organizational risk management reviews every open action as delivered, not delivered, in progress or needing complement, with evidence for a delivery; an undelivered or incomplete standalone task may get a renegotiated deadline, while a finding action follows the finding's deadline extension.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to follow treatment and reassess: Treatment progress and current exposure.",
@@ -28706,6 +28719,7 @@
         "governance/services/grc_reports.py#can_reassign_report",
         "governance/services/grc_reports.py#can_report",
         "governance/services/grc_reports.py#generate_report",
+        "governance/services/grc_reports.py#homologate_report",
         "governance/services/grc_reports.py#reassign_report",
         "governance/services/grc_reports.py#record_correspondence",
         "governance/services/grc_reports.py#review_report",
@@ -39459,11 +39473,12 @@
       "element_id": "Activity_review",
       "sources": [
         "compliance/services/reports.py",
+        "governance/services/grc_reports.py#homologate_report",
         "governance/services/grc_reports.py#review_report"
       ],
       "name": "Review report snapshot",
       "purpose": "Review report snapshot",
-      "description": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.",
+      "description": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task. Organizational risk management may then record the homologation of a validated risk report by choosing a received return that carries the deliberation document.",
       "trigger": "Ready to review report snapshot: Submitted intact snapshot.",
       "nodes": [
         {
@@ -39511,12 +39526,13 @@
       "element_id": "Activity_compliance_reports_review_1",
       "sources": [
         "compliance/services/reports.py",
-        "governance/services/grc_reports.py#review_report"
+        "governance/services/grc_reports.py#review_report",
+        "governance/services/grc_reports.py#homologate_report"
       ],
       "name": "Review report snapshot",
-      "description": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.",
+      "description": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task. Organizational risk management may then record the homologation of a validated risk report by choosing a received return that carries the deliberation document.",
       "purpose": "Review report snapshot",
-      "instructions": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.",
+      "instructions": "The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task. Organizational risk management may then record the homologation of a validated risk report by choosing a received return that carries the deliberation document.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Ready to review report snapshot: Submitted intact snapshot.",
@@ -52940,11 +52956,11 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.",
+      "description": "Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.",
       "purpose": "Prepare and approve risk policy",
       "actor": "Global governance policy author",
       "trigger": "Risk policy revision requested",
-      "inputs": "Risk thresholds, appetite, tolerance and validity",
+      "inputs": "Level matrix, scales, appetite, capacity, category tolerances and validity",
       "outputs": "Approved risk policy",
       "sources": [
         "governance/management_views/risks.py#risk_policy_edit",
@@ -53001,17 +53017,17 @@
       "level_label": "Task",
       "parent": "risk-assessment-policy",
       "operational_category": "GOVERNANCE",
-      "description": "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.",
+      "description": "Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.",
       "purpose": "Prepare and approve risk policy",
       "actor": "Global governance policy author",
-      "instructions": "Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.",
+      "instructions": "Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.",
       "task_type": "human",
       "bpmn_type": "userTask",
       "trigger": "Risk policy revision requested",
-      "inputs": "Risk thresholds, appetite, tolerance and validity",
+      "inputs": "Level matrix, scales, appetite, capacity, category tolerances and validity",
       "outputs": "Draft risk-policy version",
       "prerequisites": "Global governance create permission for a new policy or update permission for an existing draft.",
-      "completion_evidence": "Saved DRAFT policy version with thresholds, validity, notes, creator and audited saves.",
+      "completion_evidence": "Saved DRAFT policy version with level matrix, scales, levels, category tolerances, validity, notes, creator and audited saves.",
       "destinations": [
         {
           "route": "management:risk-policy-list",
@@ -53045,7 +53061,7 @@
       "trigger": "Risk policy revision requested",
       "inputs": "Complete draft risk-policy version",
       "outputs": "Approved policy and superseded previous versions",
-      "prerequisites": "DRAFT policy; global governance approval permission; actor did not create or save the draft; valid threshold and date configuration.",
+      "prerequisites": "DRAFT policy; global governance approval permission; actor did not create or save the draft; a monotonic level matrix, appetite ≤ capacity ≤ escalation and a valid date configuration.",
       "completion_evidence": "APPROVED policy, approver, approval timestamp and RISK_POLICY_APPROVED audit event.",
       "destinations": [
         {
@@ -53132,7 +53148,7 @@
       "trigger": "Acceptance above appetite recorded",
       "inputs": "Pending acceptance above appetite",
       "outputs": "Approved or returned acceptance",
-      "prerequisites": "Governance update permission in the risk unit; actor is not the owner or the acceptance recorder; acceptance above appetite and below the escalation threshold, not flagged for external decision, not yet returned.",
+      "prerequisites": "Governance update permission in the risk unit; actor is not the owner or the acceptance recorder; acceptance above appetite and below the escalation level, not flagged for external decision, not yet returned.",
       "completion_evidence": "Acceptance approver and timestamp, or RISK_ACCEPTANCE_RETURNED transition with reason; decision task closed and owner notified.",
       "destinations": [
         {
@@ -53334,7 +53350,7 @@
       "level_label": "Activity",
       "parent": "risk-assessment",
       "operational_category": "GOVERNANCE",
-      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.",
+      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter.",
       "purpose": "Flag due risk reviews",
       "inputs": "Open risks, review dates and policy in effect",
       "outputs": "Review notices and reconciled acceptance tasks",
@@ -53342,6 +53358,7 @@
       "element_id": "Activity_reviews",
       "sources": [
         "governance/jobs.py#risk_reviews",
+        "governance/services/institutional_risks.py#remind_action_reviews",
         "governance/services/risks.py#reconcile_acceptance_task",
         "governance/services/risks.py#risk_review_context",
         "governance/services/risks.py#schedule_risk_reviews"
@@ -53388,10 +53405,10 @@
       "level_label": "Task",
       "parent": "risk-assessment-reviews",
       "operational_category": "GOVERNANCE",
-      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.",
+      "description": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter.",
       "purpose": "Flag due risk reviews",
       "actor": "Worker",
-      "instructions": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.",
+      "instructions": "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter.",
       "task_type": "automated",
       "bpmn_type": "serviceTask",
       "trigger": "Daily schedule",
@@ -53410,7 +53427,8 @@
         "governance/jobs.py#risk_reviews",
         "governance/services/risks.py#reconcile_acceptance_task",
         "governance/services/risks.py#risk_review_context",
-        "governance/services/risks.py#schedule_risk_reviews"
+        "governance/services/risks.py#schedule_risk_reviews",
+        "governance/services/institutional_risks.py#remind_action_reviews"
       ],
       "element_id": "Activity_risk_assessment_reviews_schedule",
       "rules": [

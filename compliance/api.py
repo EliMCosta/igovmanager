@@ -904,6 +904,7 @@ class TestExecutionViewSet(
         serializer.save()
 
 
+@extend_schema_view(create=extend_schema(request={"multipart/form-data": EvidenceSerializer}))
 class EvidenceViewSet(
     ComplianceViewSetMixin,
     mixins.ListModelMixin,
@@ -941,7 +942,6 @@ class EvidenceViewSet(
                     title=serializer.validated_data["title"],
                     description=serializer.validated_data.get("description", ""),
                     upload=serializer.validated_data.get("file"),
-                    url=serializer.validated_data.get("url", ""),
                     erl_code=serializer.validated_data.get("erl_code", ""),
                     shared=serializer.validated_data.get("shared_with_descendants", False),
                     test_execution=serializer.validated_data.get("test_execution"),
@@ -955,7 +955,6 @@ class EvidenceViewSet(
                     title=serializer.validated_data["title"],
                     description=serializer.validated_data.get("description", ""),
                     upload=serializer.validated_data.get("file"),
-                    url=serializer.validated_data.get("url", ""),
                 )
         except DjangoValidationError as exc:
             _translate_validation(exc)

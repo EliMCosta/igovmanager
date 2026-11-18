@@ -343,6 +343,7 @@ SPECTACULAR_SETTINGS = {
         "PlanningStakeholderLevelEnum": "governance.models.PlanningStakeholderLevel.choices",
         "WorkPriorityEnum": "work.models.WorkPriority.choices",
         "RiskStatusEnum": "governance.models.RiskStatus.choices",
+        "CriticalityEnum": "governance.models.Criticality.choices",
         "TaskStatusEnum": "work.models.TaskStatus.choices",
         "TaskKindEnum": "work.models.TaskKind.choices",
         "TaskStructureEnum": "work.models.TaskStructure.choices",

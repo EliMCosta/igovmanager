@@ -173,7 +173,7 @@ def test_independent_business_and_registry_coverage():
     from work.flow_types import flow_types
 
     assert reference.catalog()["schema_version"] == 2
-    assert reference.catalog()["version"] == "2.5.9"
+    assert reference.catalog()["version"] == "2.5.10"
     assert {r["workflow"] for r in INVENTORY["business_operations"]} == {p["key"] for p in PROCESSES}
     for operation in INVENTORY["business_operations"]:
         task = reference.get(operation["task"])

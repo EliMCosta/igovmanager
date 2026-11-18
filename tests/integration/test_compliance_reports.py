@@ -56,6 +56,7 @@ from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import complete_control_test as complete_control_test
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.frontend import Elements
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
@@ -591,7 +592,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(
         program=program,
         assessment=assessment,
         title="External record",
-        url="https://example.com/evidence",
+        upload=evidence_file("https://example.com/evidence"),
     )
     submit_assessment(assessment, executor)
     approve_assessment(assessment, second_line)
@@ -608,7 +609,7 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(
         actor=executor,
         action=action,
         title="Action proof",
-        url="https://example.com/action-evidence",
+        upload=evidence_file("https://example.com/action-evidence"),
     )
     report = ComplianceReport.objects.create(
         program=program,

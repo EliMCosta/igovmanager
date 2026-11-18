@@ -13,7 +13,7 @@
       <span class="ui-chip">{% blocktranslate with start=campaign.starts_on|date:"SHORT_DATE_FORMAT" end=campaign.due_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</span>
     </div>
   </div>
-  {% if can_manage or can_export %}<details class="sensitive-action">
+  {% if can_manage %}<details class="sensitive-action">
     <summary class="ui-button ui-button-secondary">{% translate "Campaign administration" %}</summary>
     <div class="panel mt-2">
   {% if can_manage %}{% module_link "compliance:campaign-visibility" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:campaign-visibility' campaign.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Visibility") %}</a>{% endmodule_link %}{% endif %}
@@ -42,10 +42,12 @@
   {% endif %}
     {% if can_export %}{% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}{% endscope_link %}" title="{% translate "Export results" %}" aria-label="{% translate "Export results" %}">{% include "_action_icon.html" with name="download" label=_("Export results") %}</a>{% endmodule_link %}{% endif %}
     </div>
-  </details>{% endif %}
+  </details>{% elif can_export %}
+  {% module_link "compliance:report-request" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:report-request' campaign.program_id %}?campaign={{ campaign.pk }}{% endscope_link %}" title="{% translate "Export results" %}" aria-label="{% translate "Export results" %}">{% include "_action_icon.html" with name="download" label=_("Export results") %}</a>{% endmodule_link %}
+  {% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-{% if not campaign|program_archived %}{% include "management/_workflow_next_action.html" with steps=workflow_steps %}{% endif %}
+{% if not campaign|program_archived %}{% include "management/_workflow_next_action.html" with steps=workflow_steps hide_pending=next_action.action_url %}{% endif %}
 
 {% if campaign.status == 'CANCELLED' %}
   <div class="ui-alert ui-alert-secondary">
@@ -69,7 +71,7 @@
 </section>
 {% endif %}
 {# The campaign's assessments are the page itself: always shown, with their count. #}
-<section class="panel" aria-labelledby="campaign-assessments-title">
+<section class="panel" id="campaign-assessments" tabindex="-1" data-focus-on-arrival aria-labelledby="campaign-assessments-title">
   <h2 id="campaign-assessments-title">{% translate "Control assessments" %} ({{ visible_assessments|length }})</h2>
   {% if campaign.status == 'ACTIVE' and not campaign|program_archived %}<p>{% translate "Start with a pending assessment. The next step and responsible person are shown on each row." %}</p>{% else %}<p>{% translate "Consult the results and history of this campaign." %}</p>{% endif %}
   <nav class="ui-tabs ui-tabs-pills mb-4 flex-wrap" aria-label="{% translate 'Filter assessments' %}">

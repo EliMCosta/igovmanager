@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from rest_framework import serializers
 
@@ -724,6 +725,11 @@ class AssessmentSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeria
         ]
 
 
+@extend_schema_field(OpenApiTypes.BINARY)
+class EvidenceUploadField(serializers.FileField):
+    """A write-only multipart file in the shared request and response schema."""
+
+
 class EvidenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     access_url = serializers.CharField(read_only=True)
     assessment = serializers.PrimaryKeyRelatedField(
@@ -732,7 +738,7 @@ class EvidenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
     finding_action = serializers.PrimaryKeyRelatedField(
         queryset=FindingAction.objects.all(), required=False, allow_null=True
     )
-    file = serializers.FileField(write_only=True, required=False)
+    file = EvidenceUploadField(write_only=True)
 
     class Meta:
         model = EvidenceArtifact
@@ -760,9 +766,11 @@ class EvidenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
             "reused_from",
             "created_at",
         ]
+        # Evidence is always an attached file; url only shows legacy link evidence.
         read_only_fields = [
             "program",
             "kind",
+            "url",
             "original_name",
             "mime_type",
             "size",

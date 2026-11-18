@@ -25,6 +25,7 @@
         {% sort_header "owner" _("Owner") %}
         <th>{% translate "Inherent" %}</th>
         <th>{% translate "Residual" %}</th>
+        {% translate "Priority" as priority_label %}{% sort_header "priority" priority_label "ui-cell-numeric" %}
         {% translate "Reassess risk by" as review_label %}{% sort_header "review" review_label "ui-cell-numeric" %}
         <th>{% translate "Status" %}</th>
       </tr>
@@ -43,16 +44,17 @@
         <td data-label="{% translate "Residual" %}" class="ui-cell-labelled">
           {% with level=item.residual_level_code %}<span class="ui-badge ui-tone-{{ level|status_class }}">{{ level.label }} ({{ item.residual_score }})</span>{% endwith %}
         </td>
+        <td data-label="{% translate "Priority" %}" class="ui-cell-numeric">{% if item.priority_score %}{{ item.priority_score }} <span class="ui-hint">({% translate "weight" %} {{ item.priority_weight }})</span>{% else %}—{% endif %}</td>
         <td data-label="{% translate "Reassess risk by" %}" class="ui-cell-numeric">
           {{ item.next_review|date:"SHORT_DATE_FORMAT" }}{% if item.review_overdue %}{{ item.next_review|due_hint }}{% endif %}
         </td>
         <td data-label="{% translate "Status" %}">
-          <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>{% if item.treatment_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if item.response == 'ACCEPT' and risk_policy and item.residual_score > risk_policy.appetite_limit %} <span class="ui-badge ui-tone-warning">{% translate "Above appetite" %}</span>{% endif %}
+          <span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span>{% if item.treatment_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if item.response == 'ACCEPT' and item.above_appetite %} <span class="ui-badge ui-tone-warning">{% translate "Above appetite" %}</span>{% endif %}
         </td>
       </tr>
       {% empty %}
       <tr>
-        <td colspan="9">
+        <td colspan="10">
           {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No risks found for the active filters.") filtered=True variant="compact" %}{% else %}{% if 'governance.strategy.create' in capabilities %}{% url 'management:risk-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No registered risk.") variant="compact" action_url=create_url action_label=_("New risk") %}{% endif %}
         </td>
       </tr>

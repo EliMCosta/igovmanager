@@ -37,25 +37,9 @@ The server is a minimal OAuth 2.1 authorization server: protected resource metad
 
 Each tool call runs as an in-process request to the REST API with the key, so module availability, capabilities, organizational scope, validation and auditing are exactly those of the API: for example, an executable process's instance `variables` and incident `details` reach only its [operators](../workflows/executable-processes.md#who-sees-instance-data). Results over about 100 KB are truncated; narrow the query or page through it. A file download (an attachment, evidence, a report) comes back as an embedded resource, text or base64, up to about 75 KB; a larger file is named and is downloaded from iGovManager. Every page a person reads has an API at the same path (for example `operation/audit/` for the audit trail, with its filters), so an assistant reads what its person reads. The server's instructions name the key's person (name, username and user id), so a client can name them as a record's owner. With **Allow changes**, a client can draft processes from a description: it reads the choices of a new process and of its steps, creates each process and posts its steps ([Process steps](api.md#process-steps)); the model and its diagram are generated, and the owner reviews and publishes the draft on the process page.
 
-### Adding compliance evidence by link
+### Compliance evidence
 
-`write` accepts JSON link evidence at `management/compliance/evidence`, using the same permissions and validation as the form:
-
-```json
-{
-  "method": "POST",
-  "path": "management/compliance/evidence",
-  "data": {
-    "assessment": "<assessment UUID>",
-    "title": "Access matrix sample",
-    "description": "Pilot sample and its limitations.",
-    "url": "https://evidence.example/access-matrix",
-    "valid_until": "2026-11-20"
-  }
-}
-```
-
-Set exactly one parent: `assessment` or `finding_action`. For assessment evidence, the assigned executor needs an active campaign and an assessment in draft, in progress or returned. Assessment evidence may also identify its `test_execution`, `erl_code`, `supersedes` and `shared_with_descendants`. Use a `valid_until` date appropriate to the evidence; submission of a compliant or partial assessment requires current evidence. Evidence creation is audited as MCP with the person and key id. File uploads continue to use the HTTPS API with `multipart/form-data`; MCP JSON does not carry uploaded files.
+Compliance evidence is always an attached file. MCP JSON does not carry uploaded files, so `write` cannot add evidence at `management/compliance/evidence`; a JSON request returns HTTP 400. Upload evidence in iGovManager or through the HTTPS API with `multipart/form-data` ([API](api.md)). MCP still reads evidence and downloads its files.
 
 ## Security model
 

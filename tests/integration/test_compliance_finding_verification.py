@@ -8,6 +8,7 @@ from django.utils.translation import gettext
 from compliance.models import ComplianceFinding, FindingDisposition
 from compliance.services.findings import finding_verifications
 from tests.support import compliance as compliance_cases
+from tests.support.compliance import evidence_file
 from tests.support.compliance_campaigns import later_assessment as _later_assessment
 from tests.support.compliance_campaigns import running_campaign
 
@@ -122,14 +123,14 @@ def test_finding_retest_requires_later_specific_evidence_and_independent_review(
         program=campaign.program,
         assessment=assessment,
         title="Dated record of the review",
-        url="https://example.org/review-log",
+        upload=evidence_file("https://example.org/review-log"),
     )
     evidence_from_origin = create_evidence(
         actor=manager,
         program=campaign.program,
         assessment=assessment,
         title="Ordinary historical evidence",
-        url="https://example.org/old-review-log",
+        upload=evidence_file("https://example.org/old-review-log"),
     )
     type(evidence).objects.filter(pk=evidence_from_origin.pk).update(
         created_at=completion,
@@ -190,7 +191,10 @@ def test_finding_retest_requires_later_specific_evidence_and_independent_review(
         manager,
         "COMPLETED",
         completion_notes="Corrected the second batch.",
-        evidence={"title": "Second batch correction log", "url": "https://example.org/correction-log"},
+        evidence={
+            "title": "Second batch correction log",
+            "upload": evidence_file("https://example.org/correction-log"),
+        },
     )
     assert finding_followup(finding)["verification"] == "awaiting"
     assert finding_verifications([finding])[finding.pk]["assessments"] == []
@@ -521,7 +525,7 @@ def test_external_audit_finding_maps_to_risk_through_correction_and_confirmation
         manager,
         "COMPLETED",
         completion_notes="Policy enforced",
-        evidence={"title": "Policy export", "url": "https://example.org/policy"},
+        evidence={"title": "Policy export", "upload": evidence_file("https://example.org/policy")},
     )
     confirmation = confirm_correction(
         finding, user_factory(role="COMPLIANCE_MANAGER"), result="PASS", notes="Checked policy export"

@@ -23,7 +23,7 @@ The workspace groups existing routes into Overview, Prepare, Assess, External au
 
 On a draft baseline, Next action shows the first failed readiness check, the role that resolves it and, where available, a link to the relevant form or planning panel. The full checklist remains visible. When all checks pass, the authorized manager activates the revision from that same panel. New campaign is the program's entry for a one-off assessment cycle.
 
-Campaigns, assessments, findings and diligences link the work that the current reader can perform from Next action. The link opens the assessment, review, relevant form or reassessment campaign. Readers without that authority see who acts next. In a finding with a single non-cancelled action, the disposition form preselects that action. The finding owner still chooses the decision and supplies its rationale.
+On an active campaign, **View campaign assessments** leads to the pending assessments table. The panel identifies the first pending control, its stage and the person responsible. Work the reader can perform comes first. Readers with no assigned action see the pending control and who acts next. Authorized executors and reviewers open the relevant control from its row. Assessments, findings and diligences link the work that the current reader can perform from Next action. The link opens the assessment, review, relevant form or reassessment campaign. Readers without that authority see who acts next. In a finding with a single non-cancelled action, the disposition form preselects that action. The finding owner still chooses the decision and supplies its rationale.
 
 The program journey read API is available at `/api/v1/management/compliance/programs/{id}/journey/`, with `/api/v1/compliance/programs/{id}/journey/` as an alias. It returns authorized preparation and operational information and permitted action links. Finding APIs also expose read-only `followup` dimensions and `next_action`; assessment APIs expose `next_action`. Control test APIs expose read-only reuse provenance and `procedure_compatible`. Existing status codes and routes remain available.
 
@@ -124,7 +124,7 @@ flowchart TB
   TaskA1["Start campaign, select<br/>controls and optional reviewer"]:::user
   TaskA2["Filter exception/owner/LOCAL,<br/>snapshot criteria and link tests"]:::svc
   TaskA3["Record methods, objective results,<br/>and conclusion"]:::user
-  TaskA4["Attach file or<br/>link evidence"]:::user
+  TaskA4["Attach an evidence file"]:::user
   GwA1{"Submission complete?"}
   TaskA5["Submit and freeze<br/>methods, tests and evidence"]:::user
   GwA2{"Reviewer differs<br/>from executor?"}
@@ -267,7 +267,7 @@ flowchart TB
 
 **Reassess risk by** holds the reassessment deadline, including for risks without linked controls and for the validity of an acceptance. Approved results of the controls linked to the risk, of the assessments that cite it and of the controls of its related findings appear on the risk's edit and detail pages, with access to those assessments and their existing evidence. Access scope, inherited results and exceptions that suspend their effect are respected: each reader sees only the results they may read.
 
-The risk scheduler notifies the owner when there are results not yet considered, in addition to the existing due dates and escalations. It creates no campaign and no test. Whether results are pending is computed over every linked result, whoever asks, so the owner, the scheduler and other readers agree. The owner may change the assessment or tick **Record reassessment with the existing control results** to keep the current values, always justifying the decision. Only the owner's reassessment records the control results it considered; another risk manager's edit (for example, of the inherent rating) carries the previous set forward and leaves the results pending for the owner. Approving a control does not, on its own, change the residual risk or renew an acceptance.
+The risk scheduler notifies the owner when there are results not yet considered, in addition to the existing due dates and escalations. It creates no campaign and no test. Whether results are pending is computed over every linked result, whoever asks, so the owner, the scheduler and other readers agree. Saving the assessment automatically adds a dated entry to the risk history. When the ratings stay the same, the owner enters the reason in **Justification** and saves. Previous entries remain available for comparison. Only the owner's reassessment records the control results it considered; another risk manager's edit (for example, of the inherent rating) carries the previous set forward and leaves the results pending for the owner. Approving a control does not, on its own, change the residual risk or renew an acceptance.
 
 The risk's related controls panel counts only the controls linked directly on the risk; findings and their controls are listed apart.
 

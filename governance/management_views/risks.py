@@ -8,6 +8,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import (
     Case,
+    F,
     Prefetch,
     Q,
     When,
@@ -49,7 +50,10 @@ from core.permissions import (
 )
 from governance.forms import (
     GovernanceRiskForm,
+    RiskCategoryToleranceFormSet,
+    RiskFactorFormSet,
     RiskPolicyForm,
+    objective_choices,
 )
 from governance.management_views.common import (
     GOVERNANCE_WRITE_ROLES,
@@ -67,10 +71,12 @@ from governance.models import (
     ITProcess,
     PlanningRiskUpdate,
     RiskAssessmentDecision,
+    RiskFactorRole,
     RiskPolicy,
     RiskPolicyState,
     RiskStatus,
     Service,
+    level_rank,
 )
 from governance.services.export_registry import can_export
 from governance.services.risks import (
@@ -119,6 +125,7 @@ def _limit_risk_controls(form, request: HttpRequest, risk=None) -> None:
 
 
 RISK_SORT_FIELDS = {
+    "priority": "_priority",
     "code": "code",
     "owner": ("owner__first_name", "owner__last_name", "owner__username"),
     "review": "next_review",
@@ -136,13 +143,29 @@ def risk_list(request: HttpRequest) -> HttpResponse:
     )
     # Closed risks last; otherwise the model order (status, impact, probability, code).
     closed_last = Case(When(status=RiskStatus.CLOSED, then=1), default=0)
-    queryset = apply_sort(
-        queryset,
-        request,
-        RISK_SORT_FIELDS,
-        default=(closed_last, "status", "-impact", "-probability", "code"),
-    )
+    # Metodologia 6.3: inherent severity × priority weight; unweighted risks sort last either way.
+    queryset = queryset.annotate(_priority=F("probability") * F("impact") * F("priority_weight"))
+    sort = request.GET.get("sort", "")
+    if sort.lstrip("-") == "priority":
+        priority = F("_priority")
+        queryset = queryset.order_by(
+            priority.asc(nulls_last=True) if sort == "priority" else priority.desc(nulls_last=True), "pk"
+        )
+    else:
+        queryset = apply_sort(
+            queryset,
+            request,
+            RISK_SORT_FIELDS,
+            default=(closed_last, "status", "-impact", "-probability", "code"),
+        )
     page = _page(request, queryset)
+    risk_policy = RiskPolicy.current()
+    for item in page:
+        item.above_appetite = bool(
+            risk_policy
+            and level_rank(risk_policy.level_for(item.residual_probability, item.residual_impact))
+            > level_rank(risk_policy.appetite_level)
+        )
     labels = {
         "open": gettext("risks not closed"),
         "high": gettext("high or critical risks not closed"),
@@ -315,7 +338,10 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if policy and policy.state != RiskPolicyState.DRAFT:
         raise PermissionDenied(gettext("Approved or replaced policies are immutable."))
     form = RiskPolicyForm(request.POST or None, instance=policy)
-    if request.method == "POST" and form.is_valid():
+    tolerance_formset = RiskCategoryToleranceFormSet(
+        request.POST or None, instance=policy or RiskPolicy(), prefix="tolerances"
+    )
+    if request.method == "POST" and form.is_valid() and tolerance_formset.is_valid():
         try:
             with transaction.atomic():
                 item = form.save(commit=False)
@@ -323,6 +349,8 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 if created:
                     item.created_by = request.user
                 item.save()
+                tolerance_formset.instance = item
+                tolerance_formset.save()
                 if created:
                     announce_risk_policy_draft(item, request.user)
         except ValidationError as exc:
@@ -335,6 +363,7 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
+            "tolerance_formset": tolerance_formset,
             "title": gettext_lazy("Risk policy"),
             "cancel_url": reverse("management:risk-policy-list"),
         },
@@ -435,8 +464,18 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         form.fields["unit"].queryset = form.fields["unit"].queryset.filter(
             pk=assessment.campaign.program.unit_id
         )
+    # Causes and consequences ride along when the page posts them; other clients leave them as they are.
+    factor_formset = RiskFactorFormSet(
+        request.POST if "factors-TOTAL_FORMS" in request.POST else None,
+        instance=risk or GovernanceRisk(),
+        prefix="factors",
+    )
     planning = None
-    if request.method == "POST" and form.is_valid():
+    if (
+        request.method == "POST"
+        and form.is_valid()
+        and (not factor_formset.is_bound or factor_formset.is_valid())
+    ):
         from work.project_services import lock_graph
 
         try:
@@ -472,6 +511,9 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
                         },
                     )
                 item = form.save()
+                if factor_formset.is_bound:
+                    factor_formset.instance = item
+                    factor_formset.save()
                 set_risk_controls(
                     item,
                     request.user,
@@ -537,6 +579,7 @@ def risk_edit(request: HttpRequest, pk=None) -> HttpResponse:
         "management/form.html",
         {
             "form": form,
+            "factor_formset": factor_formset,
             "title": gettext_lazy("Edit institutional risk")
             if risk
             else gettext_lazy("New institutional risk"),
@@ -599,6 +642,7 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
         ),
         pk=pk,
     )
+    factors = list(risk.factors.select_related("factor_type"))
     from governance.services.institutional_risks import (
         central_manager,
         requires_external_decision,
@@ -653,7 +697,9 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             "external_decision_required": risk.status == RiskStatus.OPEN and requires_external_decision(risk),
             "external_decision_pending": bool(treatment_pending),
             # Readers of the risk see its mitigation tasks; only those they may open are links.
-            "treatment_actions": treatment_action_rows(risk.treatment_actions.all(), request.user),
+            "treatment_actions": treatment_action_rows(
+                [item for item in risk.treatment_actions.all() if item.detached_at is None], request.user
+            ),
             "risk_policy": RiskPolicy.current(),
             "can_manage_risk": can_manage,
             "central_manager": central_manager(request.user),
@@ -674,6 +720,9 @@ def risk_detail(request: HttpRequest, pk) -> HttpResponse:
             if risk.status == RiskStatus.CLOSED
             else None,
             "risk_posture": risk_control_posture(risk, request.user),
+            "risk_causes": [f for f in factors if f.role == RiskFactorRole.CAUSE],
+            "risk_consequences": [f for f in factors if f.role == RiskFactorRole.CONSEQUENCE],
+            "risk_objectives": objective_choices().filter(risks=risk),
             "risk_review": risk_review_context(risk, request.user),
             "source_findings": findings,
             "verified_finding_count": sum(finding.verification_state == "verified" for finding in findings),

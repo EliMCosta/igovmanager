@@ -50,6 +50,7 @@ class ReferenceValueKind(models.TextChoices):
     BUSINESS_CAPABILITY = "BUSINESS_CAPABILITY", gettext_lazy("Business capability")
     SUPPLIER_CATEGORY = "SUPPLIER_CATEGORY", gettext_lazy("Supplier category")
     RISK_CATEGORY = "RISK_CATEGORY", gettext_lazy("Risk category")
+    RISK_FACTOR_TYPE = "RISK_FACTOR_TYPE", gettext_lazy("Risk factor type")
     CHANGE_TYPE = "CHANGE_TYPE", gettext_lazy("Type of change")
     INDICATOR_UNIT = "INDICATOR_UNIT", gettext_lazy("Unit of measurement")
     CONTINUITY_STRATEGY = "CONTINUITY_STRATEGY", gettext_lazy("Continuity strategy")

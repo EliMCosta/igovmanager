@@ -3504,6 +3504,11 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 }
 
 /* Keep the live action visible; the complete roadmap is available on demand. */
+/* Leave room for the campaign shortcut to bring even a single pending row below the sticky header. */
+#campaign-assessments:target {
+  min-block-size: calc(100dvh - var(--gov-topbar-occlusion, 0px) - 1rem);
+}
+
 .workflow-next-action {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -4763,10 +4768,6 @@ a.panel:focus-visible {
     padding-left: .85rem;
   }
 
-  .topbar-context {
-    display: none;
-  }
-
   .topbar-actions {
     gap: .45rem;
   }
@@ -4979,7 +4980,7 @@ a.panel:focus-visible {
 .topbar .preferences { position: static; }
 .topbar .preferences-panel { inset-inline-end: 1rem; }
 @media (max-width: 767.98px) { .topbar .preferences-panel { inset-inline: .85rem; width: auto; } }
-.topbar-context { display: none; flex-direction: column; line-height: var(--gov-leading-tight); }
+.topbar-context { display: flex; flex-direction: column; max-width: min(23rem, 100%); overflow-wrap: anywhere; line-height: var(--gov-leading-tight); }
 .management-content { padding: 1.5rem 2rem 2rem; width: 100%; max-width: 104rem; margin: auto; container: main-content / inline-size; }
 .management-content:has(> .form-panel) { max-width: 76rem; }
 .management-content:has([data-project-viewport]) { max-width: none; }

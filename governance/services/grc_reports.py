@@ -22,11 +22,12 @@ from core.localization import (
     freeze_text,
     localized_choice_label,
     localized_date,
+    localized_money,
     localized_number,
     reference_label,
     render_text,
 )
-from core.models import BackgroundJob, CapabilityCode, NotificationSeverity
+from core.models import AuditEvent, BackgroundJob, CapabilityCode, NotificationSeverity
 from core.permissions import has_action_capability, read_capability_snapshot, unit_tree_scope
 from core.review import notify, record_transition, settle_notifications
 from core.spreadsheets import safe_csv_writer
@@ -71,6 +72,18 @@ RISK_COLUMNS = {
     "findings": gettext_lazy("Findings of origin"),
     "history": gettext_lazy("Historical availability"),
     "consequences": gettext_lazy("Potential consequences"),
+    # Metodologia Terracap 2021 / COSO ERM: context, objectives, priority, posture, costs and monitoring.
+    "context": gettext_lazy("Risk context"),
+    "objectives": gettext_lazy("Organizational objectives affected"),
+    "factors_structured": gettext_lazy("Classified causes and consequences"),
+    "priority_weight": gettext_lazy("Priority weight"),
+    "priority_score": gettext_lazy("Priority score"),
+    "appetite_status": gettext_lazy("Appetite and capacity"),
+    "tolerance": gettext_lazy("Category tolerance"),
+    "tolerance_status": gettext_lazy("Within category tolerance"),
+    "response_cost": gettext_lazy("Response cost (planned / actual)"),
+    "contingency": gettext_lazy("Contingency resources (reserved / used)"),
+    "action_reviews": gettext_lazy("Latest action reviews"),
 }
 PERFORMANCE_COLUMNS = {
     "type": gettext_lazy("Type"),
@@ -82,7 +95,17 @@ PERFORMANCE_COLUMNS = {
     "observations": gettext_lazy("Result / observation"),
 }
 DEFAULT_COLUMNS = list(RISK_COLUMNS)[:8]
-NARRATIVE = {"consequences", "event", "factors", "plan", "observations", "findings", "origins"}
+NARRATIVE = {
+    "consequences",
+    "event",
+    "factors",
+    "plan",
+    "observations",
+    "findings",
+    "origins",
+    "context",
+    "factors_structured",
+}
 FILTERS = {"unit", "status", "owner"}
 
 
@@ -342,7 +365,7 @@ def risk_rows(report):
             )
         )
         if not historical:
-            tasks = risk.treatment_actions.all()
+            tasks = risk.treatment_actions.active()
             row["progress"] = format_lazy(
                 gettext_lazy("{completed}/{total} completed"),
                 completed=tasks.filter(
@@ -364,7 +387,126 @@ def risk_rows(report):
         else:
             row["external_status"] = gettext_lazy("No return recorded on the base date")
             row["decision"] = "—"
+        row.update(_methodology_columns(risk, history, old, historical, missing, report.as_of))
         yield row
+
+
+def _factor_lines(factors) -> str:
+    from governance.models import RiskFactorRole, RiskFactorSource
+
+    roles, sources = dict(RiskFactorRole.choices), dict(RiskFactorSource.choices)
+    return "; ".join(
+        " · ".join(
+            str(part)
+            for part in (
+                roles.get(item["role"], item["role"]),
+                sources.get(item["source"], "") if item["source"] else "",
+                item["type"],
+                item["description"],
+            )
+            if part
+        )
+        for item in factors
+    )
+
+
+def _methodology_columns(risk, history, old: dict, historical: bool, missing, as_of) -> dict:
+    """Context, objectives, priority and posture as of the report date; costs and reviews as of today."""
+    from governance.models import ActionReviewOutcome, Criticality
+    from governance.services.institutional_risks import risk_costs
+    from governance.services.risks import AppetiteStatus, risk_exposure_posture
+
+    if historical:
+        # Central management can change priority between owner assessments. Audited
+        # risk saves retain the weight and both inherent factors as of that edit.
+        edits = AuditEvent.objects.filter(
+            object_type=risk._meta.label_lower,
+            object_id=str(risk.pk),
+            action__in=("CREATE", "UPDATE"),
+            occurred_at__date__lte=as_of,
+            after__has_key="priority_weight",
+        )
+        if history:
+            edits = edits.filter(occurred_at__gt=history.created_at)
+        priority = edits.order_by("-occurred_at", "-pk").values_list("after", flat=True).first()
+        weight = old.get("priority_weight", missing)
+        score = old.get("priority_score", missing)
+        if priority is not None:
+            weight = priority["priority_weight"]
+            score = weight * priority["probability"] * priority["impact"] if weight else None
+        posture = old.get("posture") or {}
+        factors = old.get("factors")
+        values = {
+            "context": old.get("context", missing),
+            "objectives": "; ".join(old["objectives"]) if "objectives" in old else missing,
+            "factors_structured": _factor_lines(factors) if factors is not None else missing,
+            "priority_weight": weight if weight is not None else "—",
+            "priority_score": score if score is not None else "—",
+        }
+    else:
+        posture = risk_exposure_posture(risk)
+        values = {
+            "context": risk.context,
+            "objectives": "; ".join(risk.objectives.order_by("code").values_list("code", flat=True)),
+            "factors_structured": _factor_lines(
+                {
+                    "role": factor.role,
+                    "source": factor.source,
+                    "type": str(factor.factor_type) if factor.factor_type_id else "",
+                    "description": factor.description,
+                }
+                for factor in risk.factors.select_related("factor_type")
+            ),
+            "priority_weight": risk.priority_weight or "—",
+            "priority_score": risk.priority_score or "—",
+        }
+    status = posture.get("appetite_status")
+    tolerance = posture.get("tolerance_level")
+    values.update(
+        {
+            "appetite_status": AppetiteStatus.LABELS[status] if status else missing if historical else "—",
+            "tolerance": format_lazy(
+                "{} · {}", Criticality(str(tolerance)).label, posture.get("tolerance_scope")
+            )
+            if tolerance
+            else missing
+            if historical
+            else "—",
+            "tolerance_status": (gettext_lazy("Yes") if posture["within_tolerance"] else gettext_lazy("No"))
+            if posture.get("within_tolerance") is not None
+            else missing
+            if historical
+            else "—",
+        }
+    )
+    if historical:
+        # Costs and reviews keep no history of their own: they are told only as of today.
+        values.update({"response_cost": missing, "contingency": missing, "action_reviews": missing})
+        return values
+    costs = risk_costs(risk)
+
+    def money(value):
+        return localized_money(value) if value is not None else "—"
+
+    latest = [
+        reviews[0].outcome
+        for reviews in (list(action.reviews.all()[:1]) for action in risk.treatment_actions.active())
+        if reviews
+    ]
+    values.update(
+        {
+            "response_cost": f"{money(costs['response_planned'])} / {money(costs['response_actual'])}",
+            "contingency": f"{money(costs['contingency_reserved'])} / {money(costs['contingency_used'])}",
+            "action_reviews": format_lazy(
+                gettext_lazy("{delivered}/{reviewed} delivered"),
+                delivered=latest.count(ActionReviewOutcome.DELIVERED),
+                reviewed=len(latest),
+            )
+            if latest
+            else "—",
+        }
+    )
+    return values
 
 
 def performance_rows(report):
@@ -911,6 +1053,42 @@ def schedule_reports():
             )
 
     return {"created": created, "referral_followups": schedule_referral_followups()}
+
+
+@transaction.atomic
+def homologate_report(report, actor, correspondence) -> GRCReport:
+    """Record the governance body's deliberation on a validated risk report (Metodologia 6.4.8).
+
+    The deliberation is a returned correspondence with its document; the report content stays as validated.
+    """
+    ensure_report_access(actor, report)
+    if not central_manager(actor):
+        raise PermissionDenied(gettext("Only organizational risk management records the homologation."))
+    report = GRCReport.objects.select_for_update().get(pk=report.pk)
+    if report.kind != "RISKS" or report.state != "VALIDATED":
+        raise ValidationError(gettext("Only a validated risk report is homologated."))
+    if report.homologation_id:
+        raise ValidationError(gettext("This report is already homologated."))
+    if (
+        correspondence.report_id != report.pk
+        or correspondence.direction != "RECEIVED"
+        or not correspondence.document
+    ):
+        raise ValidationError(
+            gettext("Choose a return of this report that carries the deliberation document.")
+        )
+    report.homologation = correspondence
+    report.homologated_by = actor
+    report.homologated_at = timezone.now()
+    report.save(update_fields=["homologation", "homologated_by", "homologated_at", "updated_at"])
+    AuditEvent.append(
+        action="GRC_REPORT_HOMOLOGATED",
+        object_type="governance.grcreport",
+        object_id=str(report.pk),
+        actor=actor,
+        metadata={"correspondence": str(correspondence.pk), "reference": correspondence.reference},
+    )
+    return report
 
 
 @transaction.atomic

@@ -20,25 +20,35 @@
     follow();
   }
 
-  // Score = probability x impact, as the server computes it; every text comes from the output's data attributes.
+  // The level comes from the policy matrix, as the server reads it; every text comes from the output's data attributes.
   const out = document.querySelector("output[data-risk-score]");
   if (!out) return;
   const d = out.dataset;
   const form = out.closest("form");
+  const matrix = JSON.parse(d.matrix || "{}");
+  const ranks = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
   const value = (name) => Number(form.elements[name]?.value) || 0;
-  const level = (score) =>
-    d[`label${score >= +d.critical ? "Critical" : score >= +d.high ? "High" : score >= +d.medium ? "Medium" : "Low"}`];
-  const show = (score) => (score ? `${score} (${level(score)})` : "—");
+  const level = (p, i) => (p && i ? matrix[`${p},${i}`] : "");
+  const label = (code) => d[`label${code.charAt(0)}${code.slice(1).toLowerCase()}`];
+  const show = (p, i) => (p && i ? `${p * i} (${label(level(p, i))})` : "—");
   const render = () => {
-    const inherent = value("probability") * value("impact");
-    const residual = value("residual_probability") * value("residual_impact");
+    const residual = level(value("residual_probability"), value("residual_impact"));
     const parts = [
-      `${d.labelInherent}: ${show(inherent)}`,
-      `${d.labelResidual}: ${show(residual)}`,
+      `${d.labelInherent}: ${show(value("probability"), value("impact"))}`,
+      `${d.labelResidual}: ${show(value("residual_probability"), value("residual_impact"))}`,
     ];
     if (d.appetite && residual) {
-      // No posture until the residual is scored; same order as the server: escalation first, then above appetite.
-      parts.push(residual >= +d.escalation ? d.textEscalation : residual > +d.appetite ? d.textAbove : d.textWithin);
+      // No posture until the residual is scored; same order as the server: escalation, capacity, appetite.
+      const rank = ranks.indexOf(residual);
+      parts.push(
+        rank >= ranks.indexOf(d.escalation)
+          ? d.textEscalation
+          : rank > ranks.indexOf(d.capacity)
+            ? d.textCapacity
+            : rank > ranks.indexOf(d.appetite)
+              ? d.textAbove
+              : d.textWithin,
+      );
     }
     out.textContent = parts.join(" · ");
   };

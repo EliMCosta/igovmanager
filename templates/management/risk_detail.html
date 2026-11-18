@@ -7,7 +7,7 @@
     <h1>{{ risk.title }}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{% if risk.status == 'OPEN' %}info{% elif risk.status == 'TREATING' %}warning{% elif risk.status == 'CLOSED' %}success{% else %}secondary{% endif %}">{{ risk.get_status_display }}</span>{% if risk.treatment_overdue %}
-      <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if risk.response == 'ACCEPT' and risk_policy and risk.residual_score > risk_policy.appetite_limit %}
+      <span class="ui-badge ui-tone-danger">{% translate "Overdue treatment" %}</span>{% endif %}{% if risk.response == 'ACCEPT' and risk_posture.exposure.appetite_status and not risk_posture.exposure.within_appetite %}
       <span class="ui-badge ui-tone-warning">{% translate "Above appetite" %}</span>{% endif %}
       <span class="ui-chip"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{{ risk|assignee:"owner"|initials }}</span>{{ risk|assignee:"owner" }}</span>
       <span class="ui-chip">{{ risk.unit }}</span>
@@ -187,13 +187,27 @@
         <h2 id="risk-description-title">{% translate "Risk event" %}</h2>
         <p class="detail-prose">{{ risk.description }}</p>
       </section>
+      {% if risk.context %}<section class="detail-section" aria-labelledby="risk-context-title">
+        <h2 id="risk-context-title">{% translate "Risk context" %}</h2>
+        <p class="detail-prose">{{ risk.context }}</p>
+      </section>{% endif %}
       <section class="detail-section" aria-labelledby="risk-factors-title">
         <h2 id="risk-factors-title">{% translate "Causes and risk factors" %}</h2>
         <p class="detail-prose">{{ risk.risk_factors|default:_("Not reported") }}</p>
+        {% if risk_causes %}<ul>{% for factor in risk_causes %}<li>{% if factor.source %}<span class="ui-badge ui-tone-neutral">{{ factor.get_source_display }}{% if factor.factor_type_id %} · {{ factor.factor_type.display_label }}{% endif %}</span> {% endif %}{{ factor.description }}</li>{% endfor %}</ul>{% endif %}
       </section>
       <section class="detail-section" aria-labelledby="risk-consequences-title">
         <h2 id="risk-consequences-title">{% translate "Potential consequences" %}</h2>
         <p class="detail-prose">{{ risk.potential_consequences|default:_("Not reported") }}</p>
+        {% if risk_consequences %}<ul>{% for factor in risk_consequences %}<li>{{ factor.description }}</li>{% endfor %}</ul>{% endif %}
+      </section>
+      <section class="detail-section" aria-labelledby="risk-objectives-title">
+        <h2 id="risk-objectives-title">{% translate "Organizational objectives affected" %}</h2>
+        {% if risk_objectives %}<ul>{% for objective in risk_objectives %}<li>{{ objective.code }}{% if objective.latest_title %} — {{ objective.latest_title }}{% endif %}</li>{% endfor %}</ul>{% else %}<p class="detail-prose">{% translate "Not reported" %}</p>{% endif %}
+      </section>
+      <section class="detail-section" aria-labelledby="risk-priority-title">
+        <h2 id="risk-priority-title">{% translate "Priority" %}</h2>
+        {% if risk.priority_weight %}<p class="detail-prose">{% blocktranslate with score=risk.inherent_score weight=risk.priority_weight priority=risk.priority_score %}Inherent severity {{ score }} × weight {{ weight }} = {{ priority }}{% endblocktranslate %}</p>{% if risk.priority_rationale %}<p class="detail-prose">{{ risk.priority_rationale }}</p>{% endif %}{% else %}<p class="detail-prose">{% translate "Not weighted by the risk governance body" %}</p>{% endif %}
       </section>
       <details class="detail-section">
         <summary>{% translate "Risk assessment details" %}</summary>
@@ -213,10 +227,21 @@
             <dd>{{ risk.residual_probability }} {% translate "×" %} {{ risk.residual_impact }}</dd>
           </div>
           <div>
-            <dt>{% translate "Appetite / tolerance" %} {% include "management/_context_help.html" with label=_("appetite and tolerance") text=_("Appetite is the level of risk that the institution is willing to assume. Tolerance is the limit admitted by the policy. Values are compared to residual risk.") only %}
+            <dt>{% translate "Residual level" %}</dt>
+            <dd>{% if risk_posture.exposure.residual_level %}<span class="ui-badge ui-tone-{{ risk_posture.exposure.residual_level|status_class }}">{{ risk_posture.exposure.residual_level.label }}</span>{% else %}—{% endif %}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Appetite and capacity" %} {% include "management/_context_help.html" with label=_("appetite and capacity") text=_("Appetite is the level the organization accepts without another approval; capacity is the highest level it can absorb. Both are compared with the residual level.") only %}
             </dt>
             <dd>
-              {% if risk_posture.exposure.appetite_limit %}{{ risk_posture.exposure.appetite_limit }} / {{ risk_posture.exposure.tolerance_limit }}{% else %}—{% endif %}
+              {% if risk_posture.exposure.appetite_status %}{{ risk_posture.exposure.appetite_status_label }} ({{ risk_posture.exposure.appetite_level.label }} / {{ risk_posture.exposure.capacity_level.label }}){% else %}—{% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt>{% translate "Category tolerance" %} {% include "management/_context_help.html" with label=_("category tolerance") text=_("Highest acceptable level for this risk category in this unit, defined by the risk policy.") only %}
+            </dt>
+            <dd>
+              {% if risk_posture.exposure.tolerance_level %}{{ risk_posture.exposure.tolerance_level.label }} · {{ risk_posture.exposure.tolerance_scope }} — {% if risk_posture.exposure.within_tolerance %}{% translate "within" %}{% else %}<strong>{% translate "exceeded" %}</strong>{% endif %}{% else %}—{% endif %}
             </dd>
           </div>
           <div>

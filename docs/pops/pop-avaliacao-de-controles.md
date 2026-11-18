@@ -37,7 +37,7 @@ III - a execução, o envio, a retirada, a análise e a aprovação de cada aval
 
 3.6. **Resultado da avaliação:** Conforme, Parcial, Não conforme ou Não aplicável.
 
-3.7. **Evidência:** arquivo ou link que comprova o resultado, com data de validade opcional. Pode ser reaproveitada de avaliações anteriores do programa.
+3.7. **Evidência:** arquivo anexado que comprova o resultado, com data de validade opcional. Pode ser reaproveitada de avaliações anteriores do programa.
 
 3.8. **Achado:** deficiência criada automaticamente na aprovação de resultado parcial ou não conforme ou de teste com falha.
 

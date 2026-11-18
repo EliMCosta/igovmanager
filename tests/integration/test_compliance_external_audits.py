@@ -43,6 +43,7 @@ from core.models import AccessRole, AuditEvent, BackgroundJob, Capability, Notif
 from governance.services.responsibilities import collect_open_responsibilities
 from tests.support.client import without_analysis_html
 from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
+from tests.support.compliance import evidence_file
 
 
 @pytest.mark.django_db
@@ -256,7 +257,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
                 actor=action_owner,
                 action=other_action,
                 title="Evidence on someone else's action",
-                url="https://example.org/improper-evidence",
+                upload=evidence_file("https://example.org/improper-evidence"),
             )
         extended_due_date = finding.response_due_date + timedelta(days=5)
         extension = request_deadline_extension(
@@ -354,7 +355,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             actor=action_owner,
             action=action,
             title="Review minutes",
-            url="https://example.org/review-minutes",
+            upload=evidence_file("https://example.org/review-minutes"),
         )
         transition_finding_action(
             action,
@@ -366,7 +367,7 @@ def test_external_audit_finding_tracks_response_and_providences_separately(
             actor=other_action_owner,
             action=other_action,
             title="Published procedure",
-            url="https://example.org/published-procedure",
+            upload=evidence_file("https://example.org/published-procedure"),
         )
         transition_finding_action(
             other_action,

@@ -14,12 +14,15 @@ from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
 from compliance.models import AssessmentState
+from core.fields import MoneyFormField
 from core.holders import held_by_q, holds
 from core.list_filters import PAGE_SIZE, filter_values
 from core.models import AuditEvent, CapabilityCode
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from governance.grc_forms import (
+    ActionReviewForm,
+    ContingencyPlanForm,
     CorrespondenceForm,
     GRCReportForm,
     GRCReportProfileForm,
@@ -33,11 +36,14 @@ from governance.models import (
     GRCReport,
     GRCReportCorrespondence,
     GRCReportProfile,
+    RiskActionReview,
     RiskManagementProgram,
+    RiskTreatmentAction,
     RiskTreatmentReferral,
 )
 from governance.services import grc_reports as reports
 from governance.services import institutional_risks as risks
+from governance.services.risks import can_manage_risk
 
 # ponytail: fixed cap on the report preview suggestions; page them if installations need more.
 SUGGESTION_LIMIT = 50
@@ -130,11 +136,11 @@ def risk_treatment(request, pk):
     # Whoever works one of its mitigation actions reads the treatment: no forms, referrals or documents.
     assignee_view = risk is None
     if assignee_view:
+        assigned_risks = RiskTreatmentAction.objects.active().filter(
+            Q(task__assignee=request.user) | held_by_q(request.user, "owner", "finding_action__")
+        )
         risk = get_object_or_404(
-            GovernanceRisk.objects.filter(
-                Q(treatment_actions__task__assignee=request.user)
-                | held_by_q(request.user, "owner", "treatment_actions__finding_action__")
-            ).distinct(),
+            GovernanceRisk.objects.filter(pk__in=assigned_risks.values("risk_id")),
             pk=pk,
         )
         if request.method == "POST":
@@ -150,6 +156,9 @@ def risk_treatment(request, pk):
     return_form = ReturnForm(
         request.POST if action == "return" else None, request.FILES if action == "return" else None
     )
+    contingency_form = ContingencyPlanForm(
+        request.POST if action == "contingency" else None, risk=risk, prefix="contingency"
+    )
     if request.method == "POST":
         from governance.services.risks import _ensure_risk_manager
 
@@ -164,6 +173,34 @@ def risk_treatment(request, pk):
             elif action == "share" and shared_form.is_valid():
                 risks.link_finding_treatment(risk, request.user, **shared_form.cleaned_data)
                 done = gettext("Corrective action linked to risk treatment.")
+            elif action == "review-action":
+                item = get_object_or_404(risk.treatment_actions.active(), pk=request.POST.get("item"))
+                review_form = ActionReviewForm(request.POST, request.FILES, prefix=f"review-{item.pk}")
+                if not review_form.is_valid():
+                    raise ValidationError(
+                        [
+                            f"{review_form[name].label}: {' '.join(errors)}"
+                            if name in review_form.fields
+                            else " ".join(errors)
+                            for name, errors in review_form.errors.items()
+                        ]
+                    )
+                risks.review_treatment_action(item, request.user, **review_form.cleaned_data)
+                done = gettext("Treatment action review recorded.")
+            elif action == "contingency" and contingency_form.is_valid():
+                risks.save_contingency_plan(risk, request.user, contingency_form.save(commit=False))
+                done = gettext("Contingency plan saved.")
+            elif action in {"contingency-activate", "contingency-close"}:
+                plan = get_object_or_404(risk.contingency_plans, pk=request.POST.get("plan"))
+                if action == "contingency-activate":
+                    risks.activate_contingency(plan, request.user, notes=request.POST.get("notes", ""))
+                    done = gettext("Contingency plan activated.")
+                else:
+                    used = MoneyFormField(required=False, localize=True, min_value=0).clean(
+                        request.POST.get("used_amount", "")
+                    )
+                    risks.close_contingency(plan, request.user, used_amount=used)
+                    done = gettext("Contingency plan closed.")
             elif action == "return" and return_form.is_valid():
                 referral = get_object_or_404(risk.referrals, pk=request.POST.get("referral"))
                 risks.return_treatment(referral, request.user, **return_form.cleaned_data)
@@ -188,14 +225,28 @@ def risk_treatment(request, pk):
         else:
             messages.success(request, done)
             return redirect("management:risk-treatment", pk=pk)
-    from governance.services.risks import can_manage_risk
-
     can_read_documents = not assignee_view and can_manage_risk(request.user, risk)
     can_edit = can_read_documents and holds(request.user, risk, "owner")
-    actions = risks.treatment_action_rows(
-        risk.treatment_actions.select_related("task__assignee", "finding_action__owner"),
-        request.user,
+    treatment_rows = risk.treatment_actions.select_related(
+        "task__assignee", "finding_action__owner", "addresses"
+    ).prefetch_related("reviews")
+    actions = risks.treatment_action_rows(treatment_rows.active(), request.user)
+    detached_actions = (
+        risks.treatment_action_rows(treatment_rows.filter(detached_at__isnull=False), request.user)
+        if can_read_documents
+        else []
     )
+    # The second line reviews each action at the end of the quarter (Metodologia 6.4.10).
+    can_review_actions = not assignee_view and risks.central_manager(request.user)
+    period_end = risks.quarter_bounds(timezone.localdate())[1]
+    for item in actions:
+        reviews = list(item.reviews.all())
+        item.last_review = reviews[0] if reviews else None
+        if can_review_actions and item.status != "CANCELLED":
+            item.review_form = ActionReviewForm(
+                prefix=f"review-{item.pk}",
+                initial={"period_end": period_end, "outcome": risks.suggested_review_outcome(item)},
+            )
     referrals = list(risk.referrals.all())
     latest = referrals[0] if referrals else None
     # Who records a pending return, named once for the gate and for the sender's hint.
@@ -251,14 +302,19 @@ def risk_treatment(request, pk):
             # A refused return reopens the form of the referral it was for.
             "return_open": request.POST.get("referral", "") if action == "return" else "",
             "actions": actions,
+            "detached_actions": detached_actions,
             "referral_form": referral_form,
             "return_form": return_form,
             "task_form": task_form,
+            "contingency_form": contingency_form,
+            "contingency_plans": risk.contingency_plans.select_related("continuity_plan", "owner"),
+            "risk_costs": risks.risk_costs(risk),
             "shared_form": shared_form
             if can_edit and (shared_form.is_bound or shared_form.fields["finding_action"].queryset.exists())
             else None,
             "can_edit": can_edit,
             "can_record": can_read_documents,
+            "can_export_evidence": can_read_documents and _can_export_risk_documents(request.user, risk),
             # The sender of the pending referral reads who records its return instead of the form.
             "return_recorders": recorders,
             "assignee_view": assignee_view,
@@ -266,18 +322,43 @@ def risk_treatment(request, pk):
     )
 
 
+def _can_export_risk_documents(user, risk):
+    return has_action_capability(
+        user, CapabilityCode.GOVERNANCE_MANAGE, "export", unit_id=str(risk.unit_id or "")
+    )
+
+
+@login_required
+def action_review_evidence(request, pk):
+    review = get_object_or_404(RiskActionReview.objects.select_related("action__risk"), pk=pk)
+    _risk(request.user, review.action.risk_id)
+    if not can_manage_risk(request.user, review.action.risk) or not _can_export_risk_documents(
+        request.user, review.action.risk
+    ):
+        raise PermissionDenied
+    if not review.evidence:
+        raise Http404
+    AuditEvent.append(
+        action="DOWNLOAD", object_type=review._meta.label_lower, object_id=str(review.pk), actor=request.user
+    )
+    response = FileResponse(
+        review.evidence.open("rb"),
+        as_attachment=True,
+        filename=review.evidence_name or "evidence.pdf",
+        content_type="application/pdf",
+    )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
+
+
 @login_required
 def referral_download(request, pk):
     item = get_object_or_404(RiskTreatmentReferral, pk=pk)
     _risk(request.user, item.risk_id)
     # Shared risk summaries do not grant access to another unit's documents.
-    from governance.services.risks import can_manage_risk
-
-    if not can_manage_risk(request.user, item.risk) or not has_action_capability(
-        request.user,
-        CapabilityCode.GOVERNANCE_MANAGE,
-        "export",
-        unit_id=str(item.risk.unit_id or ""),
+    if not can_manage_risk(request.user, item.risk) or not _can_export_risk_documents(
+        request.user, item.risk
     ):
         raise PermissionDenied
     sent = request.GET.get("direction") == "SENT"
@@ -516,6 +597,10 @@ def report_action(request, pk, action):
             if not form.is_valid():
                 raise ValidationError(str(form.errors))
             reports.record_correspondence(item, request.user, **form.cleaned_data)
+        elif action == "homologate":
+            correspondence = get_object_or_404(item.correspondence, pk=request.POST.get("correspondence"))
+            reports.homologate_report(item, request.user, correspondence)
+            messages.success(request, gettext("Homologation recorded."))
         else:
             raise Http404
     except ValidationError as exc:

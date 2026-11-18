@@ -423,9 +423,19 @@ class ProgramControlForm(ComplianceStyledForm):
         hide_retired_choices(self)
         unit = str(unit_id or "")
         holderize(
-            self, "owner", grant=(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, _change(self.instance), unit)
+            self,
+            "owner",
+            grant=(CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, _change(self.instance), unit),
+            head_users=_active_users_for_program(
+                self.instance.baseline.program, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute"
+            ),
         )
-        holderize(self, "default_reviewer", grant=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review", unit))
+        holderize(
+            self,
+            "default_reviewer",
+            grant=(CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review", unit),
+            head_users=reviewer_qs,
+        )
 
 
 class BaselineDefaultsForm(forms.Form):
@@ -1012,7 +1022,7 @@ class EvidenceForm(forms.Form):
     layout_sections = (
         {
             "title": gettext_lazy("Evidence"),
-            "fields": ("title", "source", "file", "url", "valid_until", "description"),
+            "fields": ("title", "file", "valid_until", "description"),
         },
         {
             "title": gettext_lazy("Related information"),
@@ -1024,12 +1034,6 @@ class EvidenceForm(forms.Form):
     field_presentation = {"file": {"size": "wide"}}
 
     title = forms.CharField(label=gettext_lazy("Title"), max_length=240)
-    source = forms.ChoiceField(
-        label=gettext_lazy("Evidence source"),
-        choices=[("file", gettext_lazy("Private file")), ("url", gettext_lazy("Link"))],
-        widget=forms.RadioSelect,
-        required=False,
-    )
     valid_until = forms.DateField(
         label=gettext_lazy("Valid until"),
         required=False,
@@ -1041,8 +1045,10 @@ class EvidenceForm(forms.Form):
     description = forms.CharField(
         label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
     )
-    file = forms.FileField(label=gettext_lazy("Private file"), required=False)
-    url = forms.URLField(label=gettext_lazy("Link"), required=False)
+    file = forms.FileField(
+        label=gettext_lazy("Private file"),
+        error_messages={"required": gettext_lazy("Attach the evidence file.")},
+    )
     erl_code = forms.ChoiceField(label=gettext_lazy("Reference ERL"), choices=(), required=False)
     supersedes = forms.ModelChoiceField(
         label=gettext_lazy("Replaces the evidence"), queryset=EvidenceArtifact.objects.none(), required=False
@@ -1073,14 +1079,6 @@ class EvidenceForm(forms.Form):
                 field.widget.attrs["class"] = "ui-select"
             else:
                 field.widget.attrs["class"] = "ui-input"
-
-    def clean(self):
-        data = super().clean()
-        if bool(data.get("file")) == bool(data.get("url")):
-            raise ValidationError(gettext("Report exactly a file or a link."))
-        if (source := data.get("source")) and not data.get(source):
-            self.add_error(source, gettext("Provide the selected evidence source."))
-        return data
 
 
 class AssessmentReassignForm(forms.Form):
@@ -1436,12 +1434,6 @@ class ExternalAuditDiligenceArtifactForm(ComplianceStyledForm):
             [("", gettext("Select…")), *choices] if len(choices) > 1 else choices
         )
 
-    def clean(self):
-        data = super().clean()
-        if bool(data.get("file")) == bool(data.get("url")):
-            raise ValidationError(gettext("Report exactly a file or a link."))
-        return data
-
 
 class ExternalAuditDiligenceExtensionForm(ComplianceStyledForm):
     class Meta:
@@ -1652,19 +1644,15 @@ class FindingActionEvidenceForm(forms.Form):
     description = forms.CharField(
         label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
     )
-    file = forms.FileField(label=gettext_lazy("Private file"), required=False)
-    url = forms.URLField(label=gettext_lazy("Link"), required=False)
+    file = forms.FileField(
+        label=gettext_lazy("Private file"),
+        error_messages={"required": gettext_lazy("Attach the evidence file.")},
+    )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         for field in self.fields.values():
             field.widget.attrs["class"] = "ui-input"
-
-    def clean(self):
-        data = super().clean()
-        if bool(data.get("file")) == bool(data.get("url")):
-            raise ValidationError(gettext("Report exactly a file or a link."))
-        return data
 
 
 class RiskLinkForm(forms.Form):

@@ -2,6 +2,7 @@
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from tests.support.compliance_streamlined import assessment_setup as _assessment_setup
@@ -29,7 +30,7 @@ def test_saved_draft_lists_each_prerequisite_once_and_links_to_its_section(clien
             **{
                 "tests-0-result": "",
                 "evidence-title": "Retained evidence",
-                "evidence-url": "https://example.invalid/sample",
+                "evidence-file": SimpleUploadedFile("sample.txt", b"Sample", content_type="text/plain"),
             },
         ),
         follow=True,

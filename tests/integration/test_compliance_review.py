@@ -9,6 +9,7 @@ from compliance.services.workflow import decide_exception
 from core.models import Role
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
 
 catalog_factory = compliance_cases.catalog_factory
@@ -179,7 +180,7 @@ def test_cancelled_campaign_rejects_an_execution_already_in_flight(
                     {
                         "assessment": str(assessment.pk),
                         "title": "Late evidence",
-                        "url": "https://example.org/evidence",
+                        "file": evidence_file("Late evidence"),
                     },
                 ).status_code
             return client.post(

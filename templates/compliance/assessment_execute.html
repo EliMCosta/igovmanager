@@ -5,8 +5,10 @@
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
-    <h1>{% translate "Perform assessment" %} · {{ assessment.program_control.control.code|record_code }}</h1>
-    <p class="page-header-description">{% translate "Record the work performed, the evidence and the conclusion. Save a draft or send the assessment for review." %}</p>
+    {% with item=assessment.program_control control=assessment.program_control.control %}
+    <h1>{% translate "Perform assessment" %} · {{ control.code|record_code }} — <span{% if control.release.is_builtin and not item.local_title %} lang="en"{% endif %}>{{ item.local_title|default:control.title }}</span></h1>
+    {% if control.description %}<p class="page-header-description detail-prose"{% if control.release.is_builtin %} lang="en"{% endif %}>{{ control.description }}</p>{% endif %}
+    {% endwith %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -47,9 +49,7 @@
 {% empty %}
 <p>{% translate "No tests linked." %}</p>
 {% endfor %}
-<p>
-  {% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}#assessment-tests{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Adjust tests") %}</a>{% endmodule_link %}
-</p>
+{% if late_approved_tests %}<p class="ui-alert ui-alert-secondary">{% translate "A test was approved after the campaign started. Ask the program manager to add it to this assessment." %}</p>{% endif %}
 </div>
 <hr>
 <div data-assessment-edit-group="objectives">
@@ -134,8 +134,8 @@
 {% endfor %}
 {% module_link "compliance:evidence-upload" hide %}<details{% if evidence_form.errors %} open{% endif %}>
 <summary>{% translate "Add evidence" %}</summary>
-<p>{% translate "Fill out a title and choose a file or link. To add more evidence, save and continue on this screen." %}</p>
-<div data-evidence-source-fields>{% include "management/_form_fields.html" with form=evidence_form %}</div>
+<p>{% translate "Enter a title and attach a file. To add more evidence, save and continue on this screen." %}</p>
+{% include "management/_form_fields.html" with form=evidence_form %}
 </details>
 {% endmodule_link %}
 {% if reusable_evidence %}{% module_link "compliance:evidence-upload" hide %}

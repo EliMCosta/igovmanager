@@ -1,4 +1,5 @@
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
 from compliance.models import (
@@ -54,7 +55,7 @@ def submit_deficiency(client, execution, unit):
             **{
                 "tests-0-result": "FAIL",
                 "evidence-title": "Sample",
-                "evidence-url": "https://example.org/sample",
+                "evidence-file": SimpleUploadedFile("sample.txt", b"Sample", content_type="text/plain"),
             },
         ),
     )

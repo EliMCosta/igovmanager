@@ -1,0 +1,25 @@
+{% load i18n %}
+{% if factor_formset %}
+<fieldset class="mt-4" aria-describedby="risk-factors-help">
+  <legend>{% translate "Structured causes and consequences" %}</legend>
+  <p class="ui-hint" id="risk-factors-help">{% translate "List each cause (risk factor) with its environment and type, and each consequence. Treatment actions can then address a specific cause or consequence." %}</p>
+  {{ factor_formset.management_form }}
+  {% for error in factor_formset.non_form_errors %}<p class="ui-error block" role="alert">{{ error }}</p>{% endfor %}
+  <div class="ui-table-scroll">
+    <table class="ui-table ui-table-compact">
+      <thead><tr><th scope="col">{% translate "Type" %}</th><th scope="col">{% translate "Environment" %}</th><th scope="col">{% translate "Factor type" %}</th><th scope="col">{% translate "Description" %}</th><th scope="col">{% translate "Remove" %}</th></tr></thead>
+      <tbody>
+        {% for row in factor_formset %}
+        <tr>
+          <td>{% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}{{ row.role }}{% for error in row.non_field_errors %}<p class="ui-error block" role="alert">{{ error }}</p>{% endfor %}</td>
+          <td>{{ row.source }}{% for error in row.source.errors %}<p class="ui-error block">{{ error }}</p>{% endfor %}</td>
+          <td>{{ row.factor_type }}</td>
+          <td>{{ row.description }}{% for error in row.description.errors %}<p class="ui-error block">{{ error }}</p>{% endfor %}</td>
+          <td>{% if row.instance.pk %}{{ row.DELETE }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</fieldset>
+{% endif %}

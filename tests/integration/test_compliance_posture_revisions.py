@@ -11,7 +11,7 @@ from compliance.services.reports import build_report_snapshot
 from compliance.services.workflow import start_campaign
 from core.models import Role
 from tests.support import compliance as compliance_cases
-from tests.support.compliance import configured_baseline
+from tests.support.compliance import configured_baseline, evidence_file
 from tests.support.grc_integration import activate
 from tests.support.procedure_helpers import prepare_procedures
 
@@ -166,7 +166,11 @@ def test_newest_approval_wins_even_when_its_campaign_ran_under_the_earlier_revis
     open_r1.actual_maturity = 3
     open_r1.save()
     create_evidence(
-        actor=manager, program=program, assessment=open_r1, title="Evidence", url="https://example.org/e"
+        actor=manager,
+        program=program,
+        assessment=open_r1,
+        title="Evidence",
+        upload=evidence_file("https://example.org/e"),
     )
     submit_assessment(open_r1, manager)
     approve_assessment(open_r1, reviewer)

@@ -65,6 +65,16 @@
   {% endif %}
   {% for item in actions %}
   {% include "grc/_treatment_action.html" %}
+  {% if item.last_review %}
+  <p class="ui-hint">{% blocktranslate with when=item.last_review.period_end|date:"SHORT_DATE_FORMAT" outcome=item.last_review.get_outcome_display %}Last review (period ended {{ when }}): {{ outcome }}{% endblocktranslate %}</p>
+  {% if can_record %}{% include "grc/_action_review_history.html" %}{% endif %}
+  {% endif %}
+  {% if item.review_form %}
+  <details>
+    <summary>{% translate "Review this action for the period" %}</summary>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="review-action"><input type="hidden" name="item" value="{{ item.pk }}">{% include "management/_form_fields.html" with form=item.review_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record review") %}</button></form>
+  </details>
+  {% endif %}
   {% if can_edit and risk.status != 'CLOSED' and not item.is_terminal %}
   <details>
     <summary>{% if item.finding_action_id %}{% translate "Remove from treatment" %}{% else %}{% translate "Cancel action" %}{% endif %}</summary>
@@ -73,6 +83,47 @@
   </details>
   {% endif %}
   {% empty %}{% include "management/_empty_state.html" with icon="queue" title=_("No registered action.") variant="compact" %}{% endfor %}</section>
+{% if detached_actions %}
+<section class="panel mb-4" aria-labelledby="detached-actions-title">
+  <h2 id="detached-actions-title">{% translate "Removed treatment actions" %}</h2>
+  {% for item in detached_actions %}
+  <p>{{ item.label }} · {{ item.detached_at|date:"SHORT_DATE_FORMAT" }}</p>
+  {% include "grc/_action_review_history.html" %}
+  {% endfor %}
+</section>
+{% endif %}
+{% if not assignee_view %}
+<section class="panel mb-4" id="treatment-contingency" aria-labelledby="treatment-contingency-title">
+  <h2 id="treatment-contingency-title">{% translate "Contingency plans" %}</h2>
+  <p class="ui-hint">{% translate "What to do once the risk event happens, and the resources reserved for it." %}</p>
+  <dl class="detail-grid detail-grid-compact">
+    <div><dt>{% translate "Planned response cost" %}</dt><dd>{% if risk_costs.response_planned is not None %}{{ risk_costs.response_planned|money }}{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Actual response cost" %}</dt><dd>{% if risk_costs.response_actual is not None %}{{ risk_costs.response_actual|money }}{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Reserved for contingency" %}</dt><dd>{% if risk_costs.contingency_reserved is not None %}{{ risk_costs.contingency_reserved|money }}{% else %}—{% endif %}</dd></div>
+    <div><dt>{% translate "Contingency resources used" %}</dt><dd>{% if risk_costs.contingency_used is not None %}{{ risk_costs.contingency_used|money }}{% else %}—{% endif %}</dd></div>
+  </dl>
+  {% for plan in contingency_plans %}
+  <article class="border-b py-3">
+    <h3 class="text-base">{{ plan.title }} <span class="ui-badge ui-tone-{{ plan.status|status_class }}">{{ plan.get_status_display }}</span></h3>
+    <p><strong>{% translate "Activation trigger" %}:</strong> {{ plan.trigger }}</p>
+    <p class="detail-prose">{{ plan.actions }}</p>
+    <p class="ui-hint">{{ plan|assignee:"owner"|default:"—" }}{% if plan.reserved_amount is not None %} · {% translate "Reserved resources" %}: {{ plan.reserved_amount|money }}{% endif %}{% if plan.used_amount is not None %} · {% translate "Resources used" %}: {{ plan.used_amount|money }}{% endif %}{% if plan.continuity_plan_id %} · {% translate "Business continuity plan" %}: {{ plan.continuity_plan }}{% endif %}</p>
+    {% if plan.activated_at %}<p class="ui-hint">{% translate "Activated at" %} {{ plan.activated_at|date:"SHORT_DATETIME_FORMAT" }}: {{ plan.activation_notes }}</p>{% endif %}
+    {% if can_edit and plan.status == 'READY' %}
+    <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="contingency-activate"><input type="hidden" name="plan" value="{{ plan.pk }}"><label class="ui-label" for="contingency-notes-{{ plan.pk }}">{% translate "Event that activates the plan" %}</label><input class="ui-input" id="contingency-notes-{{ plan.pk }}" name="notes" required><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="play" label=_("Activate plan") %}</button></form>
+    {% elif can_edit and plan.status == 'ACTIVATED' %}
+    <form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="contingency-close"><input type="hidden" name="plan" value="{{ plan.pk }}"><label class="ui-label" for="contingency-used-{{ plan.pk }}">{% translate "Resources used" %}</label><input class="ui-input" id="contingency-used-{{ plan.pk }}" name="used_amount" inputmode="decimal"><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Close plan") %}</button></form>
+    {% endif %}
+  </article>
+  {% empty %}{% include "management/_empty_state.html" with title=_("No contingency plan.") variant="compact" %}{% endfor %}
+  {% if can_edit and risk.status != 'CLOSED' %}
+  <details class="my-3"{% if contingency_form.is_bound %} open{% endif %}>
+    <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Add contingency plan") %}</summary>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="contingency">{% include "management/_form_fields.html" with form=contingency_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Save contingency plan") %}</button></form>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
 {% if can_record and risk.status != 'CLOSED' %}
 <details class="panel mb-4" id="treatment-send"{% if referral_form.errors or send_open %} open{% endif %}>
   <summary class="text-base">{% translate "Send for external decision" %}</summary>

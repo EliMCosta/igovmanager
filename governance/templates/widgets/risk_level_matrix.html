@@ -1,0 +1,21 @@
+{% load i18n %}
+<div class="ui-table-scroll" id="{{ widget.attrs.id }}">
+  <table class="ui-table ui-table-compact" data-risk-level-matrix>
+    <caption class="ui-hint">{% translate "Rows: impact (highest on top). Columns: probability." %}</caption>
+    <thead>
+      <tr><th scope="col">{% translate "Impact \ Probability" %}</th>{% for probability in widget.probabilities %}<th scope="col" class="ui-cell-numeric">{{ probability }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+      {% for row in widget.rows %}
+      <tr>
+        <th scope="row" class="ui-cell-numeric">{{ row.impact }}</th>
+        {% for cell in row.cells %}
+        <td><select class="ui-select" name="{{ cell.name }}" aria-label="{% blocktranslate with probability=cell.probability impact=row.impact %}Level for probability {{ probability }} and impact {{ impact }}{% endblocktranslate %}"{% if widget.attrs.disabled %} disabled{% endif %}>
+          {% for value, label in widget.levels %}<option value="{{ value }}"{% if value == cell.value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></td>
+        {% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

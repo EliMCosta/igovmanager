@@ -3626,7 +3626,7 @@ class PlanningRisk(ICTPlanRevisionContent):
         policy = RiskPolicy.current()
         if policy is None:
             raise ValidationError(gettext("Triage requires current risk policy."))
-        if self.score >= policy.escalation_threshold or self.score > policy.tolerance_limit:
+        if policy.beyond_capacity(self.probability, self.impact):
             raise ValidationError(
                 gettext("The material risk {value0} requires a link with the central record.").format(
                     value0=f"{self.code}"
@@ -4560,8 +4560,7 @@ class PlanningRiskUpdate(TimeStampedUUIDModel):
         policy = RiskPolicy.current()
         if policy is None:
             raise ValidationError(gettext("Monitoring requires current risk policy."))
-        score = self.probability * self.impact
-        if (score >= policy.escalation_threshold or score > policy.tolerance_limit) and not (
+        if policy.beyond_capacity(self.probability, self.impact) and not (
             self.linked_risk_id or self.risk.linked_risk_id
         ):
             raise ValidationError(

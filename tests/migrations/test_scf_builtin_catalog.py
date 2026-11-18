@@ -21,6 +21,7 @@ from core.models import Role
 from tests.support.scf_upgrade import discard_unreferenced_builtin_test_fixture
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance_campaigns import running_campaign
+from tests.support.compliance import evidence_file
 
 catalog_factory = _fixture_catalog_factory
 seed_module = importlib.import_module("compliance.migrations.0008_seed_builtin_scf_2026_3")
@@ -44,7 +45,7 @@ def test_upgrade_adds_full_builtin_and_preserves_every_existing_row_and_link(
             program=campaign.program,
             assessment=assessment,
             title="Historical evidence",
-            url="https://example.org/original-evidence",
+            upload=evidence_file("https://example.org/original-evidence"),
         )
         assessment.test_runs.update(result="PASS")
         assessment.snapshot.pop("assessment_objectives")

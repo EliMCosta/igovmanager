@@ -15,6 +15,7 @@ from compliance.services.findings import (
 from compliance.services.followup import finding_followup
 from core.models import Role
 from tests.support import compliance as compliance_cases
+from tests.support.compliance import evidence_file
 from tests.support.compliance_campaigns import running_campaign
 from tests.support.risk_governance import create_risk
 
@@ -46,7 +47,10 @@ def correction(catalog_factory, user_factory, unit):
         executor,
         "COMPLETED",
         completion_notes="Removed the two privileges",
-        evidence={"title": "Access export after correction", "url": "https://example.org/evidence"},
+        evidence={
+            "title": "Access export after correction",
+            "upload": evidence_file("https://example.org/evidence"),
+        },
     )
     return finding, executor, reviewer, action
 
@@ -122,7 +126,7 @@ def test_return_and_later_correction_preserve_decisions(correction):
         executor,
         "COMPLETED",
         completion_notes="Removed remaining access",
-        evidence={"title": "New export", "url": "https://example.org/new-export"},
+        evidence={"title": "New export", "upload": evidence_file("https://example.org/new-export")},
     )
     confirm_correction(
         finding, reviewer, result="PASS", notes="Both exports checked and all privileges removed."

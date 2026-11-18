@@ -821,7 +821,7 @@ def test_execution_evidence_is_collected_once_with_authorized_destination(
         program=baseline.program,
         assessment=assessment,
         title="External reference",
-        url="https://external.example/management/releases/records/stages/reference/",
+        record_url="https://external.example/management/releases/records/stages/reference/",
     )
     visible = list(scoped_evidence(assessment.executor))
     with django_assert_num_queries(0):

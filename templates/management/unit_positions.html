@@ -72,7 +72,7 @@
             {% if item.leadership != 'NONE' %}{{ item.get_leadership_display }}{% else %}—{% endif %}
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Occupant' %}">
-            {% if item.occupant %}<a href="{% scope_link %}{% url 'management:user-detail' item.occupant.pk %}{% endscope_link %}">{{ item.occupant.get_full_name|default:item.occupant.username }}</a>{% else %}<span class="ui-badge ui-tone-light">{% translate "Vacant" %}</span>{% endif %}
+            {% if item.occupant %}<a href="{% scope_link %}{% url 'management:user-detail' item.occupant.pk %}{% endscope_link %}">{{ item.occupant.get_full_name|default:item.occupant.username }}</a>{% if item.temporarily_absent %} · {% translate "Occupant temporarily absent" %}{% endif %}{% else %}<span class="ui-badge ui-tone-light">{% translate "Vacant" %}</span>{% endif %}
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Default roles' %}">
             {% for role in item.default_roles.all %}<span class="ui-badge ui-tone-light">{{ role.display_name }}</span> {% empty %}—{% endfor %}

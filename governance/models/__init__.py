@@ -88,9 +88,13 @@ from governance.finance_models import (  # noqa: F401
     MovementKind,
 )
 from governance.grc_models import (  # noqa: F401
+    ActionReviewOutcome,
+    ContingencyStatus,
     GRCReport,
     GRCReportCorrespondence,
     GRCReportProfile,
+    RiskActionReview,
+    RiskContingencyPlan,
     RiskInstitutionalOrigin,
     RiskManagementProgram,
     RiskTreatmentAction,

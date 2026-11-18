@@ -42,7 +42,7 @@ from core.models import AuditEvent, Notification, Role
 from governance.services.audit_presentation import object_names, record_url
 from governance.services.grc_work import close_stale
 from tests.support import compliance as compliance_cases
-from tests.support.compliance import _passive_pdf_bytes
+from tests.support.compliance import _passive_pdf_bytes, evidence_file
 from tests.support.compliance_campaigns import running_campaign
 from tests.support.frontend import has_control
 from tests.support.grc_integration import local_baseline as _fixture_local_baseline
@@ -606,7 +606,9 @@ def test_finding_response_and_action_decisions_are_recorded_with_their_notes(aud
         due_date=timezone.localdate() + timedelta(days=5),
     )
     transition_finding_action(action, owner, "IN_PROGRESS")
-    create_action_evidence(actor=owner, action=action, title="Review log", url="https://example.org/review")
+    create_action_evidence(
+        actor=owner, action=action, title="Review log", upload=evidence_file("https://example.org/review")
+    )
     transition_finding_action(action, owner, "COMPLETED", completion_notes="Review done.")
     extension = request_deadline_extension(
         finding,
@@ -745,7 +747,9 @@ def test_deleting_finding_action_evidence_locks_the_task_graph_first(audit):
         due_date=timezone.localdate() + timedelta(days=10),
     )
     transition_finding_action(action, owner, "IN_PROGRESS")
-    evidence = create_action_evidence(actor=owner, action=action, title="Log", url="https://example.org/l")
+    evidence = create_action_evidence(
+        actor=owner, action=action, title="Log", upload=evidence_file("https://example.org/l")
+    )
     with (
         advisory_lock_before_rows("compliance_evidenceartifact", GRAPH_LOCK),
         advisory_lock_before_rows("compliance_findingaction", GRAPH_LOCK),

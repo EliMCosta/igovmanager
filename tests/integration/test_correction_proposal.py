@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
@@ -14,6 +15,7 @@ from compliance.services.workflow import approve_assessment
 from core.models import AuditEvent, JobPosition, JobPositionKind, Notification, Position, Role, RoleAssignment
 from core.positions import save_position
 from tests.support import compliance_streamlined as cases
+from tests.support.compliance import evidence_file
 from tests.support.risk_governance import create_risk
 
 catalog_factory = cases.catalog_factory
@@ -85,7 +87,7 @@ def test_direct_flow_reuses_proposal_with_position_and_separates_operational_exe
             "tests-0-result": "FAIL",
             "risks": [risk.pk],
             "evidence-title": "Original access export",
-            "evidence-url": "https://example.org/before",
+            "evidence-file": SimpleUploadedFile("sample.txt", b"Sample", content_type="text/plain"),
         },
     )
     data["intent"] = "submit"
@@ -138,7 +140,7 @@ def test_direct_flow_reuses_proposal_with_position_and_separates_operational_exe
         completion_notes="Privileges revoked",
         evidence={
             "title": "Access export after correction",
-            "url": "https://example.org/after",
+            "upload": evidence_file("https://example.org/after"),
         },
     )
     with pytest.raises(ValidationError, match="independent"):

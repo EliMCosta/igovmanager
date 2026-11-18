@@ -1,0 +1,15 @@
+{% load i18n igovmanager %}
+<details class="mb-3">
+  <summary>{% translate "Review history" %}</summary>
+  <ul>
+  {% for review in item.reviews.all %}
+    <li>
+      {{ review.period_end|date:"SHORT_DATE_FORMAT" }} · {{ review.get_outcome_display }}
+      {% if review.process_reference %} · {{ review.process_reference }}{% endif %}
+      {% if can_export_evidence and review.evidence %} · {% module_link "management:risk-action-review-evidence" %}<a href="{% scope_link %}{% url 'management:risk-action-review-evidence' review.pk %}{% endscope_link %}">{% translate "Download evidence" %}</a>{% endmodule_link %}{% endif %}
+      {% if can_export_evidence and review.evidence_url %} · {% module_link review.evidence_url %}<a href="{% scope_link %}{{ review.evidence_url }}{% endscope_link %}" rel="noopener noreferrer">{% translate "Open evidence" %}</a>{% endmodule_link %}{% endif %}
+      {% if review.complement_required %}<p>{{ review.complement_required }}</p>{% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+</details>

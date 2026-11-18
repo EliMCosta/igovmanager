@@ -972,6 +972,13 @@ urlpatterns = [
         label=gettext_lazy("Risk treatment"),
     ),
     nav_path(
+        "management/risk-action-reviews/<uuid:pk>/evidence/",
+        grc_views.action_review_evidence,
+        name="risk-action-review-evidence",
+        item="risks",
+        label=gettext_lazy("Download evidence"),
+    ),
+    nav_path(
         "management/referrals/<uuid:pk>/document/",
         grc_views.referral_download,
         name="risk-referral-download",

@@ -52,7 +52,7 @@ from compliance.permissions import (
 )
 from compliance.services.assessment_objectives import objective_snapshot, objective_submission_issues
 from compliance.services.finding_retests import retest_submission_issues
-from compliance.services.procedures import test_snapshot
+from compliance.services.procedures import approved_procedure, test_snapshot
 from core.audit import digest
 from core.holders import (
     assignee_ref,
@@ -679,20 +679,15 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
         .select_related("campaign__program")
         .get(pk=assessment.pk)
     )
-    if not holds(actor, assessment, "executor") and not can_manage_program(
-        actor,
-        assessment.campaign.program,
-        action="create",
-    ):
-        raise ValidationError(gettext("Only the program's assessor or manager can add tests."))
+    # Tests are fixed when the campaign starts; adding one later changes scope, so it stays with the manager.
+    if not can_manage_program(actor, assessment.campaign.program, action="create"):
+        raise ValidationError(gettext("Only the program manager can add tests after the campaign starts."))
     if assessment.campaign.status != CampaignStatus.ACTIVE or assessment.state not in {
         AssessmentState.DRAFT,
         AssessmentState.IN_PROGRESS,
         AssessmentState.RETURNED,
     }:
         raise ValidationError(gettext("Tests can no longer be added to this assessment."))
-    if holds(actor, assessment, "executor") and not can_execute_assessment(actor, assessment):
-        raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     test = ControlTest.objects.filter(
         pk=test_id,
         program_control_id=assessment.program_control_id,
@@ -700,6 +695,8 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
     ).first()
     if test is None:
         raise ValidationError(gettext("Select an active test of this assessment's control."))
+    if not approved_procedure(test):
+        raise ValidationError(gettext("Only tests with an approved procedure can be added to the assessment."))
     if assessment.test_runs.filter(test=test).exists():
         raise ValidationError(gettext("This test has already been added to the assessment."))
     return TestExecution.objects.create(

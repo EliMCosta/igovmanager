@@ -8,7 +8,7 @@ from compliance.models import ComplianceProgram
 from compliance.services.programs import activate_baseline
 from compliance.services.workflow import start_campaign
 from core.models import Role
-from tests.support.compliance import configured_baseline
+from tests.support.compliance import configured_baseline, evidence_file
 from tests.support.planning_helpers import plan_execution
 from tests.support.procedure_helpers import prepare_procedures
 
@@ -65,7 +65,7 @@ def record_retest(assessment, executor, *, result="PASS"):
         program=assessment.campaign.program,
         assessment=assessment,
         title="Sample from the finding retest",
-        url=f"https://example.org/retests/{assessment.pk}",
+        upload=evidence_file(f"https://example.org/retests/{assessment.pk}"),
     )
     retest.save()
     return retest

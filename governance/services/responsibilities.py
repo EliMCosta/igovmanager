@@ -8,9 +8,7 @@ from urllib.parse import urlencode
 
 from django.core.exceptions import PermissionDenied
 from django.db.models import (
-    ExpressionWrapper,
     F,
-    IntegerField,
     OuterRef,
     Q,
     Subquery,
@@ -63,6 +61,7 @@ from governance.models import (
     ContractObligation,
     ContractPerformanceReview,
     ContractStatus,
+    Criticality,
     DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
@@ -98,8 +97,10 @@ from governance.models import (
     PlanningNeedState,
     PublicationState,
     RenewalState,
+    RiskPolicy,
     RiskStatus,
     SupplierEvaluation,
+    level_q,
 )
 from governance.services.acquisition_execution import acceptance_title, receipts_to_accept
 from governance.services.attention import (
@@ -110,12 +111,12 @@ from governance.services.attention import (
     _dashboard_findings,
     _DashboardAccess,
     _finding_priority_details,
-    _high_risk_level,
+    _is_high,
     _present_priorities,
     _priority_item,
     _priority_sort,
+    _residual_level,
     _resolve_unit,
-    _risk_policy_thresholds,
     _scoped,
     _scoped_guiding_documents,
     _with_contract_renewal_state,
@@ -208,6 +209,7 @@ def _personal_task_candidates(
     today: date,
     horizon: date,
     records: dict[str, list],
+    risk_policy: RiskPolicy | None,
     compliance_access: bool,
 ) -> list[dict]:
     candidates = []
@@ -252,11 +254,9 @@ def _personal_task_candidates(
                 assignees=[user.pk],
             )
         )
-    _, high_threshold, critical_threshold = _risk_policy_thresholds()
     for item in records.get("risks", []):
-        if not holds(user, item, "owner") or (
-            item.residual_score < high_threshold and not item.review_overdue
-        ):
+        level = _residual_level(item, risk_policy)
+        if not holds(user, item, "owner") or (not _is_high(level) and not item.review_overdue):
             continue
         candidates.append(
             _responsibility_item(
@@ -270,7 +270,7 @@ def _personal_task_candidates(
                 if item.review_overdue
                 else format_lazy(
                     gettext_lazy("Risk: {value0}"),
-                    value0=_high_risk_level(item.residual_score, critical_threshold),
+                    value0=level.label,
                 ),
                 url=reverse("management:risk-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 1,
@@ -1689,17 +1689,11 @@ def collect_open_responsibilities(
         .exclude(status__in=[DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED])
         .select_related("unit")
     )
-    _, high_threshold, _ = _risk_policy_thresholds()
+    risk_policy = RiskPolicy.current()
     records["risks"] = list(
         _scoped(GovernanceRisk.objects.exclude(status=RiskStatus.CLOSED), selected_unit, unit_ids)
         .filter(held_by_q(user, "owner"))
-        .annotate(
-            _dashboard_score=ExpressionWrapper(
-                F("residual_probability") * F("residual_impact"),
-                output_field=IntegerField(),
-            )
-        )
-        .filter(Q(_dashboard_score__gte=high_threshold) | Q(next_review__lt=today))
+        .filter(level_q(Criticality.HIGH, risk_policy) | Q(next_review__lt=today))
         .select_related("unit")
     )
     records["indicators"] = list(
@@ -2009,6 +2003,7 @@ def collect_open_responsibilities(
         today=today,
         horizon=horizon,
         records=records,
+        risk_policy=risk_policy,
         compliance_access=compliance_access,
     )
     candidates.extend(

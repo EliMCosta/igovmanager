@@ -9,6 +9,9 @@ from django.db import models
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
+from core.fields import MoneyField
+from core.holders import holder_field
+from core.holders import register as register_held
 from core.models import TimeStampedUUIDModel
 from core.semver import BusinessVersionMixin, version_field
 from core.semver import constraints as semver_constraints
@@ -158,7 +161,14 @@ class RiskTreatmentReferral(TimeStampedUUIDModel):
         raise ValidationError(gettext("Preserve referral history."))
 
 
+class RiskTreatmentActionQuerySet(models.QuerySet):
+    def active(self):
+        return self.filter(detached_at__isnull=True)
+
+
 class RiskTreatmentAction(TimeStampedUUIDModel):
+    objects = RiskTreatmentActionQuerySet.as_manager()
+
     risk = models.ForeignKey(
         "governance.GovernanceRisk",
         on_delete=models.PROTECT,
@@ -184,6 +194,29 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, verbose_name=gettext_lazy("Created by")
     )
+    detached_at = models.DateTimeField(null=True, editable=False, verbose_name=gettext_lazy("Detached at"))
+    # 5W2H beyond who, what and when, which the task or finding action carries (Metodologia 6.4.3;
+    # ISO 31000 6.5.3: rationale, resources, performance measures).
+    addresses = models.ForeignKey(
+        "governance.RiskFactor",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="treatment_actions",
+        verbose_name=gettext_lazy("Cause or consequence addressed"),
+    )
+    rationale = models.TextField(blank=True, verbose_name=gettext_lazy("Why"))
+    approach = models.TextField(blank=True, verbose_name=gettext_lazy("How"))
+    location = models.CharField(max_length=220, blank=True, verbose_name=gettext_lazy("Where"))
+    deliverable = models.CharField(
+        max_length=300, blank=True, verbose_name=gettext_lazy("Expected deliverable")
+    )
+    planned_cost = MoneyField(
+        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Planned cost")
+    )
+    actual_cost = MoneyField(
+        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Actual cost")
+    )
 
     class Meta:
         verbose_name = gettext_lazy("Risk treatment action")
@@ -198,10 +231,23 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
             ),
             models.UniqueConstraint(
                 fields=["risk", "finding_action"],
-                condition=models.Q(finding_action__isnull=False),
+                condition=models.Q(finding_action__isnull=False, detached_at__isnull=True),
                 name="uniq_risk_treatment_finding_action",
             ),
+            models.CheckConstraint(
+                condition=models.Q(detached_at__isnull=True) | models.Q(finding_action__isnull=False),
+                name="risk_treatment_detachment_requires_finding",
+            ),
         ]
+
+    def clean(self) -> None:
+        if self.addresses_id and self.addresses.risk_id != self.risk_id:
+            raise ValidationError({"addresses": gettext("Choose a cause or consequence of this risk.")})
+
+    def save(self, *args, **kwargs):
+        if self.addresses_id:
+            self.clean()
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return str(self.display_title)
@@ -253,6 +299,200 @@ class RiskTreatmentAction(TimeStampedUUIDModel):
     def get_status_display(self):
         source = self.finding_action if self.finding_action_id else self.task
         return source.get_status_display()
+
+
+class ContingencyStatus(models.TextChoices):
+    READY = "READY", gettext_lazy("Ready")
+    ACTIVATED = "ACTIVATED", gettext_lazy("Activated")
+    CLOSED = "CLOSED", pgettext_lazy("contingency status", "Closed")
+
+
+class RiskContingencyPlan(TimeStampedUUIDModel):
+    """What to do once the risk event happens, with the resources reserved for it (Metodologia 6.4.4).
+
+    ISO 31000 6.5.3 counts contingencies among the resources of a treatment plan; a business continuity
+    plan (ISO 22301) can carry the recovery itself.
+    """
+
+    risk = models.ForeignKey(
+        "governance.GovernanceRisk",
+        on_delete=models.PROTECT,
+        related_name="contingency_plans",
+        verbose_name=gettext_lazy("Risk"),
+    )
+    title = models.CharField(max_length=220, verbose_name=gettext_lazy("Title"))
+    trigger = models.TextField(verbose_name=gettext_lazy("Activation trigger"))
+    actions = models.TextField(
+        verbose_name=gettext_lazy("Actions (what, who, where, how)"),
+        help_text=gettext_lazy("Describe each action with its owner, place, method and timing (5W2H)."),
+    )
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="risk_contingency_plans",
+        verbose_name=gettext_lazy("Owner"),
+    )
+    owner_holder = holder_field(gettext_lazy("Owner position or role"))
+    reserved_amount = MoneyField(
+        max_digits=20,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Reserved resources"),
+    )
+    used_amount = MoneyField(
+        max_digits=20, decimal_places=4, null=True, blank=True, verbose_name=gettext_lazy("Resources used")
+    )
+    continuity_plan = models.ForeignKey(
+        "governance.ContinuityPlan",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="risk_contingencies",
+        verbose_name=gettext_lazy("Business continuity plan"),
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=ContingencyStatus.choices,
+        default=ContingencyStatus.READY,
+        verbose_name=gettext_lazy("Status"),
+    )
+    activated_at = models.DateTimeField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Activated at")
+    )
+    activated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="activated_risk_contingencies",
+        verbose_name=gettext_lazy("Activated by"),
+    )
+    activation_notes = models.TextField(blank=True, verbose_name=gettext_lazy("Activation notes"))
+
+    class Meta:
+        verbose_name = gettext_lazy("Risk contingency plan")
+        verbose_name_plural = gettext_lazy("Risk contingency plans")
+        ordering = ["risk", "title"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(owner__isnull=False) | models.Q(owner_holder__isnull=False),
+                name="risk_contingency_owner_or_holder",
+            )
+        ]
+
+    def clean(self) -> None:
+        if self.continuity_plan_id and self.risk_id and self.continuity_plan.unit_id != self.risk.unit_id:
+            raise ValidationError(
+                {"continuity_plan": gettext("The continuity plan must belong to the risk unit.")}
+            )
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return self.title
+
+
+class ActionReviewOutcome(models.TextChoices):
+    DELIVERED = "DELIVERED", gettext_lazy("Delivered")
+    NOT_DELIVERED = "NOT_DELIVERED", gettext_lazy("Not delivered")
+    IN_PROGRESS = "IN_PROGRESS", gettext_lazy("In progress")
+    NEEDS_COMPLEMENT = "NEEDS_COMPLEMENT", gettext_lazy("Needs complement")
+
+
+class RiskActionReview(TimeStampedUUIDModel):
+    """The second line's periodic check of a treatment action (Metodologia 6.4.10; ISO 31000 6.6).
+
+    Immutable: a later period, or a renegotiated deadline, is a new review.
+    """
+
+    action = models.ForeignKey(
+        RiskTreatmentAction,
+        on_delete=models.PROTECT,
+        related_name="reviews",
+        verbose_name=gettext_lazy("Treatment action"),
+    )
+    period_end = models.DateField(verbose_name=gettext_lazy("End of the period reviewed"))
+    outcome = models.CharField(
+        max_length=16, choices=ActionReviewOutcome.choices, verbose_name=gettext_lazy("Result")
+    )
+    evidence = models.FileField(upload_to=grc_upload, blank=True, verbose_name=gettext_lazy("Evidence"))
+    evidence_name = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Evidence name"))
+    evidence_sha256 = models.CharField(
+        max_length=64, blank=True, verbose_name=gettext_lazy("Evidence SHA-256")
+    )
+    evidence_url = models.URLField(blank=True, verbose_name=gettext_lazy("Evidence address"))
+    process_reference = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name=gettext_lazy("Administrative process"),
+        help_text=gettext_lazy("Number of the electronic process (e.g. SEI) holding the deliverable."),
+    )
+    notes = models.TextField(blank=True, verbose_name=gettext_lazy("Notes"))
+    complement_required = models.TextField(blank=True, verbose_name=gettext_lazy("Complement required"))
+    new_due_date = models.DateField(null=True, blank=True, verbose_name=gettext_lazy("Renegotiated deadline"))
+    actual_cost = MoneyField(
+        max_digits=20,
+        decimal_places=4,
+        null=True,
+        blank=True,
+        verbose_name=gettext_lazy("Actual cost so far"),
+    )
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="risk_action_reviews",
+        verbose_name=gettext_lazy("Reviewed by"),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Treatment action review")
+        verbose_name_plural = gettext_lazy("Treatment action reviews")
+        ordering = ["-period_end", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["action", "period_end"],
+                condition=models.Q(new_due_date__isnull=True),
+                name="uniq_risk_action_review_period",
+            )
+        ]
+
+    def clean(self) -> None:
+        has_evidence = bool(self.evidence or self.evidence_url)
+        if self.outcome == ActionReviewOutcome.DELIVERED and not has_evidence:
+            raise ValidationError({"evidence": gettext("A delivered action needs its evidence.")})
+        if self.outcome == ActionReviewOutcome.NEEDS_COMPLEMENT and not self.complement_required.strip():
+            raise ValidationError({"complement_required": gettext("Say what the deliverable still lacks.")})
+        if self.new_due_date:
+            if self.outcome not in {ActionReviewOutcome.NOT_DELIVERED, ActionReviewOutcome.NEEDS_COMPLEMENT}:
+                raise ValidationError(
+                    {
+                        "new_due_date": gettext(
+                            "Only an undelivered or incomplete action has its deadline renegotiated."
+                        )
+                    }
+                )
+            if self.new_due_date <= timezone.localdate():
+                raise ValidationError(
+                    {"new_due_date": gettext("The renegotiated deadline must be in the future.")}
+                )
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError(gettext("Action reviews are kept as recorded."))
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError(gettext("Action reviews are kept as recorded."))
+
+    def __str__(self) -> str:
+        return f"{self.action} — {self.get_outcome_display()}"
 
 
 class GRCReportProfile(TimeStampedUUIDModel):
@@ -402,6 +642,30 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
     error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
     file_hashes = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("File hashes"))
 
+    # The governance body's deliberation on a validated risk report (Metodologia 6.4.8): the returned
+    # correspondence carrying it.
+    homologation = models.OneToOneField(
+        "governance.GRCReportCorrespondence",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="homologated_report",
+        verbose_name=gettext_lazy("Homologation"),
+    )
+    homologated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="homologated_grc_reports",
+        verbose_name=gettext_lazy("Homologation recorded by"),
+    )
+    homologated_at = models.DateTimeField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Homologation recorded at")
+    )
+
     class Meta:
         verbose_name = gettext_lazy("Grc report")
         verbose_name_plural = gettext_lazy("Grc reports")
@@ -452,6 +716,11 @@ class GRCReport(BusinessVersionMixin, TimeStampedUUIDModel):
                 for field in ("state", "review_notes", "validated_at")
             ):
                 raise ValidationError(gettext("Validated report is immutable."))
+            if old.homologation_id and any(
+                getattr(old, field) != getattr(self, field)
+                for field in ("homologation_id", "homologated_by_id", "homologated_at")
+            ):
+                raise ValidationError(gettext("A recorded homologation is kept as it was."))
             if old.generation_state == "READY" and any(
                 getattr(old, field) != getattr(self, field)
                 for field in ("pdf_file", "csv_file", "file_hashes", "generation_state")
@@ -501,3 +770,6 @@ class GRCReportCorrespondence(TimeStampedUUIDModel):
     class Meta:
         verbose_name = gettext_lazy("Grc report correspondence")
         verbose_name_plural = gettext_lazy("Grc report correspondences")
+
+
+register_held(RiskContingencyPlan, "owner", ~models.Q(status=ContingencyStatus.CLOSED))

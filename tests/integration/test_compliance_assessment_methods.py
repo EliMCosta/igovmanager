@@ -2,6 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 from django.utils import timezone
 
@@ -11,7 +12,7 @@ from compliance.services.evidence import create_evidence
 from compliance.services.programs import activate_baseline
 from compliance.services.workflow import add_assessment_test, start_campaign
 from core.models import Role
-from tests.support.compliance import configured_baseline
+from tests.support.compliance import configured_baseline, evidence_file
 from tests.support.compliance_assessment_tests import create_test
 from tests.support.planning_helpers import plan_execution
 
@@ -41,6 +42,33 @@ def scf_assessment(user_factory):
     return campaign.assessments.get(), executor, reviewer
 
 
+def test_objectives_label_each_test_and_preserve_independent_selections(client, scf_assessment):
+    assessment, executor, _ = scf_assessment
+    runs = [
+        assessment.test_runs.create(test_snapshot={"name": name})
+        for name in ("Check privileges", "Check authorizations")
+    ]
+    first, second = (str(run.pk) for run in runs)
+    objectives = assessment.snapshot["assessment_objectives"]
+    assessment.objective_results = [
+        {"code": objectives[0]["code"], "methods": ["EXAMINE"], "test_executions": [first, second]},
+        {"code": objectives[1]["code"], "methods": [], "test_executions": [second]},
+    ]
+    assessment.save(update_fields=["objective_results"])
+    client.force_login(executor)
+    page = client.get(reverse("compliance:assessment-execute", args=[assessment.pk]))
+    fields = [form["sources"] for form in page.context["objective_forms"]]
+    for field in fields:
+        choices = dict(field.field.choices)
+        assert choices[first] == "Test: Check privileges"
+        assert choices[second] == "Test: Check authorizations"
+        assert choices["EXAMINE"] == "Examination"
+        assert choices["INTERVIEW"] == "Interview"
+    assert fields[0].value() == ["EXAMINE", first, second]
+    assert fields[1].value() == [second]
+    assert fields[2].value() == []
+
+
 def test_web_exam_and_interview_assessment_without_tests_can_be_returned_and_approved(client, scf_assessment):
     assessment, executor, reviewer = scf_assessment
     objectives = assessment.snapshot["assessment_objectives"]
@@ -59,9 +87,8 @@ def test_web_exam_and_interview_assessment_without_tests_can_be_returned_and_app
         "actual_maturity": 3,
         "tests-TOTAL_FORMS": 0,
         "tests-INITIAL_FORMS": 0,
-        "evidence-source": "url",
         "evidence-title": "Published policy and review history",
-        "evidence-url": "https://example.org/policy",
+        "evidence-file": SimpleUploadedFile("policy.txt", b"Published policy", content_type="text/plain"),
         "intent": "submit",
     }
     assert client.post(execute, data).status_code == 302
@@ -168,7 +195,7 @@ def test_api_validates_objective_scope_test_support_and_conclusion(client, scf_a
         program=assessment.campaign.program,
         assessment=assessment,
         title="Test record",
-        url="https://example.org/run",
+        upload=evidence_file("https://example.org/run"),
     )
     client.force_login(executor)
     execute = reverse("compliance:assessment-execute", args=[assessment.pk])
@@ -176,8 +203,8 @@ def test_api_validates_objective_scope_test_support_and_conclusion(client, scf_a
     assert "Expected result" in page.text
     assert run.test_snapshot["expected_result"] in page.text
     sources = dict(page.context["objective_forms"][0].fields["sources"].choices)
-    assert sources[str(run.pk)] == run_label
-    assert sources[str(other_run.pk)] == other_label
+    assert sources[str(run.pk)] == f"Test: {run_label}"
+    assert sources[str(other_run.pk)] == f"Test: {other_label}"
     url = f"{API}/assessments/{assessment.pk}/"
     test_url = f"{API}/test-executions/{run.pk}/"
     for rows in (

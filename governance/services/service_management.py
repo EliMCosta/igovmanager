@@ -1055,7 +1055,7 @@ def collect_execution_evidence(collection_id, execution_id):
             {**evidence_context, "sha256": evidence_digest},
             ensure_ascii=False,
         ),
-        url=settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+        record_url=settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
         + reverse("management:release-record", kwargs={"kind": "stages", "pk": collection.stage_id}),
     )
     CollectedExecutionEvidence.objects.create(

@@ -23,26 +23,23 @@
   <p class="mb-0">{% translate "In force since" %} {{ current_policy.effective_from|date:"SHORT_DATE_FORMAT" }} {% translate "· next revision" %} {{ current_policy.next_review|date:"SHORT_DATE_FORMAT" }}</p>
   <dl class="detail-grid detail-grid-compact mb-0">
     <div>
-      <dt>{% translate "Medium" %}</dt>
-      <dd>{{ current_policy.medium_threshold }}</dd>
+      <dt>{% translate "Risk appetite" %}</dt>
+      <dd>{{ current_policy.get_appetite_level_display }}</dd>
     </div>
     <div>
-      <dt>{% translate "High" %}</dt>
-      <dd>{{ current_policy.high_threshold }}</dd>
+      <dt>{% translate "Risk capacity" %}</dt>
+      <dd>{{ current_policy.get_capacity_level_display }}</dd>
     </div>
     <div>
-      <dt>{% translate "Critical" %}</dt>
-      <dd>{{ current_policy.critical_threshold }}</dd>
+      <dt>{% translate "Escalation level" %}</dt>
+      <dd>{{ current_policy.get_escalation_level_display }}</dd>
     </div>
     <div>
-      <dt>{% translate "Appetite / tolerance" %}</dt>
-      <dd>{{ current_policy.appetite_limit }} / {{ current_policy.tolerance_limit }}</dd>
-    </div>
-    <div>
-      <dt>{% translate "Escalation threshold" %}</dt>
-      <dd>{{ current_policy.escalation_threshold }}</dd>
+      <dt>{% translate "Category tolerances" %}</dt>
+      <dd>{% for entry in current_policy.category_tolerances.all %}{{ entry.category }}{% if entry.unit_id %} ({{ entry.unit }}){% endif %}: {{ entry.get_max_level_display }}{% if not forloop.last %}; {% endif %}{% empty %}{% translate "Capacity applies to every category" %}{% endfor %}</dd>
     </div>
   </dl>
+  {% include "management/_risk_policy_matrix.html" with policy=current_policy %}
 </section>
 {% endif %}
 {% include "management/_list_filters.html" %}
@@ -53,8 +50,7 @@
       <tr>
         <th>{% translate "Version" %}</th>
         <th>{% translate "Status" %}</th>
-        <th class="ui-cell-numeric">{% translate "Thresholds" %}</th>
-        <th class="ui-cell-numeric">{% translate "Appetite / tolerance" %}</th>
+        <th>{% translate "Appetite / capacity / escalation" %}</th>
         <th class="ui-cell-numeric">{% translate "Duration" %}</th>
         <th class="ui-cell-numeric">{% translate "Review" context "noun" %}</th>
         <th class="ui-cell-actions">
@@ -66,8 +62,7 @@
       <tr>
         <td><strong>{{ policy.version }}</strong></td>
         <td><span class="ui-badge ui-tone-{{ policy.state|status_class }}">{{ policy.get_state_display }}</span></td>
-        <td class="ui-cell-numeric">{{ policy.medium_threshold }} / {{ policy.high_threshold }} / {{ policy.critical_threshold }}</td>
-        <td class="ui-cell-numeric">{{ policy.appetite_limit }} / {{ policy.tolerance_limit }}</td>
+        <td>{{ policy.get_appetite_level_display }} / {{ policy.get_capacity_level_display }} / {{ policy.get_escalation_level_display }}</td>
         <td class="ui-cell-numeric">{{ policy.effective_from|date:"SHORT_DATE_FORMAT" }}</td>
         <td class="ui-cell-numeric">{{ policy.next_review|date:"SHORT_DATE_FORMAT" }}</td>
         <td class="ui-cell-actions">

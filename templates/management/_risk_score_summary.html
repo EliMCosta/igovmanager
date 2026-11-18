@@ -1,9 +1,9 @@
 {% load i18n %}
 {% with scale=form.risk_scale policy=form.risk_scale.policy %}
 <output class="ui-alert ui-alert-info" data-risk-score for="id_probability id_impact id_residual_probability id_residual_impact" aria-live="polite"
-  data-medium="{{ scale.medium }}" data-high="{{ scale.high }}" data-critical="{{ scale.critical }}"{% if policy %} data-appetite="{{ policy.appetite_limit }}" data-escalation="{{ policy.escalation_threshold }}"{% endif %}
+  data-matrix="{{ scale.matrix }}"{% if policy %} data-appetite="{{ policy.appetite_level }}" data-capacity="{{ policy.capacity_level }}" data-escalation="{{ policy.escalation_level }}"{% endif %}
   data-label-low="{{ scale.levels.low }}" data-label-medium="{{ scale.levels.medium }}" data-label-high="{{ scale.levels.high }}" data-label-critical="{{ scale.levels.critical }}"
   data-label-inherent="{% translate "Inherent risk" %}" data-label-residual="{% translate "Residual risk" %}"
-  data-text-within="{% translate "Within appetite" %}" data-text-above="{% translate "Above appetite: accepting needs another risk manager's approval" %}" data-text-escalation="{% translate "At or above the escalation threshold: an external decision is required" %}"></output>
+  data-text-within="{% translate "Within appetite" %}" data-text-above="{% translate "Above appetite: accepting needs another risk manager's approval" %}" data-text-capacity="{% translate "Above capacity: the risk cannot be accepted" %}" data-text-escalation="{% translate "At or above the escalation level: an external decision is required" %}"></output>
 {% include "management/_risk_acceptance_rules.html" %}
 {% endwith %}

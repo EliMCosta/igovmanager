@@ -54,7 +54,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_identify" name="Register risk and ownership" calledElement="Process_risk-assessment-identify">
-      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
+      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record. Optionally classify each cause as external or internal with its factor type, list each consequence, describe the risk context and link the organizational objectives it affects. Organizational risk management sets a priority weight (1, 3, 5, 7 or 9) with its rationale; priority is the inherent severity multiplied by that weight.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:callActivity>
@@ -90,7 +90,7 @@
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_acceptance" name="Record time-bounded acceptance" calledElement="Process_risk-assessment-acceptance">
-      <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
+      <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
       <bpmn:outgoing>Flow_7</bpmn:outgoing>
     </bpmn:callActivity>
@@ -106,7 +106,7 @@
       <bpmn:outgoing>Flow_26</bpmn:outgoing>
     </bpmn:exclusiveGateway>
     <bpmn:callActivity id="Activity_history" name="Preserve assessment snapshot" calledElement="Process_risk-assessment-history">
-      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
       <bpmn:incoming>Flow_26</bpmn:incoming>
       <bpmn:outgoing>Flow_9</bpmn:outgoing>
     </bpmn:callActivity>
@@ -168,7 +168,7 @@
       </bpmn:conditionalEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_policy" name="Prepare and approve risk policy" calledElement="Process_risk-assessment-policy">
-      <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
+      <bpmn:documentation>Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:callActivity>
@@ -184,7 +184,7 @@
       </bpmn:timerEventDefinition>
     </bpmn:startEvent>
     <bpmn:callActivity id="Activity_reviews" name="Flag due risk reviews" calledElement="Process_risk-assessment-reviews">
-      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.</bpmn:documentation>
+      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter.</bpmn:documentation>
       <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:callActivity>
@@ -287,7 +287,7 @@
     <bpmn:participant id="risk-assessment-identify__Pool" name="Register risk and ownership" processRef="Process_risk-assessment-identify" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-identify" isExecutable="false">
-    <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
+    <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record. Optionally classify each cause as external or internal with its factor type, list each consequence, describe the risk context and link the organizational objectives it affects. Organizational risk management sets a priority weight (1, 3, 5, 7 or 9) with its rationale; priority is the inherent severity multiplied by that weight.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-identify__LaneSet">
       <bpmn:lane id="risk-assessment-identify__Lane_0" name="Risk manager">
         <bpmn:flowNodeRef>risk-assessment-identify__Event_start</bpmn:flowNodeRef>
@@ -300,7 +300,7 @@
       <bpmn:outgoing>risk-assessment-identify__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="risk-assessment-identify__Activity_risk_assessment_identify_1" name="Register risk and ownership">
-      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record.</bpmn:documentation>
+      <bpmn:documentation>Register the risk in its unit with an owner who can update risks there and link the controls it affects. The same form records likelihood, impact and response, and saving records the first assessment; only the owner can record an acceptance. Planning managers link planning actions: ask them for coverage from the risk page when the risk needs treatment. Describe the risk event, its causes and risk factors, and its potential consequences separately. SCF risk and threat references support the scenario; they do not replace the institutional risk record. Optionally classify each cause as external or internal with its factor type, list each consequence, describe the risk context and link the organizational objectives it affects. Organizational risk management sets a priority weight (1, 3, 5, 7 or 9) with its rationale; priority is the inherent severity multiplied by that weight.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-identify__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-identify__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -343,7 +343,7 @@
     <bpmn:participant id="risk-assessment-acceptance__Pool" name="Record time-bounded acceptance" processRef="Process_risk-assessment-acceptance" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-acceptance" isExecutable="false">
-    <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
+    <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-acceptance__LaneSet">
       <bpmn:lane id="risk-assessment-acceptance__Lane_0" name="Risk owner">
         <bpmn:flowNodeRef>risk-assessment-acceptance__Event_start</bpmn:flowNodeRef>
@@ -356,7 +356,7 @@
       <bpmn:outgoing>risk-assessment-acceptance__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="risk-assessment-acceptance__Activity_risk_assessment_acceptance_1" name="Record time-bounded acceptance">
-      <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
+      <bpmn:documentation>Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-acceptance__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-acceptance__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -399,7 +399,7 @@
     <bpmn:participant id="risk-assessment-history__Pool" name="Preserve assessment snapshot" processRef="Process_risk-assessment-history" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-history" isExecutable="false">
-    <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+    <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-history__LaneSet">
       <bpmn:lane id="risk-assessment-history__Lane_0" name="iGovManager">
         <bpmn:flowNodeRef>risk-assessment-history__Event_start</bpmn:flowNodeRef>
@@ -412,7 +412,7 @@
       <bpmn:outgoing>risk-assessment-history__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="risk-assessment-history__Activity_risk_assessment_history_1" name="Preserve assessment snapshot">
-      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
+      <bpmn:documentation>Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-history__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-history__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>
@@ -427,7 +427,7 @@
     <bpmn:participant id="risk-assessment-policy__Pool" name="Prepare and approve risk policy" processRef="Process_risk-assessment-policy" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-policy" isExecutable="false">
-    <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
+    <bpmn:documentation>Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers. A global governance approver who is none of its authors (its creator and everyone who saved the draft) approves the complete draft; earlier approved policies become superseded, except the one in effect until a later effective date, and assessments use it once effective.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-policy__LaneSet">
       <bpmn:lane id="risk-assessment-policy__Lane_0" name="Global governance policy author">
         <bpmn:flowNodeRef>risk-assessment-policy__Activity_risk_assessment_policy_prepare</bpmn:flowNodeRef>
@@ -439,7 +439,7 @@
       </bpmn:lane>
     </bpmn:laneSet>
     <bpmn:userTask id="risk-assessment-policy__Activity_risk_assessment_policy_prepare" name="Prepare a risk-policy draft">
-      <bpmn:documentation>Create or revise a draft policy with classification thresholds, appetite, tolerance, escalation limits, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.</bpmn:documentation>
+      <bpmn:documentation>Create or revise a draft policy with a probability × impact level matrix, described scales, appetite, capacity and escalation levels, tolerance by risk category and unit, a risk reassessment interval, effective date and review date. Approved and superseded policies are immutable; prepare a new draft for changed rules. Creating a draft notifies the global governance approvers.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-policy__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-policy__Flow_2</bpmn:outgoing>
     </bpmn:userTask>
@@ -548,7 +548,7 @@
     <bpmn:participant id="risk-assessment-reviews__Pool" name="Flag due risk reviews" processRef="Process_risk-assessment-reviews" />
   </bpmn:collaboration>
   <bpmn:process id="Process_risk-assessment-reviews" isExecutable="false">
-    <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.</bpmn:documentation>
+    <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter.</bpmn:documentation>
     <bpmn:laneSet id="risk-assessment-reviews__LaneSet">
       <bpmn:lane id="risk-assessment-reviews__Lane_0" name="Worker">
         <bpmn:flowNodeRef>risk-assessment-reviews__Event_start</bpmn:flowNodeRef>
@@ -561,7 +561,7 @@
       <bpmn:outgoing>risk-assessment-reviews__Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:serviceTask id="risk-assessment-reviews__Activity_risk_assessment_reviews_schedule" name="Flag due risk reviews">
-      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications.</bpmn:documentation>
+      <bpmn:documentation>Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter.</bpmn:documentation>
       <bpmn:incoming>risk-assessment-reviews__Flow_1</bpmn:incoming>
       <bpmn:outgoing>risk-assessment-reviews__Flow_2</bpmn:outgoing>
     </bpmn:serviceTask>

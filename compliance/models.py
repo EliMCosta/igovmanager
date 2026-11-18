@@ -15,7 +15,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 
 from compliance.lifecycle import archived, program_write
-from core.holders import holder_field, holder_problem
+from core.holders import holder_field, holder_problem, resolved_user_id
 from core.holders import register as register_held
 from core.identity import ImmutableIdentityModel
 from core.models import AuditEvent, CapabilityCode, OrganizationUnit, TimeStampedUUIDModel
@@ -889,11 +889,26 @@ class ProgramControl(TimeStampedUUIDModel):
         if self.owner_id:
             if not self.owner.is_active:
                 errors["owner"] = gettext("The operational manager shall be active.")
-            elif self.baseline_id and not has_action_capability(
-                self.owner,
-                CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
-                "create" if self._state.adding else "update",
-                unit_id=str(self.baseline.program.unit_id or ""),
+            elif (
+                self.baseline_id
+                and not has_action_capability(
+                    self.owner,
+                    CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                    "create" if self._state.adding else "update",
+                    unit_id=str(self.baseline.program.unit_id or ""),
+                )
+                and not (
+                    self.owner_holder_id
+                    and self.owner_holder.position_id
+                    and self.owner_holder.position.leadership == "HEAD"
+                    and resolved_user_id(self.owner_holder) == self.owner_id
+                    and has_action_capability(
+                        self.owner,
+                        CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                        "execute",
+                        unit_id=str(self.baseline.program.unit_id or ""),
+                    )
+                )
             ):
                 errors["owner"] = gettext(
                     "The operational manager does not act within the scope of the program."

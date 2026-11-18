@@ -4,3 +4,13 @@
   · {{ item.assignee_label|default:"—" }} · {{ item.due_date|date:"SHORT_DATE_FORMAT" }} · {{ item.get_status_display }}
   {% if item.finding_action_id %} · {% translate "Shared with the finding" %}{% endif %}
 </p>
+{% if item.addresses_id or item.rationale or item.approach or item.location or item.deliverable or item.planned_cost is not None or item.actual_cost is not None %}
+<dl class="detail-grid detail-grid-compact ui-hint">
+  {% if item.addresses_id %}<div><dt>{% translate "Addresses" %}</dt><dd>{{ item.addresses }}</dd></div>{% endif %}
+  {% if item.rationale %}<div><dt>{% translate "Why" %}</dt><dd>{{ item.rationale }}</dd></div>{% endif %}
+  {% if item.approach %}<div><dt>{% translate "How" %}</dt><dd>{{ item.approach }}</dd></div>{% endif %}
+  {% if item.location %}<div><dt>{% translate "Where" %}</dt><dd>{{ item.location }}</dd></div>{% endif %}
+  {% if item.deliverable %}<div><dt>{% translate "Expected deliverable" %}</dt><dd>{{ item.deliverable }}</dd></div>{% endif %}
+  {% if item.planned_cost is not None or item.actual_cost is not None %}<div><dt>{% translate "Cost (planned / actual)" %}</dt><dd>{% if item.planned_cost is not None %}{{ item.planned_cost|money }}{% else %}—{% endif %} / {% if item.actual_cost is not None %}{{ item.actual_cost|money }}{% else %}—{% endif %}</dd></div>{% endif %}
+</dl>
+{% endif %}

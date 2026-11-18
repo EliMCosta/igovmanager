@@ -35,6 +35,63 @@ def test_a_vacant_seat_falls_to_the_deputy_then_the_heads_up_the_line(unit, user
     assert resolve_position(chief) is None
 
 
+def test_control_follows_the_deputy_during_leave_and_returns_to_the_head(unit, user_factory, career):
+    from core.holders import assign, holder_for
+    from tests.support.compliance import catalog_factory as make_catalog
+    from tests.support.compliance_campaigns import running_campaign
+
+    _, _, assessment = running_campaign(make_catalog.__wrapped__(user_factory), user_factory, unit)
+    head = assessment.executor
+    deputy = user_factory(role=Role.COMPLIANCE_EXECUTOR, unit=unit)
+    seat = save_position(Position(unit=unit, career_position=career, leadership="HEAD", occupant=head))
+    save_position(Position(unit=unit, career_position=career, leadership="DEPUTY", occupant=deputy))
+    holder = holder_for(position=seat)
+    assign(assessment, "executor", holder=holder)
+    assessment.save(update_fields=["executor", "executor_holder"])
+    for absent, effective in [(True, deputy), (False, head)]:
+        seat.temporarily_absent = absent
+        save_position(seat)
+        assessment.refresh_from_db()
+        assert seat.occupant_id == head.pk
+        assert assessment.executor_holder_id == holder.pk
+        assert assessment.executor_id == effective.pk
+
+
+def test_control_form_assigns_execution_and_review_to_heads_with_eligible_acting_users(
+    unit, other_unit, user_factory, career
+):
+    from compliance.forms import ProgramControlForm
+    from compliance.models import ComplianceProgram
+    from tests.support.compliance import catalog_factory as make_catalog
+    from tests.support.compliance import configured_baseline
+
+    release, control, _ = make_catalog.__wrapped__(user_factory)()
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    executor = user_factory(role=Role.COMPLIANCE_EXECUTOR, unit=unit)
+    reviewer = user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit)
+    chief = save_position(Position(unit=unit, career_position=career, leadership="HEAD", occupant=executor))
+    second_chief = save_position(Position(unit=other_unit, career_position=career, leadership="HEAD"))
+    save_position(Position(unit=other_unit, career_position=career, leadership="DEPUTY", occupant=reviewer))
+    program = ComplianceProgram.objects.create(code="HEADS", name="Infrastructure", unit=unit)
+    _, item = configured_baseline(program, release, control, manager)
+    form = ProgramControlForm(
+        {
+            "owner": f"position:{chief.pk}",
+            "default_reviewer": f"position:{second_chief.pk}",
+            "cadence": item.cadence,
+            "execution_mode": item.execution_mode,
+        },
+        instance=item,
+    )
+    assert form.is_valid(), form.errors
+    item = form.save()
+    assert (item.owner_id, item.owner_holder.position_id) == (executor.pk, chief.pk)
+    assert (item.default_reviewer_id, item.default_reviewer_holder.position_id) == (
+        reviewer.pk,
+        second_chief.pk,
+    )
+
+
 def test_a_role_holder_is_everyone_with_the_role_in_that_exact_unit(unit, other_unit, user_factory):
     inside = user_factory(role=Role.VIEWER, unit=unit)
     elsewhere = user_factory(role=Role.VIEWER, unit=other_unit)

@@ -4,7 +4,7 @@
     <bpmn:participant id="Pool" name="Review report snapshot" processRef="Process_compliance-reports-review" />
   </bpmn:collaboration>
   <bpmn:process id="Process_compliance-reports-review" isExecutable="false">
-    <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.</bpmn:documentation>
+    <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task. Organizational risk management may then record the homologation of a validated risk report by choosing a received return that carries the deliberation document.</bpmn:documentation>
     <bpmn:laneSet id="LaneSet">
       <bpmn:lane id="Lane_0" name="Designated reviewer">
         <bpmn:flowNodeRef>Event_start</bpmn:flowNodeRef>
@@ -17,7 +17,7 @@
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:userTask id="Activity_compliance_reports_review_1" name="Review report snapshot">
-      <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task.</bpmn:documentation>
+      <bpmn:documentation>The designated reviewer, other than the drafter, validates the intact snapshot or returns it with a reason; validation queues file generation and a return gives the drafter an adjustment task. Organizational risk management may then record the homologation of a validated risk report by choosing a received return that carries the deliberation document.</bpmn:documentation>
       <bpmn:incoming>Flow_1</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
     </bpmn:userTask>

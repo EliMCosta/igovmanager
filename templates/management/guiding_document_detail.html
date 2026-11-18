@@ -192,6 +192,7 @@
             </div>
             {% endif %}
             {% if objective.ui_projects %}<small class="block mt-1">{% translate "Linked projects:" %} {% for project in objective.ui_projects %}{{ project.code|record_code }} — {{ project.title }}{% if not forloop.last %}; {% endif %}{% endfor %}</small>{% endif %}
+            {% if objective.ui_risks %}<small class="block mt-1">{% translate "Risks to this objective:" %} {% for risk in objective.ui_risks %}{% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code|record_code }}</a>{% endmodule_link %} ({{ risk.residual_level }}){% if not forloop.last %}; {% endif %}{% endfor %}</small>{% endif %}
             {% if revision.workflow.can_change_content or revision.workflow.can_create %}
             <div class="mt-2 flex gap-2">
               {% if revision.workflow.can_create %}{% module_link "management:institutional-target-create" hide %}<a class="ui-button ui-button-small ui-button-secondary"

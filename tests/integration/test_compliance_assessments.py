@@ -48,6 +48,7 @@ from tests.support.compliance import _passive_pdf_bytes as _passive_pdf_bytes
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import complete_control_test as complete_control_test
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.compliance_assessment_tests import assessment_setup as _fixture_assessment_setup
 from tests.support.compliance_streamlined import execution as _fixture_execution
 from tests.support.compliance_streamlined import submit_deficiency as submit_deficiency
@@ -601,7 +602,7 @@ def test_assessment_requires_evidence_blocks_self_approval_and_opens_finding(cat
         program=program,
         assessment=assessment,
         title="Record",
-        url="https://example.org/evidence",
+        upload=evidence_file("https://example.org/evidence"),
     )
     submit_assessment(assessment, executor)
     with pytest.raises(ValidationError, match="may not approve their own assessment"):
@@ -648,7 +649,7 @@ def test_approved_finding_pending_task_reflects_applied_remediation_due_date(cat
         program=program,
         assessment=assessment,
         title="Record",
-        url="https://example.org/evidence",
+        upload=evidence_file("https://example.org/evidence"),
     )
     submit_assessment(assessment, executor)
     remediation_due_date = timezone.localdate() + timedelta(days=30)
@@ -964,7 +965,7 @@ def test_assessment_submission_and_project_creation_use_consistent_locks(catalog
         program=program,
         assessment=assessment,
         title="Record",
-        url="https://example.org/evidence",
+        upload=evidence_file("https://example.org/evidence"),
     )
     barrier = Barrier(2)
 
@@ -1079,7 +1080,7 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
             program=program,
             assessment=assessment,
             title="Unauthorized",
-            url="https://example.org/unauthorized",
+            upload=evidence_file("https://example.org/unauthorized"),
         )
     invalid = SimpleUploadedFile("malware.pdf", b"MZ executable", content_type="application/pdf")
     with pytest.raises(ValidationError, match="Executable files"):
@@ -1103,7 +1104,7 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
                 program=program,
                 assessment=assessment,
                 title="Invalid ERL",
-                url="https://example.org/invalid-erl",
+                upload=evidence_file("https://example.org/invalid-erl"),
                 erl_code="ERL-999",
             )
         prior = create_evidence(
@@ -1111,14 +1112,14 @@ def test_evidence_signature_hash_private_sharing_and_approved_immutability(
             program=program,
             assessment=assessment,
             title="Previous version",
-            url="https://example.org/previous",
+            upload=evidence_file("https://example.org/previous"),
         )
         successor = create_evidence(
             actor=executor,
             program=program,
             assessment=assessment,
             title="Successor version",
-            url="https://example.org/successor",
+            upload=evidence_file("https://example.org/successor"),
             supersedes=prior,
         )
         evidence_ids = [prior.pk, successor.pk]
@@ -1262,7 +1263,11 @@ def test_deleting_assessment_evidence_takes_graph_before_dependent_rows(
     assessment = campaign.assessments.get()
     complete_control_test(assessment, executor)
     evidence = create_evidence(
-        actor=executor, program=program, assessment=assessment, title="Proof", url="https://example.org/p"
+        actor=executor,
+        program=program,
+        assessment=assessment,
+        title="Proof",
+        upload=evidence_file("https://example.org/p"),
     )
     with advisory_lock_before_rows("compliance_controlassessment", GRAPH_LOCK):
         delete_evidence(actor=executor, evidence=evidence)

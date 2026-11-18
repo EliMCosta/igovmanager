@@ -4,10 +4,12 @@ import hashlib
 import re
 import threading
 import warnings
+from tempfile import TemporaryDirectory
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.core.servers.basehttp import ThreadedWSGIServer
+from django.test import override_settings
 from django.test.testcases import LiveServerThread
 
 from core.models import OrganizationUnit, Role, RoleAssignment
@@ -40,6 +42,13 @@ class SerializedWSGIServer(ThreadedWSGIServer):
 
 
 LiveServerThread.server_class = SerializedWSGIServer
+
+
+@pytest.fixture(scope="session", autouse=True)
+def private_test_media():
+    with TemporaryDirectory(prefix="igovmanager-test-media-") as directory:
+        with override_settings(MEDIA_ROOT=directory):
+            yield
 
 
 @pytest.fixture

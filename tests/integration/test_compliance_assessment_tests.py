@@ -26,6 +26,7 @@ from core.models import AuditEvent, Role
 from tests.support import compliance as compliance_cases
 from tests.support.client import institutional_url, without_analysis, without_analysis_html
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.compliance_assessment_tests import assessment_setup as _fixture_assessment_setup
 from tests.support.compliance_assessment_tests import create_test as create_test
 from tests.support.frontend import has_control
@@ -247,7 +248,7 @@ def test_conformity_still_requires_passing_tests(assessment_setup):
         program=assessment.campaign.program,
         assessment=assessment,
         title="Evidence",
-        url="https://example.org/evidence",
+        upload=evidence_file("https://example.org/evidence"),
     )
     with pytest.raises(ValidationError, match="passed"):
         submit_assessment(assessment, manager)
@@ -276,8 +277,20 @@ def test_test_choices_and_creation_permissions(client, assessment_setup, user_fa
     assert list(AssessmentTestForm(assessment=assessment).fields["test"].queryset) == [active]
     client.force_login(executor)
     detail = client.get(reverse("compliance:assessment-detail", args=[assessment.pk]))
-    assert detail.context["can_add_test"]
+    # Tests are fixed at campaign start; the executor neither adds nor creates them.
+    assert not detail.context["can_add_test"]
     assert not detail.context["can_create_test"]
+    with pytest.raises(ValidationError, match="program manager"):
+        add_assessment_test(assessment, executor, active.pk)
+    draft = ControlTest.objects.create(
+        program_control=assessment.program_control,
+        name="Draft",
+        objective="Objective",
+        procedure="Procedure",
+        expected_result="Expected",
+    )
+    with pytest.raises(ValidationError, match="approved procedure"):
+        add_assessment_test(assessment, manager, draft.pk)
     create_url = reverse("compliance:control-test-create", args=[assessment.program_control_id])
     assert client.get(create_url).status_code == 403
     for api in [False, True]:
@@ -503,7 +516,7 @@ def test_list_offers_test_execution_for_editable_assessments(client, assessment_
         assert f'href="{detail_url}"' in without_analysis_html(response.text)
         execution = client.get(institutional_url(execute_url))
         assert execution.status_code == 200
-        assert f'href="{detail_url}#assessment-tests"' in without_analysis_html(execution.text)
+        assert f'href="{detail_url}#assessment-tests"' not in without_analysis_html(execution.text)
 
 
 def test_list_does_not_offer_execution_for_other_executor(client, assessment_setup):
@@ -785,7 +798,7 @@ def test_deficient_assessment_without_failed_tests_requires_linked_risk(assessme
         program=assessment.campaign.program,
         assessment=assessment,
         title="Evidence",
-        url="https://example.org/ev",
+        upload=evidence_file("https://example.org/ev"),
     )
     assessment.result = result
     assessment.actual_maturity = 2 if result == ConformityResult.PARTIAL else 0

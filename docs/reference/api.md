@@ -19,7 +19,7 @@ Keep generated schema files outside versioned documentation. Treat changes to pa
 
 ## Compliance evidence
 
-`POST /api/v1/management/compliance/evidence/` accepts `application/json` and form data for evidence by URL, and `multipart/form-data` for uploaded files. Supply `title`, `url` (or a multipart `file`) and exactly one parent: `assessment` or `finding_action`. Assessment evidence also accepts `description`, `test_execution`, `erl_code`, `shared_with_descendants`, `supersedes` and `valid_until`. The endpoint applies the same scope, executor, workflow and file validation for every supported content type. Invalid JSON file values return HTTP 400; files must be uploaded with multipart. See the [MCP link-evidence example](mcp.md#adding-compliance-evidence-by-link).
+`POST /api/v1/management/compliance/evidence/` requires a `multipart/form-data` upload: evidence is always an attached file. Supply `title`, `file` and exactly one parent: `assessment` or `finding_action`. Assessment evidence also accepts `description`, `test_execution`, `erl_code`, `shared_with_descendants`, `supersedes` and `valid_until`. A request without a file (JSON, a form with only `url`) returns HTTP 400. `url` is read-only: it shows link evidence recorded earlier and records collected by the system from release executions.
 
 ## Authentication and CSRF
 

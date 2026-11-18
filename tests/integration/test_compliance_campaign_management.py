@@ -206,3 +206,41 @@ def test_campaign_form_says_where_recurrence_is_configured(client, catalog_facto
     client.force_login(manager)
     page = client.get(reverse("compliance:campaign-create", args=[campaign.program_id]))
     assert "Schedule assessments" in page.content.decode()
+
+
+def test_campaign_administration_menu_is_only_for_program_managers(client, catalog_factory, user_factory, unit):
+    manager, campaign, _ = running_campaign(catalog_factory, user_factory, unit)
+    url = reverse("compliance:campaign-detail", args=[campaign.pk])
+    export = reverse("compliance:report-request", args=[campaign.program_id])
+    client.force_login(manager)
+    assert 'class="sensitive-action"' in client.get(url).content.decode()
+    client.force_login(user_factory(role=Role.COMPLIANCE_MANAGER, unit=unit))
+    page = client.get(url)
+    html = page.content.decode()
+    assert not page.context["can_manage"] and page.context["can_export"]
+    assert 'class="sensitive-action"' not in html and export in html
+
+
+def test_compliance_executor_runs_assessments_without_administering_the_campaign(
+    client, catalog_factory, user_factory, unit
+):
+    from compliance.permissions import can_execute_assessment, can_manage_program
+    from compliance.services.workflow import reassign_assessment_executor
+
+    manager, campaign, assessment = running_campaign(catalog_factory, user_factory, unit)
+    executor = user_factory(role=Role.COMPLIANCE_EXECUTOR, unit=unit)
+    reassign_assessment_executor(assessment, manager, executor, reason="First line")
+    assessment.refresh_from_db()
+    assert can_execute_assessment(executor, assessment)
+    assert not can_manage_program(executor, campaign.program)
+    assert not can_manage_program(executor, campaign.program, action="reassign")
+    client.force_login(executor)
+    html = client.get(reverse("compliance:campaign-detail", args=[campaign.pk])).content.decode()
+    assert 'class="sensitive-action"' not in html
+    assert reverse("compliance:campaign-visibility", args=[campaign.pk]) not in html
+    for route in ("campaign-visibility", "campaign-close", "campaign-cancel"):
+        url = reverse(f"compliance:{route}", args=[campaign.pk])
+        assert client.post(url, {"reason": "x"}).status_code == 403
+    assert client.get(reverse("compliance:campaign-visibility", args=[campaign.pk])).status_code == 403
+    campaign.refresh_from_db()
+    assert campaign.status == "ACTIVE"

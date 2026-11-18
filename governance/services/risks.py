@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import F, OuterRef, Q, Subquery
+from django.db.models import OuterRef, Q, Subquery
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -35,6 +35,7 @@ from core.review import (
     settle_requests,
 )
 from governance.models import (
+    Criticality,
     GovernanceRisk,
     GovernanceRiskAssessment,
     GovernanceRiskControl,
@@ -43,6 +44,9 @@ from governance.models import (
     RiskPolicyState,
     RiskResponse,
     RiskStatus,
+    acceptance_problem,
+    level_q,
+    level_rank,
 )
 from work.project_services import lock_graph
 
@@ -186,6 +190,7 @@ def _history_values(risk: GovernanceRisk, policy: RiskPolicy, actor, decision: s
         "status": risk.status,
         "rationale": rationale,
         "accepted_until": None,
+        "priority_weight": risk.priority_weight,
     }
 
 
@@ -320,6 +325,20 @@ def record_risk_snapshot(
         "category": str(risk.category),
         "owner_id": str(risk.owner_id),
         "unit_id": str(risk.unit_id),
+        "posture": posture_snapshot(risk_exposure_posture(risk, policy)),
+        "context": risk.context,
+        "objectives": [objective.code for objective in risk.objectives.order_by("code")],
+        "factors": [
+            {
+                "role": factor.role,
+                "source": factor.source,
+                "type": str(factor.factor_type) if factor.factor_type_id else "",
+                "description": factor.description,
+            }
+            for factor in risk.factors.select_related("factor_type")
+        ],
+        "priority_weight": risk.priority_weight,
+        "priority_score": risk.priority_score,
     }
     # Only the owner's reassessment considers the control results; other edits carry them forward.
     values["reporting_snapshot"]["control_review_sources"] = (
@@ -371,9 +390,17 @@ def acceptance_awaits_decision(risk: GovernanceRisk) -> bool:
         risk.response == RiskResponse.ACCEPT
         and risk.status != RiskStatus.CLOSED
         and policy
-        and policy.appetite_limit < risk.residual_score < policy.escalation_threshold
+        and above_appetite_below_escalation(policy, risk.residual_probability, risk.residual_impact)
         and not risk.external_decision_required
         and not risk.acceptance_approved_at
+        and acceptance_problem(
+            policy,
+            risk.residual_probability,
+            risk.residual_impact,
+            category_id=risk.category_id,
+            unit=risk.unit,
+        )
+        is None
     )
 
 
@@ -499,8 +526,7 @@ def can_approve_acceptance(user, risk: GovernanceRisk) -> bool:
 def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
     """The risks whose acceptance this user may approve, as can_approve_acceptance decides.
 
-    Two small queries find the returned acceptances (matched in Python); the result is the
-    queryset of the waiting ones without them.
+    Category tolerances and returned decisions are resolved only for candidates within capacity.
 
     ``policy`` is the policy in effect (RiskPolicy.current()), passed in by callers that already read it.
     """
@@ -528,18 +554,36 @@ def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
         .exclude(status=RiskStatus.CLOSED)
         .exclude(held_by_q(user, "owner"))
         .annotate(
-            _residual=F("residual_probability") * F("residual_impact"),
             _recorder=Subquery(recorder),
             _assessed=Subquery(assessed),
         )
-        .filter(_residual__gt=policy.appetite_limit, _residual__lt=policy.escalation_threshold)
+        .filter(level_q(policy.appetite_level, policy, above=True))
+        .exclude(level_q(policy.escalation_level, policy))
+        .exclude(level_q(policy.capacity_level, policy, above=True))
         # Spelled out: excluding a NULL subquery value would also drop risks without a recorder.
         .filter(Q(_recorder__isnull=True) | ~Q(_recorder=user.pk))
     )
     # A returned acceptance waits for its owner (acceptance_return), not for the second line.
     # ponytail: matched in Python: object_id is text and SQLite stores UUID pks without hyphens, so
     # no portable SQL join (as in responsibilities.py); it holds only the acceptances waiting now.
-    last_assessed = {str(pk): at for pk, at in waiting.values_list("pk", "_assessed")}
+    tolerances = {}
+    for entry in policy.category_tolerances.all():
+        tolerances.setdefault(entry.category_id, {})[str(entry.unit_id) if entry.unit_id else None] = (
+            level_rank(entry.max_level)
+        )
+    tree = unit_tree() if any(key for entries in tolerances.values() for key in entries) else None
+    last_assessed = {}
+    above_tolerance = set()
+    for pk, assessed_at, category_id, unit_id, p, i in waiting.values_list(
+        "pk", "_assessed", "category_id", "unit_id", "residual_probability", "residual_impact"
+    ):
+        entries = tolerances.get(category_id, {})
+        ancestors = tree.ancestor_ids(unit_id) if tree and entries else []
+        max_rank = next((entries[key] for key in (str(unit_id), *ancestors, None) if key in entries), None)
+        if max_rank is not None and level_rank(policy.level_for(p, i)) > max_rank:
+            above_tolerance.add(str(pk))
+        else:
+            last_assessed[str(pk)] = assessed_at
     returned = AuditEvent.objects.filter(
         object_type=GovernanceRisk._meta.label_lower,
         object_id__in=list(last_assessed),
@@ -550,7 +594,7 @@ def acceptances_awaiting_approval(user, policy: RiskPolicy | None):
         for object_id, at in returned
         if last_assessed[object_id] is None or at > last_assessed[object_id]
     }
-    return waiting.exclude(pk__in=sent_back)
+    return waiting.exclude(pk__in=above_tolerance | sent_back)
 
 
 def acceptance_return(risk: GovernanceRisk):
@@ -712,7 +756,7 @@ def awaits_monitoring(risk: GovernanceRisk) -> bool:
         risk.response == RiskResponse.ACCEPT
         and risk.status == RiskStatus.OPEN
         and not acceptance_awaits_decision(risk)
-        and not acceptance_expired(risk)
+        and risk.acceptance_valid
     )
 
 
@@ -867,32 +911,88 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
         )
 
 
-def risk_exposure_posture(risk: GovernanceRisk) -> dict:
-    policy = RiskPolicy.current()
-    if policy is None:
-        return {
-            "policy_version": None,
-            "inherent_score": risk.inherent_score,
-            "residual_score": risk.residual_score,
-            "appetite_limit": None,
-            "tolerance_limit": None,
-            "escalation_threshold": None,
-            "within_appetite": None,
-            "within_tolerance": None,
-            "escalation_required": None,
-            "acceptance_valid": risk.acceptance_valid,
-        }
-    return {
-        "policy_version": policy.version,
+def above_appetite_below_escalation(policy: RiskPolicy, probability: int, impact: int) -> bool:
+    """Accepting this cell needs the second line: beyond appetite, yet short of an external decision."""
+    rank = level_rank(policy.level_for(probability, impact))
+    return level_rank(policy.appetite_level) < rank < level_rank(policy.escalation_level)
+
+
+class AppetiteStatus:
+    """Where a residual level sits against the policy (Metodologia 6.2.2; COSO ERM 7)."""
+
+    WITHIN_APPETITE = "WITHIN_APPETITE"
+    ABOVE_APPETITE = "ABOVE_APPETITE"
+    ABOVE_CAPACITY = "ABOVE_CAPACITY"
+    LABELS = {
+        WITHIN_APPETITE: gettext_lazy("Within appetite"),
+        ABOVE_APPETITE: gettext_lazy("Above appetite, within capacity"),
+        ABOVE_CAPACITY: gettext_lazy("Above capacity"),
+    }
+
+
+def risk_exposure_posture(risk: GovernanceRisk, policy: RiskPolicy | None = None) -> dict:
+    """The risk's levels and where its residual level sits against appetite, capacity and tolerance."""
+    policy = policy or RiskPolicy.current()
+    posture = {
+        "policy_version": policy.version if policy else None,
         "inherent_score": risk.inherent_score,
         "residual_score": risk.residual_score,
-        "appetite_limit": policy.appetite_limit,
-        "tolerance_limit": policy.tolerance_limit,
-        "escalation_threshold": policy.escalation_threshold,
-        "within_appetite": risk.residual_score <= policy.appetite_limit,
-        "within_tolerance": risk.residual_score <= policy.tolerance_limit,
-        "escalation_required": risk.residual_score >= policy.escalation_threshold,
+        "inherent_level": None,
+        "residual_level": None,
+        "appetite_level": None,
+        "capacity_level": None,
+        "escalation_level": None,
+        "tolerance_level": None,
+        "tolerance_scope": None,
+        "appetite_status": None,
+        "appetite_status_label": None,
+        "within_appetite": None,
+        "within_capacity": None,
+        "within_tolerance": None,
+        "escalation_required": None,
         "acceptance_valid": risk.acceptance_valid,
+    }
+    if policy is None:
+        return posture
+    residual = policy.level_for(risk.residual_probability, risk.residual_impact)
+    rank = level_rank(residual)
+    tolerance, entry = policy.tolerance_for(risk.category_id, risk.unit)
+    status = (
+        AppetiteStatus.WITHIN_APPETITE
+        if rank <= level_rank(policy.appetite_level)
+        else AppetiteStatus.ABOVE_APPETITE
+        if rank <= level_rank(policy.capacity_level)
+        else AppetiteStatus.ABOVE_CAPACITY
+    )
+    posture.update(
+        {
+            "inherent_level": policy.level_for(risk.probability, risk.impact),
+            "residual_level": residual,
+            "appetite_level": Criticality(policy.appetite_level),
+            "capacity_level": Criticality(policy.capacity_level),
+            "escalation_level": Criticality(policy.escalation_level),
+            "tolerance_level": tolerance,
+            # Where the tolerance came from: a unit, the whole organization, or the policy capacity.
+            "tolerance_scope": (entry.unit.name if entry.unit_id else gettext("Organization"))
+            if entry
+            else gettext("Policy capacity"),
+            "appetite_status": status,
+            "appetite_status_label": AppetiteStatus.LABELS[status],
+            "within_appetite": status == AppetiteStatus.WITHIN_APPETITE,
+            "within_capacity": status != AppetiteStatus.ABOVE_CAPACITY,
+            "within_tolerance": rank <= level_rank(tolerance),
+            "escalation_required": rank >= level_rank(policy.escalation_level),
+        }
+    )
+    return posture
+
+
+def posture_snapshot(posture: dict) -> dict:
+    """The posture as plain JSON for an assessment's reporting snapshot."""
+    return {
+        key: (str(value) if value is not None and not isinstance(value, bool | int) else value)
+        for key, value in posture.items()
+        if key not in {"appetite_status_label", "acceptance_valid"}
     }
 
 
@@ -940,8 +1040,8 @@ def risk_next_action(
             pending.append(
                 Issue(
                     gettext(
-                        "Residual risk {value0} ≥ escalation threshold {value1}: an external decision is required."
-                    ).format(value0=posture["residual_score"], value1=posture["escalation_threshold"])
+                        "Residual level {value0} ≥ escalation level {value1}: an external decision is required."
+                    ).format(value0=posture["residual_level"].label, value1=posture["escalation_level"].label)
                 )
             )
     review = format_date(risk.next_review)
@@ -1024,13 +1124,16 @@ def risk_next_action(
     if risk.response == RiskResponse.ACCEPT:
         latest = risk.assessments.first()
         until = latest.accepted_until if latest and latest.response == RiskResponse.ACCEPT else None
-        action = (
-            gettext("Accepted until {value0}; review by {value1}").format(
+        if not until:
+            action = gettext("Review the risk by {value0}").format(value0=review)
+        elif risk.acceptance_valid:
+            action = gettext("Accepted until {value0}; review by {value1}").format(
                 value0=format_date(until), value1=review
             )
-            if until
-            else gettext("Review the risk by {value0}").format(value0=review)
-        )
+        else:
+            action = gettext(
+                "Acceptance of this risk has expired or no longer meets the current policy. Record a new assessment."
+            )
         return {**result, "action": action, "step": 3, "pending": pending}
     if risk.status == RiskStatus.OPEN:
         # Assessed on saving, an open risk waits only for the gates that start its treatment.
@@ -1099,7 +1202,7 @@ def risk_next_action(
                 "step": 2,
                 "pending": pending,
             }
-        actions = [item for item in risk.treatment_actions.all() if item.status != "CANCELLED"]
+        actions = [item for item in risk.treatment_actions.active() if item.status != "CANCELLED"]
         open_actions = [item for item in actions if not item.is_terminal]
         if actions and not open_actions:
             return {
@@ -1202,7 +1305,9 @@ def schedule_risk_reviews() -> dict:
                 if posture["escalation_required"]
                 else NotificationSeverity.WARNING,
             )
-    return {"attention": attention}
+    from governance.services.institutional_risks import remind_action_reviews
+
+    return {"attention": attention, "action_reviews_pending": remind_action_reviews(today)}
 
 
 def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:

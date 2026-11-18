@@ -1,0 +1,18 @@
+{% load i18n %}
+<div class="ui-table-scroll" id="{{ widget.attrs.id }}">
+  <table class="ui-table ui-table-compact">
+    <thead>
+      <tr><th scope="col" class="ui-cell-numeric">{% translate "Value" %}</th><th scope="col">{% translate "Name" %}</th><th scope="col">{% translate "Description" %}</th><th scope="col" class="ui-cell-numeric">{% translate "Percentage" %}</th></tr>
+    </thead>
+    <tbody>
+      {% for row in widget.rows %}
+      <tr>
+        <th scope="row" class="ui-cell-numeric">{{ row.value }}</th>
+        <td><input class="ui-input" type="text" maxlength="80" name="{{ row.prefix }}_label" value="{{ row.label|default:'' }}" placeholder="{{ row.placeholder }}" aria-label="{% blocktranslate with value=row.value %}Name of value {{ value }}{% endblocktranslate %}"></td>
+        <td><input class="ui-input" type="text" maxlength="300" name="{{ row.prefix }}_description" value="{{ row.description|default:'' }}" aria-label="{% blocktranslate with value=row.value %}Description of value {{ value }}{% endblocktranslate %}"></td>
+        <td><input class="ui-input" type="number" min="0" max="100" step="any" name="{{ row.prefix }}_percent" value="{% if row.percent is not None %}{{ row.percent|stringformat:'s' }}{% endif %}" aria-label="{% blocktranslate with value=row.value %}Percentage of value {{ value }}{% endblocktranslate %}"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

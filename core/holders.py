@@ -45,7 +45,13 @@ def registered_fields():
 
 def _seat(unit_id, leadership):
     return (
-        Position.objects.filter(unit_id=unit_id, leadership=leadership, active=True, occupant__is_active=True)
+        Position.objects.filter(
+            unit_id=unit_id,
+            leadership=leadership,
+            active=True,
+            temporarily_absent=False,
+            occupant__is_active=True,
+        )
         .values_list("occupant_id", flat=True)
         .first()
     )
@@ -54,7 +60,12 @@ def _seat(unit_id, leadership):
 def resolve_position(position: Position):
     """The id of who answers for ``position``: its occupant; vacant, the deputy (for a head), the unit's
     head then deputy, then the heads of the units above; None when every seat up the line is vacant."""
-    if position.active and position.occupant_id and position.occupant.is_active:
+    if (
+        position.active
+        and not position.temporarily_absent
+        and position.occupant_id
+        and position.occupant.is_active
+    ):
         return position.occupant_id
     unit = position.unit
     seats = [s for s in (PositionLeadership.HEAD, PositionLeadership.DEPUTY) if s != position.leadership]

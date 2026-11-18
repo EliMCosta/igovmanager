@@ -29,6 +29,7 @@ from compliance.services.workflow import approve_assessment
 from core.models import AccessRole, BackgroundJob, Capability, ModuleConfiguration, Role
 from tests.support import compliance_assessment_tests as assessment_cases
 from tests.support.client import without_analysis, without_analysis_html
+from tests.support.compliance import evidence_file
 from tests.support.compliance_streamlined import execution as _fixture_execution
 from tests.support.compliance_streamlined import execution_data as execution_data
 from tests.support.compliance_streamlined import submit_deficiency as submit_deficiency
@@ -80,7 +81,7 @@ def test_failed_submission_keeps_draft_and_evidence_for_correction(client, execu
         **{
             "tests-0-result": "FAIL",
             "evidence-title": "Sample",
-            "evidence-url": "https://example.org/sample",
+            "evidence-file": SimpleUploadedFile("sample.txt", b"Sample", content_type="text/plain"),
         },
     )
     response = client.post(url, data, follow=True)
@@ -108,10 +109,7 @@ def test_failed_submission_keeps_draft_and_evidence_for_correction(client, execu
     assert assessment.evidence.count() == 1
 
 
-@pytest.mark.parametrize("file_name,link", [("sample.txt", "https://example.org"), ("active.html", "")])
-def test_invalid_upload_preserves_form_without_saving_results(
-    client, execution, tmp_path, settings, file_name, link
-):
+def test_invalid_upload_preserves_form_without_saving_results(client, execution, tmp_path, settings):
     settings.MEDIA_ROOT = tmp_path
     assessment, run, owner, _ = execution
     client.force_login(owner)
@@ -121,8 +119,7 @@ def test_invalid_upload_preserves_form_without_saving_results(
             run,
             **{
                 "evidence-title": "Sample",
-                "evidence-file": SimpleUploadedFile(file_name, b"<script>test</script>"),
-                "evidence-url": link,
+                "evidence-file": SimpleUploadedFile("active.html", b"<script>test</script>"),
             },
         ),
     )
@@ -150,9 +147,8 @@ def test_draft_save_remains_on_execution_screen_and_checks_executor(client, exec
     assert assessment.submitted_at is None
 
 
-@pytest.mark.parametrize("upload", [False, True])
 def test_disabled_evidence_blocks_inline_assessment_upload_before_saving(
-    client, execution, tmp_path, settings, upload
+    client, execution, tmp_path, settings
 ):
     settings.MEDIA_ROOT = tmp_path
     assessment, run, owner, _ = execution
@@ -162,11 +158,7 @@ def test_disabled_evidence_blocks_inline_assessment_upload_before_saving(
     page = client.get(url)
     assert page.status_code == 200
     assert 'name="evidence-title"' not in without_analysis_html(page.content.decode())
-    evidence = {"evidence-title": "Sample"}
-    if upload:
-        evidence["evidence-file"] = SimpleUploadedFile("sample.txt", b"Verified")
-    else:
-        evidence["evidence-url"] = "https://example.org/sample"
+    evidence = {"evidence-title": "Sample", "evidence-file": SimpleUploadedFile("sample.txt", b"Verified")}
     response = client.post(url, execution_data(run, intent="save", **evidence))
     assert response.status_code == 403
     assessment.refresh_from_db()
@@ -355,7 +347,7 @@ def test_owner_can_create_and_complete_action_with_evidence(client, execution, u
     assert action.evidence.get().file.read() == b"Reviewed"
     assert (
         client.post(
-            url, {"completion_notes": "Repeat", "title": "Repeat", "url": "https://example.org"}
+            url, {"completion_notes": "Repeat", "title": "Repeat", "file": evidence_file("Repeat")}
         ).status_code
         == 302
     )
@@ -381,7 +373,10 @@ def test_completion_requires_notes_and_evidence(client, execution):
     )
     client.force_login(owner)
     url = reverse("compliance:finding-action-move", args=[action.pk, "COMPLETED"])
-    response = client.post(url, {"title": "Evidence", "url": "https://example.org"})
+    response = client.post(
+        url,
+        {"title": "Evidence", "file": SimpleUploadedFile("fix.txt", b"Fix log", content_type="text/plain")},
+    )
     assert [str(m) for m in get_messages(response.wsgi_request)] == [
         "Conclusion of action: This field is required."
     ]
@@ -424,8 +419,7 @@ def test_refused_completion_keeps_the_typed_conclusion(client, execution):
     assert action.status == FindingActionStatus.OPEN
 
 
-@pytest.mark.parametrize("upload", [False, True])
-def test_disabled_evidence_blocks_inline_action_upload(client, execution, tmp_path, settings, upload):
+def test_disabled_evidence_blocks_inline_action_upload(client, execution, tmp_path, settings):
     settings.MEDIA_ROOT = tmp_path
     assessment, _, owner, _ = execution
     finding = ComplianceFinding.objects.create(
@@ -448,11 +442,11 @@ def test_disabled_evidence_blocks_inline_action_upload(client, execution, tmp_pa
     page = client.get(reverse("compliance:finding-detail", args=[finding.pk]))
     assert page.status_code == 200
     assert "Add Evidence" not in without_analysis_html(page.content.decode())
-    data = {"completion_notes": "Done", "title": "Proof"}
-    if upload:
-        data["file"] = SimpleUploadedFile("sample.txt", b"Verified")
-    else:
-        data["url"] = "https://example.org/sample"
+    data = {
+        "completion_notes": "Done",
+        "title": "Proof",
+        "file": SimpleUploadedFile("sample.txt", b"Verified"),
+    }
     url = reverse("compliance:finding-action-move", args=[action.pk, "COMPLETED"])
     assert client.post(url, data).status_code == 403
     action.refresh_from_db()

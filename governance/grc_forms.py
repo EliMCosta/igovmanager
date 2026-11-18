@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.utils.translation import gettext, gettext_lazy
 
 from compliance.models import FindingAction
+from core.fields import MoneyFormField
 from core.forms import picker_label
 from core.models import CapabilityCode, OrganizationUnit
 from governance.forms import StyledModelForm
@@ -10,6 +11,9 @@ from governance.models import (
     GRCReport,
     GRCReportCorrespondence,
     GRCReportProfile,
+    RiskActionReview,
+    RiskContingencyPlan,
+    RiskFactor,
     RiskManagementProgram,
     RiskStatus,
     RiskTreatmentReferral,
@@ -266,7 +270,41 @@ class CorrespondenceForm(StyledModelForm):
         self.fields["task"].queryset = task_queryset_for_user(actor) if actor else Task.objects.none()
 
 
-class TreatmentTaskForm(forms.Form):
+class ActionPlanFields(forms.Form):
+    """The 5W2H the task or finding action does not carry (Metodologia 6.4.3; ISO 31000 6.5.3)."""
+
+    PLAN_FIELDS = ("addresses", "rationale", "approach", "location", "deliverable", "planned_cost")
+
+    addresses = forms.ModelChoiceField(
+        label=gettext_lazy("Cause or consequence addressed"),
+        queryset=RiskFactor.objects.none(),
+        required=False,
+    )
+    rationale = forms.CharField(
+        label=gettext_lazy("Why"), widget=forms.Textarea(attrs={"rows": 2}), required=False
+    )
+    approach = forms.CharField(
+        label=gettext_lazy("How"), widget=forms.Textarea(attrs={"rows": 2}), required=False
+    )
+    location = forms.CharField(label=gettext_lazy("Where"), max_length=220, required=False)
+    deliverable = forms.CharField(label=gettext_lazy("Expected deliverable"), max_length=300, required=False)
+    planned_cost = MoneyFormField(
+        label=gettext_lazy("Planned cost (how much)"),
+        max_digits=20,
+        decimal_places=4,
+        required=False,
+        localize=True,
+        min_value=0,
+    )
+
+    def limit_plan_fields(self, risk):
+        self.fields["addresses"].queryset = risk.factors.all()
+
+    def plan_values(self) -> dict:
+        return {name: self.cleaned_data.get(name) for name in self.PLAN_FIELDS if name in self.cleaned_data}
+
+
+class TreatmentTaskForm(ActionPlanFields):
     title = forms.CharField(label=gettext_lazy("Mitigation action"), max_length=240)
     description = forms.CharField(
         label=gettext_lazy("Description"), widget=forms.Textarea(attrs={"rows": 3}), required=False
@@ -285,9 +323,63 @@ class TreatmentTaskForm(forms.Form):
             {risk.unit_id}, capability=CapabilityCode.TASKS_MANAGE, action="execute"
         )
         self.fields["assignee"].label_from_instance = picker_label
+        self.limit_plan_fields(risk)
+        # Who, what and when first, then the rest of the plan.
+        self.order_fields(["title", "description", "assignee", "due_date"])
 
 
-class SharedTreatmentActionForm(forms.Form):
+class ContingencyPlanForm(StyledModelForm):
+    class Meta:
+        model = RiskContingencyPlan
+        fields = ["title", "trigger", "actions", "owner", "reserved_amount", "continuity_plan"]
+        widgets = {
+            "trigger": forms.Textarea(attrs={"rows": 2}),
+            "actions": forms.Textarea(attrs={"rows": 4}),
+        }
+
+    def __init__(self, *args, risk, **kwargs):
+        super().__init__(*args, **kwargs)
+        from core.holder_forms import holderize
+        from governance.models import ContinuityPlan
+        from governance.services.risks import eligible_risk_owners
+
+        self.fields["owner"].queryset = eligible_risk_owners(risk.unit_id)
+        self.fields["owner"].label_from_instance = picker_label
+        holderize(self, "owner", grant=(CapabilityCode.GOVERNANCE_MANAGE, "update", str(risk.unit_id)))
+        self.fields["continuity_plan"].queryset = ContinuityPlan.objects.filter(unit_id=risk.unit_id)
+
+
+class ActionReviewForm(StyledModelForm):
+    class Meta:
+        model = RiskActionReview
+        fields = [
+            "period_end",
+            "outcome",
+            "evidence",
+            "evidence_url",
+            "process_reference",
+            "notes",
+            "complement_required",
+            "new_due_date",
+            "actual_cost",
+        ]
+        widgets = {
+            "period_end": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "new_due_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "notes": forms.Textarea(attrs={"rows": 2}),
+            "complement_required": forms.Textarea(attrs={"rows": 2}),
+        }
+        help_texts = {
+            "evidence": gettext_lazy(
+                "PDF of the deliverable. A delivered action needs a file or an address."
+            ),
+            "new_due_date": gettext_lazy(
+                "Only for an undelivered or incomplete action: the renegotiated deadline replaces the task's."
+            ),
+        }
+
+
+class SharedTreatmentActionForm(ActionPlanFields):
     finding_action = forms.ModelChoiceField(
         label=gettext_lazy("Corrective action"),
         queryset=FindingAction.objects.none(),
@@ -302,6 +394,8 @@ class SharedTreatmentActionForm(forms.Form):
         self.fields["finding_action"].label_from_instance = (
             lambda item: f"{item.finding.display_title} · {item.title}"
         )
+        self.limit_plan_fields(risk)
+        self.order_fields(["finding_action"])
 
 
 class GRCReportProfileForm(GRCReportForm):

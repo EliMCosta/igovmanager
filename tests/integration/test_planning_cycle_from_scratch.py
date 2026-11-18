@@ -583,11 +583,13 @@ def test_forms_mark_what_the_plan_submission_requires_before_saving(client, plan
     action = page("action").context["form"]
     for name in ("solution", "goal", "execution_scope"):
         assert "Required to submit the plan." in str(action.fields[name].help_text)
+    from governance.models import LEVELS, level_rank
+
     policy = RiskPolicy.current()
-    threshold = min(policy.escalation_threshold, policy.tolerance_limit + 1)
+    floor = min(level_rank(policy.escalation_level), level_rank(policy.capacity_level) + 1)
     risk = page("risk")
     assert (
-        f"Required to submit the plan when probability × impact reaches {threshold}."
+        f"Required to submit the plan when the risk level reaches {LEVELS[floor].label}."
         == risk.context["form"].fields["linked_risk"].help_text
     )
     # The corporate risk is no longer tucked in the collapsed optional section.

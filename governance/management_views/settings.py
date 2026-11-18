@@ -480,6 +480,7 @@ def _position_audit(position: Position) -> dict:
         "career_position": str(position.career_position_id),
         "function": str(position.function_id) if position.function_id else None,
         "leadership": position.leadership,
+        "temporarily_absent": position.temporarily_absent,
         "occupant": position.occupant_id,
         "default_roles": sorted(position.default_roles.values_list("code", flat=True)),
         "active": position.active,

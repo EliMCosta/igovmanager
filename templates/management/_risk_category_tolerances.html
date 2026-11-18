@@ -1,0 +1,25 @@
+{% load i18n %}
+{% if tolerance_formset %}
+<fieldset class="mt-4" aria-describedby="risk-tolerance-help">
+  <legend>{% translate "Tolerance by risk category" %}</legend>
+  <p class="ui-hint" id="risk-tolerance-help">{% translate "Highest acceptable level for a category, whatever the appetite. A unit entry applies to the unit and the units below it; leave the unit blank for the whole organization. Without an entry, the capacity applies." %}</p>
+  {{ tolerance_formset.management_form }}
+  {% for error in tolerance_formset.non_form_errors %}<p class="ui-error block" role="alert">{{ error }}</p>{% endfor %}
+  <div class="ui-table-scroll">
+    <table class="ui-table ui-table-compact">
+      <thead><tr><th scope="col">{% translate "Category" %}</th><th scope="col">{% translate "Unit" %}</th><th scope="col">{% translate "Highest acceptable level" %}</th><th scope="col">{% translate "Reason" %}</th><th scope="col">{% translate "Remove" %}</th></tr></thead>
+      <tbody>
+        {% for row in tolerance_formset %}
+        <tr>
+          <td>{% for hidden in row.hidden_fields %}{{ hidden }}{% endfor %}{{ row.category }}{% for error in row.category.errors %}<p class="ui-error block">{{ error }}</p>{% endfor %}{% for error in row.non_field_errors %}<p class="ui-error block" role="alert">{{ error }}</p>{% endfor %}</td>
+          <td>{{ row.unit }}</td>
+          <td>{{ row.max_level }}{% for error in row.max_level.errors %}<p class="ui-error block">{{ error }}</p>{% endfor %}</td>
+          <td>{{ row.rationale }}</td>
+          <td>{% if row.instance.pk %}{{ row.DELETE }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</fieldset>
+{% endif %}

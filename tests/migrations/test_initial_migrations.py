@@ -21,7 +21,10 @@ def test_seeded_access_catalog_matches_application_catalog():
     assert set(access_catalog.CAPABILITIES) <= expected
     assert set(Capability.objects.values_list("code", flat=True)) == expected
     financial_catalog = import_module("core.migrations.0005_standard_financial_roles")
-    assert set(access_catalog.ROLES) | set(financial_catalog.ROLES) == set(PROTECTED_ROLE_DEFINITIONS)
+    executor_catalog = import_module("core.migrations.0008_compliance_executor_role")
+    assert set(access_catalog.ROLES) | set(financial_catalog.ROLES) | set(executor_catalog.ROLES) == set(
+        PROTECTED_ROLE_DEFINITIONS
+    )
     assert set(AccessRole.objects.filter(protected=True).values_list("code", flat=True)) == set(
         PROTECTED_ROLE_DEFINITIONS
     )

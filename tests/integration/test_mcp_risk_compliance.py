@@ -9,13 +9,15 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from compliance.models import AssessmentState, CampaignStatus, EvidenceArtifact
+from compliance.services.evidence import create_evidence
 from compliance.services.workflow import start_campaign
 from core.management.commands.verify_audit import verify_chain
-from core.models import AuditEvent, Role
+from core.models import Role
 from governance.services import institutional_risks
 from tests.support.access_tokens import mcp_key, rpc
 from tests.support.access_tokens import tool_request as tool_request
 from tests.support.compliance import catalog_factory as catalog_factory
+from tests.support.compliance import evidence_file
 from tests.support.institutional_grc import grc_case as _fixture_grc_case
 from tests.support.work import grant_work_management
 from work.models import Task
@@ -171,9 +173,9 @@ def campaign_case(grc_case):
     return owner, reviewer, campaign, campaign.assessments.get(), risk
 
 
-def test_mcp_link_evidence_survives_return_and_partial_approval(campaign_case, client):
+def test_mcp_refuses_link_evidence_and_attached_evidence_survives_return(campaign_case, client):
     owner, reviewer, campaign, assessment, risk = campaign_case
-    key, raw = mcp_key(owner, allow_write=True)
+    _, raw = mcp_key(owner, allow_write=True)
     _, review_raw = mcp_key(reviewer, allow_write=True)
     path = BASE + f"assessments/{assessment.pk}"
     execution = assessment.test_runs.get()
@@ -200,21 +202,19 @@ def test_mcp_link_evidence_survives_return_and_partial_approval(campaign_case, c
         "title": "Access matrix sample",
         "description": "Pilot sample only; incomplete segregation criteria",
         "url": "https://evidence.example/access-matrix",
-        "erl_code": "ERL-01",
-        "valid_until": str(timezone.localdate() + timedelta(days=30)),
-        "shared_with_descendants": True,
     }
-    status, body = tool_request(client, raw, "POST", BASE + "evidence", payload)
-    assert status == 201, body
-    evidence = EvidenceArtifact.objects.get(pk=body["id"])
-    assert assessment.evidence.count() == 1
-    for field in ("title", "description", "url", "erl_code", "shared_with_descendants"):
-        assert getattr(evidence, field) == payload[field]
-    assert evidence.valid_until.isoformat() == payload["valid_until"]
-    assert evidence.test_execution_id == execution.pk
-    assert evidence.uploaded_by == owner and evidence.kind == "LINK"
-    event = AuditEvent.objects.get(object_id=str(evidence.pk), action="CREATE")
-    assert (event.actor, event.source, event.metadata["access_key"]) == (owner, "MCP", key.key_id)
+    # Evidence is always an attached file; JSON carries none, so a link is refused.
+    assert tool_request(client, raw, "POST", BASE + "evidence", payload)[0] == 400
+    assert not assessment.evidence.exists()
+    evidence = create_evidence(
+        actor=owner,
+        program=campaign.program,
+        assessment=assessment,
+        title=payload["title"],
+        upload=evidence_file("Access matrix sample"),
+        test_execution=execution,
+    )
+    assert evidence.kind == "FILE" and evidence.url == ""
     assert tool_request(client, raw, "POST", path + "/submit")[0] == 200
     assert tool_request(client, raw, "POST", path + "/approve")[0] == 403
     assert (
@@ -239,7 +239,7 @@ def test_mcp_link_evidence_survives_return_and_partial_approval(campaign_case, c
     assert tool_request(client, raw, "PATCH", path, {"justification": "Late update"})[0] == 400
     assert assessment.evidence.count() == 1
 
-    # Corrective-action links use the same JSON endpoint, under their own owner permissions.
+    # Corrective-action evidence is refused as a JSON link too.
     status, action = tool_request(
         client,
         review_raw,
@@ -260,24 +260,13 @@ def test_mcp_link_evidence_survives_return_and_partial_approval(campaign_case, c
         "description": "Revised criteria",
         "url": "https://evidence.example/correction",
     }
-    status, body = tool_request(client, raw, "POST", BASE + "evidence", action_payload)
-    assert status == 201, body
-    action_evidence = EvidenceArtifact.objects.get(pk=body["id"])
-    assert str(action_evidence.finding_action_id) == action["id"] and action_evidence.assessment_id is None
-    event = AuditEvent.objects.get(object_id=str(action_evidence.pk), action="CREATE")
-    assert (event.actor, event.source, event.metadata["access_key"]) == (owner, "MCP", key.key_id)
-    assert (
-        tool_request(
-            client, raw, "POST", BASE + "evidence", {**action_payload, "assessment": str(assessment.pk)}
-        )[0]
-        == 400
-    )
-    assert EvidenceArtifact.objects.filter(finding_action_id=action["id"]).count() == 1
+    assert tool_request(client, raw, "POST", BASE + "evidence", action_payload)[0] == 400
+    assert not EvidenceArtifact.objects.filter(finding_action_id=action["id"]).exists()
     assert verify_chain()["status"] == "ok"
 
 
 @pytest.mark.parametrize("refusal", ["read_only", "wrong_executor", "wrong_scope", "cancelled", "approved"])
-def test_mcp_link_evidence_preserves_write_guards(campaign_case, client, user_factory, other_unit, refusal):
+def test_evidence_preserves_write_guards(campaign_case, client, user_factory, other_unit, refusal):
     from compliance.services.workflow import approve_assessment, cancel_campaign, submit_assessment
     from core.models import RoleAssignment
 
@@ -300,13 +289,9 @@ def test_mcp_link_evidence_preserves_write_guards(campaign_case, client, user_fa
         assessment.risks.add(risk)
         submit_assessment(assessment, owner)
         approve_assessment(assessment, reviewer)
-    _, raw = mcp_key(actor, allow_write=refusal != "read_only")
-    payload = {
-        "assessment": str(assessment.pk),
-        "title": "Refused evidence",
-        "url": "https://evidence.example/refused",
-    }
+    payload = {"assessment": str(assessment.pk), "title": "Refused evidence"}
     if refusal == "read_only":
+        _, raw = mcp_key(actor, allow_write=False)
         response = rpc(
             client,
             raw,
@@ -315,15 +300,16 @@ def test_mcp_link_evidence_preserves_write_guards(campaign_case, client, user_fa
         )
         assert response.json()["error"]["code"] == -32602
     else:
-        status, body = tool_request(client, raw, "POST", BASE + "evidence", payload)
-        assert status == (403 if refusal == "wrong_executor" else 400), body
+        client.force_login(actor)
+        response = client.post("/api/v1/" + BASE + "evidence/", {**payload, "file": evidence_file()})
+        assert response.status_code == (403 if refusal == "wrong_executor" else 400), response.content
     assert not assessment.evidence.exists()
 
 
 @pytest.mark.parametrize(
-    "invalid", [{"file": "base64-is-not-an-upload"}, {"url": "not a URL"}, {"url": ""}, {"assessment": None}]
+    "invalid", [{}, {"file": "base64-is-not-an-upload"}, {"url": "not a URL"}, {"assessment": None}]
 )
-def test_mcp_link_evidence_validates_json_fields(campaign_case, client, invalid):
+def test_mcp_json_evidence_without_file_is_refused(campaign_case, client, invalid):
     owner, _, _, assessment, _ = campaign_case
     _, raw = mcp_key(owner, allow_write=True)
     payload = {
@@ -340,9 +326,7 @@ def test_mcp_link_evidence_validates_json_fields(campaign_case, client, invalid)
 
 
 @pytest.mark.parametrize("encoding", ["json", "form", "multipart"])
-def test_evidence_api_accepts_links_and_keeps_multipart_uploads(
-    campaign_case, client, tmp_path, settings, encoding
-):
+def test_evidence_api_requires_a_multipart_file(campaign_case, client, tmp_path, settings, encoding):
     from urllib.parse import urlencode
 
     from django.core.files.uploadedfile import SimpleUploadedFile
@@ -363,15 +347,18 @@ def test_evidence_api_accepts_links_and_keeps_multipart_uploads(
             payload if encoding == "json" else urlencode(payload),
             content_type="application/json" if encoding == "json" else "application/x-www-form-urlencoded",
         )
+    if encoding != "multipart":
+        assert response.status_code == 400, response.content
+        assert not assessment.evidence.exists()
+        return
     assert response.status_code == 201, response.content
     evidence = assessment.evidence.get()
-    assert evidence.kind == ("FILE" if encoding == "multipart" else "LINK")
-    if encoding == "multipart":
-        with evidence.file.open("rb") as stored:
-            assert stored.read() == b"Access matrix sample"
+    assert evidence.kind == "FILE"
+    with evidence.file.open("rb") as stored:
+        assert stored.read() == b"Access matrix sample"
 
 
-def test_evidence_openapi_and_mcp_describe_json_link_creation(client, user_factory):
+def test_evidence_openapi_and_mcp_describe_evidence_creation(client, user_factory):
     _, raw = mcp_key(user_factory(role=Role.GOVERNANCE_MANAGER), allow_write=True)
     path = "/api/v1/" + BASE + "evidence/"
     response = rpc(
@@ -382,4 +369,9 @@ def test_evidence_openapi_and_mcp_describe_json_link_creation(client, user_facto
     )
     schema = json.loads(response.json()["result"]["content"][0]["text"])
     content = schema["paths"][path]["post"]["requestBody"]["content"]
-    assert set(content) == {"application/json", "application/x-www-form-urlencoded", "multipart/form-data"}
+    assert set(content) == {"multipart/form-data"}
+    ref = content["multipart/form-data"]["schema"]["$ref"]
+    evidence = schema["schemas"][ref.rsplit("/", 1)[-1]]
+    assert "file" in evidence["required"]
+    assert evidence["properties"]["file"]["format"] == "binary"
+    assert evidence["properties"]["file"]["writeOnly"]

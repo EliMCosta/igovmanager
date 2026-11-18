@@ -483,6 +483,22 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
                 .order_by("planned_end")
             ):
                 projects_by_objective.setdefault(project.institutional_objective_id, []).append(project)
+        # COSO ERM 14: the risks each objective carries, as far as the reader may see them.
+        risks_by_objective: dict = {}
+        if objective_ids:
+            from governance.services.institutional_risks import visible_risks
+
+            for risk in (
+                visible_risks(request.user)
+                .filter(objectives__in=objective_ids)
+                .exclude(status="CLOSED")
+                .prefetch_related("objectives")
+                .distinct()
+                .order_by("code")
+            ):
+                for objective in risk.objectives.all():
+                    if objective.pk in objective_ids:
+                        risks_by_objective.setdefault(objective.pk, []).append(risk)
         approved_measurements = _latest_approved_measurements_by_year(
             [
                 target.indicator_id
@@ -493,6 +509,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
         )
     else:
         projects_by_objective = {}
+        risks_by_objective = {}
         approved_measurements = {}
     for revision in revisions:
         versions = list(revision.institutional_objective_versions.all())
@@ -515,6 +532,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
                     {"target": target, "measurement": measurement, "summary": target.progress(measurement)}
                 )
             version.ui_projects = projects_by_objective.get(version.objective_id, [])
+            version.ui_risks = risks_by_objective.get(version.objective_id, [])
         revision.workflow = _workflow_actions(
             request.user,
             state=revision.state,

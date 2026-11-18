@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import secrets
 import uuid
 from datetime import timedelta
@@ -38,6 +39,7 @@ from core.localization import (
     format_number,
     money_label,
     money_quantum,
+    reference_label,
     validate_money,
 )
 from core.models import (
@@ -62,6 +64,8 @@ from core.permissions import authorized_queryset, missing_read_capabilities, mis
 from core.semver_forms import configure_version_form
 from core.widgets import PrivateFileInput
 from governance.models import (
+    DEFAULT_IMPACT_LABELS,
+    DEFAULT_PROBABILITY_LABELS,
     Application,
     BudgetAppropriation,
     ChangeAssessment,
@@ -123,13 +127,17 @@ from governance.models import (
     Product,
     Publication,
     ReferenceValue,
+    ReferenceValueKind,
     RenewalState,
+    RiskCategoryTolerance,
+    RiskFactor,
     RiskPolicy,
     Service,
     Supplier,
     SupplierEvaluation,
     TopologyEdge,
     TopologyNode,
+    default_level_matrix,
 )
 from governance.models.contracts import RECORDED_ENTRY_MESSAGE
 from governance.models.indicators import (
@@ -1587,7 +1595,15 @@ class PositionForm(StyledModelForm):
 
     class Meta:
         model = Position
-        fields = ["career_position", "function", "leadership", "occupant", "default_roles", "active"]
+        fields = [
+            "career_position",
+            "function",
+            "leadership",
+            "occupant",
+            "temporarily_absent",
+            "default_roles",
+            "active",
+        ]
 
     def __init__(self, *args, unit, **kwargs):
         super().__init__(*args, **kwargs)
@@ -3009,6 +3025,24 @@ class PlanningNeedAlignmentForm(StyledModelForm):
         widgets = {"rationale": forms.Textarea(attrs={"rows": 4})}
 
 
+def objective_choices():
+    """Organizational objectives, each with the title of its latest version."""
+    from django.db.models import OuterRef, Subquery
+
+    return InstitutionalObjective.objects.annotate(
+        latest_title=Subquery(
+            InstitutionalObjectiveVersion.objects.filter(objective=OuterRef("pk"))
+            .order_by("-created_at")
+            .values("title")[:1]
+        )
+    ).order_by("code")
+
+
+def objective_label(objective) -> str:
+    title = getattr(objective, "latest_title", "")
+    return f"{objective.code} — {title}" if title else objective.code
+
+
 class GovernanceRiskForm(StyledModelForm):
     field_labels = {
         "next_review": gettext_lazy("Reassess risk by"),
@@ -3018,9 +3052,23 @@ class GovernanceRiskForm(StyledModelForm):
     layout_sections = (
         {
             "title": gettext_lazy("Identification"),
-            "fields": ("code", "title", "description", "risk_factors", "potential_consequences", "category"),
+            "fields": (
+                "code",
+                "title",
+                "description",
+                "context",
+                "risk_factors",
+                "potential_consequences",
+                "category",
+            ),
+            "include": "management/_risk_factors_formset.html",
         },
-        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "owner")},
+        {"title": gettext_lazy("Scope and responsibility"), "fields": ("unit", "owner", "objectives")},
+        {
+            "title": gettext_lazy("Prioritization"),
+            "fields": ("priority_weight", "priority_rationale"),
+            "secondary": True,
+        },
         {
             "title": gettext_lazy("SCF catalog references"),
             "fields": ("scf_risks", "scf_threats"),
@@ -3043,7 +3091,6 @@ class GovernanceRiskForm(StyledModelForm):
                 # A status change is justified: the justification sits right under the status.
                 "status",
                 "rationale",
-                "record_reassessment",
                 "external_decision_required",
                 "requested_resources",
             ),
@@ -3070,13 +3117,6 @@ class GovernanceRiskForm(StyledModelForm):
         "status": {"size": "compact"},
     }
 
-    record_reassessment = forms.BooleanField(
-        label=gettext_lazy("Record reassessment using existing control results"),
-        required=False,
-        help_text=gettext_lazy(
-            "Keep or update the risk assessment and justify the decision. No new control test is created."
-        ),
-    )
     accepted_until = forms.DateField(
         label=gettext_lazy("Validity of acceptance"),
         required=False,
@@ -3102,14 +3142,30 @@ class GovernanceRiskForm(StyledModelForm):
             "Describe the possible effects of the event on institutional objectives, services or assets."
         ),
         "accepted_until": gettext_lazy("Enter the date until which the risk acceptance remains valid."),
-        "rationale": gettext_lazy("Record the justification for the assessment or acceptance of the risk."),
+        "rationale": gettext_lazy(
+            "Saving an assessment adds it to the history automatically. If the rating stays the same, explain why here."
+        ),
         "program_control_ids": gettext_lazy("Select the compliance controls that treat this risk."),
         "contracts": gettext_lazy("Select the risk-related contracts."),
+        "objectives": gettext_lazy("Select the objectives of the organizational plan this risk may affect."),
+        "priority_weight": gettext_lazy(
+            "Odd weight from 1 to 9 set by the risk governance body; priority = inherent severity × weight."
+        ),
+        "priority_rationale": gettext_lazy("Record why the governance body chose this weight."),
     }
 
     def __init__(self, *args, actor=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.actor = actor
+        from governance.services.institutional_risks import central_manager
+
+        # Metodologia 6.3.2: the risk governance body weighs priorities, not the owner.
+        if actor is not None and not central_manager(actor):
+            for name in ("priority_weight", "priority_rationale"):
+                self.fields.pop(name, None)
+        self.fields["objectives"].queryset = objective_choices()
+        self.fields["objectives"].label_from_instance = objective_label
+        self.fields["objectives"].widget.attrs["data-searchable"] = "true"
         for name in ("scf_risks", "scf_threats"):
             self.fields[name].queryset = self.fields[name].queryset.select_related("edition")
             self.fields[name].widget.attrs["data-searchable"] = "true"
@@ -3142,11 +3198,43 @@ class GovernanceRiskForm(StyledModelForm):
         policy = RiskPolicy.current()
         self.risk_scale = {
             "policy": policy,
-            "medium": policy.medium_threshold if policy else 6,
-            "high": policy.high_threshold if policy else 12,
-            "critical": policy.critical_threshold if policy else 20,
+            "matrix": json.dumps(policy.level_matrix if policy else default_level_matrix()),
             "levels": {level.value.lower(): level.label for level in Criticality},
         }
+        if policy and self.instance._state.adding and "next_review" not in self.initial:
+            from governance.models import _add_months
+
+            # Metodologia 7.2: risks are reassessed at the interval the policy sets.
+            self.initial["next_review"] = _add_months(timezone.localdate(), policy.review_interval_months)
+        # Each value reads as the policy names it (ISO 31000 6.3.4), e.g. "4 — Likely".
+        for name, kind in (
+            ("probability", "probability"),
+            ("impact", "impact"),
+            ("residual_probability", "probability"),
+            ("residual_impact", "impact"),
+        ):
+            if name in self.fields:
+                rows = (policy or RiskPolicy()).scale_rows(kind)
+                self.fields[name].widget = forms.Select(
+                    choices=[("", "—")]
+                    + [
+                        (
+                            row["value"],
+                            f"{row['value']} — {row['label']}"
+                            + (f" ({row['percent']}%)" if row["percent"] not in (None, "") else ""),
+                        )
+                        for row in rows
+                    ],
+                    attrs={
+                        **{
+                            k: v for k, v in self.fields[name].widget.attrs.items() if k not in {"min", "max"}
+                        },
+                        "class": "ui-select",
+                    },
+                )
+                described = [f"{row['value']}: {row['description']}" for row in rows if row["description"]]
+                if described:
+                    self.fields[name].help_text = " · ".join(described)
 
         from governance.services.risks import eligible_risk_owners
 
@@ -3227,28 +3315,24 @@ class GovernanceRiskForm(StyledModelForm):
         # A new risk always gets its initial assessment; an edit only when it reassesses the risk.
         editing = not self.instance._state.adding
         changed = set(self.changed_data)
-        self.records_assessment = (
-            not editing
-            or bool({*RISK_ASSESSMENT_FIELDS, "accepted_until"} & changed)
-            or bool(cleaned.get("record_reassessment"))
-        )
-        if (
-            cleaned.get("record_reassessment")
-            and editing
-            and self.actor
-            and self.actor.pk != self.instance.owner_id
-        ):
-            self.add_error(
-                "record_reassessment",
-                gettext("Only the person responsible for the risk can register treatment or acceptance."),
-            )
+        assessment_changes = {*RISK_ASSESSMENT_FIELDS, "accepted_until"} & changed
+        rationale = cleaned.get("rationale", "")
+        self.records_assessment = not editing or bool(assessment_changes or rationale)
+        if editing and rationale and not assessment_changes and self.actor:
+            from core.holders import holds
+
+            if not holds(self.actor, self.instance, "owner"):
+                self.add_error(
+                    "rationale",
+                    gettext("Only the person responsible for the risk can register treatment or acceptance."),
+                )
         # The instance still holds the stored row: _post_clean applies the form after clean().
         message = self.records_assessment and missing_justification(
             response=cleaned.get("response"),
             status=cleaned.get("status"),
             previous_status=self.instance.status if editing else None,
-            rationale=cleaned.get("rationale", ""),
-            changed={*RISK_ASSESSMENT_FIELDS, "accepted_until"} & changed,
+            rationale=rationale,
+            changed=assessment_changes,
         )
         if message:
             self.add_error("rationale", message)
@@ -3283,6 +3367,10 @@ class GovernanceRiskForm(StyledModelForm):
             "description",
             "risk_factors",
             "potential_consequences",
+            "context",
+            "objectives",
+            "priority_weight",
+            "priority_rationale",
             "scf_risks",
             "scf_threats",
             "observations",
@@ -3315,28 +3403,156 @@ class GovernanceRiskForm(StyledModelForm):
         }
 
 
+class LevelMatrixWidget(forms.Widget):
+    """The probability × impact matrix as a 5 × 5 grid of level selects (highest impact on top)."""
+
+    template_name = "widgets/risk_level_matrix.html"
+
+    def format_value(self, value):
+        if isinstance(value, str):
+            value = json.loads(value or "{}")
+        return value or default_level_matrix()
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        matrix = context["widget"]["value"]
+        context["widget"]["rows"] = [
+            {
+                "impact": impact,
+                "cells": [
+                    {
+                        "probability": probability,
+                        "name": f"{name}_{probability}_{impact}",
+                        "value": matrix.get(f"{probability},{impact}", ""),
+                    }
+                    for probability in range(1, 6)
+                ],
+            }
+            for impact in range(5, 0, -1)
+        ]
+        context["widget"]["levels"] = Criticality.choices
+        context["widget"]["probabilities"] = range(1, 6)
+        return context
+
+    def value_from_datadict(self, data, files, name):
+        cells = {f"{p},{i}": data.get(f"{name}_{p}_{i}") for p in range(1, 6) for i in range(1, 6)}
+        return None if all(value is None for value in cells.values()) else cells
+
+    def value_omitted_from_data(self, data, files, name):
+        return f"{name}_1_1" not in data
+
+
+class RiskScaleWidget(forms.Widget):
+    """Five rows naming the probability or impact values: label, description and, optionally, a percent."""
+
+    template_name = "widgets/risk_scale.html"
+
+    def __init__(self, defaults=(), attrs=None):
+        super().__init__(attrs)
+        self.defaults = defaults
+
+    def format_value(self, value):
+        if isinstance(value, str):
+            value = json.loads(value or "[]")
+        return value or []
+
+    def get_context(self, name, value, attrs):
+        context = super().get_context(name, value, attrs)
+        entries = context["widget"]["value"]
+        context["widget"]["rows"] = [
+            {
+                "value": number,
+                "prefix": f"{name}_{number}",
+                "placeholder": self.defaults[number - 1] if self.defaults else "",
+                **(entries[number - 1] if len(entries) >= number else {}),
+            }
+            for number in range(1, 6)
+        ]
+        return context
+
+    def value_from_datadict(self, data, files, name):
+        if f"{name}_1_label" not in data:
+            return None
+        rows = []
+        for number in range(1, 6):
+            percent = (data.get(f"{name}_{number}_percent") or "").strip()
+            try:
+                percent = float(percent) if "." in percent or "," in percent else int(percent)
+            except ValueError:
+                percent = None if not percent else percent
+            rows.append(
+                {
+                    "label": (data.get(f"{name}_{number}_label") or "").strip(),
+                    "description": (data.get(f"{name}_{number}_description") or "").strip(),
+                    "percent": percent,
+                }
+            )
+        # Nothing typed keeps the default names.
+        return (
+            []
+            if not any(row["label"] or row["description"] or row["percent"] is not None for row in rows)
+            else rows
+        )
+
+    def value_omitted_from_data(self, data, files, name):
+        return f"{name}_1_label" not in data
+
+
+class PassThroughField(forms.Field):
+    """Hands the widget's structured value to the model, whose clean() validates it."""
+
+    def has_changed(self, initial, data):
+        return initial != data
+
+
 class RiskPolicyForm(StyledModelForm):
+    level_matrix = PassThroughField(
+        label=gettext_lazy("Probability × impact matrix"),
+        widget=LevelMatrixWidget,
+        help_text=gettext_lazy(
+            "Choose the level of each cell. Levels need not follow probability × impact, but they cannot fall as probability or impact rises."
+        ),
+    )
+    probability_scale = PassThroughField(
+        label=gettext_lazy("Probability scale"),
+        required=False,
+        widget=RiskScaleWidget(defaults=DEFAULT_PROBABILITY_LABELS),
+        help_text=gettext_lazy("Name and describe each probability value; the percentage is optional."),
+    )
+    impact_scale = PassThroughField(
+        label=gettext_lazy("Impact scale"),
+        required=False,
+        widget=RiskScaleWidget(defaults=DEFAULT_IMPACT_LABELS),
+        help_text=gettext_lazy("Name and describe each impact value."),
+    )
+
     layout_sections = (
         {
-            "title": gettext_lazy("Risk classification"),
-            "fields": ("medium_threshold", "high_threshold", "critical_threshold"),
+            "title": gettext_lazy("Risk criteria"),
+            "fields": ("level_matrix", "probability_scale", "impact_scale"),
         },
         {
-            "title": gettext_lazy("Governance limits"),
-            "fields": ("appetite_limit", "tolerance_limit", "escalation_threshold"),
+            "title": gettext_lazy("Appetite, capacity and tolerance"),
+            "fields": ("appetite_level", "capacity_level", "escalation_level"),
+            "include": "management/_risk_category_tolerances.html",
         },
-        {"title": gettext_lazy("Validity and review"), "fields": ("effective_from", "next_review", "notes")},
+        {
+            "title": gettext_lazy("Validity and review"),
+            "fields": ("review_interval_months", "effective_from", "next_review", "notes"),
+        },
     )
 
     field_descriptions = {
-        "medium_threshold": gettext_lazy("Score from which the risk is classified as average."),
-        "high_threshold": gettext_lazy("Score from which the risk is classified as high."),
-        "critical_threshold": gettext_lazy("Score from which the risk is classified as critical."),
-        "appetite_limit": gettext_lazy(
-            "Maximum score that the organization accepts to assume without treatment."
+        "appetite_level": gettext_lazy(
+            "Highest level the organization accepts without another risk manager's approval."
         ),
-        "tolerance_limit": gettext_lazy("Maximum tolerated score with governance monitoring."),
-        "escalation_threshold": gettext_lazy("Score from which the risk should be scaled to the direction."),
+        "capacity_level": gettext_lazy(
+            "Highest level the organization can absorb: above it, the risk cannot be accepted and must be treated."
+        ),
+        "escalation_level": gettext_lazy(
+            "Level from which the risk requires a decision of the organizational governance body."
+        ),
+        "review_interval_months": gettext_lazy("Suggests when each risk is reassessed."),
     }
 
     class Meta:
@@ -3344,12 +3560,13 @@ class RiskPolicyForm(StyledModelForm):
         fields = [
             "semver",
             "version",
-            "medium_threshold",
-            "high_threshold",
-            "critical_threshold",
-            "appetite_limit",
-            "tolerance_limit",
-            "escalation_threshold",
+            "level_matrix",
+            "probability_scale",
+            "impact_scale",
+            "appetite_level",
+            "capacity_level",
+            "escalation_level",
+            "review_interval_months",
             "effective_from",
             "next_review",
             "notes",
@@ -3369,12 +3586,71 @@ class RiskPolicyForm(StyledModelForm):
             or (RiskPolicy.objects.order_by("-version").values_list("version", flat=True).first() or 0) + 1
         )
         self.instance._automatic_policy_number = self.instance._state.adding
+        # A new version starts from the criteria in force.
+        current = RiskPolicy.current() if self.instance._state.adding else None
+        if current is not None:
+            for name in (
+                "level_matrix",
+                "probability_scale",
+                "impact_scale",
+                "appetite_level",
+                "capacity_level",
+                "escalation_level",
+                "review_interval_months",
+            ):
+                self.initial.setdefault(name, getattr(current, name))
 
     def _get_validation_exclusions(self):
         excluded = super()._get_validation_exclusions()
         if self.instance._state.adding:
             excluded.add("version")
         return excluded
+
+
+class RiskCategoryToleranceForm(StyledModelForm):
+    class Meta:
+        model = RiskCategoryTolerance
+        fields = ["category", "unit", "max_level", "rationale"]
+        widgets = {"rationale": forms.TextInput()}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["category"].queryset = ReferenceValue.objects.filter(
+            kind=ReferenceValueKind.RISK_CATEGORY, active=True
+        ).order_by("sort_order", "label")
+        self.fields["unit"].queryset = OrganizationUnit.objects.order_by("name")
+
+    def validate_unique(self):
+        # The policy is set by the formset after the policy form; the model checks on save.
+        pass
+
+
+class RiskFactorForm(StyledModelForm):
+    class Meta:
+        model = RiskFactor
+        fields = ["role", "source", "factor_type", "description"]
+        widgets = {"description": forms.Textarea(attrs={"rows": 2})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["factor_type"].queryset = ReferenceValue.objects.filter(
+            kind=ReferenceValueKind.RISK_FACTOR_TYPE, active=True
+        ).order_by("sort_order", "label")
+        self.fields["factor_type"].label_from_instance = lambda value: reference_label(value)
+
+
+RiskFactorFormSet = forms.inlineformset_factory(
+    GovernanceRisk, RiskFactor, form=RiskFactorForm, extra=2, can_delete=True
+)
+
+
+RiskCategoryToleranceFormSet = forms.inlineformset_factory(
+    RiskPolicy,
+    RiskCategoryTolerance,
+    form=RiskCategoryToleranceForm,
+    extra=2,
+    can_delete=True,
+)
 
 
 class IndicatorTargetSelect(forms.Select):

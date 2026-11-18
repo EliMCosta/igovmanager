@@ -795,11 +795,15 @@ class ChangeAssessment(TimeStampedUUIDModel):
 
     @property
     def risk_level(self) -> str:
-        return risk_level(self.risk_score) if self.risk_score is not None else gettext("Not evaluated")
+        return (
+            risk_level(self.likelihood, self.impact_score)
+            if self.impact_score is not None
+            else gettext("Not evaluated")
+        )
 
     @property
     def risk_level_code(self) -> str:
-        return risk_level_code(self.risk_score) if self.risk_score is not None else ""
+        return risk_level_code(self.likelihood, self.impact_score) if self.impact_score is not None else ""
 
     def __str__(self) -> str:
         return f"{self.external_reference} — {self.title}"

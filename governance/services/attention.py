@@ -39,6 +39,7 @@ from core.permissions import (
 )
 from core.unit_scope import apply_analysis_scope, collection_scope, resolve_unit_scope
 from governance.models import (
+    DEFAULT_LEVEL_MATRIX,
     ContractRenewalDecision,
     ContractStatus,
     Criticality,
@@ -50,6 +51,7 @@ from governance.models import (
     MeasurementState,
     RenewalState,
     RiskPolicy,
+    level_rank,
 )
 from governance.services.planning_access import visible_indicator_measurements_for_units
 
@@ -104,17 +106,14 @@ PERSONAL_TASK_ACTION_LABELS = {
 }
 
 
-def _risk_policy_thresholds(policy: RiskPolicy | None = None) -> tuple[int, int, int]:
-    """``policy`` is the policy in effect, when the caller already read it."""
-    policy = policy or RiskPolicy.current()
-    if policy is None:
-        return 6, 12, 20
-    return policy.medium_threshold, policy.high_threshold, policy.critical_threshold
+def _residual_level(item, policy: RiskPolicy | None) -> Criticality:
+    """A risk's residual level from the policy the caller already read (None: the default matrix)."""
+    matrix = policy.level_matrix if policy else DEFAULT_LEVEL_MATRIX
+    return Criticality(matrix[f"{item.residual_probability},{item.residual_impact}"])
 
 
-def _high_risk_level(score: int, critical_threshold: int) -> str:
-    """``residual_level`` of a risk at or above the high threshold, without a policy query per risk."""
-    return str((Criticality.CRITICAL if score >= critical_threshold else Criticality.HIGH).label)
+def _is_high(level) -> bool:
+    return level_rank(level) >= level_rank(Criticality.HIGH)
 
 
 class _DashboardAccess:

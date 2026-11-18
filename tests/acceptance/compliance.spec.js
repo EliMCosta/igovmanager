@@ -304,7 +304,7 @@ test("external findings preserve records and independent response review", async
   await expect(page.locator(".ui-alert-danger")).toContainText("evidence");
   const evidenceForm = page.locator(`form${endsWith("action", "/move/COMPLETED/")}`);
   await evidenceForm.locator('[name="title"]').fill("Correction record");
-  await evidenceForm.locator('[name="url"]').fill("https://example.org/correction");
+  await evidenceForm.locator('[name="file"]').setInputFiles({ name: "correction.txt", mimeType: "text/plain", buffer: Buffer.from("Correction record") });
   await evidenceForm.getByRole("button", { name: "Add evidence", exact: true }).click();
   await submitForm(page, `form${endsWith("action", "/move/COMPLETED/")}`, { completion_notes: "Records reviewed and verified" }, "Conclude action");
   await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit to second-line review");

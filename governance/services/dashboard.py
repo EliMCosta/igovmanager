@@ -71,6 +71,7 @@ from core.unit_scope import (
 from governance.models import (
     CONTRACT_EFFECTIVE_STATUSES,
     CONTRACT_EXPIRED_STATUS,
+    DEFAULT_LEVEL_MATRIX,
     ChangeAssessment,
     ChangeStatus,
     ContinuityPlan,
@@ -104,6 +105,7 @@ from governance.models import (
     SupplierStatus,
     TopologyReachability,
     contract_effective_status,
+    level_q,
 )
 from governance.services.attention import (
     ATTENTION_HORIZON_DAYS,
@@ -111,12 +113,12 @@ from governance.services.attention import (
     _dashboard_findings,
     _DashboardAccess,
     _finding_priority_details,
-    _high_risk_level,
+    _is_high,
     _present_priorities,
     _priority_item,
     _priority_sort,
+    _residual_level,
     _resolve_unit,
-    _risk_policy_thresholds,
     _scoped,
     _scoped_guiding_documents,
     _with_contract_renewal_state,
@@ -384,25 +386,20 @@ def _decision_overview(*, horizon, resource_unit_ids, selected_unit, today):
     return decision_queryset, decisions, decisions_by_unit, decisions_open, decisions_overdue
 
 
-def _risk_overview(*, high_threshold, resource_unit_ids, selected_unit, today):
+def _risk_overview(*, risk_policy, resource_unit_ids, selected_unit, today):
     """Open risks on the probability/impact grid and the high ones, by unit."""
     risk_queryset = _scoped(
         GovernanceRisk.objects.all(),
         selected_unit,
         resource_unit_ids(CapabilityCode.GOVERNANCE_MANAGE),
     ).exclude(status=RiskStatus.CLOSED)
-    risk_queryset = risk_queryset.annotate(
-        _dashboard_score=ExpressionWrapper(
-            F("residual_probability") * F("residual_impact"),
-            output_field=IntegerField(),
-        )
-    )
-    risk_priority_filter = Q(_dashboard_score__gte=high_threshold) | Q(next_review__lt=today)
+    risk_priority_filter = level_q(Criticality.HIGH, risk_policy) | Q(next_review__lt=today)
     risks = _bounded_records(
         risk_queryset.select_related("unit", "owner", "category"),
         risk_priority_filter,
         ordering=("next_review", "code", "title"),
     )
+    matrix = risk_policy.level_matrix if risk_policy else DEFAULT_LEVEL_MATRIX
     risk_cells = Counter()
     high_risks_by_unit = Counter()
     for unit_id, probability, impact, count in (
@@ -411,7 +408,7 @@ def _risk_overview(*, high_threshold, resource_unit_ids, selected_unit, today):
         .values_list("unit_id", "residual_probability", "residual_impact", "total")
     ):
         risk_cells[(probability, impact)] += count
-        if probability * impact >= high_threshold:
+        if _is_high(Criticality(matrix[f"{probability},{impact}"])):
             high_risks_by_unit[_unit_key(unit_id)] += count
     open_risk_count = sum(risk_cells.values())
     high_risk_count = sum(high_risks_by_unit.values())
@@ -793,29 +790,22 @@ def _objective_chart(*, objective_counts):
     return objective_segments
 
 
-def _risk_matrix(*, critical_threshold, high_threshold, medium_threshold, risk_cells):
-    """The probability/impact matrix cells."""
+def _risk_matrix(*, risk_policy, risk_cells):
+    """The probability/impact matrix cells, coloured by the policy's level for each cell."""
+    matrix = risk_policy.level_matrix if risk_policy else DEFAULT_LEVEL_MATRIX
     risk_matrix = []
     for impact in range(5, 0, -1):
         cells = []
         for probability in range(1, 6):
-            score = probability * impact
-            tone = (
-                "danger"
-                if score >= critical_threshold
-                else "warning"
-                if score >= high_threshold
-                else "info"
-                if score >= medium_threshold
-                else "success"
-            )
+            level = Criticality(matrix[f"{probability},{impact}"])
             cells.append(
                 {
                     "probability": probability,
                     "impact": impact,
-                    "score": score,
+                    "score": probability * impact,
+                    "level": level,
                     "count": risk_cells[(probability, impact)],
-                    "tone": tone,
+                    "tone": LEVEL_TONES[level],
                     "url": _filtered_url(
                         "management:risk-list",
                         focus="open",
@@ -828,6 +818,14 @@ def _risk_matrix(*, critical_threshold, high_threshold, medium_threshold, risk_c
     return risk_matrix
 
 
+LEVEL_TONES = {
+    Criticality.CRITICAL: "danger",
+    Criticality.HIGH: "warning",
+    Criticality.MEDIUM: "info",
+    Criticality.LOW: "success",
+}
+
+
 def _risk_levels(risk_matrix) -> list[dict]:
     """Open risks per level, in the matrix colours: the matrix's key."""
     counts = Counter()
@@ -835,13 +833,7 @@ def _risk_levels(risk_matrix) -> list[dict]:
         for cell in row["cells"]:
             counts[cell["tone"]] += cell["count"]
     return [
-        {"label": level.label, "tone": tone, "count": counts[tone]}
-        for level, tone in (
-            (Criticality.CRITICAL, "danger"),
-            (Criticality.HIGH, "warning"),
-            (Criticality.MEDIUM, "info"),
-            (Criticality.LOW, "success"),
-        )
+        {"label": level.label, "tone": tone, "count": counts[tone]} for level, tone in LEVEL_TONES.items()
     ]
 
 
@@ -1144,17 +1136,16 @@ def _overdue_period_priorities(cycles, *, today) -> list[dict]:
 
 def _attention_priorities(
     *,
+    risk_policy,
     action_contracts,
     assessment_candidates,
     attention_objectives,
     changes,
     compliance_access,
-    critical_threshold,
     decisions,
     evaluations,
     findings,
     guiding_documents,
-    high_threshold,
     horizon,
     indicators,
     obligations,
@@ -1230,7 +1221,8 @@ def _attention_priorities(
                 )
             )
     for item in risks:
-        if item.residual_score < high_threshold and not item.review_overdue:
+        level = _residual_level(item, risk_policy)
+        if not _is_high(level) and not item.review_overdue:
             continue
         priorities.append(
             _priority_item(
@@ -1240,9 +1232,7 @@ def _attention_priorities(
                 unit=item.unit,
                 state=gettext("Review overdue")
                 if item.review_overdue
-                else gettext("Risk: {value0}").format(
-                    value0=_high_risk_level(item.residual_score, critical_threshold)
-                ),
+                else gettext("Risk: {value0}").format(value0=level.label),
                 url=reverse("management:risk-detail", args=[item.pk]),
                 urgency=0 if item.review_overdue else 1,
                 due_date=item.next_review,
@@ -1910,7 +1900,6 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     risk_policy = RiskPolicy.current()
-    medium_threshold, high_threshold, critical_threshold = _risk_policy_thresholds(risk_policy)
     access = _DashboardAccess(user)
     unit_rows = list(available_management_units(user).values_list("pk", "parent_id", "code", "name"))
     units, selected_unit = _resolve_unit(raw_unit.strip(), {pk for pk, *_ in unit_rows}, user)
@@ -1934,7 +1923,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
 
     high_risk_count, high_risks_by_unit, open_risk_count, risk_cells, risks = _risk_overview(
-        high_threshold=high_threshold,
+        risk_policy=risk_policy,
         resource_unit_ids=resource_unit_ids,
         selected_unit=selected_unit,
         today=today,
@@ -1996,12 +1985,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
 
     objective_segments = _objective_chart(objective_counts=objective_counts)
 
-    risk_matrix = _risk_matrix(
-        critical_threshold=critical_threshold,
-        high_threshold=high_threshold,
-        medium_threshold=medium_threshold,
-        risk_cells=risk_cells,
-    )
+    risk_matrix = _risk_matrix(risk_policy=risk_policy, risk_cells=risk_cells)
 
     indicator_segments = _indicator_chart(
         indicator_counts=indicator_counts, indicators_without_data=indicators_without_data
@@ -2031,17 +2015,16 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
 
     priorities = _attention_priorities(
+        risk_policy=risk_policy,
         action_contracts=action_contracts,
         assessment_candidates=assessment_candidates,
         attention_objectives=attention_objectives,
         changes=changes,
         compliance_access=compliance_access,
-        critical_threshold=critical_threshold,
         decisions=decisions,
         evaluations=evaluations,
         findings=findings,
         guiding_documents=guiding_documents,
-        high_threshold=high_threshold,
         horizon=horizon,
         indicators=indicators,
         obligations=obligations,

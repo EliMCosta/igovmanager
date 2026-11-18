@@ -51,20 +51,20 @@ def test_open_risk_with_nothing_pending_says_to_start_the_treatment(unit, user_f
     assert action["pending"][0].url == reverse("management:risk-edit", args=[risk.pk]) + "#id_status"
 
 
-def test_escalation_threshold_is_named_as_the_reason_for_the_external_decision(unit, user_factory):
+def test_escalation_level_is_named_as_the_reason_for_the_external_decision(unit, user_factory):
     from governance.models import RiskPolicy
 
     risk = create_risk(unit, _manager(user_factory, unit), residual_probability=5, residual_impact=5)
-    threshold = RiskPolicy.current().escalation_threshold
+    escalation = RiskPolicy.current().get_escalation_level_display()
     action = risk_next_action(risk, {"state": "AUTHORIZED"}, can_act=True, show_reference=True)
     assert (
-        f"Residual risk {risk.residual_score} ≥ escalation threshold {threshold}"
+        f"Residual level Critical ≥ escalation level {escalation}"
         in [str(item) for item in action["pending"]][-1]
     )
     # A risk flagged by hand, below the threshold, is not explained by it.
     flagged = create_risk(unit, risk.owner, code="R-02", external_decision_required=True)
     assert not any(
-        "escalation threshold" in str(item)
+        "escalation level" in str(item)
         for item in risk_next_action(flagged, {"state": "AUTHORIZED"}, can_act=True)["pending"]
     )
 
@@ -91,7 +91,7 @@ def test_treating_risk_lists_open_mitigation_actions_then_asks_to_reassess(unit,
 
 def test_accepted_risk_states_until_when_and_its_review(unit, user_factory):
     owner = _manager(user_factory, unit)
-    risk = create_risk(unit, owner, response="ACCEPT", status="MONITORING")
+    risk = create_risk(unit, owner, response="ACCEPT", status="MONITORING", residual_impact=2)
     until = timezone.localdate() + timedelta(days=40)
     record_risk_snapshot(risk, owner, rationale="Within tolerance", accepted_until=until)
     action = risk_next_action(risk, can_act=True)

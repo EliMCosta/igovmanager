@@ -67,7 +67,9 @@ LEGACY_CAPABILITY_ACTIONS = {
 
 def granular_codes_for_capability(code: str) -> tuple[str, ...]:
     resource, legacy_action = code.rsplit(".", 1)
-    actions = LEGACY_CAPABILITY_ACTIONS.get(code, LEGACY_ACTIONS.get(legacy_action, ("read",)))
+    # An explicit action outside the legacy table (e.g. ".execute") grants that action plus read.
+    explicit = ("read", legacy_action) if legacy_action in (*CRUD_ACTIONS, *EXTRA_ACTIONS) else ("read",)
+    actions = LEGACY_CAPABILITY_ACTIONS.get(code, LEGACY_ACTIONS.get(legacy_action, explicit))
     return tuple(f"{resource}.{action}" for action in actions)
 
 
@@ -263,6 +265,18 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,
             CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE,
             CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
+            TASK_PARTICIPATION,
+        },
+    ),
+    Role.COMPLIANCE_EXECUTOR: (
+        gettext_lazy("Compliance executor"),
+        gettext_lazy(
+            "First line: runs the control assessments assigned to them and records evidence. "
+            "Does not configure programs or campaigns."
+        ),
+        {
+            CapabilityCode.COMPLIANCE_VIEW,
+            "compliance.programs.execute",
             TASK_PARTICIPATION,
         },
     ),

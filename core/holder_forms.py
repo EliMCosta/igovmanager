@@ -51,8 +51,19 @@ class HolderChoiceField(forms.ChoiceField):
     def queryset(self):
         return self.users
 
-    def __init__(self, users, *, current=None, label_from_instance=str, roles=True, grant=None, **kwargs):
+    def __init__(
+        self,
+        users,
+        *,
+        current=None,
+        label_from_instance=str,
+        roles=True,
+        grant=None,
+        head_users=None,
+        **kwargs,
+    ):
         """``grant`` = (capability, action, unit id): only roles granting it there are offered."""
+        self.head_users = head_users
         self.users, self.roles, self.grant = users, roles, grant
         current_holder = current if isinstance(current, Holder) else None
         self.current_holder = current_holder
@@ -63,6 +74,17 @@ class HolderChoiceField(forms.ChoiceField):
         users = list(self.users)
         user_ids = [user.pk for user in users]
         positions = Position.objects.filter(active=True, occupant_id__in=user_ids)
+        acting_labels = {}
+        if self.head_users is not None:
+            from .holders import resolve_position
+
+            eligible = {user.pk: user for user in self.head_users}
+            heads = Position.objects.filter(active=True, leadership="HEAD").select_related("unit", "occupant")
+            for head in heads:
+                acting = eligible.get(resolve_position(head))
+                if acting:
+                    acting_labels[head.pk] = f"{Holder(position=head)} ({label_from_instance(acting)})"
+            positions = positions | Position.objects.filter(pk__in=acting_labels)
         if current_holder and current_holder.position_id:
             positions = positions | Position.objects.filter(pk=current_holder.position_id)
         positions = positions.select_related("unit", "occupant", "career_position", "function").order_by(
@@ -111,7 +133,13 @@ class HolderChoiceField(forms.ChoiceField):
             choices.append(
                 (
                     gettext("Positions"),
-                    [(f"position:{p.pk}", _position_label(p, label_from_instance)) for p in positions],
+                    [
+                        (
+                            f"position:{p.pk}",
+                            acting_labels.get(p.pk) or _position_label(p, label_from_instance),
+                        )
+                        for p in positions
+                    ],
                 )
             )
         if role_choices:
@@ -159,7 +187,7 @@ def holder_value(value) -> str:
     return pk or ""
 
 
-def holderize(form, *names: str, roles: bool = True, grant=None) -> None:
+def holderize(form, *names: str, roles: bool = True, grant=None, head_users=None) -> None:
     """Turn each person field ``name`` of ``form`` into a person / position / role picker; with ``grant``
     (capability, action, unit id) only the roles granting it in that unit are offered."""
     instance = getattr(form, "instance", None)
@@ -178,6 +206,7 @@ def holderize(form, *names: str, roles: bool = True, grant=None) -> None:
             help_text=field.help_text,
             roles=roles,
             grant=grant,
+            head_users=head_users,
         )
         new.widget.attrs.update(field.widget.attrs)
         form.fields[name] = new
@@ -204,6 +233,11 @@ class HolderFormMixin:
                 and value.position_id
                 and person
                 and not field.users.filter(pk=person).exists()
+                and not (
+                    field.head_users is not None
+                    and value.position.leadership == "HEAD"
+                    and field.head_users.filter(pk=person).exists()
+                )
             ):
                 self.add_error(None, gettext("Whoever occupies this position can't take this on here."))
         try:

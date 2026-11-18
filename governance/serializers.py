@@ -47,6 +47,7 @@ from governance.models import (
     ContractPhase,
     ContractRenewalDecision,
     ContractStatus,
+    Criticality,
     FinancialEntry,
     GovernanceBody,
     GovernanceDecision,
@@ -2186,8 +2187,17 @@ class InstitutionalIndicatorTargetSerializer(ValidatedModelSerializer):
         read_only_fields = ["id", "created_at", "updated_at"]
 
 
+class RiskCategoryToleranceSerializer(serializers.Serializer):
+    category = serializers.UUIDField(source="category_id", read_only=True)
+    category_label = serializers.StringRelatedField(source="category")
+    unit = serializers.UUIDField(source="unit_id", allow_null=True, read_only=True)
+    max_level = serializers.ChoiceField(choices=Criticality.choices, read_only=True)
+    rationale = serializers.CharField(read_only=True)
+
+
 class RiskPolicySerializer(ValidatedModelSerializer):
     state_label = serializers.CharField(source="get_state_display", read_only=True)
+    category_tolerances = RiskCategoryToleranceSerializer(many=True, read_only=True)
 
     class Meta:
         model = RiskPolicy
@@ -2197,12 +2207,14 @@ class RiskPolicySerializer(ValidatedModelSerializer):
             "version",
             "state",
             "state_label",
-            "medium_threshold",
-            "high_threshold",
-            "critical_threshold",
-            "appetite_limit",
-            "tolerance_limit",
-            "escalation_threshold",
+            "level_matrix",
+            "probability_scale",
+            "impact_scale",
+            "appetite_level",
+            "capacity_level",
+            "escalation_level",
+            "review_interval_months",
+            "category_tolerances",
             "effective_from",
             "next_review",
             "notes",

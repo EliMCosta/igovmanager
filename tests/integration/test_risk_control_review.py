@@ -13,6 +13,7 @@ from compliance.services.workflow import approve_assessment, submit_assessment
 from core.models import Notification, Role
 from governance.services.risks import record_risk_snapshot, risk_review_context, schedule_risk_reviews
 from tests.support import compliance as cases
+from tests.support.compliance import evidence_file
 from tests.support.compliance_campaigns import running_campaign
 from tests.support.risk_governance import create_risk, risk_payload
 
@@ -40,7 +41,7 @@ def review_case(catalog_factory, user_factory, unit):
         program=campaign.program,
         assessment=assessment,
         title="Periodic control evidence",
-        url="https://example.org/periodic-evidence",
+        upload=evidence_file("https://example.org/periodic-evidence"),
     )
     return owner, reviewer, risk, assessment
 
@@ -75,14 +76,19 @@ def test_approved_cycle_reused_without_retesting(client, review_case):
         assert "Reavaliar o risco até" in page.text
         assert "Ver avaliação e evidências existentes" in page.text
         assert reverse("compliance:assessment-detail", args=[assessment.pk]) in page.text
-    data = risk_payload(risk, program_control_ids=[assessment.program_control_id], record_reassessment="on")
+        assert 'name="record_reassessment"' not in page.text
+    previous = risk.assessments.count()
+    data = risk_payload(risk, program_control_ids=[assessment.program_control_id])
     response = client.post(url, data)
-    assert response.status_code == 200
-    assert "rationale" in response.context["form"].errors
+    assert response.status_code == 302
+    assert risk.assessments.count() == previous
+    assert risk_review_context(risk, owner)["pending"]
     data["rationale"] = "Existing evidence and unchanged context support maintaining the risk assessment."
     response = client.post(url, data)
     assert response.status_code == 302, response.context["form"].errors
     risk.refresh_from_db()
+    assert risk.assessments.count() == previous + 1
+    assert risk.assessments.first().rationale == data["rationale"]
     assert risk.residual_probability == 2 and risk.residual_impact == 3
     assert risk.assessments.first().reporting_snapshot["control_review_sources"] == context["sources"]
     assert not risk_review_context(risk, owner)["pending"]
@@ -90,6 +96,25 @@ def test_approved_cycle_reused_without_retesting(client, review_case):
     assert counts() == before
     schedule_risk_reviews()
     assert notifications.count() == 1
+
+
+def test_api_keeps_unchanged_ratings_and_both_assessments(client, review_case):
+    owner, _, risk, _ = review_case
+    initial = risk.assessments.get()
+    client.force_login(owner)
+    rationale = "The latest review confirms the existing exposure."
+    response = client.patch(
+        f"/api/v1/management/risks/{risk.pk}/",
+        {"rationale": rationale},
+        content_type="application/json",
+    )
+    assert response.status_code == 200, response.content
+    latest, previous = risk.assessments.all()
+    assert previous == initial and latest.assessed_by == owner and latest.rationale == rationale
+    assert (latest.residual_probability, latest.residual_impact) == (
+        previous.residual_probability,
+        previous.residual_impact,
+    )
 
 
 def test_only_owner_can_confirm_unchanged_assessment(client, review_case, user_factory):
@@ -102,12 +127,11 @@ def test_only_owner_can_confirm_unchanged_assessment(client, review_case, user_f
         risk_payload(
             risk,
             program_control_ids=[assessment.program_control_id],
-            record_reassessment="on",
             rationale="Keep assessment",
         ),
     )
     assert response.status_code == 200
-    assert "record_reassessment" in response.context["form"].errors
+    assert "rationale" in response.context["form"].errors
     assert risk.assessments.count() == before
 
 

@@ -19,7 +19,6 @@ const { reveal, setLanguage } = require('./helpers');
     const addEvidence = async (title, contents) => {
       await page.getByText('Add evidence', { exact: true }).click();
       await page.locator('[name="evidence-title"]').fill(title);
-      await page.locator('[name="evidence-source"][value="file"]').check();
       await page.locator('[name="evidence-file"]').setInputFiles({
         name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from(contents),
       });

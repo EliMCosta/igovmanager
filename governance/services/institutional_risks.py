@@ -34,13 +34,18 @@ from core.review import (
 )
 from core.visibility import Visibility
 from governance.models import (
+    ActionReviewOutcome,
+    ContingencyStatus,
+    Criticality,
     GovernanceRisk,
+    RiskActionReview,
+    RiskContingencyPlan,
     RiskInstitutionalOrigin,
     RiskManagementProgram,
     RiskTreatmentAction,
     RiskTreatmentReferral,
 )
-from governance.models.risk import late_treatment_action_exists, treatment_overdue_q
+from governance.models.risk import late_treatment_action_exists, level_q, treatment_overdue_q
 from governance.services.files import inspect_safe_pdf
 
 
@@ -136,14 +141,10 @@ def filter_risks(queryset, params, user):
         if focus:
             queryset = queryset.exclude(status=RiskStatus.CLOSED)
         if focus in {"high", "critical"}:
-            policy = RiskPolicy.current()
-            threshold = (
-                (policy.critical_threshold if focus == "critical" else policy.high_threshold)
-                if policy
-                else (20 if focus == "critical" else 12)
-            )
-            queryset = queryset.annotate(_residual=F("residual_probability") * F("residual_impact")).filter(
-                _residual__gte=threshold
+            queryset = queryset.filter(
+                level_q(
+                    Criticality.CRITICAL if focus == "critical" else Criticality.HIGH, RiskPolicy.current()
+                )
             )
         elif focus == "overdue":
             queryset = queryset.filter(next_review__lt=timezone.localdate())
@@ -408,7 +409,8 @@ def treatment_payload(risk):
     }
     # Keep the treatment identity of existing standalone actions.
     shared = list(
-        risk.treatment_actions.filter(finding_action__isnull=False)
+        risk.treatment_actions.active()
+        .filter(finding_action__isnull=False)
         .exclude(finding_action__status="CANCELLED")
         .order_by("pk")
         .values(
@@ -650,7 +652,7 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
 
 
 @transaction.atomic
-def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
+def add_treatment_task(risk, actor, *, title, description, assignee, due_date, **plan):
     from governance.services.grc_work import pending_task
     from work.permissions import can_be_assigned, can_execute_task
     from work.project_services import lock_graph
@@ -665,7 +667,7 @@ def add_treatment_task(risk, actor, *, title, description, assignee, due_date):
     if not assignee.is_active or not due_date:
         raise ValidationError(gettext("Report responsibly active and deadline."))
     # The risk owns the action: its task opens the treatment and runs outside the planning gate.
-    item = RiskTreatmentAction(risk=risk, created_by=actor)
+    item = RiskTreatmentAction(risk=risk, created_by=actor, **_plan_values(risk, plan))
     item.task = pending_task(
         item,
         assignee=assignee,
@@ -726,7 +728,7 @@ def sync_finding_treatments(finding, actor, *, risks=None, actions=None):
                 metadata__action=str(action.pk),
             ).exists():
                 continue
-            link, created = RiskTreatmentAction.objects.get_or_create(
+            link, created = RiskTreatmentAction.objects.active().get_or_create(
                 risk=risk,
                 finding_action=action,
                 defaults={"created_by": actor},
@@ -760,21 +762,31 @@ def sync_finding_treatments(finding, actor, *, risks=None, actions=None):
     return count
 
 
+def _remove_shared_treatment(link):
+    if link.reviews.exists():
+        link.detached_at = timezone.now()
+        link.save(update_fields=["detached_at", "updated_at"])
+    else:
+        link.delete()
+
+
 def detach_finding_risks(finding, actor, risk_ids):
     """Undo what linking derived: the shared actions and the origin of risks removed from the finding.
 
     A closed risk keeps its treatment history, so it cannot lose actions this way.
     """
     risks = list(GovernanceRisk.objects.select_for_update().filter(pk__in=risk_ids).order_by("pk"))
-    links = RiskTreatmentAction.objects.filter(risk__in=risks, finding_action__finding=finding)
+    links = RiskTreatmentAction.objects.active().filter(risk__in=risks, finding_action__finding=finding)
     if links.filter(risk__status="CLOSED").exists():
         raise ValidationError(
             gettext("A closed risk keeps the corrective actions of this finding in its treatment history.")
         )
     for risk in risks:
-        removed = [str(pk) for pk in links.filter(risk=risk).values_list("finding_action_id", flat=True)]
+        risk_links = list(links.filter(risk=risk))
+        removed = [str(link.finding_action_id) for link in risk_links]
         if removed:
-            links.filter(risk=risk).delete()
+            for link in risk_links:
+                _remove_shared_treatment(link)
             # Not the owner's deliberate exclusion: linking the risk again shares the actions again.
             record_transition(
                 risk,
@@ -801,17 +813,29 @@ def shareable_finding_actions(risk, actor):
     from compliance.models import CLOSED_ACTION_STATUSES, FindingAction
     from compliance.permissions import scoped_findings
 
+    active_links = risk.treatment_actions.active().exclude(finding_action=None).values("finding_action_id")
     return (
         FindingAction.objects.filter(finding__in=scoped_findings(actor).filter(risks=risk))
         .exclude(status__in=CLOSED_ACTION_STATUSES)
         .exclude(finding__program__status="ARCHIVED")
-        .exclude(risk_treatment_links__risk=risk)
+        .exclude(pk__in=active_links)
         .select_related("finding__assessment__campaign", "finding__assessment__program_control__control")
     )
 
 
+def _plan_values(risk, plan: dict) -> dict:
+    """The 5W2H details of a treatment action; a cause or consequence must be this risk's."""
+    allowed = {"addresses", "rationale", "approach", "location", "deliverable", "planned_cost"}
+    if set(plan) - allowed:
+        raise TypeError(f"Unknown treatment plan fields: {sorted(set(plan) - allowed)}")
+    values = {name: value for name, value in plan.items() if value not in (None, "")}
+    if values.get("addresses") is not None and values["addresses"].risk_id != risk.pk:
+        raise ValidationError(gettext("Choose a cause or consequence of this risk."))
+    return values
+
+
 @transaction.atomic
-def link_finding_treatment(risk, actor, *, finding_action):
+def link_finding_treatment(risk, actor, *, finding_action, **plan):
     from work.project_services import lock_graph
 
     lock_graph()
@@ -821,11 +845,220 @@ def link_finding_treatment(risk, actor, *, finding_action):
         raise ValidationError(gettext("A closed risk does not accept new mitigation actions."))
     if not shareable_finding_actions(risk, actor).filter(pk=finding_action.pk).exists():
         raise ValidationError(gettext("Select an open corrective action from a finding linked to this risk."))
-    link = RiskTreatmentAction.objects.create(risk=risk, finding_action=finding_action, created_by=actor)
+    link = RiskTreatmentAction.objects.create(
+        risk=risk, finding_action=finding_action, created_by=actor, **_plan_values(risk, plan)
+    )
     record_transition(
         risk, actor, "TREATMENT_FINDING_ACTION_LINKED", metadata={"action": str(finding_action.pk)}
     )
     return link
+
+
+@transaction.atomic
+def save_contingency_plan(risk, actor, plan: RiskContingencyPlan) -> RiskContingencyPlan:
+    """Plan what to do once the event happens (Metodologia 6.4.4): the risk owner maintains it."""
+    editable_risk(actor, risk)
+    if plan.pk and plan.status == ContingencyStatus.CLOSED:
+        raise ValidationError(gettext("A closed contingency plan is kept as it was."))
+    created = plan._state.adding
+    plan.risk = risk
+    plan.save()
+    record_transition(
+        risk,
+        actor,
+        "RISK_CONTINGENCY_PLANNED" if created else "RISK_CONTINGENCY_UPDATED",
+        metadata={"plan": str(plan.pk), "reserved_amount": str(plan.reserved_amount or "")},
+    )
+    return plan
+
+
+@transaction.atomic
+def activate_contingency(plan: RiskContingencyPlan, actor, *, notes: str) -> RiskContingencyPlan:
+    """The event happened: the plan runs and its owner hears of it."""
+    plan = RiskContingencyPlan.objects.select_for_update().select_related("risk").get(pk=plan.pk)
+    editable_risk(actor, plan.risk)
+    if plan.status != ContingencyStatus.READY:
+        raise ValidationError(gettext("Only a ready contingency plan can be activated."))
+    if not notes.strip():
+        raise ValidationError(gettext("Describe the event that activates the plan."))
+    plan.status = ContingencyStatus.ACTIVATED
+    plan.activated_at = timezone.now()
+    plan.activated_by = actor
+    plan.activation_notes = notes.strip()
+    plan.save()
+    record_transition(plan.risk, actor, "RISK_CONTINGENCY_ACTIVATED", metadata={"plan": str(plan.pk)})
+    notify_holders(
+        plan,
+        "owner",
+        key=f"governance:risk:{plan.risk_id}:contingency:{plan.pk}:activated",
+        title=format_lazy(gettext_lazy("Contingency plan activated: {value0}"), value0=plan.title),
+        message=plan.activation_notes,
+        link=reverse("management:risk-treatment", kwargs={"pk": plan.risk_id}),
+        actor=actor,
+        severity=NotificationSeverity.WARNING,
+    )
+    return plan
+
+
+@transaction.atomic
+def close_contingency(plan: RiskContingencyPlan, actor, *, used_amount) -> RiskContingencyPlan:
+    """The activated plan ran its course: record the resources it used."""
+    plan = RiskContingencyPlan.objects.select_for_update().select_related("risk").get(pk=plan.pk)
+    editable_risk(actor, plan.risk)
+    if plan.status != ContingencyStatus.ACTIVATED:
+        raise ValidationError(gettext("Only an activated contingency plan can be closed."))
+    plan.status = ContingencyStatus.CLOSED
+    plan.used_amount = used_amount
+    plan.save()
+    record_transition(
+        plan.risk,
+        actor,
+        "RISK_CONTINGENCY_CLOSED",
+        metadata={"plan": str(plan.pk), "used_amount": str(used_amount or "")},
+    )
+    return plan
+
+
+def quarter_bounds(day):
+    """First and last day of the quarter holding ``day``."""
+    from calendar import monthrange
+    from datetime import date
+
+    first_month = 3 * ((day.month - 1) // 3) + 1
+    last_month = first_month + 2
+    return date(day.year, first_month, 1), date(day.year, last_month, monthrange(day.year, last_month)[1])
+
+
+def suggested_review_outcome(action, today=None) -> str:
+    """The methodology's legend (Metodologia 6.4.10): done → delivered, deadline passed → not delivered,
+    otherwise in progress. The reviewer confirms it against the evidence."""
+    today = today or timezone.localdate()
+    if action.status == "DONE":
+        return ActionReviewOutcome.DELIVERED
+    if action.due_date and action.due_date < today:
+        return ActionReviewOutcome.NOT_DELIVERED
+    return ActionReviewOutcome.IN_PROGRESS
+
+
+@transaction.atomic
+def review_treatment_action(action, actor, *, evidence=None, new_due_date=None, actual_cost=None, **values):
+    """The second line records how a treatment action stands at the end of a period (Metodologia 6.4.10).
+
+    A renegotiated deadline moves the action's task; a corrective action shared with a finding keeps the
+    finding's own deadline workflow, so its extension is requested there.
+    """
+    from work.models import Task
+    from work.project_services import lock_graph
+
+    if not central_manager(actor):
+        raise PermissionDenied(gettext("Only organizational risk management reviews treatment actions."))
+    if new_due_date and action.finding_action_id:
+        raise ValidationError(
+            {
+                "new_due_date": gettext(
+                    "This corrective action follows its finding's deadline: request the extension on the finding."
+                )
+            }
+        )
+    lock_graph()
+    action = (
+        RiskTreatmentAction.objects.active()
+        .select_for_update(of=("self",))
+        .select_related("risk")
+        .filter(pk=action.pk)
+        .first()
+    )
+    if action is None:
+        raise ValidationError(gettext("This treatment action is no longer active."))
+    review = RiskActionReview(
+        action=action, reviewed_by=actor, new_due_date=new_due_date, actual_cost=actual_cost, **values
+    )
+    if evidence:
+        review.evidence_name, _size, _type, review.evidence_sha256 = inspect_safe_pdf(evidence)
+        review.evidence = evidence
+    review.save()
+    if (
+        actual_cost is not None
+        and not action.reviews.filter(period_end__gt=review.period_end, actual_cost__isnull=False).exists()
+    ):
+        action.actual_cost = actual_cost
+        action.save(update_fields=["actual_cost", "updated_at"])
+    metadata = {"review": str(review.pk), "action": str(action.pk), "outcome": review.outcome}
+    if new_due_date:
+        task = Task.objects.select_for_update().get(pk=action.task_id)
+        metadata["previous_due_date"] = task.due_date.isoformat() if task.due_date else None
+        metadata["new_due_date"] = new_due_date.isoformat()
+        task.due_date = new_due_date
+        task.save(update_fields=["due_date", "updated_at"])
+    record_transition(action.risk, actor, "RISK_ACTION_REVIEWED", metadata=metadata)
+    if review.outcome != ActionReviewOutcome.DELIVERED:
+        notify_holders(
+            action.risk,
+            "owner",
+            key=f"governance:risk:{action.risk_id}:action:{action.pk}:review:{review.pk}",
+            title=format_lazy(
+                gettext_lazy("Treatment action reviewed: {value0}"), value0=review.get_outcome_display()
+            ),
+            message=review.complement_required or review.notes or str(action.display_title),
+            link=reverse("management:risk-treatment", kwargs={"pk": action.risk_id}),
+            actor=actor,
+            severity=NotificationSeverity.WARNING,
+        )
+    return review
+
+
+def remind_action_reviews(today=None) -> int:
+    """Once a quarter has ended, remind organizational risk management of the actions it has not reviewed."""
+    from datetime import timedelta
+
+    from core.review import notify
+
+    today = today or timezone.localdate()
+    start, end = quarter_bounds(quarter_bounds(today)[0] - timedelta(days=1))
+    pending = (
+        RiskTreatmentAction.objects.active()
+        .exclude(risk__status="CLOSED")
+        .filter(created_at__date__lte=end)
+        .exclude(Q(task__status="CANCELLED") | Q(finding_action__status="CANCELLED"))
+        .exclude(task__status="DONE", task__closed_at__date__lt=start)
+        .exclude(finding_action__status="COMPLETED", finding_action__completed_at__date__lt=start)
+        .exclude(reviews__period_end__range=(start, end))
+        .count()
+    )
+    if not pending:
+        return 0
+    quarter = f"{end.year}Q{(end.month - 1) // 3 + 1}"
+    for person in reviewer_queryset(roles=(CapabilityCode.GOVERNANCE_MANAGE,), action="update"):
+        if central_manager(person):
+            notify(
+                person,
+                key=f"risk-action-reviews:{quarter}",
+                title=format_lazy(gettext_lazy("Review the treatment actions of {value0}"), value0=quarter),
+                message=format_lazy(
+                    gettext_lazy("{value0} treatment actions have no review for the quarter ended {value1}."),
+                    value0=pending,
+                    value1=localized_date(end),
+                ),
+                link=reverse("management:risk-list"),
+            )
+    return pending
+
+
+def risk_costs(risk) -> dict:
+    """Response and contingency resources of a risk (Metodologia 7.3 and 8)."""
+    actions = list(risk.treatment_actions.active().values_list("planned_cost", "actual_cost"))
+    plans = list(risk.contingency_plans.values_list("reserved_amount", "used_amount"))
+
+    def total(values):
+        present = [value for value in values if value is not None]
+        return sum(present) if present else None
+
+    return {
+        "response_planned": total(planned for planned, _ in actions),
+        "response_actual": total(actual for _, actual in actions),
+        "contingency_reserved": total(reserved for reserved, _ in plans),
+        "contingency_used": total(used for _, used in plans),
+    }
 
 
 def treatment_action_rows(actions, actor):
@@ -858,9 +1091,9 @@ def treatment_action_rows(actions, actor):
 def require_shared_action_decisions(finding_action, actor):
     waiting = [
         link.risk
-        for link in finding_action.risk_treatment_links.select_related("risk__owner").exclude(
-            risk__status="CLOSED"
-        )
+        for link in finding_action.risk_treatment_links.active()
+        .select_related("risk__owner")
+        .exclude(risk__status="CLOSED")
         if treatment_issues(link.risk)
     ]
     if waiting:
@@ -879,7 +1112,7 @@ def require_shared_action_decisions(finding_action, actor):
 
 
 def announce_shared_action_outcome(finding_action, actor):
-    for link in finding_action.risk_treatment_links.select_related("risk__owner"):
+    for link in finding_action.risk_treatment_links.active().select_related("risk__owner"):
         notify_holders(
             link.risk,
             "owner",
@@ -935,7 +1168,9 @@ def cancel_treatment_task(risk, actor, *, action, reason):
         raise ValidationError(gettext("A closed risk does not accept changes to its mitigation actions."))
     if not reason.strip():
         raise ValidationError(gettext("Give the reason for the cancellation."))
-    action = risk.treatment_actions.select_related("finding_action", "task").filter(pk=action.pk).first()
+    action = (
+        risk.treatment_actions.active().select_related("finding_action", "task").filter(pk=action.pk).first()
+    )
     if action is None or action.is_terminal:
         raise ValidationError(gettext("This mitigation action is already finished."))
     if action.finding_action_id:
@@ -945,7 +1180,7 @@ def cancel_treatment_task(risk, actor, *, action, reason):
             "TREATMENT_FINDING_ACTION_UNLINKED",
             metadata={"action": str(action.finding_action_id), "reason": reason.strip()},
         )
-        action.delete()
+        _remove_shared_treatment(action)
         return
     # finish_task locks the graph and then the task, as transition_task does.
     if not finish_task(action, cancelled=True, actor=actor):
@@ -973,7 +1208,7 @@ def validate_risk_progress(risk, *, previous=None, rationale=""):
     if risk.status == "CLOSED" and changed_state:
         if any(
             not action.is_terminal
-            for action in risk.treatment_actions.select_related("task", "finding_action")
+            for action in risk.treatment_actions.active().select_related("task", "finding_action")
         ):
             raise ValidationError(gettext("Complete all mitigation actions before closing the risk."))
         if not rationale.strip():

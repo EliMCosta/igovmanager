@@ -1188,14 +1188,19 @@ def _mark_material_risk(form) -> None:
     policy = RiskPolicy.current()
     if policy is None:
         return
-    threshold = min(policy.escalation_threshold, policy.tolerance_limit + 1)
+    from governance.models import LEVELS, level_rank
+
+    floor = min(level_rank(policy.escalation_level), level_rank(policy.capacity_level) + 1)
+    if floor >= 4:
+        return
+    level = LEVELS[floor].label
     form.fields["linked_risk"].help_text = gettext(
-        "Required to submit the plan when probability × impact reaches %(threshold)s."
-    ) % {"threshold": threshold}
+        "Required to submit the plan when the risk level reaches %(level)s."
+    ) % {"level": level}
     form.fields["risk_register_justification"].help_text = gettext(
-        "Required to submit the plan when no corporate risk is linked and probability × impact stays below "
-        "%(threshold)s."
-    ) % {"threshold": threshold}
+        "Required to submit the plan when no corporate risk is linked and the risk level stays below "
+        "%(level)s."
+    ) % {"level": level}
 
 
 def _objective_requirements(revision, item) -> list:

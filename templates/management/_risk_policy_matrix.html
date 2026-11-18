@@ -1,0 +1,15 @@
+{% load i18n igovmanager %}
+<details class="mt-3">
+  <summary>{% translate "Probability × impact matrix and scales" %}</summary>
+  <div class="ui-table-scroll mt-2">
+    <table class="ui-table ui-table-compact">
+      <caption class="ui-hint">{% translate "Rows: impact (highest on top). Columns: probability." %}</caption>
+      <thead><tr><th scope="col">{% translate "Impact \ Probability" %}</th>{% for row in policy.probability_rows %}<th scope="col" title="{{ row.description }}">{{ row.value }} — {{ row.label }}{% if row.percent is not None and row.percent != "" %} ({{ row.percent }}%){% endif %}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in policy.matrix_rows %}
+        <tr><th scope="row">{{ row.impact }} — {{ row.label }}</th>{% for cell in row.cells %}<td><span class="ui-badge ui-tone-{{ cell.level|status_class }}">{{ cell.level.label }}</span></td>{% endfor %}</tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</details>

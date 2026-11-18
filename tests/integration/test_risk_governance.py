@@ -78,7 +78,7 @@ def test_risk_schema_describes_computed_response_types():
 @pytest.mark.django_db
 def test_risk_policy_validation_and_immutability(user_factory):
     user_factory(role=Role.GOVERNANCE_MANAGER, unit=None)
-    bad = RiskPolicy(version=2, medium_threshold=12, high_threshold=10)
+    bad = RiskPolicy(version=2, appetite_level="HIGH", capacity_level="MEDIUM")
     with pytest.raises(ValidationError):
         bad.full_clean()
 
@@ -87,7 +87,7 @@ def test_risk_policy_validation_and_immutability(user_factory):
     draft.save()
 
     current = RiskPolicy.current()
-    current.high_threshold = 15
+    current.appetite_level = "MEDIUM"
     with pytest.raises(ValidationError):
         current.save()
 
@@ -474,8 +474,17 @@ def test_policy_author_cannot_approve_it(client, user_factory):
     approve_risk_policy(draft, user_factory(role=Role.GOVERNANCE_MANAGER, unit=None))
 
 
+def matrix_payload(policy, prefix="level_matrix"):
+    """The policy form's 5 × 5 grid and its empty tolerance formset, as a browser posts them."""
+    return {
+        **{f"{prefix}_{cell.replace(',', '_')}": level for cell, level in policy.level_matrix.items()},
+        "tolerances-TOTAL_FORMS": "0",
+        "tolerances-INITIAL_FORMS": "0",
+    }
+
+
 def _accepted_above_appetite(unit, owner):
-    # Residual 9: above the appetite (6), within tolerance and below the escalation threshold (12).
+    # Residual 3 × 3 (Medium): above the appetite (Low), within capacity and below escalation (High).
     risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=3, residual_impact=3)
     record_risk_snapshot(
         risk,
@@ -596,8 +605,8 @@ def test_owner_starts_monitoring_an_acceptance_that_needed_no_approval(client, u
     from governance.services.risks import risk_next_action
 
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    # Residual 6 is within the appetite: the second line has nothing to decide.
-    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=2, residual_impact=3)
+    # Residual 2 × 2 (Low) is within the appetite: the second line has nothing to decide.
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=2, residual_impact=2)
     record_risk_snapshot(
         risk,
         owner,
@@ -625,7 +634,7 @@ def test_an_expired_acceptance_is_renewed_not_moved_to_monitoring(client, unit, 
     from governance.services.risks import awaits_monitoring, risk_next_action, start_monitoring
 
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
-    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=2, residual_impact=3)
+    risk = create_risk(unit, owner, response=RiskResponse.ACCEPT, residual_probability=2, residual_impact=2)
     record_risk_snapshot(
         risk,
         owner,
@@ -664,12 +673,12 @@ def test_an_accepted_risk_closes_after_its_acceptance_lapsed(client, unit, user_
     else:
         approve_risk_policy(
             RiskPolicy.objects.create(
-                # Residual 6 is above the new tolerance; escalation (an external decision) stays off.
+                # Residual 6 (Medium) is above the new capacity; escalation (an external decision) stays off.
                 version=2,
                 notes="Stricter.",
-                appetite_limit=4,
-                tolerance_limit=5,
-                escalation_threshold=25,
+                appetite_level="LOW",
+                capacity_level="LOW",
+                escalation_level="CRITICAL",
             ),
             user_factory(role=Role.GOVERNANCE_MANAGER, unit=None),
         )
@@ -992,12 +1001,12 @@ def test_daily_review_opens_the_acceptance_task_of_legacy_risks_and_closes_clear
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     policy = RiskPolicy.objects.filter(pk=RiskPolicy.current().pk)
-    # Accepted within the appetite of its day (residual 9): as before the rule, no task, no notice.
-    policy.update(appetite_limit=9)
+    # Accepted within the appetite of its day (residual Medium): as before the rule, no task, no notice.
+    policy.update(appetite_level="MEDIUM")
     risk = _accepted_above_appetite(unit, owner)
     key = f"governance.governancerisk:{risk.pk}:grc-pending"
     assert not Task.objects.filter(source_key=key).exists()
-    policy.update(appetite_limit=6)
+    policy.update(appetite_level="LOW")
     notices = Notification.objects.filter(recipient=manager, dedup_key__startswith="risk-acceptance:")
 
     schedule_risk_reviews()
@@ -1006,7 +1015,7 @@ def test_daily_review_opens_the_acceptance_task_of_legacy_risks_and_closes_clear
     assert not task.is_terminal and notices.count() == 1
 
     # Raising the appetite to the residual clears the decision: the task no longer strands.
-    policy.update(appetite_limit=9)
+    policy.update(appetite_level="MEDIUM")
     schedule_risk_reviews()
     task.refresh_from_db()
     assert task.status == "CANCELLED"
@@ -1022,7 +1031,8 @@ def test_daily_review_takes_no_task_graph_lock_when_no_acceptance_task_changes(
     owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     _accepted_above_appetite(unit, owner)  # Its task is already open.
-    create_risk(unit, owner, code="R-LOW", response=RiskResponse.ACCEPT)  # Within appetite: no task.
+    # Within appetite: no task.
+    create_risk(unit, owner, code="R-LOW", response=RiskResponse.ACCEPT, residual_impact=2)
     locks = []
     # The graph lock is global until commit: an unchanged daily run must not take it.
     monkeypatch.setattr(project_services, "lock_graph", lambda: locks.append(True))
@@ -1032,13 +1042,13 @@ def test_daily_review_takes_no_task_graph_lock_when_no_acceptance_task_changes(
 
 
 @pytest.mark.django_db
-def test_current_policy_box_lays_out_its_figures_and_shows_the_escalation_threshold(client, user_factory):
+def test_current_policy_box_lays_out_its_figures_and_shows_the_escalation_level(client, user_factory):
     client.force_login(user_factory(role=Role.GOVERNANCE_MANAGER, unit=None))
     page = client.get(reverse("management:risk-policy-list")).text
     start = page.rindex("<section", 0, page.index("Existing policy"))
     box = page[start : page.index("</section>", start)]
-    assert "Escalation threshold" in box
-    assert f"<dd>{RiskPolicy.current().escalation_threshold}</dd>" in box
+    assert "Escalation level" in box
+    assert f"<dd>{RiskPolicy.current().get_escalation_level_display()}</dd>" in box
     # As a shrink-to-fit flex item the figure grid collapsed to a one-character column.
     assert "justify-between" not in box
 
@@ -1052,19 +1062,13 @@ def test_new_policy_draft_asks_the_other_governance_managers_to_approve_it(clien
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)  # Cannot approve: not global.
     current = RiskPolicy.current()
     today = timezone.localdate()
-    fields = (
-        "medium_threshold",
-        "high_threshold",
-        "critical_threshold",
-        "appetite_limit",
-        "tolerance_limit",
-        "escalation_threshold",
-    )
+    fields = ("appetite_level", "capacity_level", "escalation_level", "review_interval_months")
     client.force_login(author)
     response = client.post(
         reverse("management:risk-policy-create"),
         {
             **{field: getattr(current, field) for field in fields},
+            **matrix_payload(current),
             "semver": "9.0.0",
             "effective_from": today.isoformat(),
             "next_review": (today + timedelta(days=365)).isoformat(),
@@ -1083,6 +1087,7 @@ def test_new_policy_draft_asks_the_other_governance_managers_to_approve_it(clien
         reverse("management:risk-policy-edit", args=[draft.pk]),
         {
             **{field: getattr(current, field) for field in fields},
+            **matrix_payload(current),
             "semver": "9.0.0",
             "effective_from": today.isoformat(),
             "next_review": (today + timedelta(days=365)).isoformat(),
@@ -1155,18 +1160,18 @@ def test_risk_form_shows_the_score_rules_and_policy_before_saving(client, unit, 
     assert "js/risk-score.js" in html
     assert "<output" in html and "data-risk-score" in html
     for name, value in {
-        "medium": policy.medium_threshold,
-        "high": policy.high_threshold,
-        "critical": policy.critical_threshold,
-        "appetite": policy.appetite_limit,
-        "escalation": policy.escalation_threshold,
+        "appetite": policy.appetite_level,
+        "capacity": policy.capacity_level,
+        "escalation": policy.escalation_level,
     }.items():
         assert f'data-{name}="{value}"' in html
+    assert "data-matrix=" in html
     assert 'data-label-critical="Critical"' in html
     # The same rules next to the assessment and next to the response.
     assert len(re.findall("Above appetite: accepting needs another risk manager.s approval", html)) >= 2
-    assert html.count("At or above the escalation threshold: an external decision is required") >= 2
-    assert "Required when you change the status or reassess the risk." in html
+    assert html.count("At or above the escalation level: an external decision is required") >= 1
+    assert "Above capacity, beyond the category tolerance or at the escalation level" in html
+    assert "Required when changing status or reassessing." in html
 
 
 @pytest.mark.locale("en")

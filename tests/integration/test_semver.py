@@ -141,16 +141,17 @@ def test_policy_form_numbers_the_business_version_itself(client, user_factory):
 
     defaults = RiskPolicy()
     fields = [
-        "medium_threshold",
-        "high_threshold",
-        "critical_threshold",
-        "appetite_limit",
-        "tolerance_limit",
-        "escalation_threshold",
+        "appetite_level",
+        "capacity_level",
+        "escalation_level",
+        "review_interval_months",
         "effective_from",
         "next_review",
     ]
-    form = RiskPolicyForm(data={**{name: getattr(defaults, name) for name in fields}, "version": 9999})
+    cells = {f"level_matrix_{cell.replace(',', '_')}": level for cell, level in defaults.level_matrix.items()}
+    form = RiskPolicyForm(
+        data={**{name: getattr(defaults, name) for name in fields}, **cells, "version": 9999}
+    )
     assert form.is_valid(), form.errors
     assert form.fields["version"].widget.is_hidden
     assert form.fields["semver"].widget.is_hidden

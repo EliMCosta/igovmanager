@@ -56,6 +56,7 @@ from tests.support import legacy_scf as catalog_service
 from tests.support.client import refused_post
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.compliance import synthetic_scf_csv as synthetic_scf_csv
 from tests.support.frontend import Elements, has_control
 from tests.support.legacy_scf import confirm_catalog_import, create_catalog_import, stage_catalog_import
@@ -781,14 +782,14 @@ def test_explicit_unit_adoption_and_central_result_inheritance(client, catalog_f
         program=institutional,
         assessment=assessment,
         title="Restricted policy",
-        url="https://example.org/restricted-policy",
+        upload=evidence_file("https://example.org/restricted-policy"),
     )
     shared_evidence = create_evidence(
         actor=executor,
         program=institutional,
         assessment=assessment,
         title="Shared policy",
-        url="https://example.org/shared-policy",
+        upload=evidence_file("https://example.org/shared-policy"),
         shared=True,
     )
     submit_assessment(assessment, executor)

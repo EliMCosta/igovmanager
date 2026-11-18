@@ -10,7 +10,7 @@ from compliance.services.programs import activate_baseline
 from compliance.services.workflow import start_campaign
 from core.models import Role
 from tests.support import compliance as compliance_cases
-from tests.support.compliance import configured_baseline
+from tests.support.compliance import configured_baseline, evidence_file
 from tests.support.planning_helpers import plan_execution
 from tests.support.procedure_helpers import prepare_procedures
 
@@ -35,7 +35,7 @@ def _two_assessments(catalog_factory, user_factory, unit):
         program=program,
         assessment=first,
         title="Information security policy",
-        url="https://intranet.example/policy.pdf",
+        upload=evidence_file("https://intranet.example/policy.pdf"),
         valid_until=today + timedelta(days=200),
     )
     type(first).objects.filter(pk=first.pk).update(

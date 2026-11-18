@@ -108,11 +108,20 @@
   </form>
 </details>
 {% endif %}
+{% if report.state == 'VALIDATED' and report.homologation_id %}
+  <p class="ui-alert ui-alert-success">
+    {% if can_prepare %}
+      {% blocktranslate with authority=report.homologation.authority reference=report.homologation.reference when=report.homologation.occurred_on|date:"SHORT_DATE_FORMAT" %}Homologated by {{ authority }} ({{ reference }}) on {{ when }}.{% endblocktranslate %}
+    {% else %}{% translate "Homologation recorded." %}{% endif %}
+  </p>
+{% endif %}
 {% if report.state == 'VALIDATED' and can_prepare %}{% with correspondence=report.correspondence.all %}
 <details class="panel">
   <summary>{% translate "External shipments and returns" %} ({{ correspondence|length }})</summary>
   {% for item in correspondence %}
   <p>{{ item.get_direction_display }} · {{ item.authority }} · {{ item.reference|record_code }} · {{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}<br>{{ item.notes }}{% if item.document %} {% module_link "management:grc-correspondence-download" %}<a href="{% scope_link %}{% url 'management:grc-correspondence-download' item.pk %}{% endscope_link %}">{% translate "Document" %}</a>{% endmodule_link %}{% endif %}
+  {% if report.homologation_id == item.pk %}<span class="ui-badge ui-tone-success">{% translate "Homologation" %}</span>{% elif report.kind == 'RISKS' and not report.homologation_id and item.direction == 'RECEIVED' and item.document %}
+  <form class="inline" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'homologate' %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="correspondence" value="{{ item.pk }}"><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Record as the homologation") %}</button></form>{% endif %}
   </p>
   {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Register communication") %}</button></form>
 </details>

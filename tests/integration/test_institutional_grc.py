@@ -18,6 +18,7 @@ from governance.services import institutional_risks as risks
 from governance.templatetags.igovmanager import record_code
 from tests.support import compliance as compliance_cases
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.institutional_grc import failed_assessment as failed_assessment
 from tests.support.institutional_grc import grc_case as _fixture_grc_case
 from tests.support.institutional_grc import pdf_upload as pdf_upload
@@ -221,7 +222,7 @@ def test_shared_mitigation_uses_the_finding_action_and_its_evidence(grc_case, se
         actor=owner,
         action=corrective,
         title="Correction evidence",
-        url="https://example.org/correction",
+        upload=evidence_file("https://example.org/correction"),
     )
     with pytest.raises(ValidationError, match="awaiting the external decision"):
         transition_finding_action(corrective, owner, "COMPLETED", completion_notes="Corrected")

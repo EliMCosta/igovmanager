@@ -4,6 +4,7 @@ import csv
 import io
 
 import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
 from pypdf import PdfWriter
 
 from compliance.models import (
@@ -30,6 +31,11 @@ from compliance.services.workflow import (
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import approve_test as approve_test
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
+
+
+def evidence_file(text: str = "Evidence") -> SimpleUploadedFile:
+    """Evidence is always an attached file; distinct text keeps each file's hash distinct."""
+    return SimpleUploadedFile("evidence.txt", text.encode(), content_type="text/plain")
 
 
 def _passive_pdf_bytes() -> bytes:

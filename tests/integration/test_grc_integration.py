@@ -41,6 +41,7 @@ from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
 from tests.support.client import without_analysis, without_analysis_html
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.grc_governance import _draft_revision as _draft_revision
 from tests.support.grc_integration import activate as activate
 from tests.support.grc_integration import finding_case as _fixture_finding_case
@@ -773,7 +774,7 @@ def test_new_evaluation_preserves_previous_finding(finding_case, unit):
         program=finding.program,
         assessment=assessment,
         title="New cycle evidence",
-        url="https://example.org/new-assessment",
+        upload=evidence_file("https://example.org/new-assessment"),
     )
     run = assessment.test_runs.get()
     run.result = "PASS"

@@ -1,23 +1,6 @@
 (() => {
   "use strict";
 
-  document.querySelectorAll("[data-evidence-source-fields]").forEach(fields => {
-    const source = fields.querySelector('[data-field-name="source"]');
-    const alternatives = [...fields.querySelectorAll('[data-field-name="file"], [data-field-name="url"]')];
-    if (!source) return;
-    const update = () => {
-      const chosen = source.querySelector(":checked")?.value;
-      // On server validation errors, keep a supplied URL visible even for an older submission.
-      if (!chosen && alternatives.some(field => field.querySelector("input").value)) return;
-      for (const field of alternatives) {
-        field.hidden = chosen !== field.dataset.fieldName;
-        field.querySelector("input").disabled = field.hidden;
-      }
-    };
-    source.addEventListener("change", update);
-    update();
-  });
-
   const form = document.querySelector("[data-assessment-revision]");
   if (!form) return;
   const dialog = form.querySelector("#assessment-resubmit");

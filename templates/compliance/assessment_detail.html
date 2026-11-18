@@ -178,7 +178,7 @@
     <p>{% translate "No evidence." %}</p>
     {% endfor %}{% if can_execute %}
     <hr>
-      {% module_link "compliance:evidence-upload" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'compliance:evidence-upload' assessment.pk %}{% endscope_link %}">{% csrf_token %}<div data-evidence-source-fields>{% include "management/_form_fields.html" with form=evidence_form %}</div><button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Add evidence") %}</button></form>{% endmodule_link %}{% endif %}
+      {% module_link "compliance:evidence-upload" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'compliance:evidence-upload' assessment.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=evidence_form %}<button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Add evidence") %}</button></form>{% endmodule_link %}{% endif %}
       </div>
     </details>
     {% endwith %}

@@ -46,6 +46,7 @@ from tests.support.client import institutional_url
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance import complete_control_test as complete_control_test
 from tests.support.compliance import configured_baseline as configured_baseline
+from tests.support.compliance import evidence_file
 from tests.support.planning_helpers import plan_execution as plan_execution
 from tests.support.procedure_helpers import prepare_procedures as prepare_procedures
 from tests.support.risk_governance import create_risk
@@ -228,7 +229,7 @@ def test_compliance_api_campaign_review_recovery_and_report_job(client, catalog_
         {
             "assessment": str(assessment.pk),
             "title": "Execution record",
-            "url": "https://evidence.example/record",
+            "file": evidence_file("Execution record"),
         },
     )
     assert evidence.status_code == 201
@@ -372,7 +373,7 @@ def test_cancelled_campaign_freezes_test_runs_and_evidence(
         program=program,
         assessment=assessment,
         title="Preserved evidence",
-        url="https://example.org/preserved-evidence",
+        upload=evidence_file("https://example.org/preserved-evidence"),
     )
     cancel_campaign(campaign, manager, reason="Execution closed without conclusion.")
 
@@ -385,7 +386,7 @@ def test_cancelled_campaign_freezes_test_runs_and_evidence(
             program=program,
             assessment=assessment,
             title="New evidence",
-            url="https://example.org/new-evidence",
+            upload=evidence_file("https://example.org/new-evidence"),
         )
     evidence.title = "Change attempt"
     with pytest.raises(ValidationError, match="Ended campaign evidence is immutable"):
@@ -783,7 +784,7 @@ def test_effective_control_list_flags_and_filters_controls_due_for_retest(
         program=program,
         assessment=assessment,
         title="Evidence",
-        url="https://example.org/evidence",
+        upload=evidence_file("https://example.org/evidence"),
     )
     submit_assessment(assessment, manager)
     approve_assessment(assessment, reviewer)
@@ -854,7 +855,7 @@ def test_reviewer_queue_focus_campaign_filter_and_approve_and_open_next(
             program=program,
             assessment=assessment,
             title="Evidence",
-            url="https://example.org/evidence",
+            upload=evidence_file("https://example.org/evidence"),
         )
         submit_assessment(assessment, manager)
         return campaign, assessment

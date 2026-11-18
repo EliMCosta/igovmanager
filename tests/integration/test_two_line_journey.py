@@ -12,6 +12,7 @@ from compliance.services.followup import finding_followup, pending_followup_q, w
 from compliance.services.reports import _csv_content, _pdf_content, build_report_snapshot
 from compliance.services.workflow import approve_assessment
 from tests.support import compliance_streamlined as cases
+from tests.support.compliance import evidence_file
 
 catalog_factory = cases.catalog_factory
 assessment_setup = cases.assessment_setup
@@ -57,7 +58,10 @@ def test_operator_assesses_and_corrects_with_one_independent_reviewer(client, ex
         operator,
         "COMPLETED",
         completion_notes="CHG-01: revoked and scheduled review",
-        evidence={"title": "Before/after authorization matrix", "url": "https://example.org/proof"},
+        evidence={
+            "title": "Before/after authorization matrix",
+            "upload": evidence_file("https://example.org/proof"),
+        },
     )
     with pytest.raises(ValidationError, match="independent"):
         confirm_correction(finding, operator, result="PASS", notes="My work")
@@ -95,7 +99,7 @@ def test_unclassified_legacy_finding_stays_pending_and_export_freezes_decision(c
         operator,
         "COMPLETED",
         completion_notes="Changed permissions",
-        evidence={"title": "Exact evidence", "url": "https://example.org/exact-proof"},
+        evidence={"title": "Exact evidence", "upload": evidence_file("https://example.org/exact-proof")},
     )
     confirmation = confirm_correction(
         finding, reviewer, result="PASS", notes="Checked actual grants against authorization"
@@ -114,7 +118,7 @@ def test_unclassified_legacy_finding_stays_pending_and_export_freezes_decision(c
     assert record["evidence"][0]["id"] == str(action.evidence.get().pk)
     assert record["created_at"] == confirmation.created_at.isoformat() and record["current"]
     csv = _csv_content(snapshot).decode("utf-8-sig")
-    assert confirmation.notes in csv and "https://example.org/exact-proof" in csv
+    assert confirmation.notes in csv and action.evidence.get().sha256 in csv
     assert "Changed permissions" in csv
     from io import BytesIO
 

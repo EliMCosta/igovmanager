@@ -8,7 +8,7 @@ from django.utils.translation import gettext
 from compliance.permissions import can_access_compliance
 
 from .access_control import LEGACY_ACTIONS
-from .models import CONFIGURATION_CAPABILITIES, CapabilityCode, Notification, Role, RoleAssignment
+from .models import CONFIGURATION_CAPABILITIES, AccessRole, CapabilityCode, Notification, Role, RoleAssignment
 from .navigation import (
     command_palette_actions,
     command_palette_destinations,
@@ -166,6 +166,7 @@ def navigation_context(request):
     )
     return {
         "current_roles": current_roles,
+        "account_roles": AccessRole.objects.filter(code__in=current_roles),
         "global_roles": list(global_assigned_roles),
         "capabilities": list(capabilities),
         "global_capabilities": list(global_capabilities),

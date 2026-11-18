@@ -141,6 +141,7 @@ from governance.models import (
     PlanningVisibility,
     Publication,
     ReferenceValue,
+    RiskCategoryTolerance,
     RiskPolicy,
     Service,
     Supplier,
@@ -3187,7 +3188,9 @@ class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
 
 
 class RiskPolicyViewSet(viewsets.ModelViewSet):
-    queryset = RiskPolicy.objects.select_related("created_by", "approved_by")
+    queryset = RiskPolicy.objects.select_related("created_by", "approved_by").prefetch_related(
+        Prefetch("category_tolerances", queryset=RiskCategoryTolerance.objects.select_related("category"))
+    )
     serializer_class = RiskPolicySerializer
     permission_classes = [RolePermission]
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)

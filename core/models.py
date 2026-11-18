@@ -146,6 +146,7 @@ class Role(models.TextChoices):
     ADMIN = "ADMIN", gettext_lazy("Administrator")
     GOVERNANCE_MANAGER = "GOVERNANCE_MANAGER", gettext_lazy("Governance manager")
     COMPLIANCE_MANAGER = "COMPLIANCE_MANAGER", gettext_lazy("Compliance manager")
+    COMPLIANCE_EXECUTOR = "COMPLIANCE_EXECUTOR", gettext_lazy("Compliance executor")
     SERVICE_ARCHITECT = "SERVICE_ARCHITECT", gettext_lazy("Service architect")
     CONTRACT_MANAGER = "CONTRACT_MANAGER", gettext_lazy("Contract manager")
     CONTRACT_INSPECTOR = "CONTRACT_INSPECTOR", gettext_lazy("Contract reviewer")
@@ -1139,6 +1140,13 @@ class Position(TimeStampedUUIDModel):
         blank=True,
         related_name="position",
         verbose_name=gettext_lazy("Occupant"),
+    )
+    temporarily_absent = models.BooleanField(
+        default=False,
+        verbose_name=gettext_lazy("Occupant temporarily absent"),
+        help_text=gettext_lazy(
+            "During leave, open position assignments follow the substitution order. Clear on return."
+        ),
     )
     default_roles = models.ManyToManyField(
         AccessRole,

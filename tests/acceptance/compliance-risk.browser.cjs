@@ -74,7 +74,6 @@ async function fields(values, scope) {
   }
 }
 async function file(name,text,scope=page) {
-  if (name==='evidence-file') await scope.locator('[name="evidence-source"][value="file"]').check();
   await scope.locator(`[name="${name}"]`).setInputFiles({name:'ssdp-evidence.txt',mimeType:'text/plain',buffer:Buffer.from(text)});
 }
 async function saveBrowserExport(locator, destination) {

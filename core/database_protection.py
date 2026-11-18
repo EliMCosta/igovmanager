@@ -135,3 +135,35 @@ def ensure_identity_triggers(*, reverse=False):
     if reverse:
         return migrations.RunPython(migrations.RunPython.noop, _install_missing)
     return migrations.RunPython(_install_missing, migrations.RunPython.noop)
+
+
+def ensure_semver_guard(table: str, *scope: str, relationship: str = ""):
+    """Restore the version triggers of core 0003 on a table SQLite rebuilt; PostgreSQL keeps its own.
+
+    ``relationship`` is the table's SEMVER_RELATIONSHIPS condition, when it has one.
+    """
+
+    def install(apps, schema_editor):
+        if schema_editor.connection.vendor != "sqlite":
+            return
+        quote = schema_editor.quote_name
+        with schema_editor.connection.cursor() as cursor:
+            cursor.execute("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = %s", [table])
+            present = {row[0] for row in cursor.fetchall()}
+        name = f"{table}_semver_immutable"
+        if name not in present:
+            condition = " OR ".join(f"NEW.{quote(col)} IS NOT OLD.{quote(col)}" for col in ("semver", *scope))
+            schema_editor.execute(
+                f"CREATE TRIGGER {quote(name)} BEFORE UPDATE ON {quote(table)} FOR EACH ROW WHEN {condition} "
+                "BEGIN SELECT RAISE(ABORT, 'Version identity is immutable'); END"
+            )
+        for operation in ("INSERT", "UPDATE") if relationship else ():
+            name = f"{table}_semver_relationship{operation.lower()}"
+            if name not in present:
+                schema_editor.execute(
+                    f"CREATE TRIGGER {quote(name)} BEFORE {operation} ON {quote(table)} "
+                    f"FOR EACH ROW WHEN {relationship} "
+                    "BEGIN SELECT RAISE(ABORT, 'Inconsistent semantic version relationship'); END"
+                )
+
+    return migrations.RunPython(install, migrations.RunPython.noop)

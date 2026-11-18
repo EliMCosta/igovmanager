@@ -230,28 +230,25 @@ def create_evidence(
     title,
     description="",
     upload=None,
-    url="",
     erl_code="",
     shared=False,
     test_execution=None,
     supersedes=None,
     valid_until=None,
+    record_url="",
 ):
+    """People always attach a file; record_url is only for system-collected internal records."""
     if not holds(actor, assessment, "executor"):
         raise ValidationError(gettext("Only the assigned assessor can add evidence."))
     if upload:
         original_name, size, mime_type, digest = inspect_evidence_file(upload)
         kind = EvidenceKind.FILE
-    elif url:
-        original_name, size, mime_type, digest = (
-            "",
-            0,
-            "text/uri-list",
-            hashlib.sha256(url.encode()).hexdigest(),
-        )
+    elif record_url:
+        original_name, size, mime_type = "", 0, "text/uri-list"
+        digest = hashlib.sha256(record_url.encode()).hexdigest()
         kind = EvidenceKind.LINK
     else:
-        raise ValidationError(gettext("Report a file or link to the evidence."))
+        raise ValidationError(gettext("Attach the evidence file."))
     assessment = (
         ControlAssessment.objects.select_for_update(of=("self", "campaign"))
         .select_related("campaign__program", "program_control__control")
@@ -272,7 +269,7 @@ def create_evidence(
         kind=kind,
         title=title,
         description=description,
-        url=url,
+        url=record_url,
         file=upload,
         original_name=original_name,
         mime_type=mime_type,
@@ -393,7 +390,6 @@ def create_action_evidence(
     title: str,
     description: str = "",
     upload=None,
-    url: str = "",
 ) -> EvidenceArtifact:
     from work.project_services import lock_graph
 
@@ -408,26 +404,15 @@ def create_action_evidence(
         raise ValidationError(gettext("The user cannot add evidence to this action."))
     if action.status in CLOSED_ACTION_STATUSES:
         raise ValidationError(gettext("It is not possible to alter evidence of completed action."))
-    if upload:
-        original_name, size, mime_type, digest = inspect_evidence_file(upload)
-        kind = EvidenceKind.FILE
-    elif url:
-        original_name, size, mime_type, digest = (
-            "",
-            0,
-            "text/uri-list",
-            hashlib.sha256(url.encode()).hexdigest(),
-        )
-        kind = EvidenceKind.LINK
-    else:
-        raise ValidationError(gettext("Report a file or link to the evidence."))
+    if not upload:
+        raise ValidationError(gettext("Attach the evidence file."))
+    original_name, size, mime_type, digest = inspect_evidence_file(upload)
     item = EvidenceArtifact(
         program=action.finding.program,
         finding_action=action,
-        kind=kind,
+        kind=EvidenceKind.FILE,
         title=title,
         description=description,
-        url=url,
         file=upload,
         original_name=original_name,
         mime_type=mime_type,
