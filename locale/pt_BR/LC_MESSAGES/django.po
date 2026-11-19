@@ -211,7 +211,7 @@ msgid "Result"
 msgstr "Resultado"
 
 msgid "Second-line reviewer"
-msgstr "Revisor da 2ª linha"
+msgstr "Responsável pela revisão"
 
 msgid "Related services"
 msgstr "Serviços relacionados"
@@ -1372,7 +1372,7 @@ msgid "In attendance"
 msgstr "Em atendimento"
 
 msgid "In review by the 2nd line"
-msgstr "Em revisão pela 2ª linha"
+msgstr "Em revisão"
 
 msgid "Answered"
 msgstr "Respondida"
@@ -1944,7 +1944,7 @@ msgid "Run and check correction"
 msgstr "Executar e comprovar a correção"
 
 msgid "Only the second line can register external audits."
-msgstr "Somente a 2ª linha pode registrar auditorias externas."
+msgstr "Você não tem permissão para registrar auditorias externas."
 
 msgid ""
 "The external audit may be closed only while running or after receipt of the "
@@ -1962,7 +1962,7 @@ msgstr ""
 "Envie as respostas formais aos achados antes de encerrar a auditoria externa."
 
 msgid "Only the second line can close external audits."
-msgstr "Somente a 2ª linha pode encerrar auditorias externas."
+msgstr "Você não tem permissão para encerrar auditorias externas."
 
 msgid "Justify closing the audit without a report."
 msgstr "Justifique o encerramento da auditoria sem relatório."
@@ -1982,9 +1982,7 @@ msgid "You cannot reassign this responsibility."
 msgstr "Você não pode reatribuir esta responsabilidade."
 
 msgid "Only the 2nd line can register documents received or proof of shipment."
-msgstr ""
-"Somente a 2ª linha pode registrar documentos recebidos ou comprovantes de "
-"envio."
+msgstr "Você não tem permissão para registrar documentos recebidos ou comprovantes de envio."
 
 msgid ""
 "The evidence of the answer cannot change after its submission to the review."
@@ -1998,7 +1996,7 @@ msgid "Please enter a file or link."
 msgstr "Informe um arquivo ou link."
 
 msgid "Only the person responsible or the second line can prepare the answer."
-msgstr "Somente o responsável ou a 2ª linha pode preparar a resposta."
+msgstr "Para preparar a resposta, é preciso ser o responsável pelo atendimento ou ter permissão para coordenar a diligência."
 
 msgid "Tell the administration response."
 msgstr "Informe a resposta da administração."
@@ -2012,10 +2010,10 @@ msgstr "Resposta de diligência para revisão: {value0}"
 
 #, python-brace-format
 msgid "Version {value0} awaits revision of the second line."
-msgstr "A versão {value0} aguarda revisão da 2ª linha."
+msgstr "A versão {value0} aguarda revisão."
 
 msgid "Only the second line can review the answer."
-msgstr "Somente a 2ª linha pode revisar a resposta."
+msgstr "Você não tem permissão para revisar esta resposta."
 
 msgid "Whoever prepared the answer can't approve it."
 msgstr "Quem preparou a resposta não pode aprová-la."
@@ -2028,10 +2026,10 @@ msgid "Response {value0}: {value1}"
 msgstr "Resposta {value0}: {value1}"
 
 msgid "The answer was approved by the second line."
-msgstr "A resposta foi aprovada pela 2ª linha."
+msgstr "A resposta foi aprovada pelo responsável pela revisão."
 
 msgid "Only the 2nd line can register sending the reply."
-msgstr "Somente a 2ª linha pode registrar o envio da resposta."
+msgstr "Você não tem permissão para registrar o envio da resposta."
 
 msgid "Only approved answers can be sent."
 msgstr "Somente respostas aprovadas podem ser enviadas."
@@ -2048,7 +2046,7 @@ msgid "Dispatch registered under reference {value0}."
 msgstr "Envio registrado sob a referência {value0}."
 
 msgid "Only the second line can close the stage."
-msgstr "Somente a 2ª linha pode encerrar a diligência."
+msgstr "Você não tem permissão para encerrar a diligência."
 
 msgid "Record confirmation or reason for closure."
 msgstr "Registre a confirmação ou motivo do encerramento."
@@ -2065,7 +2063,7 @@ msgid "The request for extension has already been decided."
 msgstr "A solicitação de prorrogação já foi decidida."
 
 msgid "Only the second line may decide to extend."
-msgstr "Somente a 2ª linha pode decidir a prorrogação."
+msgstr "Você não tem permissão para decidir este pedido de prorrogação."
 
 msgid "The applicant shall not decide on the extension itself."
 msgstr "O solicitante não pode decidir a própria prorrogação."
@@ -2233,13 +2231,13 @@ msgstr ""
 "de riscos."
 
 msgid "Only the second line can record external audit reports."
-msgstr "Somente a 2ª linha pode registrar relatórios de auditoria externa."
+msgstr "Você não tem permissão para registrar relatórios de auditoria externa."
 
 msgid "Attach the original report."
 msgstr "Anexe o relatório original."
 
 msgid "Only the second line can record external audit findings."
-msgstr "Somente a 2ª linha pode registrar achados de auditoria externa."
+msgstr "Você não tem permissão para registrar achados de auditoria externa."
 
 msgid "Select controls of the program's current baseline."
 msgstr "Selecione controles da linha de base vigente do programa."
@@ -3136,7 +3134,7 @@ msgid "New test — {value0}"
 msgstr "Novo teste — {value0}"
 
 msgid "Exception sent for second-line decision."
-msgstr "Exceção enviada para decisão da 2ª linha."
+msgstr "Exceção enviada para decisão do responsável pela revisão."
 
 #, python-brace-format
 msgid "Request exception — {value0}"
@@ -3232,7 +3230,7 @@ msgid "Draft and evidence saved. Submission is pending:"
 msgstr "Rascunho e evidências salvos. A submissão está pendente: "
 
 msgid "Assessment submitted for conformity review of the 2nd line."
-msgstr "Avaliação submetida para revisão de conformidade da 2ª linha."
+msgstr "Avaliação submetida para revisão de conformidade."
 
 msgid "Draft and evidence saved. You can continue on this screen."
 msgstr "Rascunho e evidências salvos. Você pode continuar nesta tela."
@@ -3290,7 +3288,7 @@ msgid "Please provide exactly a valid file or link."
 msgstr "Informe exatamente um arquivo ou link válido."
 
 msgid "Response submitted to revision of the 2nd line."
-msgstr "Resposta submetida à revisão da 2ª linha."
+msgstr "Resposta enviada para revisão."
 
 msgid "Request for an extension registered."
 msgstr "Solicitação de prorrogação registrada."
@@ -3372,7 +3370,7 @@ msgid "Action evidence deleted."
 msgstr "Evidência da providência excluída."
 
 msgid "New version of the response submitted to the 2nd line."
-msgstr "Nova versão da resposta submetida à 2ª linha."
+msgstr "Nova versão da resposta enviada para revisão."
 
 msgid "Request deadline extension"
 msgstr "Solicitar prorrogação de prazo"
@@ -3582,13 +3580,13 @@ msgid "Governance manager"
 msgstr "Gestor de governança"
 
 msgid "Coordinate strategy, governance and the first line of compliance."
-msgstr "Coordena estratégia, governança e a primeira linha de conformidade."
+msgstr "Coordena a estratégia, a governança e a execução das avaliações de conformidade."
 
 msgid "Compliance manager"
 msgstr "Gestor de conformidade"
 
 msgid "It acts as a second line and coordinates external audits and findings."
-msgstr "Atua como segunda linha e coordena auditorias externas e achados."
+msgstr "Revisa a conformidade e coordena auditorias externas e achados."
 
 msgid "Service Architect"
 msgstr "Arquiteto de serviços"
@@ -4357,7 +4355,7 @@ msgid "Configure programs, baselines, campaigns and controls."
 msgstr "Configurar programas, linhas de base, campanhas e controles."
 
 msgid "Run the second line and decide revisions."
-msgstr "Executar a segunda linha e decidir revisões."
+msgstr "Analisar as evidências e decidir as revisões."
 
 msgid "Register external audits, diligence and reports."
 msgstr "Registrar auditorias, diligências e relatórios externos."
@@ -21303,7 +21301,7 @@ msgid "Current maturity / target"
 msgstr "Maturidade atual / alvo"
 
 msgid "Review by the 2nd line"
-msgstr "Revisão pela 2ª linha"
+msgstr "Revisão"
 
 msgid "Control owner:"
 msgstr "Responsável pelo controle:"
@@ -21494,7 +21492,7 @@ msgid "Control Assessments"
 msgstr "Avaliações de controles"
 
 msgid "Self-assessment of the first line and second line compliance review."
-msgstr "Autoavaliação da 1ª linha e revisão de conformidade da 2ª linha."
+msgstr "Autoavaliação dos controles e revisão independente de conformidade."
 
 msgid "Ratings will be created automatically. Choose the campaign program."
 msgstr ""
@@ -22389,9 +22387,7 @@ msgstr "Achados, respostas e providências"
 msgid ""
 "Joint management of the 1st and 2nd lines for internal findings and external "
 "reports."
-msgstr ""
-"Gestão conjunta da 1ª e 2ª linhas para achados internos e de relatórios "
-"externos."
+msgstr "Atendimento e revisão de achados internos e de relatórios externos."
 
 msgid "Export findings"
 msgstr "Exportar achados"
@@ -27958,10 +27954,7 @@ msgstr ""
 msgid ""
 "campaign managers, controllers (first line) and compliance reviewers (second "
 "line).The campaign depends on authorized baseline and execution."
-msgstr ""
-"gestores da campanha, executores de controles (primeira linha) e revisores "
-"de conformidade (segunda linha). A campanha depende de linha de base e "
-"execução autorizadas."
+msgstr "gestores da campanha, responsáveis pelo atendimento e pela revisão de conformidade. A campanha depende de linha de base e execução autorizadas."
 
 msgid "Compliance → Campaigns"
 msgstr "Conformidade → Campanhas"
@@ -27987,7 +27980,7 @@ msgid "when the analysis is complete."
 msgstr "quando a análise estiver completa."
 
 msgid "The second line checks tests and evidence and uses"
-msgstr "A segunda linha confere testes e evidências e usa"
+msgstr "O responsável pela revisão confere testes e evidências e usa"
 
 msgid ". In returns, the executor corrects and submits again."
 msgstr ". Em devoluções, o executor corrige e submete novamente."
@@ -28015,10 +28008,7 @@ msgid ""
 "Prepare the answer and submit to the second line review. If returned, adjust "
 "the content; after approval, the responsible records the external shipment "
 "and its proof."
-msgstr ""
-"Prepare a resposta e submeta à revisão da segunda linha. Se devolvida, "
-"ajuste o conteúdo; após aprovação, o responsável registra o envio externo e "
-"seu comprovante."
+msgstr "Prepare a resposta e submeta à revisão. Se devolvida, ajuste o conteúdo; após aprovação, o responsável registra o envio externo e seu comprovante."
 
 msgid "If necessary, use"
 msgstr "Se necessário, use"
@@ -43047,7 +43037,7 @@ msgstr "Referências de risco e controle reconciliadas. Verifique o registro de 
 
 msgctxt "process reference"
 msgid "Use campaigns to collect first-line evidence and obtain second-line assessment approval."
-msgstr "Use campanhas para coletar evidências da primeira linha e obter a aprovação da avaliação pela segunda linha."
+msgstr "Use campanhas para coletar evidências do responsável pelo atendimento e encaminhar a avaliação para aprovação independente."
 
 msgctxt "process reference"
 msgid "Active program controls, responsibility assignments, tests and evidence."
@@ -43063,7 +43053,7 @@ msgstr "A campanha começa ou uma avaliação recorrente vence"
 
 msgctxt "process reference"
 msgid "A designated reviewer is optional; otherwise an authorized second-line reviewer different from the executor can decide."
-msgstr "Um revisor designado é opcional; caso contrário, um revisor autorizado da segunda linha, diferente do executor, pode decidir."
+msgstr "A designação de um responsável pela revisão é opcional. Sem designação, outra pessoa com permissão para revisar pode decidir, desde que seja diferente de quem executou a avaliação."
 
 msgctxt "process reference"
 msgid "Nonconforming results may submit without evidence. Stored result codes retain their historical spelling."
@@ -43139,7 +43129,7 @@ msgstr "Pronto para executar avaliação e testes: Controle atribuído e procedi
 
 msgctxt "process reference"
 msgid "First-line executor"
-msgstr "Executor da primeira linha"
+msgstr "Responsável pelo atendimento"
 
 msgctxt "process reference"
 msgid "Execute control tests"
@@ -43235,7 +43225,7 @@ msgstr "Pronto para analisar a avaliação de forma independente: Evidência env
 
 msgctxt "process reference"
 msgid "Second-line reviewer"
-msgstr "Revisor da segunda linha"
+msgstr "Responsável pela revisão"
 
 msgctxt "process reference"
 msgid "Submitted evidence and test results. The documented actor must have the applicable authority in the source record scope."
@@ -43399,7 +43389,7 @@ msgstr "Resposta formal preparada. Verifique o registro de origem resultante e a
 
 msgctxt "process reference"
 msgid "Submit the prepared response with evidence to the second-line review workflow. Approve or return the submitted response and decide requested deadline extensions. The reviewer must differ from its preparer; a return requires correction before resubmission."
-msgstr "Enviar a resposta preparada com evidências ao fluxo de revisão de segunda linha. Aprovar ou devolver a resposta enviada e decidir as prorrogações de prazo solicitadas. O revisor deve ser diferente de quem a preparou; a devolução exige correção antes do reenvio."
+msgstr "Enviar a resposta preparada com evidências ao fluxo de revisão. Aprovar ou devolver a resposta enviada e decidir as prorrogações de prazo solicitadas. O revisor deve ser diferente de quem a preparou; a devolução exige correção antes do reenvio."
 
 msgctxt "process reference"
 msgid "Submitted response and independent reviewer"
@@ -43415,7 +43405,7 @@ msgstr "Pronto para revisar resposta formal: Resposta enviada e revisor independ
 
 msgctxt "process reference"
 msgid "Independent second-line reviewer"
-msgstr "Revisor independente de segunda linha"
+msgstr "Responsável pela revisão independente"
 
 msgctxt "process reference"
 msgid "Response decision?"
@@ -43439,7 +43429,7 @@ msgstr "Pronto para registrar envio da resposta: Resposta aprovada e envio exter
 
 msgctxt "process reference"
 msgid "Second-line coordinator"
-msgstr "Coordenador de segunda linha"
+msgstr "Responsável pela coordenação"
 
 msgctxt "process reference"
 msgid "Approved response and external dispatch. The documented actor must have the applicable authority in the source record scope."
@@ -43635,7 +43625,7 @@ msgstr "Resposta enviada ou solicitação de prorrogação. Verifique o registro
 
 msgctxt "process reference"
 msgid "An authorized second-line reviewer different from the preparer approves or returns the formal response and decides requested deadline extensions."
-msgstr "Um revisor de segunda linha autorizado, diferente de quem preparou, aprova ou devolve a resposta formal e decide as prorrogações de prazo solicitadas."
+msgstr "O responsável pela revisão, com a permissão exigida e diferente de quem preparou a resposta, aprova ou devolve a resposta formal e decide as prorrogações de prazo solicitadas."
 
 msgctxt "process reference"
 msgid "Ready to review response: Submitted response and independent reviewer."
@@ -46879,7 +46869,7 @@ msgstr "Enviar a resposta formal"
 
 msgctxt "process reference"
 msgid "Submit the prepared response with evidence to the second-line review workflow."
-msgstr "Enviar a resposta preparada com evidências ao fluxo de revisão de segunda linha."
+msgstr "Enviar a resposta preparada com evidências ao fluxo de revisão."
 
 msgctxt "process reference"
 msgid "Prepared diligence response"
@@ -50242,7 +50232,7 @@ msgid "No action: the evaluation is kept for history"
 msgstr "Nenhuma ação: a avaliação fica apenas como histórico"
 
 msgid "Second-line compliance reviewers"
-msgstr "Revisores de conformidade da 2ª linha"
+msgstr "Responsáveis pela revisão"
 
 msgid "Review the evaluation"
 msgstr "Revisar a avaliação"
@@ -50283,13 +50273,13 @@ msgid "Thresholds"
 msgstr "Limiares"
 
 msgid "First-line owner"
-msgstr "Responsável da 1ª linha"
+msgstr "Responsável pelo atendimento"
 
 msgid "Submit for review"
 msgstr "Submeter à revisão"
 
 msgid "Submit for second-line review"
-msgstr "Submeter à revisão da 2ª linha"
+msgstr "Enviar para revisão"
 
 msgid "The response goes through preparation, review and a recorded delivery. Sending it does not change the finding or the origin evaluation."
 msgstr "A resposta passa por preparação, revisão e registro do envio. O envio não altera o achado nem a avaliação de origem."
@@ -50862,7 +50852,7 @@ msgid "Re-point the %(period)s monitoring update of plan risk %(code)s (%(plan)s
 msgstr "Transfira para este risco a atualização de acompanhamento %(period)s do risco do plano %(code)s (%(plan)s), hoje ligada a um risco encerrado."
 
 msgid "While the second line reviews the response, the owner's task is closed and reopens if the response is returned."
-msgstr "Enquanto a 2ª linha revisa a resposta, a tarefa do responsável fica encerrada e é reaberta se a resposta for devolvida."
+msgstr "Enquanto o responsável pela revisão analisa a resposta, a tarefa do responsável pelo atendimento fica encerrada e é reaberta se a resposta for devolvida."
 
 msgid "Reviews, extensions, exceptions, owner assignments and approved responses to send that you can decide."
 msgstr "Revisões, prorrogações, exceções, atribuições de responsável e respostas aprovadas a enviar que você pode decidir."
@@ -51079,7 +51069,7 @@ msgid "Response returned to its preparer."
 msgstr "Resposta devolvida a quem a preparou."
 
 msgid "Only a global second-line reviewer other than the requester can revoke the exception."
-msgstr "Somente um revisor global da 2ª linha, diferente do solicitante, pode revogar a exceção."
+msgstr "Somente um responsável pela revisão com permissão global, diferente do solicitante, pode revogar a exceção."
 
 msgid "Deadline type"
 msgstr "Tipo de prazo"
@@ -52141,7 +52131,7 @@ msgid "Assessor"
 msgstr "Avaliador"
 
 msgid "First-line assessor"
-msgstr "Avaliador da primeira linha"
+msgstr "Responsável pelo atendimento"
 
 msgid "Indicators and SLAs"
 msgstr "Indicadores e IMR"
@@ -52293,7 +52283,7 @@ msgid "Confirm receipt and close the audit request"
 msgstr "Confirmar recebimento e encerrar a diligência"
 
 msgid "Only the second line can record external audit requests."
-msgstr "Somente a 2ª linha pode registrar diligências externas."
+msgstr "Você não tem permissão para registrar diligências externas."
 
 #, python-brace-format
 msgid "Audit request assigned: {value0}"
@@ -52528,7 +52518,7 @@ msgid "Tests are prepared before the campaign. Use this only to fix an assessmen
 msgstr "Os testes são preparados antes da campanha. Use este ajuste apenas para corrigir uma avaliação já criada."
 
 msgid "After you submit it, the assessment goes to the second line's conformity review."
-msgstr "Após submeter, a avaliação seguirá para revisão de conformidade da 2ª linha."
+msgstr "Após submeter, a avaliação seguirá para revisão de conformidade."
 
 msgid "Pull this assessment back to adjust it instead of waiting for the reviewer."
 msgstr "Traga esta avaliação de volta para fazer ajustes em vez de aguardar o revisor."
@@ -53128,7 +53118,7 @@ msgid "Add evidence"
 msgstr "Adicionar evidência"
 
 msgid "2nd line compliance review"
-msgstr "Revisão de conformidade da 2ª linha"
+msgstr "Revisão de conformidade"
 
 msgid "Save draft"
 msgstr "Salvar rascunho"
@@ -55549,7 +55539,7 @@ msgid "Residual risk {value0} ≥ escalation threshold {value1}: an external dec
 msgstr "Risco residual {value0} ≥ limiar de escalada {value1}: uma decisão externa é exigida."
 
 msgid "Response submitted to the 2nd line."
-msgstr "Resposta submetida à 2ª linha."
+msgstr "Resposta enviada para revisão."
 
 msgid "Waiting for the planning managers to cover the request."
 msgstr "Aguardando os gestores de planejamento cobrirem a solicitação."
@@ -55580,7 +55570,7 @@ msgid "Acceptance approved"
 msgstr "Aceitação aprovada"
 
 msgid "The second line approved the acceptance above the risk appetite. Move the risk to monitoring: the approved terms and justification are kept."
-msgstr "A segunda linha aprovou a aceitação acima do apetite a risco. Passe o risco para monitoramento: os termos aprovados e a justificativa são mantidos."
+msgstr "O responsável pela revisão aprovou a aceitação acima do apetite a risco. Passe o risco para monitoramento: os termos aprovados e a justificativa são mantidos."
 
 msgid "Start monitoring"
 msgstr "Iniciar monitoramento"
@@ -55595,7 +55585,7 @@ msgid "Acceptance recorded"
 msgstr "Aceitação registrada"
 
 msgid "The acceptance needs no second-line approval. Move the risk to monitoring: the recorded terms and justification are kept."
-msgstr "A aceitação não precisa de aprovação da segunda linha. Passe o risco para monitoramento: os termos registrados e a justificativa são mantidos."
+msgstr "A aceitação não precisa de aprovação do responsável pela revisão. Passe o risco para monitoramento: os termos registrados e a justificativa são mantidos."
 
 msgid "Acceptance recorded: move the risk to monitoring"
 msgstr "Aceitação registrada: passe o risco para monitoramento"
@@ -60497,7 +60487,7 @@ msgstr "Evidência da resposta anexada à diligência; pedido de prorrogação r
 
 msgctxt "process reference"
 msgid "Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time. Approve or return the submitted response; a return needs a reason and reopens the diligence for a new revision. Decide requested deadline extensions: the requester cannot decide, a rejection needs a reason, and an extension is granted only while the diligence is unanswered and its deadline unchanged. The reviewer must differ from its preparer."
-msgstr "Envie o texto da resposta para revisão da segunda linha; a diligência passa a UNDER_REVIEW, os revisores recebem uma tarefa de revisão e a evidência da resposta não pode mais mudar. Só uma resposta pode estar em revisão ou aprovada por vez. Aprove ou devolva a resposta enviada; a devolução exige um motivo e reabre a diligência para uma nova revisão. Decida os pedidos de prorrogação de prazo: quem solicitou não decide, a rejeição exige um motivo e a prorrogação só é concedida enquanto a diligência não foi respondida e seu prazo não mudou. O revisor deve ser diferente de quem preparou a resposta."
+msgstr "Envie o texto da resposta para revisão; a diligência passa a UNDER_REVIEW, os revisores recebem uma tarefa de revisão e a evidência da resposta não pode mais mudar. Só uma resposta pode estar em revisão ou aprovada por vez. Aprove ou devolva a resposta enviada; a devolução exige um motivo e reabre a diligência para uma nova revisão. Decida os pedidos de prorrogação de prazo: quem solicitou não decide, a rejeição exige um motivo e a prorrogação só é concedida enquanto a diligência não foi respondida e seu prazo não mudou. O revisor deve ser diferente de quem preparou a resposta."
 
 msgctxt "process reference"
 msgid "Send the approved response through the external channel and record its protocol, message or dispatch reference; the diligence becomes RESPONDED and its owner is notified. Then attach the proof of delivery."
@@ -60665,7 +60655,7 @@ msgstr "Não verificada"
 
 msgctxt "process reference"
 msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Risk links no longer change once a later assessment verifies the correction. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
-msgstr "Vincule pelo menos um risco central acessível no escopo do programa, criando-o no registro central de riscos quando necessário; os riscos da avaliação de origem já estão vinculados. Os vínculos de risco não mudam mais depois que uma avaliação posterior verifica a correção. Quando a segunda linha aprova uma avaliação de controle deficiente, crie seu achado tendo como responsável o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, a primeira ação corretiva. Um achado sem responsável gera para o apoio GRC uma tarefa para atribuí-lo. Registre o relatório do auditor com o arquivo original e o prazo de resposta; o trabalho de auditoria passa a REPORT_RECEIVED. Registre cada achado com severidade, responsável, prazos de resposta e de remediação e os controles da linha de base a que se refere; o responsável é notificado. Atribua um responsável a um achado sem responsável, ou reatribua-o depois com um motivo; o novo responsável é notificado e recebe a tarefa de encaminhamento aberta."
+msgstr "Vincule pelo menos um risco central acessível no escopo do programa, criando-o no registro central de riscos quando necessário; os riscos da avaliação de origem já estão vinculados. Os vínculos de risco não mudam mais depois que uma avaliação posterior verifica a correção. Quando o responsável pela revisão aprova uma avaliação de controle deficiente, crie seu achado tendo como responsável o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, a primeira ação corretiva. Um achado sem responsável gera para o apoio GRC uma tarefa para atribuí-lo. Registre o relatório do auditor com o arquivo original e o prazo de resposta; o trabalho de auditoria passa a REPORT_RECEIVED. Registre cada achado com severidade, responsável, prazos de resposta e de remediação e os controles da linha de base a que se refere; o responsável é notificado. Atribua um responsável a um achado sem responsável, ou reatribua-o depois com um motivo; o novo responsável é notificado e recebe a tarefa de encaminhamento aberta."
 
 msgctxt "process reference"
 msgid "Approved deficient assessment or external audit report, owner and central risks"
@@ -60725,7 +60715,7 @@ msgstr "Achados"
 
 msgctxt "process reference"
 msgid "When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one."
-msgstr "Quando a segunda linha aprova uma avaliação de controle deficiente, crie seu achado tendo como responsável o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, a primeira ação corretiva. Um achado sem responsável gera para o apoio GRC uma tarefa para atribuí-lo."
+msgstr "Quando o responsável pela revisão aprova uma avaliação de controle deficiente, crie seu achado tendo como responsável o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, a primeira ação corretiva. Um achado sem responsável gera para o apoio GRC uma tarefa para atribuí-lo."
 
 msgctxt "process reference"
 msgid "Approved assessment with a deficient result or failed test"
@@ -60801,7 +60791,7 @@ msgstr "Responsável pelo achado, notificação e motivo da reatribuição regis
 
 msgctxt "process reference"
 msgid "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so a later assessment can verify the correction. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline."
-msgstr "Crie ações corretivas com título, descrição, responsável e prazo; o responsável pela ação é notificado. Vincule os controles a que o achado se refere para que uma avaliação posterior possa verificar a correção. Os coordenadores podem reatribuir uma ação com um motivo; ações abertas podem ser editadas ou canceladas com um motivo. Solicite um novo prazo de remediação, ou, para um achado externo, um novo prazo de resposta, com justificativa; a segunda linha recebe uma tarefa de decisão. Os prazos de remediação não mudam mais depois que a correção é verificada, nem os prazos de resposta depois que a resposta é enviada. Aprove ou rejeite o pedido; a rejeição exige um motivo. A aprovação só se aplica se o prazo não mudou desde o pedido; uma prorrogação de remediação aprovada também move as ações abertas com prazo igual ou posterior ao prazo anterior."
+msgstr "Crie ações corretivas com título, descrição, responsável e prazo; o responsável pela ação é notificado. Vincule os controles a que o achado se refere para que uma avaliação posterior possa verificar a correção. Os coordenadores podem reatribuir uma ação com um motivo; ações abertas podem ser editadas ou canceladas com um motivo. Solicite um novo prazo de remediação, ou, para um achado externo, um novo prazo de resposta, com justificativa; o responsável pela revisão recebe uma tarefa de decisão. Os prazos de remediação não mudam mais depois que a correção é verificada, nem os prazos de resposta depois que a resposta é enviada. Aprove ou rejeite o pedido; a rejeição exige um motivo. A aprovação só se aplica se o prazo não mudou desde o pedido; uma prorrogação de remediação aprovada também move as ações abertas com prazo igual ou posterior ao prazo anterior."
 
 msgctxt "process reference"
 msgid "Owned finding with risk links"
@@ -60837,7 +60827,7 @@ msgstr "Ações corretivas abertas com responsáveis e prazos, e controles vincu
 
 msgctxt "process reference"
 msgid "Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent."
-msgstr "Solicite um novo prazo de remediação, ou, para um achado externo, um novo prazo de resposta, com justificativa; a segunda linha recebe uma tarefa de decisão. Os prazos de remediação não mudam mais depois que a correção é verificada, nem os prazos de resposta depois que a resposta é enviada."
+msgstr "Solicite um novo prazo de remediação, ou, para um achado externo, um novo prazo de resposta, com justificativa; o responsável pela revisão recebe uma tarefa de decisão. Os prazos de remediação não mudam mais depois que a correção é verificada, nem os prazos de resposta depois que a resposta é enviada."
 
 msgctxt "process reference"
 msgid "Current deadline, requested date and justification"
@@ -60885,7 +60875,7 @@ msgstr "Prorrogação decidida com quem decidiu, observações e o prazo resulta
 
 msgctxt "process reference"
 msgid "Submit the formal response to an external finding; the second line receives a review task. Any GRC support member in the program unit may submit it; ownership is not checked. Only one response may be under review or approved, and none after one is sent."
-msgstr "Envie a resposta formal a um achado externo; a segunda linha recebe uma tarefa de revisão. Qualquer membro do apoio GRC da unidade do programa pode enviá-la; a responsabilidade pelo achado não é verificada. Só uma resposta pode estar em revisão ou aprovada, e nenhuma depois que uma for enviada."
+msgstr "Envie a resposta formal a um achado externo; o responsável pela revisão recebe uma tarefa de revisão. Qualquer membro do apoio GRC da unidade do programa pode enviá-la; a responsabilidade pelo achado não é verificada. Só uma resposta pode estar em revisão ou aprovada, e nenhuma depois que uma for enviada."
 
 msgctxt "process reference"
 msgid "External audit finding awaiting its reply"
@@ -61349,7 +61339,7 @@ msgstr "Relatório VALIDATED com horário da validação, ou relatório RETURNED
 
 msgctxt "process reference"
 msgid "Submit the response text for second-line review; the diligence becomes UNDER_REVIEW, the reviewers receive a review task and the response evidence can no longer change. Only one response may be under review or approved at a time."
-msgstr "Envie o texto da resposta para revisão da segunda linha; a diligência passa a UNDER_REVIEW, os revisores recebem uma tarefa de revisão e a evidência da resposta não pode mais mudar. Só uma resposta pode estar em revisão ou aprovada por vez."
+msgstr "Envie o texto da resposta para revisão; a diligência passa a UNDER_REVIEW, os revisores recebem uma tarefa de revisão e a evidência da resposta não pode mais mudar. Só uma resposta pode estar em revisão ou aprovada por vez."
 
 msgctxt "process reference"
 msgid "Prepared response; the diligence owner with finding coordination authority, or external audit management authority, in the program unit; the diligence is not answered or closed."
@@ -65981,7 +65971,7 @@ msgstr "O que a resposta exige?: Aceitação acima do apetite → Aprovar ou dev
 
 msgctxt "process reference"
 msgid "Second-line decision?: Approved → Move an accepted risk to monitoring; Returned to the owner → Assess under current policy."
-msgstr "Decisão da segunda linha?: Aprovado → Passar um risco aceito para monitoramento; Devolvido ao responsável → Avaliar conforme a política vigente."
+msgstr "Decisão do responsável pela revisão?: Aprovado → Passar um risco aceito para monitoramento; Devolvido ao responsável → Avaliar conforme a política vigente."
 
 msgctxt "process reference"
 msgid "Review outcome?: Reassess → Assess under current policy; Close the risk → Close the risk with justification."
@@ -66005,7 +65995,7 @@ msgstr "Aprovar ou devolver uma aceitação acima do apetite"
 
 msgctxt "process reference"
 msgid "Second-line decision?"
-msgstr "Decisão da segunda linha?"
+msgstr "Decisão do responsável pela revisão?"
 
 msgctxt "process reference"
 msgid "Move an accepted risk to monitoring"
@@ -66077,7 +66067,7 @@ msgstr "Risco salvo, controles vinculados, registro da primeira avaliação e, q
 
 msgctxt "process reference"
 msgid "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval."
-msgstr "Reavalie o risco sob a política em vigor quando a revisão vencer, uma aceitação for devolvida ou a evidência mudar. Qualquer gestor de riscos da unidade pode atualizar a probabilidade e o impacto inerentes; só o responsável altera o residual, a resposta, o tratamento, as datas ou a situação. Alterar um campo avaliado exige justificativa e registra uma nova avaliação; um novo residual ou uma nova aceitação anula a aprovação anterior da segunda linha."
+msgstr "Reavalie o risco sob a política em vigor quando a revisão vencer, uma aceitação for devolvida ou a evidência mudar. Qualquer gestor de riscos da unidade pode atualizar a probabilidade e o impacto inerentes; só o responsável altera o residual, a resposta, o tratamento, as datas ou a situação. Alterar um campo avaliado exige justificativa e registra uma nova avaliação; um novo residual ou uma nova aceitação anula a aprovação anterior do responsável pela revisão."
 
 msgctxt "process reference"
 msgid "Risk evidence and the approved policy in effect"
@@ -66097,7 +66087,7 @@ msgstr "Risco atualizado e evento de auditoria RISK_ASSESSED com o registro da a
 
 msgctxt "process reference"
 msgid "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within tolerance and below the escalation threshold. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead."
-msgstr "Só o responsável pelo risco registra uma aceitação, com justificativa, data de vigência futura e revisão até essa data, dentro da tolerância e abaixo do limite de escalonamento. Acima do apetite, ela aguarda a aprovação da segunda linha antes do monitoramento; um risco marcado para decisão externa aguarda essa decisão no lugar."
+msgstr "Só o responsável pelo risco registra uma aceitação, com justificativa, data de vigência futura e revisão até essa data, dentro da tolerância e abaixo do limite de escalonamento. Acima do apetite, ela aguarda a aprovação do responsável pela revisão antes do monitoramento; um risco marcado para decisão externa aguarda essa decisão no lugar."
 
 msgctxt "process reference"
 msgid "Actor is the risk owner; residual exposure within tolerance and below the escalation threshold of the policy in effect."
@@ -66105,7 +66095,7 @@ msgstr "O ator é o responsável pelo risco; exposição residual dentro da tole
 
 msgctxt "process reference"
 msgid "ACCEPTANCE assessment snapshot with validity date, review date and justification; second-line decision task when above appetite."
-msgstr "Registro de avaliação ACCEPTANCE com data de vigência, data de revisão e justificativa; tarefa de decisão da segunda linha quando acima do apetite."
+msgstr "Registro de avaliação ACCEPTANCE com data de vigência, data de revisão e justificativa; tarefa de revisão quando acima do apetite."
 
 msgctxt "process reference"
 msgid "Record the mitigate, transfer or avoid response and its treatment plan, flag when an external decision is required, and run the treatment in risk treatment. Setting the status to Under treatment requires a linked, authorized planning action and, when required, the approved external decision of the current treatment."
@@ -66121,7 +66111,7 @@ msgstr "Registro de avaliação TREATMENT ou REASSESSMENT com resposta, plano de
 
 msgctxt "process reference"
 msgid "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers."
-msgstr "Cada avaliação salva mantém um registro imutável com a versão da política, o tipo de decisão, as pontuações, a resposta, as datas, a situação e a justificativa, e registra RISK_ASSESSED. Uma aceitação acima do apetite abre a tarefa de decisão da segunda linha e notifica os demais gestores de riscos da unidade."
+msgstr "Cada avaliação salva mantém um registro imutável com a versão da política, o tipo de decisão, as pontuações, a resposta, as datas, a situação e a justificativa, e registra RISK_ASSESSED. Uma aceitação acima do apetite abre a tarefa de revisão e notifica os demais gestores de riscos da unidade."
 
 msgctxt "process reference"
 msgid "Assessment and policy in effect"
@@ -66129,7 +66119,7 @@ msgstr "Avaliação e política em vigor"
 
 msgctxt "process reference"
 msgid "Risk snapshot and second-line decision task when needed"
-msgstr "Registro do risco e tarefa de decisão da segunda linha quando necessária"
+msgstr "Registro do risco e tarefa de revisão quando necessária"
 
 msgctxt "process reference"
 msgid "Risk registered or saved with a changed assessed field"
@@ -66569,7 +66559,7 @@ msgstr "Avaliação SUBMITTED, quem enviou, data e hora e transição SUBMIT."
 
 msgctxt "process reference"
 msgid "A second-line reviewer of the program scope, other than the executor and submitter and the designated reviewer when one is set, checks result, evidence and tests, then approves or returns with a reason for correction."
-msgstr "Um revisor da segunda linha no escopo do programa, que não seja o executor nem quem enviou, e o revisor designado quando houver, verifica o resultado, a evidência e os testes e depois aprova ou devolve com um motivo para correção."
+msgstr "Quem revisa deve ter permissão no escopo do programa, ser diferente de quem executou ou enviou a avaliação e respeitar a designação de revisor, quando houver. O responsável pela revisão verifica o resultado, a evidência e os testes e depois aprova ou devolve com um motivo para correção."
 
 msgctxt "process reference"
 msgid "SUBMITTED assessment in an active campaign; compliance program review permission (approve to approve) in the program scope; actor is not the executor or submitter."
@@ -67029,7 +67019,7 @@ msgstr "Aprovador e data e hora da aceitação, ou transição RISK_ACCEPTANCE_R
 
 msgctxt "process reference"
 msgid "The owner moves an open accepted risk to monitoring once no second-line decision is pending and the acceptance has not expired; the recorded terms and justification carry over."
-msgstr "O responsável passa um risco aberto e aceito para monitoramento quando não há decisão da segunda linha pendente e a aceitação não expirou; os termos e a justificativa registrados são mantidos."
+msgstr "O responsável passa um risco aberto e aceito para monitoramento quando não há decisão pendente de revisão e a aceitação não expirou; os termos e a justificativa registrados são mantidos."
 
 msgctxt "process reference"
 msgid "Valid acceptance"
@@ -67077,7 +67067,7 @@ msgstr "Registro de avaliação CLOSURE com justificativa; acompanhamentos de en
 
 msgctxt "process reference"
 msgid "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation."
-msgstr "Todos os dias, para cada risco aberto, manter a tarefa de aceitação da segunda linha aberta exatamente enquanto uma aceitação a aguardar, e notificar o responsável quando a revisão vencer ou a aceitação deixar de ser válida; no limite de escalonamento ou acima, os gestores de riscos também são notificados. Um aviso por situação."
+msgstr "Todos os dias, para cada risco aberto, manter a tarefa de revisão da aceitação aberta exatamente enquanto uma aceitação a aguardar, e notificar o responsável quando a revisão vencer ou a aceitação deixar de ser válida; no limite de escalonamento ou acima, os gestores de riscos também são notificados. Um aviso por situação."
 
 msgctxt "process reference"
 msgid "Open risks, review dates and policy in effect"
@@ -68419,7 +68409,7 @@ msgid "A procedure revision returned by its reviewer to drafting."
 msgstr "Uma revisão de procedimento devolvida pelo revisor para elaboração."
 
 msgid "A response rejected by the second line, sent back to preparation."
-msgstr "Uma resposta rejeitada pela 2ª linha e devolvida para elaboração."
+msgstr "Uma resposta rejeitada pelo responsável pela revisão e devolvida para elaboração."
 
 msgid "Dispositions are decided once; none is counted."
 msgstr "As destinações são decididas uma única vez; nenhuma é contada."
@@ -68464,7 +68454,7 @@ msgid "A planned demand, or one awaiting verification, reopened for triage."
 msgstr "Uma demanda incluída em plano aprovado, ou aguardando verificação do resultado, reaberta para triagem."
 
 msgid "Risks have no return state; an acceptance returned by the second line keeps the risk open and is not counted."
-msgstr "Riscos não têm situação de devolução; uma aceitação devolvida pela 2ª linha mantém o risco aberto e não é contada."
+msgstr "Riscos não têm situação de devolução; uma aceitação devolvida pelo responsável pela revisão mantém o risco aberto e não é contada."
 
 msgid "A continuity plan returned by its reviewer to preparation."
 msgstr "Um plano de continuidade devolvido pelo revisor para elaboração."
@@ -68473,7 +68463,7 @@ msgid "Exercises have no return step; none is counted."
 msgstr "Exercícios não têm etapa de devolução; nenhuma é contada."
 
 msgid "The response decision, the second-line approval of an acceptance above appetite and reassessments that keep the status are recorded as assessments, not states, so they are not separate activities. Risk-policy revisions and the daily review schedule are not counted."
-msgstr "A decisão de resposta, a aprovação pela 2ª linha de uma aceitação acima do apetite e as reavaliações que mantêm a situação são registradas como avaliações, não como situações, e por isso não são atividades separadas. As revisões da política de risco e o agendamento diário de revisões não são contados."
+msgstr "A decisão de resposta, a aprovação pelo responsável pela revisão de uma aceitação acima do apetite e as reavaliações que mantêm a situação são registradas como avaliações, não como situações, e por isso não são atividades separadas. As revisões da política de risco e o agendamento diário de revisões não são contados."
 
 msgid "Carrying out the exercise is recorded only with its result, so it is not a separate activity."
 msgstr "A realização do exercício é registrada apenas com seu resultado, e por isso não é uma atividade separada."
@@ -72549,7 +72539,7 @@ msgstr "Uma avaliação posterior conforme verifica a correção e fixa o prazo 
 
 msgctxt "process reference"
 msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
-msgstr "Vincule pelo menos um risco central acessível no escopo do programa, criando-o no registro central de riscos quando necessário; os riscos da avaliação de origem já estão vinculados. A correção verificada não dispensa o vínculo obrigatório com riscos; as obrigações administrativas pendentes ainda podem ser resolvidas. Quando a segunda linha aprova uma avaliação de controle deficiente, crie seu achado tendo como responsável o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, a primeira ação corretiva. Um achado sem responsável gera para o apoio GRC uma tarefa para atribuí-lo. Registre o relatório do auditor com o arquivo original e o prazo de resposta; o trabalho de auditoria passa a REPORT_RECEIVED. Registre cada achado com severidade, responsável, prazos de resposta e de remediação e os controles da linha de base a que se refere; o responsável é notificado. Atribua um responsável a um achado sem responsável, ou reatribua-o depois com um motivo; o novo responsável é notificado e recebe a tarefa de encaminhamento aberta."
+msgstr "Vincule pelo menos um risco central acessível no escopo do programa, criando-o no registro central de riscos quando necessário; os riscos da avaliação de origem já estão vinculados. A correção verificada não dispensa o vínculo obrigatório com riscos; as obrigações administrativas pendentes ainda podem ser resolvidas. Quando o responsável pela revisão aprova uma avaliação de controle deficiente, crie seu achado tendo como responsável o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, a primeira ação corretiva. Um achado sem responsável gera para o apoio GRC uma tarefa para atribuí-lo. Registre o relatório do auditor com o arquivo original e o prazo de resposta; o trabalho de auditoria passa a REPORT_RECEIVED. Registre cada achado com severidade, responsável, prazos de resposta e de remediação e os controles da linha de base a que se refere; o responsável é notificado. Atribua um responsável a um achado sem responsável, ou reatribua-o depois com um motivo; o novo responsável é notificado e recebe a tarefa de encaminhamento aberta."
 
 msgctxt "process reference"
 msgid "Link at least one accessible central risk within the program scope, creating it in the central risk register when needed; risks of the source assessment are already linked. Verified correction does not waive mandatory risk linkage; outstanding administrative obligations remain actionable."
@@ -72694,7 +72684,7 @@ msgstr "Defina o tratamento e as ações de mitigação antes de solicitar uma d
 
 #: templates/management/_grc_dependencies.html:9
 msgid "The plan coordinator handles planning coverage; the control executor provides evidence; the independent second line reviews the assessment. The risk owner coordinates treatment, and a different risk manager records the external return."
-msgstr "A coordenação do plano cuida da cobertura do planejamento; o executor do controle fornece evidências; a segunda linha independente revisa a avaliação. O responsável pelo risco coordena o tratamento, e outro gestor de riscos registra o retorno externo."
+msgstr "A coordenação do plano cuida da cobertura do planejamento; o executor do controle fornece evidências; o responsável pela revisão verifica de forma independente a avaliação. O responsável pelo risco coordena o tratamento, e outro gestor de riscos registra o retorno externo."
 
 #: templates/grc/treatment.html:17
 msgid "Before executing the treatment"
@@ -72841,7 +72831,7 @@ msgstr "Decisão externa exigida?: Sim → Tratamento atual aprovado com documen
 
 msgctxt "process reference"
 msgid "External referral and return follow risk-treatment independently. A returned, rejected or outdated decision does not release this wait; the current treatment needs an approved return with its decision document. This external decision replaces second-line acceptance approval."
-msgstr "O encaminhamento externo e o retorno seguem o tratamento de riscos de forma independente. Uma decisão devolvida, rejeitada ou desatualizada não libera esta espera; o tratamento atual precisa de retorno aprovado com o documento da decisão. Essa decisão externa substitui a aprovação da aceitação pela segunda linha."
+msgstr "O encaminhamento externo e o retorno seguem o tratamento de riscos de forma independente. Uma decisão devolvida, rejeitada ou desatualizada não libera esta espera; o tratamento atual precisa de retorno aprovado com o documento da decisão. Essa decisão externa substitui a aprovação da aceitação pelo responsável pela revisão."
 
 msgctxt "process reference"
 msgid "External response sent; correction tracked independently"
@@ -72905,7 +72895,7 @@ msgstr "Avaliação posterior pertinente do controle aprovada"
 
 msgctxt "process reference"
 msgid "The owner moves an open accepted risk to monitoring once no second-line decision is pending, the acceptance has not expired and any required external decision approves the current treatment with its decision document; the recorded terms and justification carry over."
-msgstr "O responsável passa um risco aberto e aceito para monitoramento quando não há decisão da segunda linha pendente, a aceitação não expirou e qualquer decisão externa exigida aprova o tratamento atual com o documento da decisão; os termos e a justificativa registrados são mantidos."
+msgstr "O responsável passa um risco aberto e aceito para monitoramento quando não há decisão pendente de revisão, a aceitação não expirou e qualquer decisão externa exigida aprova o tratamento atual com o documento da decisão; os termos e a justificativa registrados são mantidos."
 
 msgctxt "process reference"
 msgid "The owner records CORRECT, REPLAN or KEEP through finding-dispositions. CORRECT and REPLAN select or create an action; KEEP needs a rationale and creates none. Existing unfinished actions remain obligations in every case."
@@ -73187,7 +73177,7 @@ msgid "External delivery registered. The application did not transmit this respo
 msgstr "Envio externo registrado. A aplicação não transmitiu esta resposta."
 
 msgid "Submit to second-line review"
-msgstr "Submeter à revisão da 2ª linha"
+msgstr "Enviar para revisão"
 
 msgid "Exception approved; awaiting baseline activation"
 msgstr "Exceção aprovada; aguarda ativação da linha de base"
@@ -75761,10 +75751,10 @@ msgid "Attached"
 msgstr "Anexada"
 
 msgid "Available second-line reviewers"
-msgstr "Revisores disponíveis da segunda linha"
+msgstr "Responsáveis pela revisão disponíveis"
 
 msgid "Awaiting second-line review"
-msgstr "Aguardando revisão da segunda linha"
+msgstr "Aguardando revisão"
 
 msgid "Backlog order reflects priority. Use the move controls to reorder items."
 msgstr "A ordem do backlog indica a prioridade. Use os controles de movimentação para reordenar os itens."
@@ -76543,7 +76533,7 @@ msgid "Risks included in the sectoral IT risk matrix (RISCOS-TI): {value0}"
 msgstr "Riscos incluídos na matriz de riscos setorial de TI (RISCOS-TI): {value0}"
 
 msgid "Default second-line reviewer"
-msgstr "Revisor de segunda linha padrão"
+msgstr "Responsável padrão pela revisão"
 
 msgid "Applied when a control has neither a per-control override nor a baseline default assurance reviewer."
 msgstr "Aplicado quando um controle não possui definição por controle nem revisor de garantia padrão na linha de base."
@@ -76576,7 +76566,7 @@ msgid "Campaign eligibility and control assignments"
 msgstr "Elegibilidade da campanha e atribuições por controle"
 
 msgid "Preview eligibility and optionally override the first-line assessor or second-line reviewer per control. Controls left on default follow the baseline control configuration or the campaign default reviewer."
-msgstr "Pré-visualize a elegibilidade e, se desejar, defina o avaliador de primeira linha ou o revisor de segunda linha por controle. Controles mantidos no padrão seguem a configuração da linha de base ou o revisor padrão da campanha."
+msgstr "Pré-visualize a elegibilidade e, se desejar, defina o responsável pelo atendimento ou o responsável pela revisão por controle. Controles mantidos no padrão seguem a configuração da linha de base ou o revisor padrão da campanha."
 
 msgid "Default:"
 msgstr "Padrão:"
@@ -76625,7 +76615,7 @@ msgstr "Somente o avaliador designado pode submeter a avaliação. Uma avaliaç�
 
 msgctxt "process reference"
 msgid "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out. Controls resolve first-line assessors and second-line reviewers with per-control override, baseline default assurance reviewer, and campaign default reviewer; separation of duties applies per control assessment so the same person cannot execute and review the same control."
-msgstr "Inicie a campanha com controles elegíveis, avaliadores e revisores autorizados no escopo. Vincule os procedimentos de teste aprovados e vigentes quando disponíveis. Controles com exceção vigente são inelegíveis e controles já abertos em outra campanha ativa ficam de fora. A escolha do avaliador de primeira linha e do revisor de segunda linha considera a atribuição específica do controle, o revisor padrão da linha de base e o revisor padrão da campanha. A segregação de funções vale por avaliação de controle. A mesma pessoa não pode executar e revisar o mesmo controle."
+msgstr "Inicie a campanha com controles elegíveis, avaliadores e revisores autorizados no escopo. Vincule os procedimentos de teste aprovados e vigentes quando disponíveis. Controles com exceção vigente são inelegíveis e controles já abertos em outra campanha ativa ficam de fora. A escolha do responsável pelo atendimento e do responsável pela revisão considera a atribuição específica do controle, o revisor padrão da linha de base e o revisor padrão da campanha. A segregação de funções vale por avaliação de controle. A mesma pessoa não pode executar e revisar o mesmo controle."
 
 msgctxt "process reference"
 msgid "Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; separation of duties applies per control assessment so the new reviewer cannot execute or have submitted that same control assessment. The new person is notified and the tasks move."
@@ -76633,7 +76623,7 @@ msgstr "Reatribua o avaliador ou o revisor de uma avaliação ainda não aprovad
 
 msgctxt "process reference"
 msgid "Start the campaign with eligible controls and scoped executors and reviewers. Link current approved test procedures when available. Controls under a valid exception are not eligible and those already open in another active campaign are left out. Controls resolve first-line assessors and second-line reviewers with per-control override, baseline default assurance reviewer, and campaign default reviewer; separation of duties applies per control assessment so the same person cannot execute and review the same control. Reassign the executor or the reviewer of an unapproved assessment in a running campaign with a reason; separation of duties applies per control assessment so the new reviewer cannot execute or have submitted that same control assessment. The new person is notified and the tasks move. Cancel an open campaign with a reason; its executor and reviewer tasks close and the assessment and cancellation history is kept. Every day, open a recurrence campaign for the due controls of active baselines, without a valid exception or an open assessment, and notify their owners. Controls whose baseline lacks planning coverage are skipped and their owners are told why. The job also expires exceptions and sends deadline reminders. Set the first due date of the active baseline's recurring controls, optionally spread over a number of days and filtered by domain; activation leaves them unscheduled. Approval of each assessment then moves the next due date by the control cadence. Take an open assessment out of a running campaign with a reason; the record is kept for history, the control skips this cycle and the campaign completes or, without any approval, is cancelled once nothing is open. Complete a running campaign that has at least one approved assessment by removing its remaining open assessments with the reason; without any approval, cancel it instead."
-msgstr "Inicie a campanha com controles elegíveis, avaliadores e revisores autorizados no escopo. Vincule os procedimentos de teste aprovados e vigentes quando disponíveis. Controles com exceção vigente são inelegíveis e controles já abertos em outra campanha ativa ficam de fora. A escolha do avaliador de primeira linha e do revisor de segunda linha considera a atribuição específica do controle, o revisor padrão da linha de base e o revisor padrão da campanha. A segregação de funções vale por avaliação de controle. A mesma pessoa não pode executar e revisar o mesmo controle. Reatribua o avaliador ou o revisor de uma avaliação ainda não aprovada em uma campanha ativa e informe o motivo. A segregação de funções vale por avaliação de controle. O novo revisor não pode executar nem ter submetido a avaliação do mesmo controle. A pessoa designada é notificada e as tarefas são transferidas. Cancele uma campanha aberta e informe o motivo. As tarefas dos avaliadores e revisores são encerradas e o histórico das avaliações e do cancelamento é preservado. Diariamente, abra uma campanha recorrente para os controles com avaliação prevista em linhas de base ativas, sem exceção vigente e sem avaliação aberta, e notifique os responsáveis. Controles cuja linha de base não tem cobertura no planejamento ficam de fora e seus responsáveis são informados do motivo. A rotina também expira exceções e envia lembretes de prazos. Defina o primeiro vencimento dos controles recorrentes da linha de base ativa, com a opção de distribuir as datas por um número de dias e filtrar por domínio. A ativação deixa os controles sem agendamento. A aprovação de cada avaliação ajusta o próximo vencimento conforme a periodicidade do controle. Retire uma avaliação aberta de uma campanha ativa e informe o motivo. O registro é preservado no histórico, o controle pula o ciclo e a campanha é concluída quando não houver mais avaliações abertas, ou cancelada quando não houver também nenhuma aprovação. Conclua uma campanha ativa com pelo menos uma avaliação aprovada removendo as demais avaliações abertas e informando o motivo. Se nenhuma avaliação tiver sido aprovada, cancele a campanha."
+msgstr "Inicie a campanha com controles elegíveis, avaliadores e revisores autorizados no escopo. Vincule os procedimentos de teste aprovados e vigentes quando disponíveis. Controles com exceção vigente são inelegíveis e controles já abertos em outra campanha ativa ficam de fora. A escolha do responsável pelo atendimento e do responsável pela revisão considera a atribuição específica do controle, o revisor padrão da linha de base e o revisor padrão da campanha. A segregação de funções vale por avaliação de controle. A mesma pessoa não pode executar e revisar o mesmo controle. Reatribua o avaliador ou o revisor de uma avaliação ainda não aprovada em uma campanha ativa e informe o motivo. A segregação de funções vale por avaliação de controle. O novo revisor não pode executar nem ter submetido a avaliação do mesmo controle. A pessoa designada é notificada e as tarefas são transferidas. Cancele uma campanha aberta e informe o motivo. As tarefas dos avaliadores e revisores são encerradas e o histórico das avaliações e do cancelamento é preservado. Diariamente, abra uma campanha recorrente para os controles com avaliação prevista em linhas de base ativas, sem exceção vigente e sem avaliação aberta, e notifique os responsáveis. Controles cuja linha de base não tem cobertura no planejamento ficam de fora e seus responsáveis são informados do motivo. A rotina também expira exceções e envia lembretes de prazos. Defina o primeiro vencimento dos controles recorrentes da linha de base ativa, com a opção de distribuir as datas por um número de dias e filtrar por domínio. A ativação deixa os controles sem agendamento. A aprovação de cada avaliação ajusta o próximo vencimento conforme a periodicidade do controle. Retire uma avaliação aberta de uma campanha ativa e informe o motivo. O registro é preservado no histórico, o controle pula o ciclo e a campanha é concluída quando não houver mais avaliações abertas, ou cancelada quando não houver também nenhuma aprovação. Conclua uma campanha ativa com pelo menos uma avaliação aprovada removendo as demais avaliações abertas e informando o motivo. Se nenhuma avaliação tiver sido aprovada, cancele a campanha."
 
 msgid "Select whether to include or remove the risk."
 msgstr "Selecione se deseja incluir ou remover o risco."
@@ -76687,10 +76677,10 @@ msgid "Level from 0 to 5 showing how established the control is; the current lev
 msgstr "Nível de 0 a 5 que indica quão consolidado está o controle; o nível atual é comparado com o alvo."
 
 msgid "First line: the person who runs the tests, gathers the evidence and concludes the assessment."
-msgstr "1ª linha: quem executa os testes, reúne as evidências e conclui a avaliação."
+msgstr "Responsável pelo atendimento: executa os testes, reúne as evidências e conclui a avaliação."
 
 msgid "Second-line review: someone other than the assessor checks tests, evidence and conclusion before validating."
-msgstr "Revisão de 2ª linha: outra pessoa, diferente do avaliador, confere testes, evidências e conclusão antes de validar."
+msgstr "Responsável pela revisão: outra pessoa, diferente de quem fez a avaliação, confere testes, evidências e conclusão antes de validar."
 
 msgid "Assessment objectives"
 msgstr "Objetivos de avaliação"
@@ -76723,7 +76713,7 @@ msgid "External response: the formal reply to the audit body. It has its own dea
 msgstr "Resposta externa: a manifestação formal ao órgão de auditoria. Tem prazo próprio e não conclui a correção."
 
 msgid "First-line owner: the person who answers for the finding and its corrective actions."
-msgstr "Responsável de 1ª linha: quem responde pelo achado e por suas ações corretivas."
+msgstr "Responsável pelo atendimento: responde pelo achado e por suas ações corretivas."
 
 msgid "Pending:"
 msgstr "Pendente:"
@@ -77668,7 +77658,7 @@ msgstr "Vincule pelo menos um risco acessível do registro central dentro do esc
 
 msgctxt "process reference"
 msgid "Link at least one accessible central risk within scope. An approved assessment with a triage request opens a task for GRC support with its recorded cause and deadline. Link an existing risk or create the appropriate central record to complete the triage task. Verified correction does not waive mandatory risk linkage. When the second line approves a deficient control assessment, create its finding with the control owner as owner, link the assessment's risks, open the pending disposition and, when given, the first corrective action. A finding without an owner gives GRC support a task to assign one. Register the auditor's report with its original file and response deadline; the engagement becomes REPORT_RECEIVED. Register each finding with severity, owner, response and remediation deadlines and the baseline controls it concerns; the owner is notified. Assign an owner to a finding without one, or reassign it later with a reason; the new owner is notified and receives the open disposition task."
-msgstr "Vincule pelo menos um risco acessível do registro central dentro do escopo. A aprovação de uma avaliação com pedido de triagem abre uma tarefa para o apoio GRC com o motivo e o prazo registrados. Vincule um risco existente ou crie o registro correspondente para concluir a tarefa de triagem. O vínculo com o risco continua obrigatório após a verificação da correção. Quando a segunda linha aprovar uma avaliação com deficiência, registre o achado com o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, registre a primeira providência. Um achado sem responsável gera uma tarefa de atribuição para a coordenação. Registre o relatório de auditoria com o arquivo original e o prazo de resposta. A auditoria passa para Relatório recebido. Registre cada achado com a gravidade, o responsável, os prazos de resposta e correção e os controles pertinentes da linha de base. O responsável recebe uma notificação. Atribua um responsável aos achados sem atribuição ou registre o motivo da troca. O novo responsável recebe uma notificação e a tarefa de encaminhamento em aberto."
+msgstr "Vincule pelo menos um risco acessível do registro central dentro do escopo. A aprovação de uma avaliação com pedido de triagem abre uma tarefa para o apoio GRC com o motivo e o prazo registrados. Vincule um risco existente ou crie o registro correspondente para concluir a tarefa de triagem. O vínculo com o risco continua obrigatório após a verificação da correção. Quando o responsável pela revisão aprovar uma avaliação com deficiência, registre o achado com o responsável pelo controle, vincule os riscos da avaliação, abra o encaminhamento pendente e, quando informada, registre a primeira providência. Um achado sem responsável gera uma tarefa de atribuição para a coordenação. Registre o relatório de auditoria com o arquivo original e o prazo de resposta. A auditoria passa para Relatório recebido. Registre cada achado com a gravidade, o responsável, os prazos de resposta e correção e os controles pertinentes da linha de base. O responsável recebe uma notificação. Atribua um responsável aos achados sem atribuição ou registre o motivo da troca. O novo responsável recebe uma notificação e a tarefa de encaminhamento em aberto."
 
 msgctxt "process reference"
 msgid "Only the assigned executor submits. An applicable assessment needs documented examination, interview or completed tests, an overall result and maturity. Planned tests need a result or a reason to skip. Each captured SCF objective needs a justified result and supporting work when applicable. A justified not-applicable conclusion can cover the whole control. Conforming and partial results need current evidence. For a failed test or partial/nonconforming result, link at least one risk or submit a risk triage request with a reason and deadline. A finding retest also requires the correction and test times, test notes, outcome and new evidence. The reviewers are notified."
@@ -77680,7 +77670,7 @@ msgstr "A gestão do programa organiza a reavaliação e vincula os controles pe
 
 msgctxt "process reference"
 msgid "Start reassessment from the finding. Retest the specific deficiency for every linked control after the correction and its completed actions, with recorded dates, procedure, sample, result and new evidence. The second line verifies the evidence and approves or returns the assessment. The latest targeted retest for each control must pass with a conforming assessment. Follow-up is complete only with an owner, linked central risks, a recorded corrective-measures decision, no unfinished actions and the external response sent when applicable."
-msgstr "Inicie a reavaliação pelo achado. Teste novamente a deficiência específica de cada controle vinculado após a correção e a conclusão das providências. Registre as datas, o procedimento, a amostra, o resultado e a nova evidência. A segunda linha confere a evidência e aprova ou devolve a avaliação. O reteste direcionado mais recente de cada controle precisa ter êxito e a avaliação precisa ser conforme. O acompanhamento se conclui com responsável, riscos vinculados no registro central, decisão sobre providências registrada, providências finalizadas e resposta externa enviada, quando aplicável."
+msgstr "Inicie a reavaliação pelo achado. Teste novamente a deficiência específica de cada controle vinculado após a correção e a conclusão das providências. Registre as datas, o procedimento, a amostra, o resultado e a nova evidência. O responsável pela revisão confere a evidência e aprova ou devolve a avaliação. O reteste direcionado mais recente de cada controle precisa ter êxito e a avaliação precisa ser conforme. O acompanhamento se conclui com responsável, riscos vinculados no registro central, decisão sobre providências registrada, providências finalizadas e resposta externa enviada, quando aplicável."
 
 msgctxt "process reference"
 msgid "The risk owner records the treatment plan and either creates a standalone mitigation task or links an open corrective action from a related finding. A shared action retains its owner, deadline, status and evidence on the finding. The risk owner may remove the link with a reason or cancel an open standalone task. A closed risk takes no new actions."
@@ -77921,7 +77911,7 @@ msgstr "É necessária uma providência corretiva adicional?: Sim → Planejar a
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
 msgid "An independent second-line reviewer confirms the evidence already attached to completed corrective actions or returns it to the finding owner for adjustment. Historical targeted retests remain evidence. KEEP without corrective actions does not qualify for direct confirmation. Missing controls or current evidence keep verification pending."
-msgstr "Um revisor independente da segunda linha confirma as evidências já anexadas às providências concluídas ou as devolve ao responsável pelo achado para ajustes. Retestes direcionados históricos continuam como evidência. KEEP sem providências não habilita a confirmação direta. A falta de controles ou evidências vigentes mantém a verificação pendente."
+msgstr "Um responsável pela revisão independente confirma as evidências já anexadas às providências concluídas ou as devolve ao responsável pelo achado para ajustes. Retestes direcionados históricos continuam como evidência. KEEP sem providências não habilita a confirmação direta. A falta de controles ou evidências vigentes mantém a verificação pendente."
 
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
@@ -77966,7 +77956,7 @@ msgstr "Determinar a correção pela confirmação independente vigente ou pelo 
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
 msgid "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation threshold, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications."
-msgstr "Todos os dias, para cada risco aberto, manter a tarefa de aceitação da segunda linha aberta exatamente enquanto uma aceitação a aguardar, e notificar o responsável quando a revisão vencer ou a aceitação deixar de ser válida; no limite de escalonamento ou acima, os gestores de riscos também são notificados. Um aviso por situação. Notificar também o responsável quando resultados efetivos de controles aprovados ainda não foram considerados na avaliação do risco, mesmo antes do prazo de reavaliação. O registro de nova avaliação encerra essas notificações de revisão."
+msgstr "Todos os dias, para cada risco aberto, manter a tarefa de revisão da aceitação aberta exatamente enquanto uma aceitação a aguardar, e notificar o responsável quando a revisão vencer ou a aceitação deixar de ser válida; no limite de escalonamento ou acima, os gestores de riscos também são notificados. Um aviso por situação. Notificar também o responsável quando resultados efetivos de controles aprovados ainda não foram considerados na avaliação do risco, mesmo antes do prazo de reavaliação. O registro de nova avaliação encerra essas notificações de revisão."
 
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
@@ -78001,7 +77991,7 @@ msgstr "Consultar o achado no escopo autorizado; comparar as datas das confirma�
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
 msgid "Reassess the risk under the policy in effect when its review is due, an acceptance is returned or evidence changes. Any risk manager of the unit may update the inherent likelihood and impact; only the owner changes the residual, response, treatment, dates or status. Changing an assessed field needs a justification and records a new snapshot; a new residual or acceptance clears an earlier second-line approval. Use effective approved results and existing evidence of linked controls, assessments and findings, respecting access scope, inherited results and suspending exceptions. The owner may explicitly record a justified reassessment with unchanged values. Record the control assessment sources in the snapshot and set the reassessment deadline, including risks without controls and acceptance validity. Do not create another campaign or repeat control tests; approval of a control does not itself change residual risk or renew acceptance."
-msgstr "Reavalie o risco sob a política em vigor quando a revisão vencer, uma aceitação for devolvida ou a evidência mudar. Qualquer gestor de riscos da unidade pode atualizar a probabilidade e o impacto inerentes; só o responsável altera o residual, a resposta, o tratamento, as datas ou a situação. Alterar um campo avaliado exige justificativa e registra uma nova avaliação; um novo residual ou uma nova aceitação anula a aprovação anterior da segunda linha. Usar resultados aprovados efetivos e evidências existentes dos controles, avaliações e achados vinculados, respeitando o escopo de acesso, resultados herdados e exceções suspensivas. O responsável pode registrar expressamente uma reavaliação justificada sem alterar os valores. Registrar as avaliações de controle utilizadas no histórico e definir o prazo de reavaliação, inclusive para riscos sem controles e para a validade da aceitação. Não criar outra campanha nem repetir testes de controle; a aprovação de um controle não altera por si só o risco residual nem renova a aceitação."
+msgstr "Reavalie o risco sob a política em vigor quando a revisão vencer, uma aceitação for devolvida ou a evidência mudar. Qualquer gestor de riscos da unidade pode atualizar a probabilidade e o impacto inerentes; só o responsável altera o residual, a resposta, o tratamento, as datas ou a situação. Alterar um campo avaliado exige justificativa e registra uma nova avaliação; um novo residual ou uma nova aceitação anula a aprovação anterior do responsável pela revisão. Usar resultados aprovados efetivos e evidências existentes dos controles, avaliações e achados vinculados, respeitando o escopo de acesso, resultados herdados e exceções suspensivas. O responsável pode registrar expressamente uma reavaliação justificada sem alterar os valores. Registrar as avaliações de controle utilizadas no histórico e definir o prazo de reavaliação, inclusive para riscos sem controles e para a validade da aceitação. Não criar outra campanha nem repetir testes de controle; a aprovação de um controle não altera por si só o risco residual nem renova a aceitação."
 
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
@@ -78071,7 +78061,7 @@ msgstr "Não; aguardar evidências de verificação"
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
 msgid "Create corrective actions with title, description, accountable owner and due date; the action owner is notified. Link the controls the finding concerns so an independent reviewer can confirm the correction. A new action is automatically linked to the treatment of the finding's related open risks. Coordinators may reassign an action with a reason; open actions can be edited or cancelled with a reason. Request a new remediation deadline, or for an external finding a new response deadline, with justification; the second line receives a decision task. Remediation deadlines no longer change after the correction is verified, nor response deadlines after the reply is sent. Approve or reject the request; a rejection needs a reason. Approval applies only if the deadline has not changed since the request; an approved remediation extension also moves open actions due on or after the previous deadline."
-msgstr "Crie ações corretivas com título, descrição, responsável e prazo; o responsável pela ação é notificado. Vincule os controles a que o achado se refere para que um revisor independente possa confirmar a correção. Uma nova ação é vinculada automaticamente ao tratamento dos riscos abertos relacionados ao achado. Os coordenadores podem reatribuir uma ação com um motivo; ações abertas podem ser editadas ou canceladas com um motivo. Solicite um novo prazo de remediação, ou, para um achado externo, um novo prazo de resposta, com justificativa; a segunda linha recebe uma tarefa de decisão. Os prazos de remediação não mudam mais depois que a correção é verificada, nem os prazos de resposta depois que a resposta é enviada. Aprove ou rejeite o pedido; a rejeição exige um motivo. A aprovação só se aplica se o prazo não mudou desde o pedido; uma prorrogação de remediação aprovada também move as ações abertas com prazo igual ou posterior ao prazo anterior."
+msgstr "Crie ações corretivas com título, descrição, responsável e prazo; o responsável pela ação é notificado. Vincule os controles a que o achado se refere para que um revisor independente possa confirmar a correção. Uma nova ação é vinculada automaticamente ao tratamento dos riscos abertos relacionados ao achado. Os coordenadores podem reatribuir uma ação com um motivo; ações abertas podem ser editadas ou canceladas com um motivo. Solicite um novo prazo de remediação, ou, para um achado externo, um novo prazo de resposta, com justificativa; o responsável pela revisão recebe uma tarefa de decisão. Os prazos de remediação não mudam mais depois que a correção é verificada, nem os prazos de resposta depois que a resposta é enviada. Aprove ou rejeite o pedido; a rejeição exige um motivo. A aprovação só se aplica se o prazo não mudou desde o pedido; uma prorrogação de remediação aprovada também move as ações abertas com prazo igual ou posterior ao prazo anterior."
 
 #: governance/process_reference/catalog.json:1
 msgctxt "process reference"
@@ -79119,7 +79109,7 @@ msgstr "Cadastre o risco na unidade com um responsável que possa atualizar risc
 #: governance/process_reference/catalog.json
 msgctxt "process reference"
 msgid "Only the risk owner records an acceptance, with a justification, a future validity date and a review on or before it, within the policy capacity and the tolerance of its category, and below the escalation level. Above the appetite it waits for a second-line approval before monitoring; a risk flagged for external decision waits for that decision instead."
-msgstr "Só o responsável pelo risco registra uma aceitação, com justificativa, data de vigência futura e revisão até essa data, dentro da capacidade da política e da tolerância da sua categoria, e abaixo do nível de escalonamento. Acima do apetite, ela aguarda a aprovação da segunda linha antes do monitoramento; um risco marcado para decisão externa aguarda essa decisão no lugar."
+msgstr "Só o responsável pelo risco registra uma aceitação, com justificativa, data de vigência futura e revisão até essa data, dentro da capacidade da política e da tolerância da sua categoria, e abaixo do nível de escalonamento. Acima do apetite, ela aguarda a aprovação do responsável pela revisão antes do monitoramento; um risco marcado para decisão externa aguarda essa decisão no lugar."
 
 #: governance/process_reference/catalog.json
 msgctxt "process reference"
@@ -79134,7 +79124,7 @@ msgstr "O ator é o responsável pelo risco. Em tratamento: uma ação do planej
 #: governance/process_reference/catalog.json
 msgctxt "process reference"
 msgid "Each saved assessment keeps an immutable snapshot with the policy version, decision type, scores, levels, appetite and tolerance status, priority weight, response, dates, status and justification, and records RISK_ASSESSED. An acceptance above appetite opens the second-line decision task and notifies the unit's other risk managers."
-msgstr "Cada avaliação salva mantém um registro imutável com a versão da política, o tipo de decisão, as pontuações, os níveis, o enquadramento quanto ao apetite e à tolerância, o peso de prioridade, a resposta, as datas, a situação e a justificativa, e registra RISK_ASSESSED. Uma aceitação acima do apetite abre a tarefa de decisão da segunda linha e notifica os demais gestores de riscos da unidade."
+msgstr "Cada avaliação salva mantém um registro imutável com a versão da política, o tipo de decisão, as pontuações, os níveis, o enquadramento quanto ao apetite e à tolerância, o peso de prioridade, a resposta, as datas, a situação e a justificativa, e registra RISK_ASSESSED. Uma aceitação acima do apetite abre a tarefa de revisão e notifica os demais gestores de riscos da unidade."
 
 #: governance/process_reference/catalog.json
 msgctxt "process reference"
@@ -79179,7 +79169,7 @@ msgstr "Permissão de atualização de governança na unidade do risco; o ator n
 #: governance/process_reference/catalog.json
 msgctxt "process reference"
 msgid "Every day, for each open risk, keep the second-line acceptance task open exactly while an acceptance awaits it, and notify the owner when the review is due or the acceptance is no longer valid; at or above the escalation level, the risk managers are notified too. One notice per situation. Also notify the owner when effective approved control results have not yet been considered in the risk assessment, even before the reassessment deadline. Recording a new assessment settles those review notifications. After each quarter, organizational risk managers are reminded once of treatment actions without a review for that quarter."
-msgstr "Todos os dias, para cada risco aberto, manter a tarefa de aceitação da segunda linha aberta exatamente enquanto uma aceitação a aguardar, e notificar o responsável quando a revisão vencer ou a aceitação deixar de ser válida; no nível de escalonamento ou acima, os gestores de riscos também são notificados. Um aviso por situação. Notificar também o responsável quando resultados efetivos de controles aprovados ainda não foram considerados na avaliação do risco, mesmo antes do prazo de reavaliação. O registro de nova avaliação encerra essas notificações de revisão. Após cada trimestre, os gestores institucionais de riscos são lembrados uma vez das ações de tratamento sem avaliação naquele trimestre."
+msgstr "Todos os dias, para cada risco aberto, manter a tarefa de revisão da aceitação aberta exatamente enquanto uma aceitação a aguardar, e notificar o responsável quando a revisão vencer ou a aceitação deixar de ser válida; no nível de escalonamento ou acima, os gestores de riscos também são notificados. Um aviso por situação. Notificar também o responsável quando resultados efetivos de controles aprovados ainda não foram considerados na avaliação do risco, mesmo antes do prazo de reavaliação. O registro de nova avaliação encerra essas notificações de revisão. Após cada trimestre, os gestores institucionais de riscos são lembrados uma vez das ações de tratamento sem avaliação naquele trimestre."
 
 #: governance/process_reference/catalog.json
 msgctxt "process reference"
@@ -79201,7 +79191,7 @@ msgstr "Executor de conformidade"
 
 #: core/access_control.py
 msgid "First line: runs the control assessments assigned to them and records evidence. Does not configure programs or campaigns."
-msgstr "Primeira linha: executa as avaliações de controle atribuídas a ela e registra evidências. Não configura programas nem campanhas."
+msgstr "Executa as avaliações de controle que lhe são atribuídas e registra evidências. Não configura programas nem campanhas."
 
 #: compliance/services/workflow.py
 msgid "Only the program manager can add tests after the campaign starts."

@@ -26,6 +26,11 @@ def test_pt_br_catalog_uses_brazilian_portuguese():
 
 
 GRC_TERMS = {
+    (None, "First-line owner"): "Responsável pelo atendimento",
+    (None, "First-line assessor"): "Responsável pelo atendimento",
+    (None, "Second-line reviewer"): "Responsável pela revisão",
+    (None, "Submit for second-line review"): "Enviar para revisão",
+    (None, "Submit to second-line review"): "Enviar para revisão",
     (None, "Finding response"): "Resposta ao achado",
     (None, "Compliance finding"): "Achado de conformidade",
     (None, "Compliance findings"): "Achados de conformidade",
@@ -82,6 +87,23 @@ def _grc_term_mismatches(path):
 
 def test_pt_br_names_grc_records_consistently():
     assert not _grc_term_mismatches("locale/pt_BR/LC_MESSAGES/django.po")
+
+
+LINE_OF_DEFENSE_JARGON = re.compile(
+    r"\b(?:1ª|2ª|primeira|segunda)(?:\s+e\s+(?:1ª|2ª|primeira|segunda))?\s+linhas?\b",
+    re.IGNORECASE,
+)
+
+
+def test_pt_br_catalog_avoids_line_of_defense_jargon():
+    messages = _messages("locale/pt_BR/LC_MESSAGES/django.po")
+    offenders = [
+        (message.id, text)
+        for message in messages
+        for text in _forms(message)
+        if LINE_OF_DEFENSE_JARGON.search(PLACEHOLDER.sub("", text))
+    ]
+    assert not offenders
 
 
 def _messages(path):
