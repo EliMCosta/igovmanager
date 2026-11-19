@@ -68,9 +68,9 @@
         {% if can_add_action and not can_analyze_adjustment %}{% module_link "compliance:finding-action-create" %}<a href="{% scope_link %}{% url 'compliance:finding-action-create' finding.pk %}{% endscope_link %}">{% translate "Add" %}</a>{% endmodule_link %}{% endif %}
       </div>
       {% for action in finding.actions.all %}
-      <article class="border rounded p-4 mb-4" id="finding-action-{{ action.pk }}" tabindex="-1">
-        <div class="flex justify-between gap-2">
-          <strong>{{ action.title }}</strong><span>{{ action|archive_status:action.get_status_display }}</span>
+      <article class="detail-section mt-3" id="finding-action-{{ action.pk }}" tabindex="-1">
+        <div class="flex flex-wrap items-center gap-2">
+          <strong>{{ action.title }}</strong><span class="ui-badge ui-tone-{{ action.status|status_class }}">{{ action|archive_status:action.get_status_display }}</span>
         </div>
         <p class="detail-prose">{{ action.description }}</p>
         <p class="text-sm">{% translate "Responsible:" %} {{ action|assignee:"owner" }} {% translate "· deadline" %} {{ action.due_date|date:"SHORT_DATE_FORMAT" }}{% if action.overdue %} · <span class="text-danger">{% translate "late" %}</span>{% endif %}
@@ -126,9 +126,9 @@
       <hr>
         {% endif %}
       {% for response in finding.responses.all|semver_order %}
-      <article class="border rounded p-4 mb-4">
-        <div class="flex justify-between">
-          <strong>{% translate "Revision" %} {{ response.revision }}</strong><span>{{ response|archive_status:response.get_status_display }}</span>
+      <article class="detail-section mt-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <strong>{% translate "Revision" %} {{ response.revision }}</strong><span class="ui-badge ui-tone-{{ response.status|status_class }}">{{ response|archive_status:response.get_status_display }}</span>
         </div>
         <p class="mt-2 detail-prose">{{ response.response_text }}</p>
         <p class="text-sm">{% blocktranslate with person=response.prepared_by|person_label date=response.created_at|date:"SHORT_DATETIME_FORMAT" %}Prepared by {{ person }} on {{ date }}{% endblocktranslate %}</p>
@@ -225,8 +225,11 @@
         {% if can_request_extension %}{% module_link "compliance:finding-deadline-extension-request" %}<a href="{% scope_link %}{% url 'compliance:finding-deadline-extension-request' finding.pk %}{% endscope_link %}">{% translate "Request" context "verb" %}</a>{% endmodule_link %}{% endif %}
       </div>
       {% for extension in finding.deadline_extensions.all %}
-      <article class="border rounded p-4 mb-2">
-        <strong>{{ extension.get_kind_display }}</strong> · {{ extension|archive_status:extension.get_status_display }}<p class="mb-1">{{ extension.previous_due_date|date:"SHORT_DATE_FORMAT" }} → {{ extension.requested_due_date|date:"SHORT_DATE_FORMAT" }}</p>
+      <article class="detail-section mt-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <strong>{{ extension.get_kind_display }}</strong><span class="ui-badge ui-tone-{{ extension.status|status_class }}">{{ extension|archive_status:extension.get_status_display }}</span>
+        </div>
+        <p class="mb-1">{{ extension.previous_due_date|date:"SHORT_DATE_FORMAT" }} → {{ extension.requested_due_date|date:"SHORT_DATE_FORMAT" }}</p>
         <p class="mb-1">{{ extension.justification }}</p>
         <small>{% blocktranslate with person=extension.requested_by|person_label date=extension.created_at|date:"SHORT_DATETIME_FORMAT" %}Requested by {{ person }} on {{ date }}{% endblocktranslate %}</small>{% if extension.decided_by %}
         <small class="block">{% blocktranslate with person=extension.decided_by|person_label date=extension.decided_at|date:"SHORT_DATETIME_FORMAT" %}Decided by {{ person }} on {{ date }}{% endblocktranslate %}</small>{% endif %}{% if extension.decision_notes %}

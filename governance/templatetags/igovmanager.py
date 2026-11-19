@@ -901,6 +901,9 @@ _STATUS_CLASS_EXACT = {
     "OFF_TRACK": "danger",
     # A notification asking for action stands out from the informative ones.
     "ACTION": "info",
+    "SUBMITTED": "warning",
+    "REQUESTED": "warning",
+    "SENT": "success",
 }
 
 
@@ -909,7 +912,7 @@ def status_class(value: str) -> str:
     value = str(value or "").upper()
     if value in _STATUS_CLASS_EXACT:
         return _STATUS_CLASS_EXACT[value]
-    if value in {"VALIDATING", "PROCESSING", "RUNNING"}:
+    if value in {"VALIDATING", "PROCESSING", "RUNNING", "IN_PROGRESS"}:
         return "info"
     if any(
         word in value

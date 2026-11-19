@@ -469,6 +469,10 @@ def test_status_class_keeps_stored_codes_reachable_after_the_backend_phase():
     assert status_class("REVOKED") == "danger"  # ControlException, sibling of REJECTED/EXPIRED
     assert status_class("EXPIRED") == "danger"  # PlanningExecutionAuthorization decision
     assert status_class("CANCELLED") == "secondary"  # FindingAction/ChangeAssessment terminal state
+    assert status_class("IN_PROGRESS") == "info"  # FindingAction/ExternalAuditDiligence active work
+    assert status_class("SUBMITTED") == "warning"  # FindingResponse/DiligenceResponse awaiting review
+    assert status_class("REQUESTED") == "warning"  # DeadlineExtension/ControlException awaiting decision
+    assert status_class("SENT") == "success"  # FindingResponse/DiligenceResponse dispatched
 
 
 @pytest.mark.django_db
