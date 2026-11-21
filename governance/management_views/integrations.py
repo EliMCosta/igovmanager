@@ -82,9 +82,7 @@ def integration_list(request: HttpRequest) -> HttpResponse:
             value for value in filter_values(request.GET, "connection") if _is_valid_uuid(value)
         ]
         conflicts = (
-            conflicts.filter(connection_id__in=valid_connections)
-            if valid_connections
-            else conflicts.none()
+            conflicts.filter(connection_id__in=valid_connections) if valid_connections else conflicts.none()
         )
     conflicts = conflicts.order_by("-updated_at", "pk")
     return render(

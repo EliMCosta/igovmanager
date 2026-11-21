@@ -263,7 +263,7 @@ class SolutionViewSet(ValueViewSet):
         solution = self.get_object()
         issues = (
             planning_solutions.choice_issues(solution, solution.selected_option)
-            if solution.selected_option_id
+            if solution.state == "SELECTED" and solution.selected_option_id
             else ["Select an alternative."]
         )
         return response.Response({"issues": issues})

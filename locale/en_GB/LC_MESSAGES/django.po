@@ -507,4 +507,19 @@ msgid "Determine correction from the latest effective independent confirmation o
 msgstr "Determine correction from the latest effective independent confirmation or approved targeted retest for each related control. New non-cancelled corrective work invalidates an earlier confirmation. Preserve historical decisions and assessments. Verified correction freezes the remediation deadline; follow-up still requires an owner, linked risks, a corrective-measures decision, no unfinished actions and a sent external response when applicable. Unclassified severity remains a pending follow-up obligation even after independent correction confirmation. Review the current evidence of every completed, non-cancelled corrective action on the finding. Record PASS to confirm or FAIL to return, with an explanation of the evidence and conclusion. The reviewer cannot own the finding or any action, have completed an action or have uploaded its evidence. A return notifies the finding owner and requires new corrective work before another decision. No new campaign or control test is required for this confirmation. Record the decision on the finding page. Confirmation notifies the owners of linked risks to reassess them; residual risk never changes automatically. Request targeted checks if current evidence is insufficient, including evidence that the cause was addressed. A complete new campaign is not mandatory."
 
 msgid "Attach the evidence file."
-msgstr ""
+msgstr "Attach the evidence file."
+
+msgid "Re-review affected test procedures"
+msgstr "Re-review affected test procedures"
+
+msgid "Re-review affected test procedures for {control} before starting a campaign."
+msgstr "Re-review affected test procedures for {control} before starting a campaign."
+
+msgid "Multiple GLPI configuration items match the normalized external identifier {value0}."
+msgstr "Multiple GLPI configuration items match the normalised external identifier {value0}."
+
+msgid "Multiple GLPI mappings match the normalized external identifier {value0}."
+msgstr "Multiple GLPI mappings match the normalised external identifier {value0}."
+
+msgid "Multiple operational records match the normalized external identifier {value0}."
+msgstr "Multiple operational records match the normalised external identifier {value0}."

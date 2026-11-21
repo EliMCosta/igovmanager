@@ -47,7 +47,7 @@
       <h2 id="next-action-title">{% translate "Record action" %}</h2>
       <form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}
       <div class="flex flex-wrap gap-2">
-        {% for operation,label in actions %}<button name="operation" value="{{ operation }}" class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="next" label=label %}</button>{% endfor %}
+        {% for operation,label in actions %}<button name="operation" value="{{ operation }}"{% if operation == "create-task" or operation == "start" or operation == "approve" %} formnovalidate{% endif %} class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="next" label=label %}</button>{% endfor %}
       </div>
       </form>
     </section>

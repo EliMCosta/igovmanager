@@ -7,7 +7,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("compliance", "0013_assessment_risk_triage"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
@@ -37,16 +36,12 @@ class Migration(migrations.Migration):
                 ),
                 (
                     "result",
-                    models.CharField(
-                        choices=[("PASS", "Pass"), ("FAIL", "Fail")], max_length=16
-                    ),
+                    models.CharField(choices=[("PASS", "Pass"), ("FAIL", "Fail")], max_length=16),
                 ),
                 ("notes", models.TextField()),
                 (
                     "controls",
-                    models.ManyToManyField(
-                        related_name="finding_confirmations", to="compliance.scfcontrol"
-                    ),
+                    models.ManyToManyField(related_name="finding_confirmations", to="compliance.scfcontrol"),
                 ),
                 (
                     "evidence",

@@ -576,3 +576,406 @@ def test_new_cycle_owner_takes_the_coordination_task_through_the_api(
         .get()
     )
     assert task.assignee == successor
+
+
+def test_partial_reconciliation_reassigns_when_shared_holder_departs(unit, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Holder, Role, RoleAssignment
+    from governance.models import ReferenceValue, ReferenceValueKind
+    from tests.support.risk_governance import create_risk
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    role = first.role_assignments.get().role
+    second = user_factory(role=role, unit=unit)
+    holder = Holder.objects.create(role=role, unit=unit)
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
+    )
+    risk = create_risk(
+        unit,
+        None,
+        code="RSK-PARTIAL",
+        owner_holder=holder,
+        category=category,
+        next_review=timezone.localdate() - timedelta(days=1),
+    )
+    assert reconcile_responsibilities()["failures"] == 0
+    task = Task.objects.filter(source_type="governance", source_object_id=str(risk.pk)).get()
+    departed = first if task.assignee_id == first.pk else second
+    remaining = second if departed == first else first
+
+    RoleAssignment.objects.filter(user=departed, role=role, unit=unit).delete()
+    assert reconcile_responsibilities({departed.pk})["failures"] == 0
+    task.refresh_from_db()
+    assert task.assignee_id == remaining.pk
+    assert task.source_snapshot["participant_ids"] == [remaining.pk]
+    assert task.source_snapshot["automatic_follower_ids"] == []
+
+
+def test_partial_reconciliation_removes_deactivated_follower(unit, user_factory):
+    from datetime import timedelta
+
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    from core.models import Holder, Role
+    from governance.models import ReferenceValue, ReferenceValueKind
+    from tests.support.risk_governance import create_risk
+    from work.models import Task, TaskFollower
+    from work.reconciliation import reconcile_responsibilities
+
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    role = first.role_assignments.get().role
+    second = user_factory(role=role, unit=unit)
+    holder = Holder.objects.create(role=role, unit=unit)
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
+    )
+    risk = create_risk(
+        unit,
+        None,
+        code="RSK-DEACT-FOLLOW",
+        owner_holder=holder,
+        category=category,
+        next_review=timezone.localdate() - timedelta(days=1),
+    )
+    assert reconcile_responsibilities()["failures"] == 0
+    task = Task.objects.filter(source_type="governance", source_object_id=str(risk.pk)).get()
+    lead = first if task.assignee_id == first.pk else second
+    follower = second if lead == first else first
+    assert follower.pk in task.source_snapshot["participant_ids"]
+    assert follower.pk in task.source_snapshot["automatic_follower_ids"]
+    assert TaskFollower.objects.filter(task=task, user=follower).exists()
+
+    get_user_model().objects.filter(pk=follower.pk).update(is_active=False)
+    assert reconcile_responsibilities({follower.pk})["failures"] == 0
+    task.refresh_from_db()
+    assert task.assignee_id == lead.pk
+    assert task.source_snapshot["participant_ids"] == [lead.pk]
+    assert task.source_snapshot["automatic_follower_ids"] == []
+    assert not TaskFollower.objects.filter(task=task, user=follower).exists()
+
+
+def test_partial_reconciliation_handles_deactivated_assignee_with_coholder_or_alone(unit, user_factory):
+    from datetime import timedelta
+
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    from core.models import Holder, Role
+    from governance.models import ReferenceValue, ReferenceValueKind
+    from tests.support.risk_governance import create_risk
+    from work.models import Task, TaskStatus
+    from work.reconciliation import reconcile_responsibilities
+
+    User = get_user_model()
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    role = first.role_assignments.get().role
+    second = user_factory(role=role, unit=unit)
+    holder = Holder.objects.create(role=role, unit=unit)
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
+    )
+    risk = create_risk(
+        unit,
+        None,
+        code="RSK-DEACT-LEAD",
+        owner_holder=holder,
+        category=category,
+        next_review=timezone.localdate() - timedelta(days=1),
+    )
+    assert reconcile_responsibilities()["failures"] == 0
+    task = Task.objects.filter(source_type="governance", source_object_id=str(risk.pk)).get()
+    departed = first if task.assignee_id == first.pk else second
+    remaining = second if departed == first else first
+
+    User.objects.filter(pk=departed.pk).update(is_active=False)
+    assert reconcile_responsibilities({departed.pk})["failures"] == 0
+    task.refresh_from_db()
+    assert task.assignee_id == remaining.pk
+    assert task.source_snapshot["participant_ids"] == [remaining.pk]
+
+    User.objects.filter(pk=remaining.pk).update(is_active=False)
+    assert reconcile_responsibilities({remaining.pk})["failures"] == 0
+    task.refresh_from_db()
+    assert task.status == TaskStatus.DONE
+
+
+def test_partial_handover_only_reconciles_the_replacements_shared_task(unit, other_unit, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Holder, Role, RoleAssignment
+    from governance.models import ReferenceValue, ReferenceValueKind
+    from tests.support.risk_governance import create_risk
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    shared = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    last = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    role = first.role_assignments.get().role
+    second_assignment = RoleAssignment.objects.create(user=shared, role=role, unit=other_unit)
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
+    )
+
+    def shared_task(task_unit):
+        risk = create_risk(
+            task_unit,
+            None,
+            code=f"R-{task_unit.code}",
+            category=category,
+            owner_holder=Holder.objects.create(role=role, unit=task_unit),
+            next_review=timezone.localdate() - timedelta(days=1),
+        )
+        return Task.objects.filter(source_type="governance", source_object_id=str(risk.pk))
+
+    first_task, second_task = shared_task(unit), shared_task(other_unit)
+    assert reconcile_responsibilities()["failures"] == 0
+    assert first_task.get().assignee_id == first.pk
+    before = second_task.get()
+    assert before.assignee_id == shared.pk
+    first.role_assignments.get().delete()
+    second_assignment.delete()
+
+    assert reconcile_responsibilities({first.pk})["failures"] == 0
+    assert first_task.get().assignee_id == shared.pk
+    untouched = second_task.get()
+    assert (untouched.assignee_id, untouched.source_snapshot) == (before.assignee_id, before.source_snapshot)
+
+    assert reconcile_responsibilities({shared.pk})["failures"] == 0
+    transferred = second_task.get()
+    assert transferred.assignee_id == last.pk
+    assert transferred.source_snapshot["participant_ids"] == [last.pk]
+
+
+def test_partial_reconciliation_with_cobatched_follower_assigns_remaining_lead(unit, user_factory):
+    from datetime import timedelta
+    from unittest.mock import patch
+
+    from django.utils import timezone
+
+    from core.models import Holder, Role, RoleAssignment
+    from governance.models import ReferenceValue, ReferenceValueKind
+    from governance.services.responsibilities import collect_open_responsibilities
+    from tests.support.risk_governance import create_risk
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    role = first.role_assignments.get().role
+    second = user_factory(role=role, unit=unit)
+    follower = user_factory(role=None, unit=unit)
+    holder = Holder.objects.create(role=role, unit=unit)
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
+    )
+    risk = create_risk(
+        unit,
+        None,
+        code="RSK-COBATCH-FOLLOW",
+        owner_holder=holder,
+        category=category,
+        next_review=timezone.localdate() - timedelta(days=1),
+    )
+    real_template = next(
+        item
+        for item in collect_open_responsibilities(first, include_internal=True)["tasks"]
+        if item["_source_object_id"] == str(risk.pk)
+    )
+
+    def collect_with_follower(user, **kwargs):
+        result = collect_open_responsibilities(user, **kwargs)
+        if user.pk == follower.pk:
+            result = {
+                **result,
+                "tasks": [
+                    *result["tasks"],
+                    {**real_template, "group": "follow", "assignees": [follower.pk]},
+                ],
+            }
+        return result
+
+    with patch("work.reconciliation.collect_open_responsibilities", side_effect=collect_with_follower):
+        assert reconcile_responsibilities()["failures"] == 0
+        task = Task.objects.filter(source_type="governance", source_object_id=str(risk.pk)).get()
+        departed = first if task.assignee_id == first.pk else second
+        remaining = second if departed == first else first
+
+        RoleAssignment.objects.filter(user=departed, role=role, unit=unit).delete()
+        assert reconcile_responsibilities({departed.pk, follower.pk})["failures"] == 0
+
+    task.refresh_from_db()
+    assert task.assignee_id == remaining.pk
+    assert set(task.source_snapshot["participant_ids"]) == {remaining.pk, follower.pk}
+
+
+def test_partial_reconciliation_when_assignee_becomes_follower_reassigns_to_remaining_lead(
+    unit, user_factory
+):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Role
+    from governance.models import (
+        ContinuityPlan,
+        ContinuityPlanStatus,
+        ReferenceValue,
+        ReferenceValueKind,
+        Service,
+        ServiceType,
+    )
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    second = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    if first.pk > second.pk:
+        first, second = second, first
+    service = Service.objects.create(
+        name="Lead follower service",
+        service_type=ServiceType.TECHNICAL,
+        description="Service",
+        unit=unit,
+    )
+    strategy, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.CONTINUITY_STRATEGY,
+        code="BACKUP",
+        defaults={"label": "Backup"},
+    )
+    plan = ContinuityPlan.objects.create(
+        code="BCP-LEAD-FOLLOW",
+        title="Lead becomes follower",
+        service=service,
+        unit=unit,
+        owner=second,
+        submitted_by=first,
+        reviewer=second,
+        strategy=strategy,
+        activation_criteria="Criteria",
+        recovery_procedure="Procedure",
+        communication_plan="Comms",
+        status=ContinuityPlanStatus.DRAFT,
+        next_review=timezone.localdate() + timedelta(days=30),
+    )
+    assert reconcile_responsibilities()["failures"] == 0
+    task = Task.objects.filter(source_type="governance", source_object_id=str(plan.pk)).get()
+    assert task.assignee_id == first.pk
+    assert set(task.source_snapshot["participant_ids"]) == {first.pk, second.pk}
+
+    ContinuityPlan.objects.filter(pk=plan.pk).update(status=ContinuityPlanStatus.REVIEW)
+    assert reconcile_responsibilities({first.pk})["failures"] == 0
+    task.refresh_from_db()
+    assert task.assignee_id == second.pk
+    assert task.source_snapshot["automatic_follower_ids"] == [first.pk]
+
+
+def test_full_reconciliation_reassigns_deactivated_assignee_with_active_follower(unit, user_factory):
+    from datetime import timedelta
+
+    from django.contrib.auth import get_user_model
+    from django.utils import timezone
+
+    from core.models import Role
+    from governance.models import (
+        ContinuityPlan,
+        ContinuityPlanStatus,
+        ReferenceValue,
+        ReferenceValueKind,
+        Service,
+        ServiceType,
+    )
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    reviewer = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    follower = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    service = Service.objects.create(
+        name="Full deact service",
+        service_type=ServiceType.TECHNICAL,
+        description="Service",
+        unit=unit,
+    )
+    strategy, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.CONTINUITY_STRATEGY,
+        code="BACKUP",
+        defaults={"label": "Backup"},
+    )
+    plan = ContinuityPlan.objects.create(
+        code="BCP-FULL-DEACT",
+        title="Full reconciliation deactivated reviewer",
+        service=service,
+        unit=unit,
+        owner=follower,
+        submitted_by=follower,
+        reviewer=reviewer,
+        strategy=strategy,
+        activation_criteria="Criteria",
+        recovery_procedure="Procedure",
+        communication_plan="Comms",
+        status=ContinuityPlanStatus.REVIEW,
+        next_review=timezone.localdate() + timedelta(days=30),
+    )
+    assert reconcile_responsibilities()["failures"] == 0
+    task = Task.objects.filter(source_type="governance", source_object_id=str(plan.pk)).get()
+    assert task.assignee_id == reviewer.pk
+
+    get_user_model().objects.filter(pk=reviewer.pk).update(is_active=False)
+    assert reconcile_responsibilities()["failures"] == 0
+    task.refresh_from_db()
+    assert task.assignee_id == follower.pk
+
+
+def test_partial_reconciliation_normalizes_string_and_ignores_invalid_user_ids(unit, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from core.models import Holder, Role, RoleAssignment
+    from governance.models import ReferenceValue, ReferenceValueKind
+    from tests.support.risk_governance import create_risk
+    from work.models import Task
+    from work.reconciliation import reconcile_responsibilities
+
+    first = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    role = first.role_assignments.get().role
+    second = user_factory(role=role, unit=unit)
+    holder = Holder.objects.create(role=role, unit=unit)
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.RISK_CATEGORY, code="CONTINUITY", defaults={"label": "Continuity"}
+    )
+    risk = create_risk(
+        unit,
+        None,
+        code="RSK-NORMALIZE",
+        owner_holder=holder,
+        category=category,
+        next_review=timezone.localdate() - timedelta(days=1),
+    )
+    assert reconcile_responsibilities()["failures"] == 0
+    task = Task.objects.filter(source_type="governance", source_object_id=str(risk.pk)).get()
+    departed = first if task.assignee_id == first.pk else second
+    remaining = second if departed == first else first
+
+    RoleAssignment.objects.filter(user=departed, role=role, unit=unit).delete()
+    result = reconcile_responsibilities({str(departed.pk), "not-an-int", "9" * 5000, None, -1, 0, True})
+    assert result["failures"] == 0
+    task.refresh_from_db()
+    assert task.assignee_id == remaining.pk
+    assert task.source_snapshot["participant_ids"] == [remaining.pk]
+
+    assert reconcile_responsibilities(set()) == {
+        "created": 0,
+        "updated": 0,
+        "reopened": 0,
+        "closed": 0,
+        "failures": 0,
+    }

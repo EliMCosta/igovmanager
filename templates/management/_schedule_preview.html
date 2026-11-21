@@ -3,7 +3,7 @@
   {% if not hide_heading %}<h2>{% translate "Review schedule changes" %}</h2>{% endif %}
   <p>{% translate "Saving applies this edit and the following date changes together. Changing the edit requires a new review." %}</p>
   <input type="hidden" name="preview_token" value="{{ preview.token }}">
-  {% for warning in preview.warnings %}<p class="message message-warning">{{ warning }}</p>{% endfor %}
+  {% for warning in preview.warnings %}<p class="ui-alert ui-alert-warning">{{ warning }}</p>{% endfor %}
   <div class="ui-table-scroll" tabindex="0" role="region" aria-label="{% translate 'Schedule changes' %}">
     <table class="ui-table">
     <thead>

@@ -192,6 +192,7 @@ def retirement_change(actor, pk):
 
 def _authorize_process_retirement(process, actor, change, reason) -> dict:
     """A critical process retires by an implemented normal change; the others by their owner."""
+    from core.holders import holds
     from governance.services.bpm import record_owner_change, requires_change
 
     if requires_change(process):
@@ -200,7 +201,7 @@ def _authorize_process_retirement(process, actor, change, reason) -> dict:
                 gettext("Retiring a critical process requires an implemented normal change covering it.")
             )
         return {"change": str(change.pk)}
-    if actor.pk != process.owner_id:
+    if not holds(actor, process, "owner"):
         raise ValidationError(gettext("Only the process owner retires a process that is not critical."))
     owner_change = record_owner_change(
         process,

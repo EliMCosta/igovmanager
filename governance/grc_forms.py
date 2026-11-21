@@ -337,16 +337,27 @@ class ContingencyPlanForm(StyledModelForm):
             "actions": forms.Textarea(attrs={"rows": 4}),
         }
 
-    def __init__(self, *args, risk, **kwargs):
+    def __init__(self, *args, risk=None, **kwargs):
         super().__init__(*args, **kwargs)
         from core.holder_forms import holderize
         from governance.models import ContinuityPlan
         from governance.services.risks import eligible_risk_owners
 
-        self.fields["owner"].queryset = eligible_risk_owners(risk.unit_id)
+        unit_id = (
+            risk.unit_id
+            if risk is not None
+            else (self.instance.risk.unit_id if getattr(self.instance, "risk_id", None) else None)
+        )
+        self.fields["owner"].queryset = (
+            eligible_risk_owners(unit_id) if unit_id is not None else get_user_model().objects.none()
+        )
         self.fields["owner"].label_from_instance = picker_label
-        holderize(self, "owner", grant=(CapabilityCode.GOVERNANCE_MANAGE, "update", str(risk.unit_id)))
-        self.fields["continuity_plan"].queryset = ContinuityPlan.objects.filter(unit_id=risk.unit_id)
+        holderize(self, "owner", grant=(CapabilityCode.GOVERNANCE_MANAGE, "update", str(unit_id or "")))
+        self.fields["continuity_plan"].queryset = (
+            ContinuityPlan.objects.filter(unit_id=unit_id)
+            if unit_id is not None
+            else ContinuityPlan.objects.none()
+        )
 
 
 class ActionReviewForm(StyledModelForm):

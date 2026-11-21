@@ -94,7 +94,7 @@ The existing template detail page diagrams saved step codes, titles, description
 
 Registered flow types declare their built-in reference through `reference_process_key`. References link matching templates; managed processes link only templates explicitly associated with them. Reading templates requires the existing **global `settings.flows.read`** permission. Editing, duplication and calendar changes retain their existing update permission; no role receives new grants.
 
-`frontend/process-diagram-builder.js` is shared by offline generation and the browser bundle. The browser creates BPMN in memory and displays it with the read-only viewer. Web requests start no Node subprocess. Zoom and BPMN/SVG exports remain available, and saved steps, responsibilities and dependencies remain readable when JavaScript fails.
+`frontend/process-diagram-builder.mjs` is shared by offline generation and the browser bundle. The browser creates BPMN in memory and displays it with the read-only viewer. Web requests start no Node subprocess. Zoom and BPMN/SVG exports remain available, and saved steps, responsibilities and dependencies remain readable when JavaScript fails.
 
 ## Maintaining the catalog
 

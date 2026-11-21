@@ -1355,3 +1355,108 @@ def test_handover_prefills_single_service_enforces_rbac_and_shows_blockers(
     handover.refresh_from_db()
     assert handover.accepted_by_id == operational_owner.pk
     assert handover.accepted_at is not None
+
+
+def test_procurement_issues_detects_assessment_option_mismatch_without_mutating_solution(planning_case):
+    from governance.services import planning as planning_service
+    from governance.services import planning_solutions as solutions
+    from tests.support.planning import _approve_plan, _decision
+
+    manager, approver, *_ = planning_case
+    revision, assessment, _transition, _existing, _baseline = investment(planning_case, approve=False)
+    solution = assessment.solution
+    opt1 = solution.selected_option
+    opt2 = solutions.save_option(
+        manager,
+        m.PlanningSolutionOption(),
+        {
+            "solution": solution,
+            "title": "Alternative two",
+            "approach": "BUY",
+            "description": "Acquire alternative",
+            "expected_benefit": "Redundancy",
+            "risks": "Delivery",
+            "person_days": 5,
+            "assumptions": "Vendor quote",
+        },
+    )
+    assessment = assurance.save_assessment(
+        manager,
+        assessment,
+        {
+            "option": opt2,
+            "scenario": assessment.scenario,
+            "elements": list(assessment.elements.all()),
+            "conclusion": "GAP",
+            "procurement_scope": "Acquire alternative scope",
+            "dimensions": assessment.dimensions,
+        },
+    )
+    assurance.complete_assessment(manager, assessment)
+    # assessment_definition must not mutate solution.selected_option in memory.
+    assurance.assessment_definition(assessment)
+    assert solution.selected_option_id == opt1.pk
+
+    # Re-align assessment to opt1 so the plan approves cleanly, then introduce a selection mismatch.
+    assessment = assurance.save_assessment(
+        manager,
+        assessment,
+        {
+            "option": opt1,
+            "scenario": assessment.scenario,
+            "elements": list(assessment.elements.all()),
+            "conclusion": "GAP",
+            "procurement_scope": "Acquire alternative scope",
+            "dimensions": assessment.dimensions,
+        },
+    )
+    assurance.complete_assessment(manager, assessment)
+    planning_service.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-E2B1"))
+    record = procurement(planning_case, assessment)
+    m.PlanningSolution.objects.filter(pk=solution.pk).update(state="SELECTED", selected_option=opt2)
+    issues = assurance.procurement_issues(record)
+    assert "The chosen alternative needs its own consolidated assessment." in issues
+
+
+def test_assessment_create_with_malformed_solution_id_returns_404(planning_case, client):
+    from django.urls import reverse
+
+    manager, *_, revision, _ = planning_case
+    client.force_login(manager)
+    url = reverse("management:planning-assessment-create", args=[revision.pk]) + "?solution=not-a-uuid"
+    assert client.get(url).status_code == 404
+
+
+def test_institutional_cycle_team_denies_unit_scoped_contributor(planning_case, unit, user_factory):
+    from django.core.exceptions import PermissionDenied
+
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
+    from governance.services import planning_access
+    from tests.support.planning import _cycle, _revision
+    from tests.support.planning_workspace import add_team_member
+
+    manager, approver, *_ = planning_case
+    inst_cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="INST-B6")
+    contrib = user_factory(role=Role.VIEWER, unit=unit)
+    role = AccessRole.objects.create(code="UNIT_CONTRIB_B6", name="Unit contributor")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_CONTRIBUTE))
+    )
+    RoleAssignment.objects.create(user=contrib, role=role, unit=unit)
+    add_team_member(inst_cycle, contrib, role="COLLABORATOR")
+    today = timezone.localdate()
+    foundation = m.PlanningFoundationRevision.objects.create(
+        cycle=inst_cycle,
+        revision=1,
+        methodology="Method",
+        organizational_strategies="Strategy",
+        work_plan="Work plan",
+        work_start=today,
+        work_end=today + timedelta(days=30),
+        created_by=manager,
+    )
+    inst_rev = _revision(inst_cycle.plans.get(), foundation, manager)
+    with pytest.raises(PermissionDenied):
+        planning_access.team(contrib, inst_rev)

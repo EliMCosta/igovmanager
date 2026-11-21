@@ -119,8 +119,10 @@ class _Parser:
             self.take()
             self.expect("BY")
             while True:
-                name = self.take()[1].lower()
-                lookup = self.lookup(name)
+                kind, name = self.take()
+                if kind != "word":
+                    raise ValidationError(gettext("Expected a field near “%(found)s”.") % {"found": name})
+                lookup = self.lookup(name.lower())
                 direction = self.peek(upper=True)
                 if direction in {"ASC", "DESC"}:
                     self.take()
@@ -213,6 +215,12 @@ class _Parser:
             return float(number)
         return raw
 
+    def take_value(self, name):
+        token_kind, raw = self.take()
+        if token_kind not in {"word", "string"}:
+            raise ValidationError(gettext("Expected a value near “%(found)s”.") % {"found": raw})
+        return self.value(name, raw, quoted=token_kind == "string")
+
     def condition(self):
         kind, name = self.take()
         if kind != "word":
@@ -243,8 +251,7 @@ class _Parser:
             self.expect("(")
             values = []
             while True:
-                token_kind, raw = self.take()
-                values.append(self.value(name, raw, quoted=token_kind == "string"))
+                values.append(self.take_value(name))
                 if self.peek() == ")":
                     self.take()
                     break
@@ -254,8 +261,7 @@ class _Parser:
         kind, operator = self.take()
         if kind != "op":
             raise ValidationError(gettext("Expected an operator after %(field)s.") % {"field": name})
-        token_kind, raw = self.take()
-        value = self.value(name, raw, quoted=token_kind == "string")
+        value = self.take_value(name)
         lookup_type = OPERATORS[operator]
         if name.startswith("cf.") and operator in {"=", "!="} and isinstance(value, str):
             # Matches a text or choice value, or one of a labels field's entries.

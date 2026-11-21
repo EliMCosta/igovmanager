@@ -1987,3 +1987,105 @@ def test_the_model_page_shows_executable_and_deployed(actors, process, client):
     approve(author, reviewer, revision)
     page = client.get(reverse("management:bpm-model", args=[revision.pk])).content.decode()
     assert "Deployed · not live" in page
+
+
+def test_improvement_cycle_can_start_from_executable_process_operational_origin(actors, process):
+    from governance.services import bpms_engine as engine
+    from tests.support.bpms import adopt, run_jobs
+    from work.models import Task
+
+    owner, reviewer = actors
+    xml = simple(("userTask", "UT-0002", {"name": "Step", "govtic__performer": "owner"}))
+    adopt(actors, process, xml)
+    adopt_cycle = m.ProcessCycle.objects.get(process=process)
+    bpm.transition(
+        reviewer, adopt_cycle, "verify", outcome="EFFECTIVE", evidence="Verified", version=adopt_cycle.version
+    )
+    instance = engine.start(owner, process, business_key="OP-1")
+    run_jobs()
+    task = Task.objects.get(
+        source_type="governance.processtoken",
+        source_object_id__in=[str(pk) for pk in instance.tokens.values_list("pk", flat=True)],
+    )
+    work.transition_task(actor=owner, task=task, action="done")
+    run_jobs()
+
+    today = timezone.localdate()
+    cycle = bpm.start(
+        owner,
+        process,
+        title="Improve executable process",
+        problem="Observed deviation",
+        expected_outcome="Faster execution",
+        due_date=today + timedelta(days=30),
+        origin_operation=(f"itprocess:{process.pk}", "COMPLETED", today - timedelta(days=1), today),
+    )
+    assert cycle.origin_snapshot["kind"] == "operational"
+    assert cycle.origin_snapshot["process_key"] == f"itprocess:{process.pk}"
+    other = m.ITProcess.objects.create(
+        code="OTH-OP",
+        name="Other process",
+        description="Other",
+        purpose="Other",
+        inputs="In",
+        outputs="Out",
+        unit=process.unit,
+        owner=owner,
+        category=process.category,
+        next_review=process.next_review,
+    )
+    foreign_cycle = m.ProcessCycle(
+        process=other,
+        unit=process.unit,
+        owner=owner,
+        created_by=owner,
+        title="Mismatched origin",
+        problem="Observed deviation",
+        expected_outcome="Faster execution",
+        due_date=today + timedelta(days=30),
+        origin_snapshot=cycle.origin_snapshot,
+    )
+    with pytest.raises(ValidationError, match="workflow that supports this process"):
+        foreign_cycle.full_clean()
+
+
+def test_cycle_supports_multiple_service_improvement_deliveries(actors, process):
+    author, reviewer = actors
+    cycle = start(author, process)
+    approve(author, reviewer, cycle.revisions.get(purpose="AS_IS"))
+    cycle.refresh_from_db()
+    first = bpm.refer(author, cycle, kind="improvement", reason="Primary procedure update", create=True)
+    second = bpm.refer(
+        author,
+        cycle,
+        kind="improvement",
+        reason="Staff training rollout",
+        create=True,
+        readiness_area="TRAINING",
+    )
+    assert first.improvement_id != second.improvement_id
+    assert first.improvement.source_key == f"bpm:{cycle.pk}"
+    assert second.improvement.source_key == f"bpm:{cycle.pk}:improvement:TRAINING:primary"
+
+    long_key = "x" * 98
+    third = bpm.refer(
+        author,
+        cycle,
+        kind="improvement",
+        reason="Long key improvement delivery",
+        create=True,
+        key=long_key,
+    )
+    assert third.key == long_key
+    assert third.improvement.source_key == f"bpm:{cycle.pk}:{long_key}"
+    linked_task = cycle.deliveries.get(kind="task", task=third.improvement.task)
+    assert len(linked_task.key) <= 100
+    replayed = bpm.refer(
+        author,
+        cycle,
+        kind="improvement",
+        reason="Long key improvement delivery",
+        create=True,
+        key=long_key,
+    )
+    assert replayed.pk == third.pk

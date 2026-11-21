@@ -897,3 +897,188 @@ def test_legacy_manual_execution_counts_the_same_after_a_revision(planning_case,
     ledger = html.index("Computed automatically from the contract ledger.")
     assert "No approved results." not in html[ledger : html.index("</article>", ledger)]
     assert "Reported amounts refer to each period and are added up." not in html
+
+
+def test_suggested_measurement_aggregates_across_full_measurement_window(planning_case):
+    from datetime import datetime
+
+    from governance.service_management_models import ServiceAgreement, ServiceObservation
+
+    manager, approver, cycle, _foundation, need, revision, action = planning_case
+    service = m.Service.objects.create(
+        service_type="BUSINESS",
+        name="Window Service",
+        slug="window-service",
+        description="Service",
+        owner=manager,
+        unit=need.unit,
+    )
+    action.services.add(service)
+    m.PlanningCycle.objects.filter(pk=cycle.pk).update(monitoring_cadence="QUARTERLY")
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-SUGG-WIN"))
+    revision.refresh_from_db()
+    periods = planning.create_monitoring_periods(revision)
+    q1, q4 = periods[0], periods[3]
+    commitment = planning.applicable_indicator_commitments(revision).first()
+    percent = m.ReferenceValue.objects.get(kind="INDICATOR_UNIT", code="PERCENT")
+    days_unit = m.ReferenceValue.objects.get_or_create(
+        kind="INDICATOR_UNIT", code="DAYS", defaults={"label": "Days"}
+    )[0]
+
+    # Case 1: ANNUAL PROCUREMENT_CYCLE_DAYS in a QUARTERLY plan spans Q1..Q4.
+    objective = commitment.indicator.objective
+    proc_indicator = m.PerformanceIndicator.objects.create(
+        code="IND-PROC-WIN",
+        name="Annual procurement cycle days",
+        description="Average cycle days across the annual window",
+        owner=manager,
+        objective=objective,
+        unit_of_measure=days_unit,
+        management_level="TACTICAL",
+        nature="OUTPUT",
+        direction="AT_MOST",
+        target_value=Decimal("30.00"),
+        periodicity="ANNUAL",
+        calculation_method="System",
+        system_source="PROCUREMENT_CYCLE_DAYS",
+    )
+    m.PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(
+        indicator=proc_indicator,
+        definition_snapshot={
+            **commitment.definition_snapshot,
+            "periodicity": {"code": "ANNUAL", "label": "Annual"},
+        },
+    )
+    commitment.refresh_from_db()
+    demand = m.PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=manager,
+        requester=manager,
+        title="Procurement window demand",
+        category="SERVICE",
+        description="Need",
+        justification="Why",
+        expected_outcome="Result",
+    )
+    p1 = m.PlanningProcurement.objects.create(
+        demand=demand,
+        title="Q1 procurement",
+        fiscal_year=q1.period_start.year,
+        pca_reference="PCA-Q1",
+        external_url="https://example.org/p1",
+        dfd_url="https://example.org/dfd1",
+    )
+    q1_contracted = q1.period_start + timedelta(days=10)
+    m.PlanningProcurement.objects.filter(pk=p1.pk).update(
+        created_at=timezone.make_aware(
+            datetime.combine(q1_contracted - timedelta(days=10), datetime.min.time())
+        ),
+        state="CONTRACTED",
+        preparation_started_on=q1_contracted - timedelta(days=10),
+        contracted_on=q1_contracted,
+    )
+    q1_only = planning_tactical.suggested_measurement(commitment, q4, user=manager)
+    assert q1_only is not None and q1_only["actual_value"] == Decimal("10.00")
+
+    p2 = m.PlanningProcurement.objects.create(
+        demand=demand,
+        title="Q4 procurement",
+        fiscal_year=q4.period_start.year,
+        pca_reference="PCA-Q4",
+        external_url="https://example.org/p2",
+        dfd_url="https://example.org/dfd2",
+    )
+    q4_contracted = q4.period_start + timedelta(days=10)
+    m.PlanningProcurement.objects.filter(pk=p2.pk).update(
+        created_at=timezone.make_aware(
+            datetime.combine(q4_contracted - timedelta(days=30), datetime.min.time())
+        ),
+        state="CONTRACTED",
+        preparation_started_on=q4_contracted - timedelta(days=30),
+        contracted_on=q4_contracted,
+    )
+    both_quarters = planning_tactical.suggested_measurement(commitment, q4, user=manager)
+    assert both_quarters["actual_value"] == Decimal("20.00")
+
+    # Case 2: SEMIANNUAL SERVICE_AVAILABILITY in a MONTHLY plan spans M1..M6.
+    m.PlanningCycle.objects.filter(pk=cycle.pk).update(monitoring_cadence="MONTHLY")
+    revision.refresh_from_db()
+    m.PlanningMonitoringPeriod.objects.filter(plan_revision=revision).delete()
+    monthly_periods = planning.create_monitoring_periods(revision)
+    m2, m6 = monthly_periods[1], monthly_periods[5]
+    sla_indicator = m.PerformanceIndicator.objects.create(
+        code="IND-SLA-WIN",
+        name="Semiannual availability",
+        description="Weighted availability across 6 months",
+        unit=need.unit,
+        owner=manager,
+        service=service,
+        unit_of_measure=percent,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        direction="AT_LEAST",
+        target_value=Decimal("95.00"),
+        periodicity="SEMIANNUAL",
+        calculation_method="System",
+        system_source="SERVICE_AVAILABILITY",
+    )
+    m.PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(
+        indicator=sla_indicator,
+        definition_snapshot={
+            **commitment.definition_snapshot,
+            "periodicity": {"code": "SEMIANNUAL", "label": "Semiannual"},
+        },
+    )
+    commitment.refresh_from_db()
+    agreement = ServiceAgreement.objects.create(
+        title="Window SLA",
+        unit=need.unit,
+        owner=manager,
+        service=service,
+        audience="Citizens",
+        valid_from=m2.period_start - timedelta(days=1),
+        valid_until=m6.period_end,
+        calendar="24x7",
+        availability_target="95.00",
+        response_minutes=30,
+        resolution_minutes=120,
+        indicator=sla_indicator,
+    )
+    ServiceAgreement.objects.filter(pk=agreement.pk).update(approved_at=timezone.now(), approved_by=approver)
+    m2_start = timezone.make_aware(datetime.combine(m2.period_start, datetime.min.time()))
+    m6_start = timezone.make_aware(datetime.combine(m6.period_start, datetime.min.time()))
+    ServiceObservation.objects.create(
+        title="M2 obs",
+        unit=need.unit,
+        owner=manager,
+        agreement=agreement,
+        source="monitor",
+        external_id="win-m2",
+        period_start=m2_start,
+        period_end=m2_start + timedelta(days=3),
+        method="Probe",
+        evidence="Export",
+        quality="COMPLETE",
+        availability=Decimal("98.00"),
+        response_minutes=10,
+        resolution_minutes=60,
+    )
+    ServiceObservation.objects.create(
+        title="M6 obs",
+        unit=need.unit,
+        owner=manager,
+        agreement=agreement,
+        source="monitor",
+        external_id="win-m6",
+        period_start=m6_start,
+        period_end=m6_start + timedelta(days=1),
+        method="Probe",
+        evidence="Export",
+        quality="COMPLETE",
+        availability=Decimal("94.00"),
+        response_minutes=10,
+        resolution_minutes=60,
+    )
+    sla_suggestion = planning_tactical.suggested_measurement(commitment, m6, user=manager)
+    assert sla_suggestion is not None and sla_suggestion["actual_value"] == Decimal("97.00")

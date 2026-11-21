@@ -1684,3 +1684,259 @@ def test_an_incident_notifies_the_owner_and_the_process_operators_of_its_unit_at
     started = told(begin(manager, process, variables={"amount": 6}, is_test=True))
     assert len(started) == 2 and set(started) == {owner, manager}
     assert told(begin(owner, process, variables={"amount": 6}, is_test=True)) == [owner]
+
+
+def test_vacant_position_process_handles_condition_error_test_incident_and_fixed_people(
+    actors, process, unit, user_factory, django_capture_on_commit_callbacks
+):
+    from django.contrib.auth import get_user_model
+
+    from core.holders import holder_for
+    from core.models import JobPosition, JobPositionKind, Position, ServiceAccount
+    from work.models import Project
+
+    owner, starter = actors
+    career = JobPosition.objects.create(kind=JobPositionKind.CAREER, code="VAC-ENG", name="Analyst")
+    vacant_pos = Position.objects.create(unit=unit, career_position=career)
+    vacant_holder = holder_for(position=vacant_pos)
+    vacant_proc = m.ITProcess.objects.create(
+        code="PROC-VAC",
+        name="Vacant process",
+        description="Vacant position owned",
+        purpose="Test",
+        inputs="In",
+        outputs="Out",
+        unit=unit,
+        owner=None,
+        owner_holder=vacant_holder,
+        category=process.category,
+        next_review=process.next_review,
+    )
+    deploy(actors, process, chain(("startEvent", "SE-0951"), ("endEvent", "EE-0952")))
+    deployment = process.deployments.first()
+
+    # Bug 1: _condition with ExpressionError on vacant owner must not crash on_commit with [None].
+    with django_capture_on_commit_callbacks(execute=True):
+        message = engine._condition(vacant_proc, "SE-0951", "1 / 0 == 1", {})
+    assert "cannot be evaluated" in message
+    assert not Notification.objects.filter(dedup_key__startswith=f"bpms-condition:{vacant_proc.pk}:").exists()
+
+    # Bug 2: _operators on a test run with vacant owner and None/ServiceAccount starter must not raise ExpressionError.
+    svc_user = get_user_model().objects.create_user(username="svc-bpms-vacant", is_active=True)
+    ServiceAccount.objects.create(user=svc_user, owner=owner)
+    inst_none = m.ProcessInstance.objects.create(
+        deployment=deployment, process=vacant_proc, unit=unit, is_test=True, started_by=None
+    )
+    inst_svc = m.ProcessInstance.objects.create(
+        deployment=deployment, process=vacant_proc, unit=unit, is_test=True, started_by=svc_user
+    )
+    inst_human = m.ProcessInstance.objects.create(
+        deployment=deployment, process=vacant_proc, unit=unit, is_test=True, started_by=starter
+    )
+    assert engine._operators(inst_none) == []
+    assert engine._operators(inst_svc) == []
+    assert engine._operators(inst_human) == [starter]
+
+    # Bug 3: _fixed_people & _team_problem with actor=None and vacant process.owner must return a clear problem string.
+    proj = Project.objects.create(
+        code="PRJ-VAC",
+        title="Vacant test project",
+        unit=unit,
+        manager=owner,
+        created_by=owner,
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timedelta(days=30),
+    )
+    starter_graph = {
+        "nodes": {"UT-1": {"name": "Start step", "task": {"performer": "starter", "unit": None}}}
+    }
+    owner_graph = {"nodes": {"UT-2": {"name": "Owner step", "task": {"performer": "owner", "unit": None}}}}
+    assert engine._fixed_people(starter_graph, vacant_proc, actor=None) == {None: ["Start step"]}
+    assert engine._team_problem(starter_graph, vacant_proc, proj, actor=None) == (
+        "No one occupies this position or the seats above it."
+    )
+    assert engine._team_problem(owner_graph, vacant_proc, proj, actor=None) == (
+        "No one occupies this position or the seats above it."
+    )
+
+
+def test_responsibility_holder_rejects_non_task_roles_and_checks_call_activity_lane_unit(
+    actors, process, unit, user_factory
+):
+    owner, _reviewer = actors
+    parent_unit = OrganizationUnit.objects.create(code="PAR-UNIT", name="Parent Unit")
+    unit.parent = parent_unit
+    unit.save()
+
+    template = TaskTemplate.objects.create(name="Bound template")
+    xml = definitions(
+        '<bpmn:extensionElements><govtic:responsibility key="approver" name="Approver" /></bpmn:extensionElements>'
+        f'<bpmn:laneSet id="LS-1"><bpmn:lane id="LN-1" govtic:performer="binding:approver" govtic:unit="{parent_unit.pk}">'
+        "<bpmn:flowNodeRef>CA-1</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+        + chain(
+            ("startEvent", "SE-1"),
+            element("callActivity", "CA-1", calledElement=f"task-template:{template.pk}"),
+            ("endEvent", "EE-1"),
+        ),
+        root=ERRORS,
+    )
+    adopt(actors, process, xml)
+
+    # Bug 4: Non-task roles (ADMIN, VIEWER) must be rejected by _check_holder / engine.start.
+    for code in (Role.ADMIN, Role.VIEWER):
+        bad_role = AccessRole.objects.get(code=code)
+        with pytest.raises(ValidationError, match="cannot carry out tasks"):
+            engine.start(owner, process, responsibilities={"approver": f"role:{bad_role.id}"})
+
+    # Bug 5: _bound_units includes callActivity with task_template reading its lane unit, so a user who can
+    # execute tasks in process.unit but NOT in parent_unit must be rejected.
+    from core.access_control import granular_codes_for_capability
+    from core.models import CapabilityCode
+
+    exec_role = AccessRole.objects.create(code="EXEC_CALL", name="Task executor")
+    exec_role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.TASKS_MANAGE))
+    )
+    local_only = user_factory(role=None)
+    RoleAssignment.objects.create(user=local_only, role=exec_role, unit=unit)
+    with pytest.raises(ValidationError, match=parent_unit.name):
+        engine.start(owner, process, responsibilities={"approver": f"user:{local_only.pk}"})
+
+    parent_executor = user_factory(role=None)
+    RoleAssignment.objects.create(user=parent_executor, role=exec_role, unit=parent_unit)
+    inst = begin(owner, process, responsibilities={"approver": f"user:{parent_executor.pk}"})
+    assert inst.state == "RUNNING"
+
+
+def test_call_activity_task_template_checks_team_and_vacant_performers_before_start(
+    actors, process, unit, user_factory
+):
+    from core.holders import holder_for
+    from core.models import JobPosition, JobPositionKind, Position
+    from work.models import Project, ProjectMember, TaskStatus, TaskStructure
+
+    owner, _reviewer = actors
+    template = TaskTemplate.objects.create(name="Call template")
+
+    # 1. Vacant owner + starter lane performer on callActivity + task_template.
+    career = JobPosition.objects.create(kind=JobPositionKind.CAREER, code="CA-VAC", name="Analyst")
+    vacant_pos = Position.objects.create(unit=unit, career_position=career)
+    vacant_proc = m.ITProcess.objects.create(
+        code="PROC-CA-VAC",
+        name="Vacant CA process",
+        description="Vacant CA",
+        purpose="Test",
+        inputs="In",
+        outputs="Out",
+        unit=unit,
+        owner=owner,
+        lifecycle=m.Lifecycle.ACTIVE,
+        category=process.category,
+        next_review=process.next_review,
+    )
+    proj = Project.objects.create(
+        code="PRJ-CA-TEAM",
+        title="CA team project",
+        unit=unit,
+        manager=owner,
+        created_by=owner,
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timedelta(days=30),
+    )
+    delivery = Task.objects.create(
+        project=proj,
+        title="Delivery",
+        assignee=owner,
+        structure_type=TaskStructure.PACKAGE,
+        status=TaskStatus.TODO,
+        created_by=owner,
+    )
+    ca_starter_graph = {
+        "lanes": {"LN-1": {"performer": "starter", "unit": None}},
+        "nodes": {
+            "CA-1": {
+                "kind": "callActivity",
+                "name": "Call step",
+                "lane": "LN-1",
+                "task": None,
+                "call": {"task_template": str(template.pk)},
+            }
+        },
+    }
+
+    # 2. start_in_project rejects off-team fixed user on callActivity + task_template before starting.
+    outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    xml_outsider = definitions(
+        f'<bpmn:laneSet id="LS-1"><bpmn:lane id="LN-1" govtic:performer="user:{outsider.pk}" govtic:unit="{unit.pk}">'
+        "<bpmn:flowNodeRef>CA-1</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+        + chain(
+            ("startEvent", "SE-1"),
+            element("callActivity", "CA-1", calledElement=f"task-template:{template.pk}"),
+            ("endEvent", "EE-1"),
+        ),
+        root=ERRORS,
+    )
+    dep = adopt(actors, process, xml_outsider)
+    m.ProcessDeployment.objects.filter(pk=dep.pk).update(project_use=True)
+    with pytest.raises(ValidationError, match="before starting this process"):
+        engine.start_in_project(owner, process, proj, business_key="CA-OUT", parent=delivery)
+    assert not process.instances.exists()
+
+    from tests.support.bpm import another
+
+    # 3. start_in_project rejects unrepresented lane unit on callActivity + task_template.
+    child_unit = OrganizationUnit.objects.create(code="CA-CHILD", name="Child CA Unit", parent=unit)
+    member = user_factory(role=Role.GOVERNANCE_MANAGER, unit=child_unit)
+    proc_unit = another(process, "CA-UNIT")
+    xml_unit = definitions(
+        f'<bpmn:laneSet id="LS-2"><bpmn:lane id="LN-2" govtic:performer="owner" govtic:unit="{child_unit.pk}">'
+        "<bpmn:flowNodeRef>CA-2</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+        + chain(
+            ("startEvent", "SE-2"),
+            element("callActivity", "CA-2", calledElement=f"task-template:{template.pk}"),
+            ("endEvent", "EE-2"),
+        ),
+        root=ERRORS,
+    )
+    dep_unit = adopt(actors, proc_unit, xml_unit)
+    m.ProcessDeployment.objects.filter(pk=dep_unit.pk).update(project_use=True)
+    with pytest.raises(ValidationError, match=child_unit.name):
+        engine.start_in_project(owner, proc_unit, proj, business_key="CA-UNIT", parent=delivery)
+    assert not proc_unit.instances.exists()
+
+    # Adding a member of child_unit allows start_in_project to succeed.
+    ProjectMember.objects.create(project=proj, user=member, unit=child_unit, added_by=owner)
+    inst = engine.start_in_project(owner, proc_unit, proj, business_key="CA-OK", parent=delivery)
+    assert inst.state == "RUNNING"
+
+    # 4. _fixed_people, _team_problem, and _event_project reject callActivity + task_template with vacant starter.
+    xml_vacant_event = definitions(
+        '<bpmn:laneSet id="LS-3"><bpmn:lane id="LN-3" govtic:performer="starter">'
+        "<bpmn:flowNodeRef>CA-3</bpmn:flowNodeRef></bpmn:lane></bpmn:laneSet>"
+        + chain(
+            element(
+                "startEvent",
+                "SE-0801",
+                '<bpmn:conditionalEventDefinition id="CED_0801" />',
+                govtic__objectType="work.task",
+                govtic__trigger="delivered",
+            ),
+            element("callActivity", "CA-3", calledElement=f"task-template:{template.pk}"),
+            ("endEvent", "EE-0809"),
+        ),
+        root=ERRORS,
+    )
+    vacant_dep = adopt(actors, vacant_proc, xml_vacant_event)
+    m.ProcessDeployment.objects.filter(pk=vacant_dep.pk).update(project_use=True)
+    m.ITProcess.objects.filter(pk=vacant_proc.pk).update(
+        owner=None, owner_holder=holder_for(position=vacant_pos)
+    )
+    vacant_proc.refresh_from_db()
+
+    assert engine._fixed_people(ca_starter_graph, vacant_proc, actor=None) == {None: ["Call step"]}
+    assert engine._team_problem(ca_starter_graph, vacant_proc, proj, actor=None) == (
+        "No one occupies this position or the seats above it."
+    )
+    trigger = m.ProcessStartTrigger(object_type="work.task", message_name="delivered")
+    _p, _d, refusal = engine._event_project(trigger, vacant_proc, delivery, actor=None)
+    assert refusal == "No one occupies this position or the seats above it."

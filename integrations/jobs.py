@@ -12,7 +12,15 @@ from django.utils.translation import gettext
 
 from core.jobs import job_handler
 from integrations import release_transport  # noqa: F401  registers release transport handlers
-from integrations.glpi import BaseGLPIClient, GLPIError, client_for, close_client, validate_external_id
+from integrations.glpi import (
+    BaseGLPIClient,
+    GLPIError,
+    client_for,
+    close_client,
+    resolve_by_external_id,
+    validate_external_id,
+)
+from integrations.identifiers import ExternalNumber
 from integrations.models import (
     ExternalMapping,
     GLPIConnection,
@@ -43,13 +51,24 @@ def _connection_sync_guard(pk):
 INCREMENTAL_OVERLAP = timedelta(hours=1)
 
 
+def _normalize_external_id(raw_id) -> str:
+    candidate = str(raw_id) if type(raw_id) is int else raw_id
+    try:
+        return validate_external_id(candidate)
+    except ValidationError:
+        return ""
+
+
 def _sync_item(
     connection, client, entity_type: str, item_type: str, external_id: str, item, read_client
 ) -> bool:
     """Sync one listed item, or fetch it through ``read_client`` when ``item`` is None."""
+    normalized_id = _normalize_external_id(external_id)
     try:
         if item is None:
-            item = read_client.get(item_type, external_id)
+            if not normalized_id:
+                raise ValidationError(gettext("Invalid external identifier."))
+            item = read_client.get(item_type, normalized_id)
         with transaction.atomic():
             sync_external_item(connection, client, entity_type, item_type, item)
         return True
@@ -57,17 +76,33 @@ def _sync_item(
         raise
     except Exception as exc:
         # One bad record must not block the rest; it stays in ERROR until it syncs.
-        logger.warning("GLPI %s %s failed to sync", item_type, external_id, exc_info=True)
-        if external_id:
-            mapping, _ = ExternalMapping.objects.get_or_create(
-                connection=connection,
-                external_type=item_type,
-                external_id=external_id,
-                defaults={"entity_type": entity_type},
-            )
+        logger.warning("GLPI %s %s failed to sync", item_type, normalized_id or external_id, exc_info=True)
+        if normalized_id:
+            try:
+                mapping = resolve_by_external_id(
+                    ExternalMapping.objects.filter(connection=connection, external_type=item_type),
+                    normalized_id,
+                    error_message=gettext(
+                        "Multiple GLPI mappings match the normalized external identifier {value0}."
+                    ).format(value0=f"{normalized_id}"),
+                )
+            except ValidationError as collision:
+                ExternalMapping.objects.alias(number=ExternalNumber()).filter(
+                    connection=connection, external_type=item_type, number=normalized_id
+                ).update(state=SyncState.ERROR, last_error=collision.messages[0], updated_at=timezone.now())
+                return False
+            if mapping is None:
+                mapping, _ = ExternalMapping.objects.get_or_create(
+                    connection=connection,
+                    external_type=item_type,
+                    external_id=normalized_id,
+                    defaults={"entity_type": entity_type},
+                )
+            elif mapping.external_id != normalized_id:
+                mapping.external_id = normalized_id
             mapping.state = SyncState.ERROR
             mapping.last_error = str(exc)[:8000]
-            mapping.save(update_fields=["state", "last_error", "updated_at"])
+            mapping.save(update_fields=["external_id", "state", "last_error", "updated_at"])
         return False
 
 
@@ -111,7 +146,10 @@ def sync_connection(payload: dict) -> dict:
                         _verify_sync_lease()
                         if time.monotonic() >= deadline:
                             raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-                        if pages >= settings.GLPI_SYNC_MAX_PAGES:
+                        has_cached = isinstance(read_client, BaseGLPIClient) and read_client._has_cached_list(
+                            item_type, list_options.get("modified_since")
+                        )
+                        if not has_cached and pages >= settings.GLPI_SYNC_MAX_PAGES:
                             raise GLPIError(gettext("GLPI synchronization exceeded the page limit."))
                         call_options = dict(list_options)
                         if isinstance(read_client, BaseGLPIClient):
@@ -120,19 +158,27 @@ def sync_connection(payload: dict) -> dict:
                                 max_pages=settings.GLPI_SYNC_MAX_PAGES - pages,
                                 max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
                             )
-                        fetched_before = getattr(legacy_counter, "_sync_pages_fetched", None)
+                        fetched_before = (
+                            read_client.pages_fetched if isinstance(read_client, BaseGLPIClient) else None
+                        )
+                        failed_list = False
                         try:
                             items = read_client.list(item_type, start=start, limit=200, **call_options)
+                        except Exception:
+                            failed_list = True
+                            raise
                         finally:
-                            fetched_after = getattr(legacy_counter, "_sync_pages_fetched", None)
+                            fetched_after = (
+                                read_client.pages_fetched if isinstance(read_client, BaseGLPIClient) else None
+                            )
                             if isinstance(fetched_before, int) and isinstance(fetched_after, int):
-                                # A V11 high-level listing does not touch the legacy counter: still one page.
-                                pages += max(1, fetched_after - fetched_before)
+                                delta = fetched_after - fetched_before
+                                pages += max(1, delta) if failed_list and not has_cached else delta
                             else:
                                 pages += 1
                         fingerprint = (
                             item_type,
-                            tuple(str(item.get("id") or "") for item in items),
+                            tuple("" if item.get("id") is None else str(item.get("id")) for item in items),
                         )
                         if items and fingerprint in seen_pages:
                             raise GLPIError(
@@ -148,8 +194,9 @@ def sync_connection(payload: dict) -> dict:
                         if item_type == "Supplier":
                             glpi_suppliers.extend(items)
                         for item in items:
-                            external_id = str(item.get("id") or "")
-                            seen_ids.add(external_id)
+                            external_id = _normalize_external_id(item.get("id"))
+                            if external_id:
+                                seen_ids.add(external_id)
                             attempted += 1
                             if _sync_item(
                                 connection, client, entity_type, item_type, external_id, item, read_client
@@ -165,8 +212,11 @@ def sync_connection(payload: dict) -> dict:
                         for external_id in ExternalMapping.objects.filter(
                             connection=connection, external_type=item_type, state=SyncState.ERROR
                         ).values_list("external_id", flat=True):
-                            if external_id in seen_ids:
+                            normalized_id = _normalize_external_id(external_id)
+                            if normalized_id in seen_ids:
                                 continue
+                            if normalized_id:
+                                seen_ids.add(normalized_id)
                             _verify_sync_lease()
                             if time.monotonic() >= deadline:
                                 raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))

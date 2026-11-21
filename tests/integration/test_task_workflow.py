@@ -587,3 +587,58 @@ def test_pending_checklist_shows_error_and_preserves_task(project_setup, client)
     assert task.status == "TODO"
     assert task.closed_at is None
     assert not task.activities.filter(event_type="STATUS_CHANGED").exists()
+
+
+def test_pool_assignee_without_update_permission_can_return_project_task(project_setup, user_factory):
+    from core.models import AccessRole, Capability, RoleAssignment
+    from work.models import ProjectMember, TaskPoolPolicy
+    from work.services import claim_task, create_task, return_task_to_pool
+
+    actor, project = project_setup
+    worker_role = AccessRole.objects.create(code="POOL_WORKER", name="Pool worker")
+    worker_role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                "portfolio.projects.read",
+                "management.tasks.read",
+                "management.tasks.execute",
+                "management.tasks.assign",
+            ]
+        )
+    )
+    worker = user_factory(role=None)
+    RoleAssignment.objects.create(user=worker, role=worker_role, unit=project.unit)
+    ProjectMember.objects.create(project=project, user=worker, unit=project.unit, added_by=actor)
+    TaskPoolPolicy.objects.create(
+        unit=project.unit, required_role=worker_role, self_claim_enabled=True, configured_by=actor
+    )
+    today = timezone.localdate()
+    task = create_task(
+        actor=actor,
+        project=project,
+        title="Manual pool",
+        parent=project.tasks.get(title="Main delivery"),
+        required_role=worker_role,
+        start_date=today,
+        due_date=today,
+    )
+    task = claim_task(actor=worker, task=task)
+    task = transition_task(actor=worker, task=task, target_status="IN_PROGRESS")
+    task = return_task_to_pool(actor=worker, task=task, justification="Cannot continue")
+    assert (task.status, task.assignee_id) == ("TODO", None)
+
+    for status in ("WAITING", "BLOCKED"):
+        task = claim_task(actor=worker, task=task)
+        task = transition_task(actor=worker, task=task, target_status="IN_PROGRESS")
+        task = transition_task(actor=worker, task=task, target_status=status, justification="Pause")
+        task = return_task_to_pool(actor=worker, task=task, justification="Return from hold")
+        assert (task.status, task.assignee_id) == ("TODO", None)
+
+    # Project workflow deny still blocks returning from IN_PROGRESS -> TODO.
+    task = claim_task(actor=worker, task=task)
+    task = transition_task(actor=worker, task=task, target_status="IN_PROGRESS")
+    workflow = deepcopy(project.task_workflow)
+    workflow["transitions"]["IN_PROGRESS"]["TODO"] = "deny"
+    update_project(actor=actor, project=project, task_workflow=workflow, task_workflow_version=1)
+    with pytest.raises(ValidationError, match="disabled"):
+        return_task_to_pool(actor=worker, task=task, justification="Blocked by workflow")

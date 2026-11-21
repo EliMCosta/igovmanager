@@ -236,3 +236,180 @@ def test_daily_jobs_follow_the_organization_day_and_the_date_starts_midnight(set
     assert BackgroundJob.objects.get(job_type="bpms.date_starts").run_at == datetime(
         2026, 3, 9, 3, 0, tzinfo=UTC
     )
+
+
+@pytest.mark.django_db
+def test_scheduler_uses_dedicated_advisory_lock_without_colliding_with_sod(monkeypatch):
+    from unittest.mock import MagicMock
+
+    from core import scheduler, sod
+    from core.models import SCHEDULER_LOCK
+
+    assert SCHEDULER_LOCK == 734_821_062
+    assert SCHEDULER_LOCK != 734_821_049
+
+    scheduler_cursor = MagicMock()
+    scheduler_cursor.fetchone.return_value = (False,)
+    scheduler_conn = MagicMock(vendor="postgresql")
+    scheduler_conn.cursor.return_value.__enter__.return_value = scheduler_cursor
+    monkeypatch.setattr(scheduler, "connection", scheduler_conn)
+
+    assert scheduler._schedule_periodic_jobs() == 0
+    scheduler_cursor.execute.assert_called_once_with("SELECT pg_try_advisory_xact_lock(%s)", [SCHEDULER_LOCK])
+
+    sod_cursor = MagicMock()
+    sod_conn = MagicMock(vendor="postgresql")
+    sod_conn.cursor.return_value.__enter__.return_value = sod_cursor
+    monkeypatch.setattr(sod, "connection", sod_conn)
+
+    sod.lock_access_changes()
+    sod_cursor.execute.assert_called_once_with("SELECT pg_advisory_xact_lock(%s)", [734_821_049])
+
+
+@pytest.mark.django_db
+def test_requeue_and_audit_append_handle_omitted_and_empty_request_id(user_factory):
+    from django.core.exceptions import ValidationError
+
+    actor = user_factory(role=Role.ADMIN)
+    job = BackgroundJob.objects.create(
+        job_type="example.requeue",
+        status=JobStatus.DEAD,
+        attempts=3,
+        max_attempts=3,
+        finished_at=timezone.now(),
+    )
+
+    job.requeue(actor=actor, reason="Retry with omitted request_id")
+    job.refresh_from_db()
+    assert job.status == JobStatus.RETRY
+    first_event = AuditEvent.objects.filter(action="BACKGROUND_JOB_RETRY", object_id=str(job.pk)).latest("id")
+    assert first_event.request_id is None
+
+    job.status = JobStatus.DEAD
+    job.save(update_fields=["status"])
+    job.requeue(actor=actor, reason="Retry with empty request_id", request_id="")
+    second_event = AuditEvent.objects.filter(action="BACKGROUND_JOB_RETRY", object_id=str(job.pk)).latest(
+        "id"
+    )
+    assert second_event.request_id is None
+
+    empty_event = AuditEvent.append(
+        action="MANUAL_CHECK",
+        object_type="core.backgroundjob",
+        object_id=str(job.pk),
+        actor=actor,
+        request_id="",
+    )
+    assert empty_event.request_id is None
+
+    with pytest.raises(ValidationError):
+        AuditEvent.append(
+            action="MANUAL_CHECK",
+            object_type="core.backgroundjob",
+            object_id=str(job.pk),
+            actor=actor,
+            request_id="not-a-uuid",
+        )
+
+
+@pytest.mark.django_db(transaction=True)
+def test_audit_append_and_requeue_normalize_uuid_formats_and_preserve_chain(user_factory):
+    import uuid
+
+    from core.management.commands.verify_audit import verify_chain
+
+    actor = user_factory(role=Role.ADMIN)
+    job = BackgroundJob.objects.create(
+        job_type="example.uuid-variants",
+        status=JobStatus.DEAD,
+        attempts=2,
+        max_attempts=2,
+        finished_at=timezone.now(),
+    )
+
+    variants = [
+        "CABDF48B-BDE8-4579-BBFB-CDD4C579A0A0",
+        "c6aec3609ca94c2dad865f5ff48a06b6",
+        "{94e59b27-c026-414d-b81d-44464c063b27}",
+        "urn:uuid:58e233ab-5bf6-4bd8-8c4f-57c91497eb64",
+    ]
+    for variant in variants:
+        event = AuditEvent.append(
+            action="UUID_VARIANT_CHECK",
+            object_type="core.backgroundjob",
+            object_id=str(job.pk),
+            actor=actor,
+            request_id=variant,
+        )
+        assert event.request_id == uuid.UUID(variant)
+
+        job.status = JobStatus.DEAD
+        job.attempts = 2
+        job.save(update_fields=["status", "attempts"])
+        job.requeue(actor=actor, reason=f"Variant {variant}", request_id=variant)
+        requeue_event = AuditEvent.objects.filter(
+            action="BACKGROUND_JOB_RETRY", object_id=str(job.pk)
+        ).latest("id")
+        assert requeue_event.request_id == uuid.UUID(variant)
+
+    result = verify_chain()
+    assert result["status"] == "ok"
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("bad_request_id", [123, 0, False, [], "not-a-uuid", "   "])
+def test_invalid_request_id_rejected_and_requeue_rolls_back_atomically(user_factory, bad_request_id):
+    from django.core.exceptions import ValidationError
+
+    actor = user_factory(role=Role.ADMIN)
+    job = BackgroundJob.objects.create(
+        job_type="example.atomic-requeue",
+        status=JobStatus.DEAD,
+        attempts=3,
+        max_attempts=3,
+        finished_at=timezone.now(),
+    )
+    events_before = AuditEvent.objects.count()
+
+    with pytest.raises(ValidationError):
+        AuditEvent.append(
+            action="MANUAL_CHECK",
+            object_type="core.backgroundjob",
+            object_id=str(job.pk),
+            actor=actor,
+            request_id=bad_request_id,
+        )
+
+    with pytest.raises(ValidationError):
+        job.requeue(actor=actor, reason="Bad request id", request_id=bad_request_id)
+
+    job.refresh_from_db()
+    assert job.status == JobStatus.DEAD
+    assert job.attempts == 3
+    assert AuditEvent.objects.count() == events_before
+
+
+@pytest.mark.django_db(transaction=True)
+def test_requeue_rolls_back_status_when_audit_append_fails(user_factory, monkeypatch):
+    from django.core.exceptions import ValidationError
+
+    actor = user_factory(role=Role.ADMIN)
+    job = BackgroundJob.objects.create(
+        job_type="example.atomic-requeue-append-failure",
+        status=JobStatus.DEAD,
+        attempts=4,
+        max_attempts=4,
+        finished_at=timezone.now(),
+    )
+
+    def failing_append(**kwargs):
+        raise ValidationError("Simulated audit append failure")
+
+    monkeypatch.setattr(AuditEvent, "append", classmethod(lambda cls, **kwargs: failing_append(**kwargs)))
+
+    with pytest.raises(ValidationError, match="Simulated audit append failure"):
+        job.requeue(actor=actor, reason="Should roll back")
+
+    job.refresh_from_db()
+    assert job.status == JobStatus.DEAD
+    assert job.attempts == 4

@@ -711,11 +711,7 @@ def main():
     if args.action in {"backup", "drill"} and not ops.backups:
         raise ValueError("Backups are disabled; set BACKUP_ENABLED=true to enable recovery sets and drills")
     raw_lock_timeout = ops.env.get("GOVTIC_MAINTENANCE_LOCK_TIMEOUT", "").strip()
-    lock_timeout = (
-        args.lock_timeout
-        if args.lock_timeout is not None
-        else float(raw_lock_timeout or "0")
-    )
+    lock_timeout = args.lock_timeout if args.lock_timeout is not None else float(raw_lock_timeout or "0")
     with ops.lock(timeout=lock_timeout):
         try:
             if args.action == "backup":

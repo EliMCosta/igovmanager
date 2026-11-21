@@ -827,8 +827,13 @@ class TaskForm(StyledModelForm):
 
             from .scheduling import normalize_task
 
+            previous_dates = {"start_date": self.instance.start_date, "due_date": self.instance.due_date}
             candidate = construct_instance(self, copy(self.instance), self._meta.fields, self._meta.exclude)
-            normalize_task(candidate, {name: cleaned[name] for name in self.changed_data if name in cleaned})
+            normalize_task(
+                candidate,
+                {name: cleaned[name] for name in self.changed_data if name in cleaned},
+                previous_dates=previous_dates,
+            )
             # Validate the derived finish while retaining the submitted change set
             # for the service's locked recalculation and preview confirmation.
             cleaned["due_date"] = candidate.due_date

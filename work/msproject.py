@@ -398,7 +398,9 @@ def import_project(*, actor, project, content) -> dict:
             Task.objects.filter(pk=successor.pk).update(earliest_start=None)
     from .scheduling import mark_schedule_dirty
 
-    mark_schedule_dirty(next(iter(created.values())))
+    for task in created.values():
+        if mark_schedule_dirty(task):
+            break
     summary = {"tasks": len(created) + bool(root_delivery), "dependencies": dependencies}
     record(project, actor, "SCHEDULE_IMPORTED", gettext_lazy("Microsoft Project schedule imported."), summary)
     return {**summary, "progress_ignored": warnings}

@@ -83,9 +83,26 @@ def monitoring_read_required(view):
 def _period(request) -> tuple[date, date, PeriodForm]:
     today = timezone.localdate()
     initial = {"start": today - timedelta(days=DEFAULT_DAYS - 1), "end": today}
-    form = PeriodForm(request.GET if "start" in request.GET else None, initial=initial)
-    if form.is_bound and form.is_valid():
-        return form.cleaned_data["start"], form.cleaned_data["end"], form
+    start_raw = request.GET.get("start", "").strip()
+    end_raw = request.GET.get("end", "").strip()
+    if start_raw or end_raw:
+        if not start_raw:
+            try:
+                parsed_end = date.fromisoformat(end_raw)
+                start_default = (parsed_end - timedelta(days=DEFAULT_DAYS - 1)).isoformat()
+            except (ValueError, OverflowError):
+                start_default = initial["start"].isoformat()
+        else:
+            start_default = start_raw
+        data = {
+            "start": start_default,
+            "end": end_raw or initial["end"].isoformat(),
+        }
+        form = PeriodForm(data, initial=initial)
+        if form.is_valid():
+            return form.cleaned_data["start"], form.cleaned_data["end"], form
+    else:
+        form = PeriodForm(None, initial=initial)
     return initial["start"], initial["end"], form
 
 
@@ -922,6 +939,8 @@ def targets_save(request: HttpRequest, key: str) -> HttpResponse:
 @require_POST
 def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
+    if monitoring.counted_by_volume(key):
+        raise Http404
     indicator = _indicator_for_action(request, key, "update")
     measure = request.POST.get("measure", "")
     existing = getattr(indicator, "operational_source", None)
@@ -954,6 +973,8 @@ def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
 @require_POST
 def measurement_prepare(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
+    if monitoring.counted_by_volume(key):
+        raise Http404
     indicator = _indicator_for_action(request, key, "create")
     source = getattr(indicator, "operational_source", None)
     if source is None or (source.workflow_key or indicator.process.reference_key) != key:

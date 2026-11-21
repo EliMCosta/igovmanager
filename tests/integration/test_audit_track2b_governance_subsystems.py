@@ -233,7 +233,9 @@ def test_t03b_pdca_and_architecture_planning_viewsets_order_deterministically_by
             assert res.status_code == 200, (route, res.content)
 
 
-def test_t03b_settings_unit_and_job_position_lists_order_deterministically(client, user_factory, unit, other_unit):
+def test_t03b_settings_unit_and_job_position_lists_order_deterministically(
+    client, user_factory, unit, other_unit
+):
     admin = _make_global_operator(user_factory, "T03B_SETTINGS_OP")
     JobPosition.objects.create(kind=JobPositionKind.CAREER, code="JP-1", name="Analyst")
     JobPosition.objects.create(kind=JobPositionKind.CAREER, code="JP-2", name="Analyst")
@@ -447,9 +449,7 @@ def test_g06_architecture_capture_blocks_invisible_drafts_and_incomplete_visibil
         description="Original",
     )
     retired_node = m.TopologyNode.objects.get(service=retired_svc)
-    retired_el = make_arch_element(
-        architect, unit, code="RET-EL", kind="RESOURCE", resource=retired_node
-    )
+    retired_el = make_arch_element(architect, unit, code="RET-EL", kind="RESOURCE", resource=retired_node)
     arch.verify(architect, retired_el, "Verified before retirement")
     m.ArchitectureElement.objects.filter(pk=retired_el.pk).update(state="RETIRED")
     retired_svc.name = "Changed After Retirement"
@@ -998,7 +998,9 @@ def test_g17_inactive_institutional_page_blocked_and_hidden_publicly(client, use
     assert client.get(reverse("public:home")).context["institutional"] is None
 
     client.force_login(editor)
-    source_res = client.get(reverse("management:publication-source-list"), {"type": m.PublicationResource.PAGE})
+    source_res = client.get(
+        reverse("management:publication-source-list"), {"type": m.PublicationResource.PAGE}
+    )
     assert source_res.status_code == 200
     assert "Digital Governance Charter" not in source_res.content.decode()
 
@@ -1158,9 +1160,7 @@ def test_g18b_cross_unit_endpoints_return_404_instead_of_403_or_locking_foreign_
     assert "risk" in _error_detail(res_referral)
 
 
-def test_publication_resources_all_scope_includes_institutional_plans_suppliers_and_pages(
-    user_factory, unit
-):
+def test_publication_resources_all_scope_includes_institutional_plans_suppliers_and_pages(user_factory, unit):
     from core.unit_scope import UnitScope
     from governance.services.publication import _publication_resources
     from tests.support.planning import _cycle

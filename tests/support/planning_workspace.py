@@ -52,6 +52,7 @@ def _build_planning_case(unit, make_superuser):
     approver.save(update_fields=["password"])
     cycle = _cycle(mode="CONSOLIDATED", manager=manager, approver=approver, suffix="CASE")
     foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    cycle.refresh_from_db()
     revision = _revision(cycle.plans.get(), foundation, manager)
     objective, indicator = _strategic_content(revision, manager)
     action, budget, risk = _tactical_content(revision, objective, need, manager)

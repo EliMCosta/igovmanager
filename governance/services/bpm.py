@@ -798,6 +798,11 @@ def refer(
                 service_management.create_improvement_task(actor=actor, record=target)
                 target.refresh_from_db()
             task = target.task
+        task_key = (
+            f"{key}:task"
+            if len(key) <= 95
+            else f"{key[:82]}:{hashlib.sha256(key.encode()).hexdigest()[:12]}:task"
+        )
         refer(
             actor,
             cycle,
@@ -805,7 +810,7 @@ def refer(
             reason=reason,
             target=task,
             required=True,
-            key=f"{key}:task",
+            key=task_key,
             readiness_area=readiness_area,
         )
         cycle.refresh_from_db()
@@ -890,7 +895,7 @@ def _create(actor, cycle, kind, key, values, reason, manager=None):
         values.setdefault(
             "code", f"BPM-{cycle.pk.hex[:8]}-{hashlib.sha256(key.encode()).hexdigest()[:6]}".upper()
         )
-    return create_destination(actor, cycle, kind, values, manager=manager, contribution=reason)
+    return create_destination(actor, cycle, kind, values, manager=manager, contribution=reason, key=key)
 
 
 def _check_target(actor, cycle, kind, target):
@@ -1042,7 +1047,9 @@ def waive_referral(actor, row, reason):
     return row
 
 
-def create_destination(actor, cycle, kind, values, *, manager=None, contribution=""):
+def create_destination(
+    actor, cycle, kind, values, *, manager=None, contribution="", key="improvement:primary"
+):
     """``manager`` leads a created project or program (default: the cycle owner); ``contribution`` says what it delivers."""
     today = timezone.localdate()
     if kind in {"project", "program", "improvement", "task"} and cycle.due_date < today:
@@ -1064,11 +1071,14 @@ def create_destination(actor, cycle, kind, values, *, manager=None, contribution
         validate_target(actor, cycle, project)
     if kind == "improvement":
         architecture.require_module("service-management")
+        source_key = f"bpm:{cycle.pk}" if not key or key == "improvement:primary" else f"bpm:{cycle.pk}:{key}"
+        if len(source_key) > 240:
+            source_key = f"bpm:{cycle.pk}:{hashlib.sha256(key.encode()).hexdigest()[:12]}"
         record = m.ServiceImprovement(
             **common,
             process=cycle.process,
             project=project,
-            source_key=f"bpm:{cycle.pk}",
+            source_key=source_key,
             expected_result=cycle.expected_outcome,
             due_date=cycle.due_date,
         )

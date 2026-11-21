@@ -18,7 +18,7 @@
 {% endif %}
 {% if scrum_editable %}
 {% if sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit sprint" %}</a><form class="mt-4" method="post" action="{% scope_link %}{% url 'management:project-scrum-action' project.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="sprint" value="{{ sprint.pk }}">{% if active_sprint %}<button class="ui-button ui-button-primary" disabled aria-describedby="sprint-start-blocked">{% include "_action_icon.html" with name="play" label=_("Start sprint") %}</button>
-<p class="ui-help" id="sprint-start-blocked">{% translate "Close or cancel the active sprint before starting this one:" %} <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' active_sprint.pk %}{% endscope_link %}">{{ active_sprint.title }}</a>
+<p class="ui-hint" id="sprint-start-blocked">{% translate "Close or cancel the active sprint before starting this one:" %} <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' active_sprint.pk %}{% endscope_link %}">{{ active_sprint.title }}</a>
 </p>
 {% else %}<button class="ui-button ui-button-primary" name="operation" value="start">{% include "_action_icon.html" with name="play" label=_("Start sprint") %}</button>{% endif %}</form>{% endif %}
 {% if sprint.state == 'ACTIVE' %}

@@ -240,7 +240,7 @@ def topology_inventory_list(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
+@navigation_read_required("topology")
 def topology_graph(request: HttpRequest, pk) -> JsonResponse:
     nodes = scoped_topology_nodes(request.user)
     node = get_object_or_404(nodes, pk=pk)
@@ -369,13 +369,21 @@ def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
         CapabilityCode.TOPOLOGY_MANAGE,
         action="update",
     )
+    can_clear_unit = has_action_capability(
+        request.user,
+        CapabilityCode.TOPOLOGY_MANAGE,
+        "update",
+        unit_id="",
+    )
+    if not can_clear_unit:
+        form.fields["unit"].required = True
     if request.method == "POST" and form.is_valid():
         unit = form.cleaned_data["unit"]
-        if unit and not has_action_capability(
+        if not has_action_capability(
             request.user,
             CapabilityCode.TOPOLOGY_MANAGE,
             "update",
-            unit_id=str(unit.pk),
+            unit_id=str(unit.pk) if unit else "",
         ):
             raise PermissionDenied
         form.save()

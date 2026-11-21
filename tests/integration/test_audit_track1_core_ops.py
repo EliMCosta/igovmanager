@@ -628,7 +628,9 @@ def test_c06_dispatch_release_resolves_dns_outside_lock_retries_gaierror_and_fix
     dispatch_job.save(update_fields=["attempts", "status", "updated_at"])
     with (
         override_settings(RELEASE_ALLOWED_ORIGINS={"https://executor.example"}),
-        patch("core.outbound.socket.getaddrinfo", side_effect=socket.gaierror(-2, "Name or service not known")),
+        patch(
+            "core.outbound.socket.getaddrinfo", side_effect=socket.gaierror(-2, "Name or service not known")
+        ),
         job_context(dispatch_job),
         pytest.raises(socket.gaierror),
     ):
@@ -859,9 +861,7 @@ def test_c10_drill_stops_postgres_container_in_finally_keeping_volumes(tmp_path,
 
     drill_env = tmp_path / "drill.env"
     drill_env.write_text(
-        f"COMPOSE_PROJECT_NAME=govtic-drill\n"
-        f"BACKUP_DIR={drill_backups}\n"
-        f"GOVTIC_SUBNET=10.89.241.0/24\n"
+        f"COMPOSE_PROJECT_NAME=govtic-drill\nBACKUP_DIR={drill_backups}\nGOVTIC_SUBNET=10.89.241.0/24\n"
     )
     drill_env.chmod(0o600)
 
@@ -923,6 +923,7 @@ def test_c10_drill_stops_postgres_container_in_finally_keeping_volumes(tmp_path,
 def test_c11_nginx_tls_and_proxy_locations_hsts_cache_key_and_redirect_hardening():
     tls_conf = (ROOT / "nginx/tls.conf").read_text()
     default_conf = (ROOT / "nginx/default.conf").read_text()
+    acceptance_conf = (ROOT / "deploy/acceptance/nginx.conf").read_text()
     locations_conf = (ROOT / "nginx/proxy_locations.inc").read_text()
     canonical_tls_hsts = (
         'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains; preload" always;'
@@ -940,8 +941,8 @@ def test_c11_nginx_tls_and_proxy_locations_hsts_cache_key_and_redirect_hardening
     # ...and Django must then always redirect, whatever the base Compose default says.
     assert 'DJANGO_SECURE_SSL_REDIRECT: "true"' in (ROOT / "compose.tls.yml").read_text()
 
-    # Both default.conf and tls.conf map $govtic_forwarded_proto -> $govtic_hsts (empty over plain HTTP).
-    for conf_text in (tls_conf, default_conf):
+    # default.conf, tls.conf, and deploy/acceptance/nginx.conf all map $govtic_forwarded_proto -> $govtic_hsts.
+    for conf_text in (tls_conf, default_conf, acceptance_conf):
         assert "map $govtic_forwarded_proto $govtic_hsts" in conf_text
         assert 'https "max-age=31536000; includeSubDomains; preload";' in conf_text
 
@@ -956,9 +957,7 @@ def test_c11_nginx_tls_and_proxy_locations_hsts_cache_key_and_redirect_hardening
     assert len(location_blocks) == 8
     for block in location_blocks:
         if "add_header " in block:
-            assert block.count("Strict-Transport-Security") == (
-                2 if "proxy_pass " in block else 1
-            )
+            assert block.count("Strict-Transport-Security") == (2 if "proxy_pass " in block else 1)
             assert gated_location_hsts in block
             if "proxy_pass " in block:
                 assert "proxy_hide_header Strict-Transport-Security;" in block

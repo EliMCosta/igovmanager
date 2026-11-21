@@ -3,7 +3,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { build } from 'esbuild';
 import { chromium } from '@playwright/test';
-import { graphToBpmn, resolveCatalogGraph } from './process-diagram-builder.js';
+import { graphToBpmn, resolveCatalogGraph } from './process-diagram-builder.mjs';
 
 const root = 'governance/process_reference';
 const catalog = JSON.parse(await readFile(`${root}/catalog.json`, 'utf8'));
@@ -15,7 +15,7 @@ const drifted = [];
 const requested = process.argv.filter(arg => arg.startsWith('--key=')).map(arg => arg.slice(6));
 const drawings = catalog.entries.filter(entry => ['PROCESS', 'ACTIVITY'].includes(entry.level) && (!requested.length || requested.includes(entry.key)));
 if (requested.some(key => !drawings.some(entry => entry.key === key))) throw new Error('Unknown diagram key.');
-const bundle = await build({ stdin: { contents: "import Viewer from 'bpmn-js/lib/NavigatedViewer'; import { inspectDiagram, requireClearDiagram } from './frontend/process-diagram-validation.js'; window.Viewer = Viewer; window.inspectDiagram = inspectDiagram; window.requireClearDiagram = requireClearDiagram;", resolveDir: resolve('.') }, bundle: true, write: false, format: 'iife' });
+const bundle = await build({ stdin: { contents: "import Viewer from 'bpmn-js/lib/NavigatedViewer'; import { inspectDiagram, requireClearDiagram } from './frontend/process-diagram-validation.mjs'; window.Viewer = Viewer; window.inspectDiagram = inspectDiagram; window.requireClearDiagram = requireClearDiagram;", resolveDir: resolve('.') }, bundle: true, write: false, format: 'iife' });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });

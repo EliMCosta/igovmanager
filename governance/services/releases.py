@@ -202,13 +202,17 @@ def create_version(*, actor, target, label, content=None, origin=None, notes="",
         raise ValidationError(gettext("A process version comes from the approval of its TO BE model."))
     if isinstance(target, GuidingDocument):
         if guiding_revision is None:
-            raise ValidationError({"guiding_revision": gettext("Guiding document requires the original revision.")})
+            raise ValidationError(
+                {"guiding_revision": gettext("Guiding document requires the original revision.")}
+            )
         if guiding_revision.document_id != target.pk:
             raise ValidationError({"guiding_revision": gettext("The revision belongs to another document.")})
         field = "guiding_document"
     else:
         if guiding_revision is not None:
-            raise ValidationError({"guiding_revision": gettext("Guiding document requires the original revision.")})
+            raise ValidationError(
+                {"guiding_revision": gettext("Guiding document requires the original revision.")}
+            )
         field = next((key for key, model in CATALOG_MODELS.items() if isinstance(target, model)), None)
         if field is None:
             raise ValidationError(gettext("Select exactly one item from the catalog."))

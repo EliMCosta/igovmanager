@@ -541,3 +541,207 @@ def test_product_detail_links_readable_services_and_forms_require_an_active_owne
     assert owner in form.fields["owner"].queryset
     form = ProductForm(model_to_dict(record), instance=record)
     assert not form.is_valid() and "owner" in form.errors
+
+
+def test_role_held_non_critical_process_can_be_retired_by_holder(unit, user_factory):
+    from core.models import AccessRole, Capability, CapabilityCode, Holder, RoleAssignment
+    from governance.models import Criticality, ITProcess, Lifecycle
+    from governance.services.portfolio import transition_lifecycle
+
+    role = AccessRole.objects.create(code="PROC_MGR_RET", name="Process Manager")
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                CapabilityCode.PROCESSES_MANAGE,
+                f"{CapabilityCode.PROCESSES_MANAGE.rsplit('.', 1)[0]}.update",
+                f"{CapabilityCode.PROCESSES_MANAGE.rsplit('.', 1)[0]}.read",
+            ]
+        )
+    )
+    holder_user = user_factory(role=None)
+    non_holder = user_factory(role=None)
+    RoleAssignment.objects.create(user=holder_user, role=role, unit=unit)
+    grant(non_holder, unit, "portfolio.processes")
+    holder = Holder.objects.create(role=role, unit=unit)
+    category = ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="PROC_RET", defaults={"label": "Management"}
+    )[0]
+    process = ITProcess.objects.create(
+        code="PROC-ROLE",
+        name="Role-held process",
+        description="Process description",
+        purpose="Process purpose",
+        inputs="Input",
+        outputs="Output",
+        category=category,
+        unit=unit,
+        owner=None,
+        owner_holder=holder,
+        lifecycle=Lifecycle.RETIRING,
+        criticality=Criticality.LOW,
+        next_review=timezone.localdate() + timedelta(days=30),
+    )
+    with pytest.raises(ValidationError, match="process owner"):
+        transition_lifecycle(process, non_holder, Lifecycle.RETIRED, reason="Unauthorized")
+    retired = transition_lifecycle(process, holder_user, Lifecycle.RETIRED, reason="Decommissioned")
+    assert retired.lifecycle == Lifecycle.RETIRED
+
+
+def test_itprocess_unit_change_is_blocked_by_practice_improvement_and_policy(unit, other_unit, user_factory):
+    from governance.models import ITProcess
+    from governance.service_management_models import ChangePolicy, ProcessPractice, ServiceImprovement
+
+    actor = user_factory(role=None)
+    category = ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="PROC_UNIT", defaults={"label": "Management"}
+    )[0]
+    proc = ITProcess.objects.create(
+        code="PROC-UNIT",
+        name="Unit-bound process",
+        description="Process description",
+        purpose="Process purpose",
+        inputs="Input",
+        outputs="Output",
+        category=category,
+        unit=unit,
+        owner=actor,
+        next_review=timezone.localdate() + timedelta(days=30),
+    )
+
+    practice = ProcessPractice.objects.create(
+        title="Practice",
+        unit=unit,
+        owner=actor,
+        process=proc,
+        framework="ITIL",
+        framework_version="4",
+        reference="CHG",
+        applicability="Applicable",
+        authority=actor,
+        entry_criteria="Entry",
+        exit_criteria="Exit",
+    )
+    proc.unit = other_unit
+    with pytest.raises(ValidationError) as exc:
+        proc.full_clean()
+    assert "unit" in exc.value.message_dict
+    practice.delete()
+    proc.refresh_from_db()
+
+    improvement = ServiceImprovement.objects.create(
+        title="Process improvement",
+        unit=unit,
+        owner=actor,
+        process=proc,
+        source_key="proc-imp",
+        expected_result="Better process",
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    proc.unit = other_unit
+    with pytest.raises(ValidationError) as exc:
+        proc.full_clean()
+    assert "unit" in exc.value.message_dict
+    improvement.delete()
+    proc.refresh_from_db()
+
+    policy = ChangePolicy.objects.create(
+        title="Process policy",
+        unit=unit,
+        owner=actor,
+        code="POL-PROC",
+        revision=1,
+        valid_from=timezone.now() - timedelta(days=1),
+        valid_until=timezone.now() + timedelta(days=30),
+        max_risk_score=10,
+        max_duration_minutes=60,
+        max_uses=1,
+        preconditions="Backup",
+        test_plan="Tests",
+        rollback_plan="Rollback",
+        review_due=timezone.localdate() + timedelta(days=20),
+    )
+    policy.allowed_nodes.add(proc.topology_node)
+    ChangePolicy.objects.filter(pk=policy.pk).update(
+        approved_at=timezone.now(), approved_by=user_factory(role=None)
+    )
+    proc.unit = other_unit
+    with pytest.raises(ValidationError) as exc:
+        proc.full_clean()
+    assert "unit" in exc.value.message_dict
+
+
+def test_itprocess_clean_rejects_role_owner_holders_and_preserves_position_holders(
+    unit, other_unit, user_factory
+):
+    from core.holders import role_grants
+    from core.models import CapabilityCode, Holder, JobPosition, JobPositionKind, Position, Role
+    from core.positions import save_position
+    from governance.models import ITProcess
+    from governance.services import bpm
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    category = ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="PROC_CLEAN", defaults={"label": "Management"}
+    )[0]
+    manager_role_holder = Holder.objects.create(role_id=Role.GOVERNANCE_MANAGER, unit=unit)
+    viewer_role_holder = Holder.objects.create(role_id=Role.VIEWER, unit=unit)
+    assert role_grants(manager_role_holder, CapabilityCode.PROCESSES_MANAGE, "update", unit.pk)
+    assert not role_grants(viewer_role_holder, CapabilityCode.PROCESSES_MANAGE, "update", unit.pk)
+
+    career = JobPosition.objects.create(kind=JobPositionKind.CAREER, code="ATI-CLEAN", name="IT Analyst")
+    occupied_position = save_position(
+        Position(unit=unit, career_position=career, leadership="HEAD", occupant=user)
+    )
+    vacant_position = save_position(Position(unit=other_unit, career_position=career, occupant=None))
+    occupied_holder = Holder.objects.create(position=occupied_position)
+    vacant_holder = Holder.objects.create(position=vacant_position)
+
+    def build_process(code: str, *, process_unit=unit, owner=None, owner_holder=None) -> ITProcess:
+        return ITProcess(
+            code=code,
+            name=f"Process {code}",
+            description="Process description",
+            purpose="Process purpose",
+            inputs="Input",
+            outputs="Output",
+            category=category,
+            unit=process_unit,
+            owner=owner,
+            owner_holder=owner_holder,
+            next_review=timezone.localdate() + timedelta(days=30),
+        )
+
+    role_error = "The process owner must be a person or a position, not a role."
+    vacant_error = "No one occupies this position or the seats above it."
+
+    with pytest.raises(ValidationError) as exc:
+        build_process("PROC-RMGR", owner=None, owner_holder=manager_role_holder).full_clean()
+    assert exc.value.message_dict["owner"] == [role_error]
+
+    with pytest.raises(ValidationError) as exc:
+        build_process("PROC-RVIEW", owner=None, owner_holder=viewer_role_holder).full_clean()
+    assert exc.value.message_dict["owner"] == [role_error]
+    assert vacant_error not in exc.value.message_dict["owner"][0]
+
+    with pytest.raises(ValidationError) as exc:
+        build_process("PROC-RUSER", owner=user, owner_holder=manager_role_holder).full_clean()
+    assert exc.value.message_dict["owner"] == [role_error]
+
+    with pytest.raises(ValidationError) as exc:
+        build_process(
+            "PROC-PVAC", process_unit=other_unit, owner=None, owner_holder=vacant_holder
+        ).full_clean()
+    assert exc.value.message_dict["owner"] == [vacant_error]
+
+    valid_process = build_process("PROC-POCC", owner=user, owner_holder=occupied_holder)
+    valid_process.full_clean()
+    valid_process.save()
+    cycle = bpm.start(
+        user,
+        valid_process,
+        title="Improve process",
+        problem="Manual handoffs",
+        expected_outcome="Faster execution",
+        due_date=timezone.localdate() + timedelta(days=30),
+    )
+    assert cycle.owner_id == user.pk

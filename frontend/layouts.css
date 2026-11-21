@@ -1604,7 +1604,7 @@ dd {
 
 .help-index-heading { margin: 0 0 1rem; }
 .help-center section > details > summary { cursor: pointer; min-height: 2.75rem; }
-.help-center section > details > summary h2 { display: inline; font-size: var(--gov-text-base); }
+.help-center section > details > summary h2 { display: inline; font-size: var(--gov-text-md); }
 .help-center section > details[open] > summary { margin-bottom: 1rem; }
 .role-capability-group { border-top: 1px solid var(--gov-border); margin-top: .5rem; }
 .role-capability-group summary { cursor: pointer; min-height: 2.75rem; padding: .625rem 0; }
@@ -5690,6 +5690,6 @@ a.panel:focus-visible {
 .export-menu-heading { color: var(--gov-muted); font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); }
 .finance-case-heading > th { background: var(--gov-bg); text-align: start; }
 
-.form-section-status { display: block; font-weight: var(--gov-font-normal); color: var(--gov-muted); }
+.form-section-status { display: block; font-weight: var(--gov-font-regular); color: var(--gov-muted); }
 .form-section-status[hidden] { display: none; }
 .form-section-status > span { display: block; overflow-wrap: anywhere; }

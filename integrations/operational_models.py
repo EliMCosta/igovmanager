@@ -5,6 +5,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from governance.service_management_models import ManagedRecord
+from integrations.identifiers import ExternalNumber
 
 
 class OperationalRecord(ManagedRecord):
@@ -47,6 +48,9 @@ class OperationalRecord(ManagedRecord):
     resolution_minutes = models.PositiveIntegerField(null=True, blank=True, editable=False)
 
     class Meta(ManagedRecord.Meta):
+        indexes = [
+            models.Index("connection", "external_type", ExternalNumber(), name="glpi_record_number_idx")
+        ]
         constraints = [
             models.UniqueConstraint(
                 fields=["connection", "external_type", "external_id"], name="operational_external_identity"

@@ -1,6 +1,8 @@
+from uuid import UUID
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import BadRequest, ValidationError
 from django.core.paginator import Paginator
 from django.db.models import F
 from django.http import Http404
@@ -35,7 +37,11 @@ def flow_calendar(request):
     form = CalendarDayForm(request.POST or None if request.POST.get("operation") == "add" else None)
     if request.method == "POST":
         if request.POST.get("operation") == "remove":
-            get_object_or_404(CalendarDay, pk=request.POST.get("day")).delete()
+            try:
+                day_id = UUID(request.POST.get("day") or "")
+            except (ValueError, TypeError) as exc:
+                raise BadRequest(_("Invalid calendar day.")) from exc
+            get_object_or_404(CalendarDay, pk=day_id).delete()
             messages.success(request, _("Calendar day removed."))
             return redirect("management:flow-calendar")
         if form.is_valid():

@@ -17,7 +17,7 @@
   <form method="post" novalidate>{% csrf_token %}
     <input type="hidden" name="field" value="{{ field }}">
     {% include "management/_form_fields.html" with form=form %}
-    <div class="form-actions">
+    <div class="flex flex-wrap gap-2 mt-4">
       <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>{% endmodule_link %}
     </div>
   </form>

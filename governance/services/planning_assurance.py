@@ -309,9 +309,8 @@ def save_assessment(actor, instance, values):
 
 def assessment_definition(item):
     option = item.option
-    # Never read the mutable global selection for an approved assessment.
+    # Never read or mutate the mutable global selection for an approved assessment.
     demand = item.solution or item.demand
-    demand.selected_option = option
     return arch.json_ready(
         {
             "requirements": item.requirements,
@@ -374,7 +373,7 @@ def assessment_definition(item):
             "comparison_years": item.comparison_years,
             "solution": {
                 key: val
-                for key, val in solution_snapshot(demand).items()
+                for key, val in solution_snapshot(demand, option=option).items()
                 if key not in {"reason", "decided_at"}
             },
             "lifecycle_cost": option.initial_cost
@@ -916,12 +915,12 @@ def procurement_issues(procurement, state=None):
             gate="FINAL_DRAFT", outcome="APPROVED", snapshot_hash=revision.content_hash
         ).exists():
             issues.append(_("Final approval of this authorization could not be proven."))
-        issues.extend(assessment_issues(assessment, current=True))
         if assessment.solution_id and (
             assessment.solution.state != "SELECTED"
             or assessment.solution.selected_option_id != assessment.option_id
         ):
             issues.append(_("The chosen alternative needs its own consolidated assessment."))
+        issues.extend(assessment_issues(assessment, current=True))
         if assessment.conclusion in {"EXISTING", "ADAPT"}:
             if not assessment.complementary_scope.strip():
                 issues.append(_("The catalog already meets the need; duplicate procurement is blocked."))

@@ -23,9 +23,18 @@ from .localization import default_time_zone
 
 User = get_user_model()
 logger = logging.getLogger(__name__)
-# Lock order: 049 access -> 061 architecture -> 057 task graph -> {060 releases, 048 topology closure, 047 audit,
-# rows}.
+# PostgreSQL advisory lock registry (734_821_0xx):
+# - 047: Audit trail (AuditEvent.lock_trail, core/models.py)
+# - 048: Topology closure (governance/services/topology.py)
+# - 049: Access control (lock_access_changes, core/sod.py)
+# - 057: Task graph (TASK_GRAPH_LOCK, core/models.py)
+# - 060: Releases (governance/services/releases.py)
+# - 061: Architecture (governance/services/architecture.py)
+# - 062: Scheduler (SCHEDULER_LOCK, core/scheduler.py)
+# Lock order: {049 access, 062 scheduler} -> 061 architecture -> 057 task graph ->
+# {060 releases, 048 topology closure, 047 audit, rows}.
 TASK_GRAPH_LOCK = 734_821_057
+SCHEDULER_LOCK = 734_821_062
 
 
 def lock_task_graph() -> None:
@@ -1501,6 +1510,21 @@ class AccessToken(ImmutableIdentityModel):
             self.save(update_fields=["revoked_at", "revoked_by"])
 
 
+def _normalize_request_id(request_id: uuid.UUID | str | None) -> uuid.UUID | None:
+    if request_id is None or request_id == "":
+        return None
+    if isinstance(request_id, uuid.UUID):
+        return request_id
+    if isinstance(request_id, str):
+        try:
+            return uuid.UUID(request_id)
+        except ValueError as exc:
+            raise ValidationError(
+                gettext("“%(value)s” is not a valid UUID.") % {"value": request_id}
+            ) from exc
+    raise ValidationError(gettext("“%(value)s” is not a valid UUID.") % {"value": request_id})
+
+
 class AuditEvent(ImmutableIdentityModel):
     id = models.BigAutoField(primary_key=True, verbose_name=gettext_lazy("Id"))
     occurred_at = models.DateTimeField(
@@ -1578,13 +1602,14 @@ class AuditEvent(ImmutableIdentityModel):
         object_id: str = "",
         actor: User | None = None,
         source: str = "WEB",
-        request_id: uuid.UUID | None = None,
+        request_id: uuid.UUID | str | None = None,
         before: dict[str, Any] | None = None,
         after: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> AuditEvent:
         from core.audit import audit_access_key, notify_audit_observers, redact
 
+        request_id = _normalize_request_id(request_id)
         if access_key := audit_access_key.get():
             metadata = {**(metadata or {}), "access_key": access_key}
         with transaction.atomic():
@@ -1876,8 +1901,10 @@ class BackgroundJob(ImmutableIdentityModel):
             return cls.objects.get_or_create(unique_key=unique_key, defaults=defaults)
         return cls.objects.create(**defaults), True
 
-    def requeue(self, *, actor, reason: str, request_id: str = "") -> None:
+    @transaction.atomic
+    def requeue(self, *, actor, reason: str, request_id: uuid.UUID | str | None = None) -> None:
         """Put a dead job back in line from its first attempt, and record who did it and why."""
+        normalized_request_id = _normalize_request_id(request_id)
         self.status = JobStatus.RETRY
         self.attempts = 0
         self.run_at = timezone.now()
@@ -1900,7 +1927,7 @@ class BackgroundJob(ImmutableIdentityModel):
             object_type="core.backgroundjob",
             object_id=str(self.pk),
             actor=actor,
-            request_id=request_id,
+            request_id=normalized_request_id,
             metadata={"job_type": self.job_type, "reason": reason},
         )
 

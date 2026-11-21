@@ -368,9 +368,12 @@ def edit(request, revision_pk, pk=None):
     if not pk:
         solution_id = request.POST.get("solution") or request.GET.get("solution")
         if solution_id:
-            item.solution = get_object_or_404(
-                service.related(request.user, m.PlanningSolution), pk=solution_id, plan_revision=revision
-            )
+            try:
+                item.solution = get_object_or_404(
+                    service.related(request.user, m.PlanningSolution), pk=solution_id, plan_revision=revision
+                )
+            except (ValidationError, ValueError) as exc:
+                raise Http404 from exc
     try:
         service.editable(revision)
     except ValidationError as exc:

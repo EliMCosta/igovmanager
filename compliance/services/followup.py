@@ -14,6 +14,7 @@ from compliance.models import (
     SCFControl,
 )
 from compliance.services.finding_retests import approved_finding_retests
+from core.holders import unassigned, unassigned_q
 
 
 def with_followup(queryset):
@@ -85,7 +86,7 @@ def with_followup(queryset):
 
 def pending_followup_q():
     return (
-        Q(owner__isnull=True)
+        unassigned_q("owner")
         | Q(severity=FindingSeverity.UNTRIAGED)
         | Q(followup_has_risks=False)
         | Q(followup_decided=False)
@@ -98,7 +99,9 @@ def pending_followup_q():
 
 def finding_followup(finding):
     if not hasattr(finding, "followup_has_controls"):
-        finding = with_followup(ComplianceFinding.objects.filter(pk=finding.pk)).get()
+        finding = with_followup(
+            ComplianceFinding.objects.select_related("owner_holder").filter(pk=finding.pk)
+        ).get()
     verification = (
         "verified"
         if finding.followup_has_controls and not finding.followup_unverified
@@ -109,7 +112,7 @@ def finding_followup(finding):
         else "controls_missing"
     )
     result = {
-        "owner": "assigned" if finding.owner_id else "pending",
+        "owner": "pending" if unassigned(finding, "owner") else "assigned",
         "classification": "pending" if finding.severity == FindingSeverity.UNTRIAGED else "classified",
         "risks": "linked" if finding.followup_has_risks else "pending",
         "disposition": "decided" if finding.followup_decided else "pending",
@@ -143,21 +146,29 @@ def reconcile_verification_tasks():
     findings = (
         with_followup(ComplianceFinding.objects.exclude(program__status="ARCHIVED"))
         .filter(
-            owner__isnull=False,
+            ~unassigned_q("owner"),
             followup_has_controls=True,
             followup_has_risks=True,
             followup_decided=True,
             followup_open_actions=False,
         )
         .filter(followup_needs_reassessment=True)
-        .select_related("program", "assessment__program_control__control")
+        .select_related(
+            "program",
+            "owner",
+            "owner_holder__role",
+            "owner_holder__unit",
+            "assessment__program_control__control",
+        )
         .prefetch_related("actions", "related_controls")
     )
+    from compliance.permissions import active_role_user_ids
     from compliance.services.confirmation import can_confirm_correction
     from compliance.services.findings import finding_verifications
 
     findings = list(findings)
     verifications = finding_verifications(findings)
+    role_members_cache: dict = {}
     live = set()
     for finding in findings:
         verification = verifications[finding.pk]
@@ -169,14 +180,41 @@ def reconcile_verification_tasks():
         )
         permission_action = "create" if returned else "approve"
         title = gettext("Address review observations") if returned else gettext("Confirm correction evidence")
+        assignee_id = None
+        assignee_holder_id = None
+        required_role_id = None
+        required_capability_id = action_capability_candidates(capability, permission_action)[0]
+        unit_id = str(finding.program.unit_id) if finding.program.unit_id else None
+        if returned:
+            required_capability_id = None
+            if finding.owner_id and finding.owner.is_active:
+                assignee_id = finding.owner_id
+                # Leave assignee_holder_id=None: resync_positions() updates finding.owner_id,
+                # and reconcile_verification_tasks() re-syncs or closes the task without
+                # violating work_task_has_assignment_target on position vacancy.
+            elif (
+                finding.owner_holder_id
+                and finding.owner_holder.role_id
+                and finding.owner_holder.role.active
+                and finding.owner_holder.unit.active
+                and active_role_user_ids(finding.owner_holder, cache=role_members_cache)
+            ):
+                required_role_id = finding.owner_holder.role_id
+                unit_id = str(finding.owner_holder.unit_id) if finding.owner_holder.unit_id else None
+            else:
+                required_capability_id = action_capability_candidates(
+                    CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "reassign"
+                )[0]
         spec = SourceTaskSpec(
             source_type="compliance.compliancefinding",
             source_object_id=str(finding.pk),
             responsibility_key="verify-correction",
             title=title,
-            assignee_id=finding.owner_id if returned else None,
-            unit_id=str(finding.program.unit_id) if finding.program.unit_id else None,
-            required_capability_id=action_capability_candidates(capability, permission_action)[0],
+            assignee_id=assignee_id,
+            assignee_holder_id=assignee_holder_id,
+            required_role_id=required_role_id,
+            unit_id=unit_id,
+            required_capability_id=required_capability_id,
             source_url=reverse("compliance:finding-detail", args=[finding.pk]),
             domain="GRC",
             kind="FOLLOW_UP",

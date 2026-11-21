@@ -366,7 +366,9 @@ def can_log_time(user, task: Task) -> bool:
 
 
 def _assignee_action(task: Task) -> str:
-    # Project and process steps must be executable by their assignee; ordinary work only requires reading.
+    # Project and process steps must be executable by their assignee; structural packages and ordinary work only require reading.
+    if task.structure_type == TaskStructure.PACKAGE:
+        return "read"
     return "execute" if task.project_id or task.source_type == PROCESS_SOURCE else "read"
 
 

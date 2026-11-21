@@ -247,9 +247,7 @@ def test_t03a_planning_viewsets_have_deterministic_ordering(planning_case, user_
         approver=user_factory(role=Role.GOVERNANCE_MANAGER, username="t03a.approver"),
         suffix="T03A-SWOT",
     )
-    diag_foundation = _draft_foundation(
-        swot_cycle, viewer, state=m.PlanningFoundationState.DIAGNOSIS_DRAFT
-    )
+    diag_foundation = _draft_foundation(swot_cycle, viewer, state=m.PlanningFoundationState.DIAGNOSIS_DRAFT)
     m.PlanningSWOTItem.objects.create(
         foundation=diag_foundation, kind="STRENGTH", description="S1", sort_order=10
     )
@@ -358,7 +356,9 @@ def test_g01_guiding_document_and_strategic_reference_scoping_and_cycle_coverage
         reverse("management:planning-content-create", args=["guiding-document", foundation.pk])
     )
     assert html_resp.status_code == 200
-    offered_ids = set(html_resp.context["form"].fields["document_revision"].queryset.values_list("pk", flat=True))
+    offered_ids = set(
+        html_resp.context["form"].fields["document_revision"].queryset.values_list("pk", flat=True)
+    )
     assert rev_inst.pk in offered_ids
     assert rev_pei_b.pk not in offered_ids
 
@@ -426,7 +426,9 @@ def test_g01_guiding_document_and_strategic_reference_scoping_and_cycle_coverage
         reverse("management:planning-content-create", args=["strategic-reference", tactical_rev.pk])
     )
     assert ref_html.status_code == 200
-    ref_offered = set(ref_html.context["form"].fields["document_revision"].queryset.values_list("pk", flat=True))
+    ref_offered = set(
+        ref_html.context["form"].fields["document_revision"].queryset.values_list("pk", flat=True)
+    )
     assert rev_inst.pk in ref_offered
     assert policy_rev_b.pk not in ref_offered
 
@@ -1100,9 +1102,7 @@ def test_g15a_planning_need_catalog_scoping_supplier_forms_and_withdrawn_publica
 
     contrib_role = AccessRole.objects.create(code="G15_NEED_CONTRIB", name="Need contributor only")
     contrib_role.capabilities.add(
-        *Capability.objects.filter(
-            code__in=granular_codes_for_capability(CapabilityCode.PLANNING_CONTRIBUTE)
-        )
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_CONTRIBUTE))
     )
     contributor = user_factory(role=None, username="g15.contributor")
     RoleAssignment.objects.create(user=contributor, role=contrib_role, unit=unit)

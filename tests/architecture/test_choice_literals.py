@@ -26,6 +26,7 @@ NOT_CHOICES = {
     ("outcome", "REMOVED"),  # Scrum sprint result snapshots
     ("health", "OVERDUE"),  # computed project health
     ("state", "AUTHORIZED"),  # computed risk planning coverage
+    ("result", "EXCEPTION"),  # computed risk control posture result
     ("action", "CREATE"),  # AuditEvent actions
     ("action", "DELETE"),
     ("action", "UPDATE"),

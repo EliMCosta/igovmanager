@@ -82,6 +82,7 @@ from compliance.serializers import (
     BaselineRequirementSerializer,
     BaselineSerializer,
     CampaignSerializer,
+    CampaignVisibilitySerializer,
     CatalogImportSerializer,
     CatalogReleaseSerializer,
     ControlResponsibilitySerializer,
@@ -728,6 +729,7 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
             _translate_validation(exc)
         return Response(self.get_serializer(campaign).data, status=status.HTTP_201_CREATED)
 
+    @extend_schema(request=CampaignVisibilitySerializer, responses=CampaignSerializer)
     @action(detail=True, methods=["post"])
     def visibility(self, request, pk=None):
         """Who sees the campaign (visibility, visible_units, team_users, team_holders); its program's managers
@@ -735,7 +737,9 @@ class CampaignViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         campaign = self.get_object()
         if not can_manage_program(request.user, campaign.program, action="update"):
             raise PermissionDenied
-        serializer = self.get_serializer(campaign, data=request.data, partial=True)
+        serializer = CampaignVisibilitySerializer(
+            campaign, data=request.data, partial=True, context=self.get_serializer_context()
+        )
         serializer.is_valid(raise_exception=True)
         before = visibility_payload(campaign)
         with transaction.atomic():

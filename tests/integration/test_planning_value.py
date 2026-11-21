@@ -1281,3 +1281,35 @@ def test_existing_triage_demand_can_review_measurements_and_preselects_single_ca
     client.force_login(actor)
     form = client.get(reverse("management:planning-value-command", args=[item.pk, "review"])).context["form"]
     assert form.initial["measurement"] == measurement.pk
+
+
+def test_refer_handles_unknown_kind_and_effective_improvement_cleanly(planning_case, unit, client):
+    actor, *_ = planning_case
+    service = m.Service.objects.create(
+        name="Measured Service",
+        service_type=m.ServiceType.BUSINESS,
+        description="Service",
+        unit=unit,
+        owner=actor,
+    )
+    improvement = m.ServiceImprovement.objects.create(
+        service=service,
+        title="Already effective improvement",
+        owner=actor,
+        unit=unit,
+        source_key="value-referral-effective",
+        expected_result="Timely access",
+        due_date=timezone.localdate(),
+        effective=True,
+    )
+    client.force_login(actor)
+    assert (
+        client.post(reverse("management:planning-value-refer", args=["unknown", improvement.pk])).status_code
+        == 404
+    )
+    resp = client.post(
+        reverse("management:planning-value-refer", args=["improvement", improvement.pk]),
+        follow=True,
+    )
+    assert resp.status_code == 200
+    assert ["A verified improvement needs no demand."] == [str(msg) for msg in resp.context["messages"]]

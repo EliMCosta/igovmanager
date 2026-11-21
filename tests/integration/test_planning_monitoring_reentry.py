@@ -408,3 +408,287 @@ def test_final_period_of_an_uneven_plan_measures_a_multi_period_indicator(planni
         # The short last span starts where the fourth quarter's ended (G16).
         assert measurement_window(commitment, final) == (periods[4].period_start, final.period_end)
         set_planning_indicator_measurement(final, manager, commitment=commitment, actual_value=95)
+
+
+def test_monitoring_indicator_update_offers_and_accepts_multi_period_window_measurement(
+    planning_case, client
+):
+    from decimal import Decimal
+    from uuid import uuid4
+
+    from django.utils import timezone
+
+    from governance.models import (
+        IndicatorMeasurement,
+        MeasurementState,
+        PlanningCycle,
+        PlanningIndicatorCommitment,
+    )
+    from governance.services.planning import (
+        applicable_indicator_commitments,
+        approved_measurements_for_commitments,
+        measurement_window,
+        submit_plan_revision,
+    )
+    from tests.support.planning import _approve_plan, _decision
+
+    manager, approver, cycle, *_rest, revision, _action = planning_case
+    PlanningCycle.objects.filter(pk=cycle.pk).update(monitoring_cadence="QUARTERLY")
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-C1-WIN"))
+    revision.refresh_from_db()
+    q4 = list(revision.monitoring_periods.order_by("period_start"))[3]
+    commitment = applicable_indicator_commitments(revision).first()
+    snapshot = {**commitment.definition_snapshot, "periodicity": {"code": "ANNUAL", "label": "Annual"}}
+    PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(definition_snapshot=snapshot)
+    commitment.refresh_from_db()
+    win_start, win_end = measurement_window(commitment, q4)
+    assert win_start != q4.period_start
+    approved = IndicatorMeasurement.objects.create(
+        indicator=commitment.indicator,
+        period_start=win_start,
+        period_end=win_end,
+        actual_value=Decimal("92"),
+        state=MeasurementState.APPROVED,
+        measured_by=manager,
+        approved_by=approver,
+        approved_at=timezone.now(),
+    )
+    annual = [SimpleNamespace(indicator_id=uuid4(), definition_snapshot=snapshot) for _ in range(1000)]
+    quarterly = SimpleNamespace(
+        indicator_id=commitment.indicator_id, definition_snapshot={"periodicity": "QUARTERLY"}
+    )
+    assert not approved_measurements_for_commitments([], q4).exists()
+    assert not approved_measurements_for_commitments([*annual, quarterly], q4).exists()
+    assert list(approved_measurements_for_commitments([*annual, quarterly, commitment], q4)) == [approved]
+    client.force_login(manager)
+    url = reverse("management:planning-monitoring-update-create", args=[q4.pk, "indicator"])
+    get_resp = client.get(url)
+    assert get_resp.status_code == 200
+    assert approved in get_resp.context["form"].fields["existing_measurement"].queryset
+    post_resp = client.post(
+        url,
+        {"commitment": str(commitment.pk), "existing_measurement": str(approved.pk), "narrative": "Reused."},
+    )
+    assert post_resp.status_code == 302
+    assert q4.indicator_measurements.filter(commitment=commitment, measurement=approved).exists()
+
+
+def test_decide_monitoring_period_succeeds_when_measurement_links_multiple_commitments(planning_case):
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    from governance.models import (
+        ICTPlan,
+        ICTStrategicObjectiveVersion,
+        IndicatorMeasurement,
+        MeasurementState,
+        PlanningCycle,
+        PlanningIndicatorCommitment,
+        PlanningIndicatorMeasurement,
+    )
+    from governance.services.planning import (
+        _hash,
+        _json_ready,
+        decide_monitoring_period,
+        monitoring_payload,
+        submit_plan_revision,
+    )
+    from tests.support.planning import _approve_plan, _decision, _revision
+
+    manager, approver, cycle, foundation, _need, revision, _action = planning_case
+    c_tac = PlanningIndicatorCommitment.objects.filter(
+        plan_revision=revision, objective__isnull=False
+    ).first()
+    shared_ind = c_tac.indicator
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-C7-DUP"))
+    revision.refresh_from_db()
+    q1 = list(revision.monitoring_periods.order_by("period_start"))[0]
+
+    PlanningCycle.objects.filter(pk=cycle.pk).update(mode="SEPARATE")
+    cycle.refresh_from_db()
+    strat_plan = ICTPlan.objects.create(
+        cycle=cycle,
+        kind="STRATEGIC",
+        code="PETIC-C7",
+        title="Strategic C7",
+        approval_body=cycle.final_body,
+    )
+    strat_rev = _revision(strat_plan, foundation, manager)
+    strat_ver = ICTStrategicObjectiveVersion.objects.create(
+        plan_revision=strat_rev,
+        objective=c_tac.objective.objective,
+        title="Strat Obj C7",
+        description="Desc",
+        target_description="Target",
+        start_date=revision.start_date,
+        target_date=revision.end_date,
+        owner=manager,
+    )
+    c_strat = PlanningIndicatorCommitment.objects.create(
+        plan_revision=strat_rev,
+        objective=strat_ver,
+        indicator=shared_ind,
+        baseline_value=Decimal("50"),
+        target_value=Decimal("100"),
+        target_date=revision.end_date,
+    )
+    ICTPlanRevision.objects.filter(pk=strat_rev.pk).update(state="APPROVED")
+    ICTPlan.objects.filter(pk=strat_plan.pk).update(current_revision=strat_rev)
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(strategic_plan_revision=strat_rev)
+    q1.refresh_from_db()
+
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=shared_ind,
+        period_start=q1.period_start,
+        period_end=q1.period_end,
+        actual_value=Decimal("88"),
+        state=MeasurementState.REVIEW,
+        source_monitoring_period=q1,
+        measured_by=manager,
+        submitted_by=manager,
+        reviewer=approver,
+        submitted_at=timezone.now(),
+    )
+    PlanningIndicatorMeasurement.objects.create(
+        period=q1, commitment=c_strat, measurement=measurement, updated_by=manager
+    )
+    PlanningIndicatorMeasurement.objects.create(
+        period=q1, commitment=c_tac, measurement=measurement, updated_by=manager
+    )
+    snap = _json_ready(monitoring_payload(q1))
+    PlanningMonitoringPeriod.objects.filter(pk=q1.pk).update(
+        state="REVIEW",
+        submitted_by=manager,
+        submitted_at=timezone.now(),
+        decision_recorder=approver,
+        snapshot={"restricted": snap, "internal": snap},
+        content_hash=_hash(snap),
+    )
+    q1.refresh_from_db()
+    decided = decide_monitoring_period(
+        q1,
+        approver,
+        outcome="APPROVED",
+        reference="ATA-C7-OK",
+        decided_on=timezone.localdate(),
+        opinion="Approved",
+        evidence_url="https://atas.example.invalid/c7",
+    )
+    assert decided.state == "APPROVED"
+    measurement.refresh_from_db()
+    assert measurement.state == MeasurementState.APPROVED
+
+
+def test_monitoring_indicator_update_get_skips_system_suggestion_when_approved_measurement_exists(
+    planning_case, client
+):
+    from decimal import Decimal
+
+    from django.utils import timezone
+
+    from governance.models import (
+        IndicatorMeasurement,
+        MeasurementState,
+        PerformanceIndicator,
+        PlanningCycle,
+        PlanningDemand,
+        PlanningIndicatorCommitment,
+        PlanningProcurement,
+        ReferenceValue,
+    )
+    from governance.services.planning import (
+        applicable_indicator_commitments,
+        measurement_window,
+        submit_plan_revision,
+    )
+    from tests.support.planning import _approve_plan, _decision
+
+    manager, approver, cycle, _foundation, need, revision, action = planning_case
+    PlanningCycle.objects.filter(pk=cycle.pk).update(monitoring_cadence="QUARTERLY")
+    submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-SYS-PREFILL"))
+    revision.refresh_from_db()
+    periods = list(revision.monitoring_periods.order_by("period_start"))
+    q1, q4 = periods[0], periods[3]
+    commitment = applicable_indicator_commitments(revision).first()
+    days_unit = ReferenceValue.objects.get_or_create(
+        kind="INDICATOR_UNIT", code="DAYS", defaults={"label": "Days"}
+    )[0]
+    sys_indicator = PerformanceIndicator.objects.create(
+        code="IND-SYS-PREFILL",
+        name="System procurement indicator",
+        description="System source",
+        owner=manager,
+        objective=commitment.indicator.objective,
+        unit_of_measure=days_unit,
+        management_level="TACTICAL",
+        nature="OUTPUT",
+        direction="AT_MOST",
+        target_value=Decimal("30.00"),
+        periodicity="ANNUAL",
+        calculation_method="System",
+        system_source="PROCUREMENT_CYCLE_DAYS",
+    )
+    PlanningIndicatorCommitment.objects.filter(pk=commitment.pk).update(
+        indicator=sys_indicator,
+        definition_snapshot={
+            **commitment.definition_snapshot,
+            "periodicity": {"code": "ANNUAL", "label": "Annual"},
+        },
+    )
+    commitment.refresh_from_db()
+    demand = PlanningDemand.objects.create(
+        unit=need.unit,
+        owner=manager,
+        requester=manager,
+        title="Prefill guard demand",
+        category="SERVICE",
+        description="Need",
+        justification="Why",
+        expected_outcome="Result",
+    )
+    proc = PlanningProcurement.objects.create(
+        demand=demand,
+        title="Contracted in Q1",
+        fiscal_year=q1.period_start.year,
+        pca_reference="PCA-PREFILL",
+        external_url="https://example.org/prefill",
+        dfd_url="https://example.org/dfd-prefill",
+    )
+    q1_contracted = q1.period_start + timedelta(days=5)
+    PlanningProcurement.objects.filter(pk=proc.pk).update(
+        state="CONTRACTED",
+        preparation_started_on=q1_contracted - timedelta(days=12),
+        contracted_on=q1_contracted,
+    )
+    win_start, win_end = measurement_window(commitment, q4)
+    approved = IndicatorMeasurement.objects.create(
+        indicator=sys_indicator,
+        period_start=win_start,
+        period_end=win_end,
+        actual_value=Decimal("15.00"),
+        state=MeasurementState.APPROVED,
+        measured_by=manager,
+        approved_by=approver,
+        approved_at=timezone.now(),
+    )
+
+    client.force_login(manager)
+    url = reverse("management:planning-monitoring-update-create", args=[q4.pk, "indicator"])
+    get_resp = client.get(f"{url}?target={commitment.pk}")
+    assert get_resp.status_code == 200
+    form = get_resp.context["form"]
+    assert approved in form.fields["existing_measurement"].queryset
+    assert "actual_value" not in form.initial
+    assert "source_reference" not in form.initial
+    assert "notes" not in form.initial
+
+    post_resp = client.post(
+        url,
+        {"commitment": str(commitment.pk), "existing_measurement": str(approved.pk), "narrative": "Reused."},
+    )
+    assert post_resp.status_code == 302
+    assert q4.indicator_measurements.filter(commitment=commitment, measurement=approved).exists()

@@ -508,34 +508,36 @@ class CampaignSerializer(
         return fields
 
     def validate(self, attrs):
-        controls = attrs.get("controls") or []
-        if not controls:
-            raise serializers.ValidationError(
-                {"controls": gettext("Select at least one control for the campaign.")}
-            )
-        program = attrs.get("program")
-        if program and any(item.baseline_id != program.current_baseline_id for item in controls):
-            raise serializers.ValidationError(
-                {"controls": gettext("All controls must belong to the active baseline of the program.")}
-            )
-        if (
-            program
-            and program.unit_id
-            and any(item.execution_mode != ExecutionMode.LOCAL for item in controls)
-        ):
-            raise serializers.ValidationError(
-                {"controls": gettext("Unit programs only accept local execution controls.")}
-            )
-        selected_ids = {item.pk for item in controls}
-        for row in attrs.get("control_assignments") or []:
-            if row["control"].pk not in selected_ids:
+        attrs = super().validate(attrs)
+        if self.instance is None:
+            controls = attrs.get("controls") or []
+            if not controls:
                 raise serializers.ValidationError(
-                    {
-                        "control_assignments": gettext(
-                            "Control assignments must reference controls selected for the campaign."
-                        )
-                    }
+                    {"controls": gettext("Select at least one control for the campaign.")}
                 )
+            program = attrs.get("program")
+            if program and any(item.baseline_id != program.current_baseline_id for item in controls):
+                raise serializers.ValidationError(
+                    {"controls": gettext("All controls must belong to the active baseline of the program.")}
+                )
+            if (
+                program
+                and program.unit_id
+                and any(item.execution_mode != ExecutionMode.LOCAL for item in controls)
+            ):
+                raise serializers.ValidationError(
+                    {"controls": gettext("Unit programs only accept local execution controls.")}
+                )
+            selected_ids = {item.pk for item in controls}
+            for row in attrs.get("control_assignments") or []:
+                if row["control"].pk not in selected_ids:
+                    raise serializers.ValidationError(
+                        {
+                            "control_assignments": gettext(
+                                "Control assignments must reference controls selected for the campaign."
+                            )
+                        }
+                    )
         return attrs
 
     class Meta:
@@ -572,6 +574,12 @@ class CampaignSerializer(
             "cancelled_at",
             "cancellation_reason",
         ]
+
+
+class CampaignVisibilitySerializer(VisibilitySerializerMixin, serializers.ModelSerializer):
+    class Meta:
+        model = AssessmentCampaign
+        fields = ["visibility", "visible_units", "team_users", "team_holders"]
 
 
 class AssessmentTestSerializer(serializers.Serializer):
@@ -822,6 +830,7 @@ class FindingSerializer(HolderSerializerMixin, ProgramArchiveSerializerMixin, se
         return str(FindingStatus(self._status(instance)).label)
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         removed_fields = {
             "status",
             "remediation_summary",

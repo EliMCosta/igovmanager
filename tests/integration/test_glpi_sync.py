@@ -1071,3 +1071,600 @@ def test_glpi_sync_edits_a_legacy_block_without_a_sanctioning_process(glpi_conne
     supplier.refresh_from_db()
     assert mapping.state == SyncState.SYNCED
     assert (supplier.legal_name, supplier.status) == ("Acme Renamed", "BLOCKED")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("bad_id", ["../users", "1/2", "abc", " 12/3 ", True])
+def test_sync_external_item_rejects_non_numeric_or_traversal_external_ids(glpi_connection, bad_id):
+    from integrations.glpi import GLPIError
+
+    with pytest.raises(GLPIError):
+        sync_external_item(
+            glpi_connection,
+            None,
+            ExternalEntityType.CI,
+            "Computer",
+            {"id": bad_id, "name": "Unsafe"},
+        )
+
+    assert not ExternalMapping.objects.filter(connection=glpi_connection).exists()
+    assert not TopologyNode.objects.exists()
+
+
+@pytest.mark.django_db
+def test_sync_external_item_normalizes_whitespace_id_and_zero_for_operational_records(
+    glpi_connection, unit, user_factory
+):
+    from integrations.operational_models import OperationalRecord
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.save(update_fields=["operational_unit", "operational_owner", "updated_at"])
+
+    first = sync_external_item(
+        glpi_connection,
+        None,
+        ExternalEntityType.TICKET,
+        "Ticket",
+        {"id": " 123 ", "type": 1, "name": "Whitespace ticket", "status": 2},
+    )
+    second = sync_external_item(
+        glpi_connection,
+        None,
+        ExternalEntityType.TICKET,
+        "Ticket",
+        {"id": "123", "type": 1, "name": "Whitespace ticket", "status": 3},
+    )
+    assert first.pk == second.pk
+    assert second.external_id == "123"
+    assert second.state == SyncState.SYNCED
+    assert OperationalRecord.objects.filter(connection=glpi_connection, external_type="Ticket").count() == 1
+    record = OperationalRecord.objects.get(connection=glpi_connection, external_type="Ticket")
+    assert record.external_id == "123"
+    assert record.status == "3"
+    assert record.source_url == "https://glpi.example/front/ticket.form.php?id=123"
+
+    ci_zero = sync_external_item(
+        glpi_connection,
+        None,
+        ExternalEntityType.CI,
+        "Computer",
+        {"id": 0, "name": "Zero CI"},
+    )
+    ticket_zero = sync_external_item(
+        glpi_connection,
+        None,
+        ExternalEntityType.TICKET,
+        "Ticket",
+        {"id": 0, "type": 1, "name": "Zero ticket", "status": 2},
+    )
+    assert ci_zero.external_id == "0"
+    assert ci_zero.state == SyncState.SYNCED
+    assert ticket_zero.external_id == "0"
+    assert ticket_zero.state == SyncState.SYNCED
+    zero_record = OperationalRecord.objects.get(
+        connection=glpi_connection, external_type="Ticket", external_id="0"
+    )
+    assert zero_record.source_url == "https://glpi.example/front/ticket.form.php?id=0"
+
+
+@pytest.mark.django_db
+def test_sync_connection_tracks_and_recovers_zero_and_whitespace_external_ids(
+    glpi_connection, unit, user_factory
+):
+    from integrations.operational_models import OperationalRecord
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.save(update_fields=["operational_unit", "operational_owner", "updated_at"])
+
+    class _FakeGLPI:
+        def __init__(self, tickets_listed, tickets_by_id=None):
+            self.tickets_listed = tickets_listed
+            self.tickets_by_id = tickets_by_id or {}
+            self.get_calls = []
+
+        def list(self, item_type, **kwargs):
+            return list(self.tickets_listed) if item_type == "Ticket" else []
+
+        def get(self, item_type, external_id):
+            self.get_calls.append((item_type, external_id))
+            return deepcopy(self.tickets_by_id[external_id])
+
+        def close(self):
+            return None
+
+    run1_client = _FakeGLPI(
+        [
+            {"id": 0, "name": "Zero missing type", "status": "2"},
+            {"id": " 777 ", "name": "Whitespace missing type", "status": "2"},
+            {"id": "888", "type": 1, "name": "Valid ticket", "status": "2"},
+        ]
+    )
+    run1_result = _sync_run(glpi_connection, run1_client)
+    assert run1_result == {"processed": 1, "pushed": 0, "failed": 2}
+    assert "2 GLPI records failed" in glpi_connection.last_error
+    assert run1_client.get_calls == []
+    assert list(
+        ExternalMapping.objects.filter(connection=glpi_connection, external_type="Ticket")
+        .order_by("external_id")
+        .values_list("external_id", "state")
+    ) == [
+        ("0", SyncState.ERROR),
+        ("777", SyncState.ERROR),
+        ("888", SyncState.SYNCED),
+    ]
+    assert list(
+        OperationalRecord.objects.filter(connection=glpi_connection, external_type="Ticket").values_list(
+            "external_id", flat=True
+        )
+    ) == ["888"]
+
+    run2_client = _FakeGLPI(
+        [
+            {"id": 0, "type": 1, "name": "Zero fixed", "status": "2"},
+            {"id": "777", "type": 1, "name": "Canonical fixed", "status": "2"},
+            {"id": "888", "type": 1, "name": "Valid ticket", "status": "2"},
+        ]
+    )
+    run2_result = _sync_run(glpi_connection, run2_client)
+    assert run2_result == {"processed": 3, "pushed": 0, "failed": 0}
+    assert glpi_connection.last_error == ""
+    assert run2_client.get_calls == []
+    assert list(
+        ExternalMapping.objects.filter(connection=glpi_connection, external_type="Ticket")
+        .order_by("external_id")
+        .values_list("external_id", "state", "last_error")
+    ) == [
+        ("0", SyncState.SYNCED, ""),
+        ("777", SyncState.SYNCED, ""),
+        ("888", SyncState.SYNCED, ""),
+    ]
+    assert sorted(
+        OperationalRecord.objects.filter(connection=glpi_connection, external_type="Ticket").values_list(
+            "external_id", flat=True
+        )
+    ) == ["0", "777", "888"]
+
+    # An id=0 mapping in ERROR that is omitted from a later list() still recovers via read_client.get().
+    ExternalMapping.objects.filter(
+        connection=glpi_connection, external_type="Ticket", external_id="0"
+    ).update(state=SyncState.ERROR, last_error="Transient failure")
+    run3_client = _FakeGLPI(
+        [{"id": "888", "type": 1, "name": "Valid ticket", "status": "2"}],
+        tickets_by_id={"0": {"id": 0, "type": 1, "name": "Zero recovered", "status": "2"}},
+    )
+    run3_result = _sync_run(glpi_connection, run3_client)
+    assert run3_result == {"processed": 2, "pushed": 0, "failed": 0}
+    assert run3_client.get_calls == [("Ticket", "0")]
+    zero_mapping = ExternalMapping.objects.get(
+        connection=glpi_connection, external_type="Ticket", external_id="0"
+    )
+    assert (zero_mapping.state, zero_mapping.last_error) == (SyncState.SYNCED, "")
+
+
+@pytest.mark.django_db
+def test_sync_connection_does_not_persist_error_mappings_for_invalid_external_ids(
+    glpi_connection, unit, user_factory
+):
+    from integrations.operational_models import OperationalRecord
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.save(update_fields=["operational_unit", "operational_owner", "updated_at"])
+
+    class _FakeGLPI:
+        def __init__(self, tickets_listed):
+            self.tickets_listed = tickets_listed
+            self.get_calls = []
+
+        def list(self, item_type, **kwargs):
+            return list(self.tickets_listed) if item_type == "Ticket" else []
+
+        def get(self, item_type, external_id):
+            self.get_calls.append((item_type, external_id))
+            return {}
+
+        def close(self):
+            return None
+
+    run1_client = _FakeGLPI(
+        [
+            {"id": "../users", "type": 1, "name": "Traversal", "status": "2"},
+            {"id": True, "type": 1, "name": "Boolean", "status": "2"},
+            {"id": None, "type": 1, "name": "Missing", "status": "2"},
+            {"id": "", "type": 1, "name": "Empty", "status": "2"},
+            {"id": "   ", "type": 1, "name": "Whitespace", "status": "2"},
+            {"id": "888", "type": 1, "name": "Valid ticket", "status": "2"},
+        ]
+    )
+    run1_result = _sync_run(glpi_connection, run1_client)
+    assert run1_result == {"processed": 1, "pushed": 0, "failed": 5}
+    assert "5 GLPI records failed" in glpi_connection.last_error
+    assert run1_client.get_calls == []
+    assert list(
+        ExternalMapping.objects.filter(connection=glpi_connection).values_list(
+            "external_type", "external_id", "state"
+        )
+    ) == [("Ticket", "888", SyncState.SYNCED)]
+    assert list(
+        OperationalRecord.objects.filter(connection=glpi_connection).values_list("external_id", flat=True)
+    ) == ["888"]
+
+    run2_client = _FakeGLPI([{"id": "888", "type": 1, "name": "Valid ticket", "status": "2"}])
+    run2_result = _sync_run(glpi_connection, run2_client)
+    assert run2_result == {"processed": 1, "pushed": 0, "failed": 0}
+    assert run2_client.get_calls == []
+
+
+@pytest.mark.django_db
+def test_sync_connection_pagination_fingerprint_distinguishes_zero_from_missing_id(
+    glpi_connection, unit, user_factory
+):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.save(update_fields=["operational_unit", "operational_owner", "updated_at"])
+
+    page1 = [{"id": 0, "type": 1, "name": "Zero", "status": "2"}] + [
+        {"id": i, "type": 1, "name": f"Ticket {i}", "status": "2"} for i in range(1, 200)
+    ]
+    page2 = [{"id": None, "type": 1, "name": "Missing", "status": "2"}] + [
+        {"id": i, "type": 1, "name": f"Ticket {i}", "status": "2"} for i in range(1, 200)
+    ]
+
+    class _PagedGLPI:
+        def list(self, item_type, *, start=0, **kwargs):
+            if item_type != "Ticket":
+                return []
+            if start == 0:
+                return list(page1)
+            if start == 200:
+                return list(page2)
+            return []
+
+        def close(self):
+            return None
+
+    result = _sync_run(glpi_connection, _PagedGLPI())
+    assert result == {"processed": 399, "pushed": 0, "failed": 1}
+    assert ExternalMapping.objects.filter(
+        connection=glpi_connection, external_type="Ticket", external_id="0", state=SyncState.SYNCED
+    ).exists()
+    assert not ExternalMapping.objects.filter(
+        connection=glpi_connection, external_type="Ticket", state=SyncState.ERROR
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_sync_connection_legacy_client_pagination_distinguishes_zero_from_missing_id(
+    glpi_connection, unit, user_factory
+):
+    from integrations.glpi import LegacyGLPIClient
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.save(update_fields=["operational_unit", "operational_owner", "updated_at"])
+
+    page1 = [{"id": 0, "type": 1, "name": "Zero", "status": "2"}] + [
+        {"id": i, "type": 1, "name": f"Ticket {i}", "status": "2"} for i in range(1, 200)
+    ]
+    page2 = [{"id": None, "type": 1, "name": "Missing", "status": "2"}] + [
+        {"id": i, "type": 1, "name": f"Ticket {i}", "status": "2"} for i in range(1, 200)
+    ]
+
+    legacy_client = LegacyGLPIClient(glpi_connection)
+
+    def fake_raw_list(item_type, *, start=0, limit=200, is_deleted=None, newest_first=False):
+        if item_type == "Ticket" and is_deleted is False:
+            if start == 0:
+                return list(page1)
+            if start == 200:
+                return list(page2)
+        return []
+
+    with patch.object(legacy_client, "_raw_list", side_effect=fake_raw_list):
+        result = _sync_run(glpi_connection, legacy_client)
+
+    assert result == {"processed": 399, "pushed": 0, "failed": 1}
+    assert ExternalMapping.objects.filter(
+        connection=glpi_connection, external_type="Ticket", external_id="0", state=SyncState.SYNCED
+    ).exists()
+    assert not ExternalMapping.objects.filter(
+        connection=glpi_connection, external_type="Ticket", state=SyncState.ERROR
+    ).exists()
+
+
+@pytest.mark.django_db
+def test_push_unmapped_normalizes_and_validates_created_ids(glpi_connection):
+    from integrations.glpi import validate_external_id
+    from integrations.sync import push_unmapped
+
+    glpi_connection.direction = SyncDirection.BIDIRECTIONAL
+    glpi_connection.save(update_fields=["direction", "updated_at"])
+
+    sup_zero = Supplier.objects.create(legal_name="SupZero", tax_id="11111111000111", tax_country="BR")
+    sup_padded = Supplier.objects.create(legal_name="SupPadded", tax_id="22222222000122", tax_country="BR")
+    Supplier.objects.create(legal_name="SupTraversal")
+    Supplier.objects.create(legal_name="SupBool")
+    Supplier.objects.create(legal_name="SupFalse")
+    Supplier.objects.create(legal_name="SupNone")
+    Supplier.objects.create(legal_name="SupEmpty")
+
+    responses = {
+        "SupZero": {"id": 0},
+        "SupPadded": {"id": " 42 "},
+        "SupTraversal": {"id": "../users"},
+        "SupBool": {"id": True},
+        "SupFalse": {"id": False},
+        "SupNone": {"id": None},
+        "SupEmpty": {"id": ""},
+    }
+
+    class _PushGLPI:
+        def __init__(self, create_responses, *, listed_suppliers=()):
+            self.create_responses = create_responses
+            self.listed_suppliers = listed_suppliers
+            self.get_calls = []
+            self.created_payloads = []
+
+        def list(self, item_type, **kwargs):
+            return deepcopy(list(self.listed_suppliers)) if item_type == "Supplier" else []
+
+        def create(self, item_type, payload):
+            self.created_payloads.append((item_type, payload))
+            return deepcopy(self.create_responses[payload["name"]])
+
+        def get(self, item_type, external_id):
+            validate_external_id(external_id)
+            self.get_calls.append((item_type, external_id))
+            for item in self.listed_suppliers:
+                if str(item["id"]) == external_id:
+                    return deepcopy(item)
+            for name, resp in self.create_responses.items():
+                raw = resp[0]["id"] if isinstance(resp, list) else resp["id"]
+                if str(raw).strip() == external_id:
+                    tax_id = (
+                        "11111111000111"
+                        if name == "SupZero"
+                        else ("22222222000122" if name == "SupPadded" else "")
+                    )
+                    return {"id": raw, "name": name, "comment": "", "registration_number": tax_id}
+            raise AssertionError(f"Unexpected get for {item_type} {external_id!r}")
+
+        def close(self):
+            return None
+
+    push_client = _PushGLPI(responses)
+    created, failed, errors = push_unmapped(glpi_connection, push_client)
+
+    assert (created, failed) == (2, 5)
+    assert len(errors) == 5
+    for bad_name in ("SupTraversal", "SupBool", "SupFalse", "SupNone", "SupEmpty"):
+        assert any(bad_name in err for err in errors)
+    assert sorted(push_client.get_calls) == [("Supplier", "0"), ("Supplier", "42")]
+    assert list(
+        ExternalMapping.objects.filter(connection=glpi_connection)
+        .order_by("external_id")
+        .values_list("external_id", "state", "local_id")
+    ) == [
+        ("0", SyncState.SYNCED, sup_zero.pk),
+        ("42", SyncState.SYNCED, sup_padded.pk),
+    ]
+
+    # Subsequent sync_connection() deduplicates canonical "0" and "42" and can still push the 5 unstranded suppliers.
+    recovery_responses = {
+        "SupTraversal": [{"id": " 101 "}],
+        "SupBool": {"id": 102},
+        "SupFalse": {"id": 105},
+        "SupNone": {"id": 103},
+        "SupEmpty": {"id": 104},
+    }
+    sync_client = _PushGLPI(
+        recovery_responses,
+        listed_suppliers=[
+            {"id": 0, "name": "SupZero", "comment": "", "registration_number": "11111111000111"},
+            {"id": 42, "name": "SupPadded", "comment": "", "registration_number": "22222222000122"},
+        ],
+    )
+    result = _sync_run(glpi_connection, sync_client)
+    assert result == {"processed": 2, "pushed": 5, "failed": 0}
+    assert glpi_connection.last_error == ""
+    assert Supplier.objects.count() == 7
+    assert list(
+        ExternalMapping.objects.filter(connection=glpi_connection)
+        .order_by("external_id")
+        .values_list("external_id", "state")
+    ) == [
+        ("0", SyncState.SYNCED),
+        ("101", SyncState.SYNCED),
+        ("102", SyncState.SYNCED),
+        ("103", SyncState.SYNCED),
+        ("104", SyncState.SYNCED),
+        ("105", SyncState.SYNCED),
+        ("42", SyncState.SYNCED),
+    ]
+
+
+@pytest.mark.django_db
+def test_sync_preserves_legacy_padded_external_ids_and_flags_collisions(glpi_connection, unit, user_factory):
+    from integrations.glpi import GLPIError
+    from integrations.operational_models import OperationalRecord
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.save(update_fields=["operational_unit", "operational_owner", "updated_at"])
+
+    # Simulate pre-normalization HEAD rows stored with whitespace-padded external_id " 812 ".
+    legacy_mapping = ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type=ExternalEntityType.TICKET,
+        external_type="Ticket",
+        external_id=" 812 ",
+        state=SyncState.SYNCED,
+    )
+    legacy_record = OperationalRecord.objects.create(
+        connection=glpi_connection,
+        external_type="Ticket",
+        external_id=" 812 ",
+        title="Legacy ticket",
+        kind="INCIDENT",
+        status="2",
+        unit=unit,
+        owner=owner,
+        observation_digest="0" * 64,
+        knowledge_url="https://kb.example/812",
+    )
+
+    synced = sync_external_item(
+        glpi_connection,
+        None,
+        ExternalEntityType.TICKET,
+        "Ticket",
+        {"id": " 812 ", "type": 1, "name": "Updated ticket", "status": 3},
+    )
+    assert synced.pk == legacy_mapping.pk
+    assert synced.external_id == "812"
+    assert ExternalMapping.objects.filter(connection=glpi_connection, external_type="Ticket").count() == 1
+    assert OperationalRecord.objects.filter(connection=glpi_connection, external_type="Ticket").count() == 1
+    updated_record = OperationalRecord.objects.get(connection=glpi_connection, external_type="Ticket")
+    assert updated_record.pk == legacy_record.pk
+    assert updated_record.external_id == "812"
+    assert updated_record.status == "3"
+    assert updated_record.knowledge_url == "https://kb.example/812"
+
+    # Explicit collision handling: a second padded mapping colliding with canonical "812" raises GLPIError.
+    ExternalMapping.objects.create(
+        connection=glpi_connection,
+        entity_type=ExternalEntityType.TICKET,
+        external_type="Ticket",
+        external_id="812 ",
+        state=SyncState.SYNCED,
+    )
+    with pytest.raises(GLPIError, match="Multiple GLPI mappings"):
+        sync_external_item(
+            glpi_connection,
+            None,
+            ExternalEntityType.TICKET,
+            "Ticket",
+            {"id": "812", "type": 1, "name": "Collision", "status": 4},
+        )
+    assert ExternalMapping.objects.filter(connection=glpi_connection, external_type="Ticket").count() == 2
+
+    # Explicit collision handling for OperationalRecord as well.
+    from django.core.exceptions import ValidationError
+
+    from integrations.operations import import_record
+
+    OperationalRecord.objects.create(
+        connection=glpi_connection,
+        external_type="Ticket",
+        external_id="812 ",
+        title="Duplicate padded record",
+        kind="INCIDENT",
+        status="2",
+        unit=unit,
+        owner=owner,
+        observation_digest="1" * 64,
+    )
+    with pytest.raises(ValidationError, match="Multiple operational records"):
+        import_record(glpi_connection, "Ticket", {"id": "812", "type": 1, "name": "Collision", "status": 4})
+    assert OperationalRecord.objects.filter(connection=glpi_connection, external_type="Ticket").count() == 2
+
+
+@pytest.mark.django_db
+def test_incremental_sync_retries_all_padded_mapping_collision_once(glpi_connection, unit, user_factory):
+    owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    glpi_connection.operational_unit = unit
+    glpi_connection.operational_owner = owner
+    glpi_connection.save(update_fields=["operational_unit", "operational_owner"])
+    mappings = ExternalMapping.objects.filter(connection=glpi_connection, external_type="Ticket")
+    first, second = [
+        ExternalMapping.objects.create(
+            connection=glpi_connection,
+            entity_type=ExternalEntityType.TICKET,
+            external_type="Ticket",
+            external_id=key,
+            state=SyncState.SYNCED,
+        )
+        for key in (" 1334", "1334 ")
+    ]
+    ticket = {"id": "1334", "type": 1, "name": "Retry ticket", "status": 2}
+    remote = Mock(spec=["list", "get"])
+    remote.list.side_effect = (
+        lambda kind, **kwargs: [ticket, {**ticket, "id": "1335"}] if kind == "Ticket" else []
+    )
+    remote.get.return_value = ticket
+    assert _sync_run(glpi_connection, remote) == {"processed": 1, "pushed": 0, "failed": 1}
+    assert glpi_connection.operational_synced_at
+    remote.get.assert_not_called()
+    assert set(
+        mappings.filter(state=SyncState.ERROR, last_error__contains="Multiple GLPI mappings").values_list(
+            "pk", "external_id"
+        )
+    ) == {(first.pk, " 1334"), (second.pk, "1334 ")}
+
+    remote.list.side_effect = None
+    remote.list.return_value = []
+    assert _sync_run(glpi_connection, remote) == {"processed": 0, "pushed": 0, "failed": 1}
+    remote.get.assert_called_once_with("Ticket", "1334")
+    # Simulate operator reconciliation after the ticket has fallen outside the incremental window.
+    second.delete()
+    remote.get.reset_mock()
+    assert _sync_run(glpi_connection, remote) == {"processed": 1, "pushed": 0, "failed": 0}
+    remote.get.assert_called_once_with("Ticket", "1334")
+    first.refresh_from_db()
+    assert (first.external_id, first.state, first.last_error) == ("1334", SyncState.SYNCED, "")
+
+
+@pytest.mark.django_db
+def test_indexed_glpi_lookup_preserves_legacy_ci_identity(glpi_connection):
+    from integrations.glpi import GLPIError
+    from integrations.identifiers import ExternalNumber
+    from integrations.operational_models import OperationalRecord
+
+    source = f"GLPI:{glpi_connection.pk}"
+    node = TopologyNode.objects.create(
+        kind="CI", label="Original", external_source=source, external_id="Computer:\t123\u00a0"
+    )
+    TopologyNode.objects.create(kind="CI", label="Monitor", external_source=source, external_id="Monitor:123")
+    payload = {"id": "123", "name": "Observed"}
+    mapping = sync_external_item(glpi_connection, None, ExternalEntityType.CI, "Computer", payload)
+    assert mapping.local_id == node.pk
+    node.refresh_from_db()
+    assert node.external_id == "Computer:123"
+    other = TopologyNode.objects.create(
+        kind="CI", label="Second", external_source=source, external_id="Computer:\u2003123"
+    )
+    with pytest.raises(GLPIError, match="Multiple GLPI configuration items"):
+        sync_external_item(glpi_connection, None, ExternalEntityType.CI, "Computer", payload)
+    other.refresh_from_db()
+    assert other.external_id == "Computer:\u2003123"
+
+    # PostgreSQL can prefer a sequential scan for these tiny fixtures even when an index is usable.
+    if db.vendor == "postgresql":
+        with db.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_seqscan = off")
+    scope = {"connection": glpi_connection, "external_type": "Ticket"}
+    for queryset, index in (
+        (
+            ExternalMapping.objects.filter(**scope).alias(number=ExternalNumber()).filter(number="123"),
+            "glpi_mapping_number_idx",
+        ),
+        (
+            OperationalRecord.objects.filter(**scope).alias(number=ExternalNumber()).filter(number="123"),
+            "glpi_record_number_idx",
+        ),
+        (
+            TopologyNode.objects.filter(external_source=source)
+            .alias(identifier=ExternalNumber(after_type=True))
+            .filter(identifier="Computer:123"),
+            "glpi_node_number_idx",
+        ),
+    ):
+        assert index in queryset.order_by().explain()

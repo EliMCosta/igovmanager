@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib import admin
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.utils.translation import gettext_lazy
 
 from core.admin import CapabilityAdminMixin
@@ -98,11 +99,25 @@ class LockedSaveAdminMixin:
         super().save_model(request, obj, form, change)
 
 
+class ReadOnlyErrorsForm(forms.ModelForm):
+    """Map model.clean() errors for fields excluded by readonly_fields onto non-field errors."""
+
+    def _update_errors(self, errors):
+        if hasattr(errors, "error_dict"):
+            remapped = {}
+            for field, messages in errors.error_dict.items():
+                target = field if field == NON_FIELD_ERRORS or field in self.fields else NON_FIELD_ERRORS
+                remapped.setdefault(target, []).extend(messages)
+            errors = ValidationError(remapped)
+        super()._update_errors(errors)
+
+
 class WorkflowReadOnlyMixin(LockedSaveAdminMixin):
     """The workflow sets these fields; editing them here would bypass reviewer segregation. As on the pages,
     only a draft or returned record can be changed or deleted: once submitted, its content is what the reviewer
     decides on, and changes go through the workflow."""
 
+    form = ReadOnlyErrorsForm
     workflow_fields = (
         "state",
         "reviewer",
@@ -274,6 +289,7 @@ class ConfigurationItemAdmin(ProductAdmin):
 
 @admin.register(ITProcess)
 class ITProcessAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    form = ReadOnlyErrorsForm
     configuration_capability = CapabilityCode.PROCESSES_MANAGE
     admin_unit_fields = ("unit_id",)
     list_display = ["code", "name", "category", "unit", "owner", "criticality", "lifecycle"]
@@ -286,7 +302,10 @@ class ITProcessAdmin(CapabilityAdminMixin, admin.ModelAdmin):
         from governance.services.bpms_engine import can_change_owner
 
         locked = obj is not None and not can_change_owner(request.user, obj)
-        return (*super().get_readonly_fields(request, obj), *(("owner", "unit") if locked else ()))
+        return (
+            *super().get_readonly_fields(request, obj),
+            *(("owner", "owner_holder", "unit") if locked else ()),
+        )
 
 
 @admin.register(Supplier)

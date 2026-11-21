@@ -79220,3 +79220,71 @@ msgstr "Durante o afastamento, as atribuições em aberto seguem a ordem de subs
 
 msgid "View campaign assessments"
 msgstr "Ver avaliações da campanha"
+
+msgid "This revision cannot be discarded because other records reference it."
+msgstr "Esta revisão não pode ser descartada porque outros registros fazem referência a ela."
+
+msgid "The organizational objective has linked indicators or alignments; unlink them before deleting."
+msgstr "O objetivo organizacional possui indicadores ou alinhamentos vinculados; desvincule-os antes de excluir."
+
+msgid "active values"
+msgstr "valores ativos"
+
+msgid "The process owner must be a person or a position, not a role."
+msgstr "O responsável pelo processo deve ser uma pessoa ou um posto, não um papel."
+
+msgid "No active user holds this role in the unit."
+msgstr "Nenhum usuário ativo possui este papel na unidade."
+
+#, python-format
+msgid "“%(value)s” is not a valid UUID."
+msgstr "“%(value)s” não é um UUID válido."
+
+#, python-format
+msgid "Expected a value near “%(found)s”."
+msgstr "Esperado um valor perto de “%(found)s”."
+
+msgid "A retired architecture record cannot be verified again."
+msgstr "Um registro de arquitetura descontinuado não pode ser verificado novamente."
+
+msgid "No items on this stage are currently available to deactivate."
+msgstr "Nenhum item desta etapa está disponível para desativação no momento."
+
+msgid "Invalid calendar day."
+msgstr "Dia do calendário inválido."
+
+msgid "GLPI did not confirm the follow-up identifier."
+msgstr "O GLPI não confirmou o identificador do acompanhamento."
+
+msgid "The operational event contains an invalid delay statistic."
+msgstr "O evento operacional contém uma estatística de atraso inválida."
+
+msgid "The operational event contains an invalid priority."
+msgstr "O evento operacional contém uma prioridade inválida."
+
+msgid "Invalid TLS CA bundle configuration for GLPI."
+msgstr "Configuração inválida do pacote de CAs TLS para o GLPI."
+
+msgid "Invalid external identifier for {value0}."
+msgstr "Identificador externo inválido para {value0}."
+
+msgid "Invalid external identifier."
+msgstr "Identificador externo inválido."
+
+msgid "Reassign owner"
+msgstr "Reatribuir responsável"
+
+msgid "Re-review affected test procedures"
+msgstr "Rever procedimentos de teste afetados"
+
+msgid "Re-review affected test procedures for {control} before starting a campaign."
+msgstr "Rever os procedimentos de teste afetados de {control} antes de iniciar uma campanha."
+
+msgid "Multiple GLPI configuration items match the normalized external identifier {value0}."
+msgstr "Múltiplos itens de configuração do GLPI correspondem ao identificador externo normalizado {value0}."
+
+msgid "Multiple GLPI mappings match the normalized external identifier {value0}."
+msgstr "Múltiplos mapeamentos do GLPI correspondem ao identificador externo normalizado {value0}."
+
+msgid "Multiple operational records match the normalized external identifier {value0}."
+msgstr "Múltiplos registros operacionais correspondem ao identificador externo normalizado {value0}."

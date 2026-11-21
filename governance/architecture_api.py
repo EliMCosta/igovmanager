@@ -46,6 +46,13 @@ class RecordSerializer(serializers.ModelSerializer):
             else assurance.related
         )
 
+    def read_relation_lookup(self):
+        return (
+            arch.readable_related
+            if self.Meta.model in {row[0] for row in arch.RESOURCES.values()}
+            else assurance.related
+        )
+
     def get_fields(self):
         request = self.context.get("request")
         return scope_relation_fields(
@@ -55,7 +62,7 @@ class RecordSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         actor = self.context["request"].user
-        hidden = redact_relations(data, instance, actor, self.relation_lookup())
+        hidden = redact_relations(data, instance, actor, self.read_relation_lookup())
         if (
             isinstance(instance, (m.ArchitectureElement, m.ArchitectureRelation))
             and instance.current_snapshot

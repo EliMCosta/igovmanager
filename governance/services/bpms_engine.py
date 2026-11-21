@@ -77,6 +77,7 @@ from governance.services.bpms_compile import (
     project_problems,
     start_due,
 )
+from governance.services.bpms_compile import _cannot_perform as cannot_perform
 from governance.services.bpms_compile import _performer as performer_problem
 from governance.services.bpms_expr import (
     CYCLE,
@@ -439,13 +440,25 @@ def project_processes(user, project):
     return found.filter(pk__in=[pk for pk, graph in graphs if person_starts(SimpleNamespace(graph=graph))])
 
 
+def _task_spec(graph, node):
+    """The task spec of ``node`` (for a user/manual task, or the lane of a call activity of a task template)."""
+    spec = node.get("task")
+    if spec is None and node.get("kind") == "callActivity" and (node.get("call") or {}).get("task_template"):
+        return (graph.get("lanes") or {}).get(node.get("lane")) or {}
+    return spec or {}
+
+
 def _fixed_people(graph, process, actor):
     """{person: [task names]} of the tasks of ``graph`` a fixed performer (starter, owner, user) does."""
     people = {}
     for ident, node in graph["nodes"].items():
-        performer = (node.get("task") or {}).get("performer") or ""
+        performer = _task_spec(graph, node).get("performer") or ""
         if performer in {"starter", "owner"}:
-            starter = performer == "starter" and not ServiceAccount.objects.filter(user=actor).exists()
+            starter = (
+                performer == "starter"
+                and actor is not None
+                and not ServiceAccount.objects.filter(user=actor).exists()
+            )
             person = actor.pk if starter else process.owner_id
         elif performer.startswith("user:") and performer[5:].isascii() and performer[5:].isdigit():
             person = int(performer[5:])
@@ -459,6 +472,8 @@ def _team_problem(graph, process, project, actor):
     """Why the team of ``project`` can't carry out ``graph``'s tasks of fixed performer or unit, or "": they
     must be on it, and the units in it."""
     for person, _names in _fixed_people(graph, process, actor).items():
+        if person is None:
+            return _("No one occupies this position or the seats above it.")
         if not _on_team(project, person):
             user = get_user_model().objects.get(pk=person)
             return _("Add %(person)s to the project team before starting this process.") % {
@@ -466,7 +481,7 @@ def _team_problem(graph, process, project, actor):
             }
     team = _team_units(project)
     for node in graph["nodes"].values():
-        unit = (node.get("task") or {}).get("unit")
+        unit = _task_spec(graph, node).get("unit")
         if unit and str(UUID(str(unit))) not in team:
             return _(
                 "A step of this process is carried out in %(unit)s: add a member of that unit to the project "
@@ -1334,14 +1349,15 @@ def _condition(process, element_id, condition, scope, title=START_FAILED):
         return _("The condition does not hold.")
     except ExpressionError as exc:
         logger.warning("The condition of %s of process %s fails: %s", element_id, process.pk, exc)
-        _notify_after_commit(
-            [process.owner],
-            f"bpms-condition:{process.pk}:{element_id}:{timezone.localdate()}:",
-            title=format_lazy(title, value0=display_code(process, element_id)),
-            message=str(exc),
-            link=reverse("management:process-detail", args=[process.pk]) + "#execution",
-            severity=NotificationSeverity.WARNING,
-        )
+        if process.owner_id:
+            _notify_after_commit(
+                [process.owner],
+                f"bpms-condition:{process.pk}:{element_id}:{timezone.localdate()}:",
+                title=format_lazy(title, value0=display_code(process, element_id)),
+                message=str(exc),
+                link=reverse("management:process-detail", args=[process.pk]) + "#execution",
+                severity=NotificationSeverity.WARNING,
+            )
         return _("The condition cannot be evaluated: %(error)s") % {"error": exc}
 
 
@@ -2310,7 +2326,9 @@ def _notify_after_commit(users, key, *, link, **notice):
     lost, as the retry of the job does not enter the step again; queue a job of their own inside the step's
     transaction if that ever shows.
     """
-    users = list(users)
+    users = [user for user in users if user is not None]
+    if not users:
+        return
 
     def send():
         with transaction.atomic():  # the step's notices together, as one commit
@@ -2366,8 +2384,15 @@ def _operators(instance):
     process = instance.process
     owner = [process.owner] if process.owner_id else []  # a position line wholly vacant answers for no one
     if instance.is_test:
-        starters = _recipients("starter", instance)
-        return [*owner, *(user for user in starters if user.pk != process.owner_id)]
+        starter_id = instance.started_by_id
+        if (
+            starter_id
+            and starter_id != process.owner_id
+            and not ServiceAccount.objects.filter(user_id=starter_id).exists()
+        ):
+            starter = list(get_user_model().objects.filter(pk=starter_id, is_active=True))
+            return [*owner, *starter]
+        return owner
     others = eligible_users({process.unit_id}, capability=CapabilityCode.PROCESSES_MANAGE, action="execute")
     if process.owner_id:
         others = others.exclude(pk=process.owner_id)
@@ -2459,11 +2484,12 @@ def _held(key, instance):
 
 def _bound_units(graph, key, default_unit):
     """The units of the tasks the responsibility ``key`` performs (pks)."""
-    return {
-        str(UUID(str(node["task"]["unit"] or default_unit)))
-        for node in graph["nodes"].values()
-        if (node.get("task") or {}).get("performer") == BINDING + key
-    }
+    units = set()
+    for node in graph["nodes"].values():
+        spec = _task_spec(graph, node)
+        if spec.get("performer") == BINDING + key:
+            units.add(str(UUID(str(spec.get("unit") or default_unit))))
+    return units
 
 
 def _on_team(project, user_id):
@@ -2485,6 +2511,8 @@ def _check_holder(deployment, key, value, project=None):
     ):
         raise ValidationError(_("Choose a person or a pool for “%(name)s”.") % {"name": name})
     if problem := performer_problem(value):
+        raise ValidationError(problem)
+    if problem := cannot_perform(value, None):
         raise ValidationError(problem)
     if kind != "user":
         return value

@@ -43,7 +43,7 @@ from core.permissions import (
     apply_active_unit_scope,
     has_action_capability,
 )
-from core.review import REVIEW_STEPS
+from core.review import REVIEW_STEPS, record_transition
 from governance.forms import (
     GuidingDocumentForm,
     GuidingDocumentRevisionForm,
@@ -771,8 +771,13 @@ def guiding_document_revision_discard(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
     try:
         discard_revision(revision, request.user)
-    except ValidationError as exc:
-        messages.error(request, _error_message(exc))
+    except (ValidationError, ProtectedError) as exc:
+        messages.error(
+            request,
+            _error_message(exc)
+            if isinstance(exc, ValidationError)
+            else gettext("This revision cannot be discarded because other records reference it."),
+        )
     else:
         messages.success(request, gettext("Draft revision discarded."))
     return redirect("management:guiding-document-detail", pk=revision.document_id)
@@ -866,6 +871,7 @@ def institutional_objective_version_edit(
                     saved.objective = objective
                     saved.document_revision = revision
                 saved.save()
+                record_transition(revision, request.user, "EDIT")
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
@@ -895,9 +901,18 @@ def institutional_objective_version_delete(request: HttpRequest, pk) -> HttpResp
         action="delete",
     )
     try:
-        item.delete()
+        with transaction.atomic():
+            item.delete()
+            record_transition(item.document_revision, request.user, "EDIT")
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
+    except ProtectedError:
+        messages.error(
+            request,
+            gettext(
+                "The organizational objective has linked indicators or alignments; unlink them before deleting."
+            ),
+        )
     else:
         messages.success(request, gettext("Strategic organizational objective removed."))
     return redirect("management:guiding-document-detail", pk=document.pk)
@@ -926,7 +941,9 @@ def institutional_theme_edit(request: HttpRequest, revision_pk, pk=None) -> Http
         saved = form.save(commit=False)
         saved.document_revision = revision
         try:
-            saved.save()
+            with transaction.atomic():
+                saved.save()
+                record_transition(revision, request.user, "EDIT")
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
@@ -956,7 +973,9 @@ def institutional_theme_delete(request: HttpRequest, pk) -> HttpResponse:
         action="delete",
     )
     try:
-        item.delete()
+        with transaction.atomic():
+            item.delete()
+            record_transition(item.document_revision, request.user, "EDIT")
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     except ProtectedError:
@@ -1009,7 +1028,9 @@ def institutional_indicator_target_edit(
         saved = form.save(commit=False)
         saved.institutional_objective_version = version
         try:
-            saved.save()
+            with transaction.atomic():
+                saved.save()
+                record_transition(version.document_revision, request.user, "EDIT")
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
@@ -1044,7 +1065,9 @@ def institutional_indicator_target_delete(request: HttpRequest, pk) -> HttpRespo
         action="delete",
     )
     try:
-        item.delete()
+        with transaction.atomic():
+            item.delete()
+            record_transition(item.institutional_objective_version.document_revision, request.user, "EDIT")
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     else:

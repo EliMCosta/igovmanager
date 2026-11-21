@@ -8,8 +8,10 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from integrations.glpi import (
+    GLPIError,
     LegacyGLPIClient,
     V11GLPIClient,
+    _bounded_request,
 )
 from integrations.models import GLPIConnection, GLPIVersion
 
@@ -97,3 +99,66 @@ def test_glpi_11_requires_legacy_bridge_credentials():
 
     with pytest.raises(ValidationError, match="App-Token/User-Token"):
         connection.clean()
+
+
+def test_bounded_request_raises_glpi_error_for_missing_or_invalid_ca_bundle(settings, tmp_path):
+    missing_ca = tmp_path / "missing-ca.pem"
+    invalid_ca = tmp_path / "invalid-ca.pem"
+    invalid_ca.write_text("not a pem certificate")
+
+    for ca_path in (missing_ca, invalid_ca):
+        settings.GLPI_CA_BUNDLE = str(ca_path)
+        with (
+            patch("integrations.glpi.validate_outbound_url", return_value="93.184.216.34"),
+            pytest.raises(GLPIError, match="TLS CA bundle"),
+        ):
+            _bounded_request(
+                "GET",
+                "https://glpi.example/apirest.php/Computer",
+                timeout=LegacyGLPIClient.timeout,
+                verify=True,
+            )
+
+
+def test_v11_client_tracks_pages_fetched_across_routes_and_legacy(settings):
+    connection = modern_connection()
+    client = V11GLPIClient(connection)
+    response = Mock(status_code=200, is_error=False, content=b"[]", text="")
+    response.json.return_value = []
+
+    with patch("integrations.glpi._bounded_request", return_value=response):
+        client.list("Computer", start=0, limit=200)
+        assert client._sync_pages_fetched == 1
+        assert client.pages_fetched == 1
+
+    with patch.object(client.legacy, "_raw_list", return_value=[]):
+        client.list("Supplier", start=0, limit=200)
+        # Supplier delegates to LegacyGLPIClient (1 active + 1 deleted page).
+        assert client.legacy._sync_pages_fetched == 2
+        assert client.pages_fetched == 3
+
+
+def test_legacy_all_raw_pagination_fingerprint_distinguishes_zero_from_missing_id():
+    client = LegacyGLPIClient(legacy_connection())
+    page1 = [{"id": 0, "name": "Zero"}] + [{"id": i, "name": f"T{i}"} for i in range(1, 200)]
+    page2 = [{"id": None, "name": "Missing"}] + [{"id": i, "name": f"T{i}"} for i in range(1, 200)]
+
+    def fake_raw_list(item_type, *, start=0, limit=200, is_deleted=None, newest_first=False):
+        if start == 0:
+            return list(page1)
+        if start == 200:
+            return list(page2)
+        return []
+
+    with patch.object(client, "_raw_list", side_effect=fake_raw_list):
+        items = client._all_raw("Ticket", is_deleted=False)
+
+    assert len(items) == 400
+    assert items[0]["id"] == 0
+    assert items[200]["id"] is None
+
+    with (
+        patch.object(client, "_raw_list", return_value=list(page1)),
+        pytest.raises(GLPIError, match="did not advance"),
+    ):
+        client._all_raw("Ticket", is_deleted=False)

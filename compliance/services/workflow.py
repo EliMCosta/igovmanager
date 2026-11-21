@@ -44,11 +44,17 @@ from compliance.models import (
     TestResult,
 )
 from compliance.permissions import (
+    active_role_user_ids,
     can_coordinate_findings,
     can_execute_assessment,
     can_execute_program,
     can_manage_program,
     can_review_program,
+    excluded_assessment_reviewer_ids,
+    role_has_program_executor,
+)
+from compliance.permissions import (
+    same_or_overlapping_party as _same_or_overlapping_party,
 )
 from compliance.services.assessment_objectives import objective_snapshot, objective_submission_issues
 from compliance.services.finding_retests import retest_submission_issues
@@ -92,6 +98,7 @@ RECURRENCE_DUE_DAYS = 30
 # ponytail: fixed renewal window; upgrade to a per-program setting if programs need their own lead time.
 # An approved exception may be renewed from this many days before it ends.
 EXCEPTION_RENEWAL_WINDOW_DAYS = 30
+
 
 # Global exception deciders hold this capability at unit_id="" (no unit scoping).
 _EXCEPTION_DECIDER_ROLES = (CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW,)
@@ -268,8 +275,15 @@ def start_campaign(
     plan = {}
     from compliance.services.journey import control_readiness
 
+    role_members_cache: dict = {}
     for item in items:
-        readiness = control_readiness(item, on_date=starts_on)
+        readiness = control_readiness(item, on_date=starts_on, role_members_cache=role_members_cache)
+        if readiness["procedure_review_required"]:
+            raise ValidationError(
+                gettext(
+                    "Re-review affected test procedures for {control} before starting a campaign."
+                ).format(control=item.control.code)
+            )
         executor_override = executors_map.get(str(item.pk))
         executor_holder = reviewer_holder = None
         if executor_override is not None:
@@ -287,11 +301,16 @@ def start_campaign(
         item_reviewer = reviewers_map.get(str(item.pk))
         if item_reviewer is None:
             default_rev = readiness.get("reviewer")
-            if default_rev and default_rev.pk != getattr(executor, "pk", None):
+            default_rev_holder = readiness.get("reviewer_holder")
+            if (default_rev or default_rev_holder) and not _same_or_overlapping_party(
+                executor,
+                executor_holder,
+                default_rev,
+                default_rev_holder,
+                role_members_cache=role_members_cache,
+            ):
                 item_reviewer = default_rev
-                reviewer_holder = readiness.get("reviewer_holder")
-            elif not default_rev and readiness.get("reviewer_holder"):
-                reviewer_holder = readiness["reviewer_holder"]
+                reviewer_holder = default_rev_holder
         if item_reviewer is None and reviewer_holder is None:
             item_reviewer = reviewer
         if item_reviewer and (not item_reviewer.is_active or not can_review_program(item_reviewer, program)):
@@ -300,9 +319,13 @@ def start_campaign(
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
             )
-        if item_reviewer and executor and executor.pk == item_reviewer.pk:
-            raise ValidationError(gettext("The reviewer cannot run a campaign control."))
-        if executor_holder and reviewer_holder and executor_holder.pk == reviewer_holder.pk:
+        if _same_or_overlapping_party(
+            executor,
+            executor_holder,
+            item_reviewer,
+            reviewer_holder,
+            role_members_cache=role_members_cache,
+        ):
             raise ValidationError(gettext("The reviewer cannot run a campaign control."))
         plan[item.pk] = (readiness["tests"], executor, item_reviewer, executor_holder, reviewer_holder)
     campaign = AssessmentCampaign.objects.create(
@@ -465,11 +488,21 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
             raise ValidationError(
                 gettext("The role doesn't grant this responsibility in the program's unit.")
             )
+        if not active_role_user_ids(holder):
+            raise ValidationError(gettext("No active user holds this role in the unit."))
+        if field == "executor" and not role_has_program_executor(holder, program):
+            raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     if field == "executor":
         if person is not None and not (person.is_active and can_execute_program(person, program)):
             raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
-        conflict = (person is not None and holds(person, assessment, "reviewer")) or (
-            holder is not None and assessment.reviewer_holder_id == holder.pk
+        conflict = _same_or_overlapping_party(
+            person,
+            holder,
+            assessment.reviewer,
+            assessment.reviewer_holder,
+            submitted_by_id=assessment.submitted_by_id
+            if assessment.state == AssessmentState.SUBMITTED
+            else None,
         )
     else:
         if person is not None and not (person.is_active and can_review_program(person, program)):
@@ -478,9 +511,13 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
             )
-        conflict = (
-            person is not None and person.pk in {assessment.executor_id, assessment.submitted_by_id}
-        ) or (holder is not None and assessment.executor_holder_id == holder.pk)
+        conflict = _same_or_overlapping_party(
+            assessment.executor,
+            assessment.executor_holder,
+            person,
+            holder,
+            submitted_by_id=assessment.submitted_by_id,
+        )
     # Separation of duties applies per control assessment: the reviewer cannot run the same control.
     if conflict:
         raise ValidationError(gettext("The reviewer cannot run a campaign control."))
@@ -503,9 +540,17 @@ def _reassign_assessment(assessment: ControlAssessment, actor, user, *, field: s
         raise ValidationError(
             gettext("The responsibility was saved, but your core task could not be synchronized.")
         )
+    excluded = (
+        excluded_assessment_reviewer_ids(
+            assessment.executor_id, assessment.executor_holder, assessment.submitted_by_id
+        )
+        if field == "reviewer"
+        else ()
+    )
     notify_holders(
         assessment,
         field,
+        exclude_user_ids=excluded,
         key=f"compliance-reassigned:{assessment.pk}:{assessment.updated_at.isoformat()}",
         title=format_lazy(
             gettext_lazy("Assigned assessment: {value0}"), value0=f"{assessment.program_control.control.code}"
@@ -696,7 +741,9 @@ def add_assessment_test(assessment: ControlAssessment, actor, test_id) -> TestEx
     if test is None:
         raise ValidationError(gettext("Select an active test of this assessment's control."))
     if not approved_procedure(test):
-        raise ValidationError(gettext("Only tests with an approved procedure can be added to the assessment."))
+        raise ValidationError(
+            gettext("Only tests with an approved procedure can be added to the assessment.")
+        )
     if assessment.test_runs.filter(test=test).exists():
         raise ValidationError(gettext("This test has already been added to the assessment."))
     return TestExecution.objects.create(
@@ -934,7 +981,12 @@ def submit_assessment(assessment: ControlAssessment, actor) -> ControlAssessment
         if not unassigned(assessment, "reviewer")
         else _program_reviewers(assessment.campaign.program)
     )
+    excluded = excluded_assessment_reviewer_ids(
+        assessment.executor_id, assessment.executor_holder, assessment.submitted_by_id
+    )
     for reviewer in reviewers:
+        if reviewer.pk in excluded:
+            continue
         notify(
             reviewer,
             key=(f"compliance-submitted:{assessment.pk}:{assessment.submitted_at.isoformat()}:{reviewer.pk}"),
@@ -1035,14 +1087,21 @@ def assessment_return_context(assessment):
 def return_assessment(assessment: ControlAssessment, actor, notes: str, *, section="") -> ControlAssessment:
     assessment = (
         ControlAssessment.objects.select_for_update(of=("self", "campaign"))
-        .select_related("campaign__program", "executor", "reviewer", "program_control__control")
+        .select_related(
+            "campaign__program",
+            "executor",
+            "executor_holder",
+            "reviewer",
+            "reviewer_holder",
+            "program_control__control",
+        )
         .get(pk=assessment.pk)
     )
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted assessments can be returned."))
-    if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
+    if actor.pk == assessment.submitted_by_id or holds(actor, assessment, "executor"):
         raise ValidationError(gettext("The assessor may not review their own assessment."))
     if not can_review_program(
         actor,
@@ -1149,14 +1208,21 @@ def approve_assessment(
 
     assessment = (
         ControlAssessment.objects.select_for_update(of=("self", "campaign"))
-        .select_related("campaign__program", "executor", "reviewer", "program_control__control")
+        .select_related(
+            "campaign__program",
+            "executor",
+            "executor_holder",
+            "reviewer",
+            "reviewer_holder",
+            "program_control__control",
+        )
         .get(pk=assessment.pk)
     )
     if assessment.campaign.status != CampaignStatus.ACTIVE:
         raise ValidationError(gettext("The campaign is not running."))
     if assessment.state != AssessmentState.SUBMITTED:
         raise ValidationError(gettext("Only submitted assessments can be approved."))
-    if actor.pk in {assessment.executor_id, assessment.submitted_by_id}:
+    if actor.pk == assessment.submitted_by_id or holds(actor, assessment, "executor"):
         raise ValidationError(gettext("The assessor may not approve their own assessment."))
     if not can_review_program(
         actor,
@@ -1209,7 +1275,7 @@ def approve_assessment(
         if owner_holder is not None and owner_holder.role_id:
             if not role_grants(
                 owner_holder, CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create", program_unit
-            ):
+            ) or not active_role_user_ids(owner_holder):
                 owner_holder = None
         elif not (
             owner is not None
@@ -2000,6 +2066,7 @@ def schedule_compliance_work() -> dict:
         ).values_list("program_id", "baseline_id")
     )
     planning_coverage = {}
+    role_members_cache: dict = {}
     for item in due_items:
         if (item.baseline.program_id, item.baseline_id) in cancelled_recurrences:
             continue
@@ -2031,7 +2098,7 @@ def schedule_compliance_work() -> dict:
             continue
         from compliance.services.journey import control_readiness
 
-        readiness = control_readiness(item, on_date=today)
+        readiness = control_readiness(item, on_date=today, role_members_cache=role_members_cache)
         active_tests = readiness["tests"]
         if readiness["reason"]:
             continue
@@ -2047,8 +2114,15 @@ def schedule_compliance_work() -> dict:
             status=CampaignStatus.ACTIVE,
             defaults={"created_by": creator},
         )
+        executor, executor_holder = readiness["executor"], readiness.get("executor_holder")
         default_reviewer, reviewer_holder = readiness.get("reviewer"), readiness.get("reviewer_holder")
-        if default_reviewer and default_reviewer.pk == getattr(readiness["executor"], "pk", None):
+        if _same_or_overlapping_party(
+            executor,
+            executor_holder,
+            default_reviewer,
+            reviewer_holder,
+            role_members_cache=role_members_cache,
+        ):
             default_reviewer = reviewer_holder = None
         assessment, was_created = ControlAssessment.objects.get_or_create(
             campaign=campaign,

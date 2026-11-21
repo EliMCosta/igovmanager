@@ -15,7 +15,7 @@ from work.models import ProjectApproach, TaskStructure
 from work.scrum_models import BacklogState
 
 from .models import BacklogItem, Project, Sprint, SprintItem, Task
-from .permissions import can_manage_task, can_view_task
+from .permissions import can_be_assigned, can_manage_task, can_view_task
 from .project_services import ProjectConflict, lock_graph, record, require_detail, require_manager
 from .services import create_task, update_task
 
@@ -201,8 +201,16 @@ def save_scrum(*, actor, project, kind, values, pk=None):
         else:
             if not content.get("title"):
                 raise ValidationError({"title": gettext_lazy("Enter the title of the deliverable.")})
+            delivery_target = Task(
+                project=project, unit=project.unit, assignee=project.manager, structure_type="PACKAGE"
+            )
+            delivery_assignee = (
+                project.manager
+                if project.manager_id and can_be_assigned(project.manager, delivery_target)
+                else None
+            )
             obj.delivery = create_task(
-                actor=actor, project=project, assignee=project.manager, structure_type="PACKAGE", **content
+                actor=actor, project=project, assignee=delivery_assignee, structure_type="PACKAGE", **content
             )
         if not pk:
             obj.position = next_position(project.backlog_items.all())

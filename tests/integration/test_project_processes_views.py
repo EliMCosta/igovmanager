@@ -282,3 +282,24 @@ def test_choosing_another_process_reloads_the_start_form(world, actors, client):
     assert "Choose the process to start." in page and "Executor" not in page
     page = client.get(start_url(w), {"process": str(w.process.pk)}).content.decode()
     assert f'<option value="{w.process.pk}" selected>' in page and "Executor" in page
+
+
+def test_task_edit_unchanged_source_managed_task_redirects_without_error(world, client):
+    from tests.support.client import without_analysis
+
+    w = world
+    instance = begin(w)
+    prepare = task_at(instance, "Prepare")
+    client.force_login(w.manager)
+    url = reverse("management:task-edit", args=[prepare.pk])
+    response = client.post(
+        url,
+        {
+            "start_date": prepare.start_date.isoformat(),
+            "due_date": prepare.due_date.isoformat(),
+        },
+    )
+    assert response.status_code == 302
+    assert without_analysis(response.url) == reverse("management:task-detail", args=[prepare.pk])
+    prepare.refresh_from_db()
+    assert not prepare.source_snapshot.get("dates_by_project")

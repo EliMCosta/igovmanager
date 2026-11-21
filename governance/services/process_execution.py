@@ -21,7 +21,7 @@ import math
 import statistics
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
@@ -384,7 +384,7 @@ PARTIAL: dict[str, str] = {key: why for module in CATEGORIES for key, why in mod
 
 
 def element_id(node: dict) -> str:
-    """The catalog diagram id of a node, as frontend/process-diagram-builder.js names it."""
+    """The catalog diagram id of a node, as frontend/process-diagram-builder.mjs names it."""
     if node.get("element_id"):
         return node["element_id"]
     kind = node["type"]
@@ -926,7 +926,7 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
     users = get_user_model().objects.filter(is_active=True)
     alerts = Notification.objects.filter(dedup_key__startswith=f"{ALERT_KEY}:")
     already = alerts.count()
-    late_work, updated = set(), 0
+    late_work, late_summaries, updated = set(), set(), 0
     for key, targets_ in all_targets.items():
         found = source(key)
         if found is None:
@@ -954,9 +954,10 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                 if targets_.get(stay.activity) and days(now - stay.entered_at) > targets_[stay.activity]
             ]
             if whole := targets_.get(""):
-                age = days(now - (execution.started_at or execution.first_event_at))
-                if age > whole:
-                    items.append(("", execution.cycle, age, whole, responsible))
+                if (at := execution.started_at or execution.first_event_at) is not None:
+                    age = days(now - at)
+                    if age > whole:
+                        items.append(("", execution.cycle, age, whole, responsible))
             if items and execution.unit_id not in owners_by_unit:
                 owners_by_unit[execution.unit_id] = owner_for(key, execution.unit_id)
             owner = owners_by_unit.get(execution.unit_id)
@@ -988,8 +989,8 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                     )
         link = reverse("management:process-execution-list", args=[key]) + "?attention=overdue"
         for user in users.filter(pk__in=owner_week):
-            summary = f"{ALERT_KEY}:owner:{key}:{user.pk}"  # four parts, like a stay's base below
-            late_work.add(f"{summary}:")
+            summary = f"{ALERT_KEY}:owner:{key}:{user.pk}"
+            late_summaries.add(summary)
             count = len(owner_late[user.pk])
             title = gettext("Late work in %(workflow)s") % {"workflow": found["name"]}
             message = ngettext(
@@ -997,7 +998,7 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                 "%(count)s executions are past their target; %(week)s of them by a week or more.",
                 count,
             ) % {"count": count, "week": len(owner_week[user.pk])}
-            current = alerts.filter(dedup_key=summary).first()
+            current = alerts.filter(dedup_key__in=(summary, f"{summary}:settled")).first()
             if current is None:
                 notify(
                     user,
@@ -1007,18 +1008,31 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                     link=link,
                     severity=NotificationSeverity.WARNING,
                 )
-            elif (current.title, current.message) != (title, message):
+            elif current.dedup_key != summary or (current.title, current.message) != (title, message):
                 Notification.objects.filter(pk=current.pk).update(
-                    title=title, message=message, read_at=None, updated_at=now
+                    dedup_key=summary, title=title, message=message, read_at=None, updated_at=now
                 )
                 updated += 1
     sent = alerts.count() - already
     stale = [
         pk
         for pk, dedup_key in alerts.filter(read_at=None).values_list("pk", "dedup_key")
-        if ":".join(dedup_key.split(":")[:4]) + ":" not in late_work
+        if not (
+            dedup_key in late_summaries
+            if dedup_key.startswith(f"{ALERT_KEY}:owner:")
+            else dedup_key.rsplit(":", 2)[0] + ":" in late_work
+        )
     ]
     Notification.objects.filter(pk__in=stale).update(read_at=now, updated_at=now)
+    ended_summaries = [
+        (pk, dedup_key)
+        for pk, dedup_key in alerts.filter(dedup_key__startswith=f"{ALERT_KEY}:owner:")
+        .exclude(dedup_key__endswith=":settled")
+        .values_list("pk", "dedup_key")
+        if dedup_key not in late_summaries
+    ]
+    for pk, dedup_key in ended_summaries:
+        Notification.objects.filter(pk=pk).update(dedup_key=f"{dedup_key}:settled", updated_at=now)
     return {"sent": sent, "updated": updated, "settled": len(stale)}
 
 
@@ -1224,10 +1238,17 @@ def unobserved(actor, process_key: str):
 def period_bounds(start: date, end: date) -> tuple[datetime, datetime]:
     """Inclusive local dates as an aware half-open interval."""
     zone = timezone.get_current_timezone()
-    return (
-        timezone.make_aware(datetime.combine(start, time.min), zone),
-        timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min), zone),
-    )
+    try:
+        since = timezone.make_aware(datetime.combine(start, time.min), zone)
+        since.astimezone(UTC)
+    except OverflowError:
+        since = datetime.min.replace(tzinfo=UTC)
+    try:
+        until = timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min), zone)
+        until.astimezone(UTC)
+    except OverflowError:
+        until = datetime.max.replace(tzinfo=UTC)
+    return since, until
 
 
 def days(delta: timedelta) -> float:
@@ -1346,7 +1367,7 @@ def summary(
         queryset.filter(state=ExecutionState.RUNNING).values_list("started_at", "first_event_at", "coverage")
     )
     now = timezone.now()
-    ages = [days(now - (started or first)) for started, first, _coverage in running]
+    ages = [days(now - at) for started, first, _coverage in running if (at := started or first) is not None]
     completed_ids = measures[OperationalMeasure.COMPLETED]["population"]
     withdrawals = (
         sum(queryset.filter(pk__in=completed_ids).values_list("withdrawal_count", flat=True))

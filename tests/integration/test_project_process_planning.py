@@ -323,3 +323,26 @@ def test_the_planned_steps_after_a_step_the_project_dated_follow_it(
     with django_capture_on_commit_callbacks(execute=True):
         work.update_task(actor=w.manager, task=prepare, start_date=start, due_date=due)
     assert planned(instance, "Review").start_date == WorkCalendar(w.project).add(due, 1)
+
+
+def test_persist_calculation_marks_process_step_dates_as_project_planned(world):
+    w = world
+    instance = begin(w)
+    prepare = task_at(instance, "Prepare")
+    Task.objects.filter(pk=prepare.pk).update(scheduling_mode="AUTO", working_duration=2)
+    prepare.refresh_from_db()
+    inputs = task_for(w.manager, w.project, "Predecessor", parent=w.delivery, scheduling_mode="MANUAL")
+    Task.objects.filter(pk=inputs.pk).update(start_date=prepare.start_date, due_date=prepare.due_date)
+    inputs.refresh_from_db()
+
+    save_reviewed_dependency(
+        actor=w.manager, instance=None, predecessor=inputs, successor=prepare, lag=0, dependency_type="FS"
+    )
+    prepare.refresh_from_db()
+    shifted = (prepare.start_date, prepare.due_date)
+    assert shifted[0] > inputs.due_date
+    assert prepare.source_snapshot.get("dates_by_project") is True
+
+    bpms_plan.reproject(instance.pk, today=shifted[1] + timedelta(days=30))
+    prepare.refresh_from_db()
+    assert (prepare.start_date, prepare.due_date) == shifted

@@ -900,7 +900,7 @@ def access_role_list(request: HttpRequest) -> HttpResponse:
                 "active",
                 gettext("Status"),
                 active,
-                [("yes", gettext("Assets")), ("no", gettext("Inactive"))],
+                [("yes", gettext("Active")), ("no", gettext("Inactive"))],
                 empty_label=gettext("All statuses"),
             ),
         ],
@@ -1393,14 +1393,14 @@ def reference_value_list(request: HttpRequest) -> HttpResponse:
                 "active",
                 gettext("Status"),
                 active,
-                [("yes", gettext("Assets")), ("no", gettext("Inactive"))],
+                [("yes", gettext("Active")), ("no", gettext("Inactive"))],
                 empty_label=gettext("All statuses"),
             ),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             dict(ReferenceValueKind.choices).get(kind),
-            {"yes": gettext("asset values"), "no": gettext("inactive values")}.get(active),
+            {"yes": gettext("active values"), "no": gettext("inactive values")}.get(active),
         ],
     )
     return render(

@@ -418,7 +418,8 @@ def edit_record(request, kind, pk=None):
     # Validation copies the posted change onto the instance: what the stage carried until now.
     stored_change = str(getattr(instance, "change_id", None) or "")
     initial = {name: request.GET[name] for name in serializer_class.Meta.fields if name in request.GET}
-    initial.setdefault("owner", request.user.pk)
+    if not pk:
+        initial.setdefault("owner", request.user.pk)
     form = edit_form(
         model, serializer_class, request.user, request.POST or None, request.FILES or None, instance, initial
     )

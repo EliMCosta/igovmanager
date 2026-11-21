@@ -7,7 +7,7 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext, gettext_lazy
@@ -677,6 +677,7 @@ class InstitutionalObjectiveVersion(TimeStampedUUIDModel):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
         revision_state = GuidingDocumentRevision.objects.values_list("state", flat=True).get(
             pk=self.document_revision_id

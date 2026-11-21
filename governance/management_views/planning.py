@@ -152,6 +152,7 @@ from governance.services.objectives import objective_catalog
 from governance.services.planning import (
     CYCLE_BODY_FIELDS,
     apply_cycle_edit,
+    approved_measurements_for_commitments,
     cadence_months,
     carry_over_action_updates,
     clone_annual_cycle,
@@ -174,6 +175,7 @@ from governance.services.planning import (
     final_stage_recorder,
     initialize_cycle,
     lock_cycle_for_edit,
+    measurement_window,
     need_contributor_units,
     next_revision_number,
     next_tactical_defaults,
@@ -1692,7 +1694,8 @@ def planning_content_delete(request: HttpRequest, kind: str, pk) -> HttpResponse
     cycle = parent.cycle if parent_field == "foundation" else parent.plan.cycle
     ensure_cycle_manager(request.user, cycle, action="delete")
     try:
-        item.delete()
+        with transaction.atomic():
+            item.delete()
         messages.success(request, gettext("Content removed."))
     except (ValidationError, ProtectedError) as exc:
         messages.error(
@@ -2994,6 +2997,14 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         sees_restricted = can_view_cycle(request.user, revision.plan.cycle, restricted=True)
         if not sees_restricted:
             commitments = commitments.exclude(visibility=PlanningVisibility.RESTRICTED)
+        existing_measurements = visible_indicator_measurements(
+            approved_measurements_for_commitments(commitments, period),
+            request.user,
+        )
+        if item is not None and item.measurement.state == MeasurementState.APPROVED:
+            existing_measurements = IndicatorMeasurement.objects.filter(
+                Q(pk__in=existing_measurements.values("pk")) | Q(pk=item.measurement_id)
+            )
         initial = {"commitment": request.GET.get("target")} if request.GET.get("target") else None
         if initial and item is None and request.method == "GET":
             from governance.services.planning_tactical import suggested_measurement
@@ -3002,13 +3013,19 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
                 target = commitments.filter(pk=initial["commitment"]).first()
             except ValidationError:
                 target = None
-            suggestion = (
-                suggested_measurement(target, period, user=request.user, restricted=sees_restricted)
-                if target
-                else None
-            )
-            if suggestion:
-                initial.update(suggestion)
+            if target:
+                window_start, window_end = measurement_window(target, period)
+                has_approved_measurement = existing_measurements.filter(
+                    indicator_id=target.indicator_id,
+                    period_start=window_start,
+                    period_end=window_end,
+                ).exists()
+                if not has_approved_measurement:
+                    suggestion = suggested_measurement(
+                        target, period, user=request.user, restricted=sees_restricted
+                    )
+                    if suggestion:
+                        initial.update(suggestion)
         if item is not None:
             initial = {
                 "commitment": item.commitment,
@@ -3030,19 +3047,6 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
         form.fields["commitment"].queryset = commitments
         if item is not None:
             form.fields["commitment"].disabled = True
-        existing_measurements = visible_indicator_measurements(
-            IndicatorMeasurement.objects.filter(
-                indicator_id__in=commitments.values("indicator_id"),
-                period_start=period.period_start,
-                period_end=period.period_end,
-                state=MeasurementState.APPROVED,
-            ),
-            request.user,
-        )
-        if item is not None and item.measurement.state == MeasurementState.APPROVED:
-            existing_measurements = IndicatorMeasurement.objects.filter(
-                Q(pk__in=existing_measurements.values("pk")) | Q(pk=item.measurement_id)
-            )
         form.fields["existing_measurement"].queryset = existing_measurements.select_related(
             "indicator", "indicator__unit_of_measure"
         )
@@ -3324,6 +3328,7 @@ def planning_need_defer_below(request, revision_pk):
     revision = get_object_or_404(
         ICTPlanRevision.objects.select_related("plan__cycle", "foundation"), pk=revision_pk
     )
+    ensure_cycle_manager(request.user, revision.plan.cycle, action="update")
     campaign = getattr(revision.foundation, "need_campaign", None)
     try:
         rank = int(request.POST.get("rank", ""))
@@ -3386,7 +3391,7 @@ def planning_revision_spreadsheet(request: HttpRequest, revision_pk, kind: str) 
         pk=revision_pk,
         plan__cycle__in=scoped_planning_cycles(request.user),
     )
-    if not sheets.can_export_planning(request.user, revision.plan.cycle):
+    if not sheets.can_export_planning(request.user, plan=revision.plan):
         raise PermissionDenied(gettext("You are not allowed to export planning spreadsheets."))
     content = builders[kind](revision, request.user)
     AuditEvent.append(

@@ -1366,7 +1366,7 @@ def risk_control_posture(risk: GovernanceRisk, user=None) -> dict:
         elif row and row["exception"]:
             result = "EXCEPTION"
             exception_count += 1
-            if row["assessment"]:
+            if row.get("latest_assessment") or row["assessment"]:
                 # Assessed where the control originates, but the local exception suspends its
                 # effective result here: the two facts are reported apart, not as "untested".
                 origin_evaluated_count += 1
@@ -1485,10 +1485,14 @@ def risk_review_context(risk, user=None):
         linked |= Q(baseline__program_id=finding.program_id, control__in=finding.related_controls.all())
     targets = set(ProgramControl.objects.filter(linked).values_list("baseline__program_id", "control__code"))
     programs = ComplianceProgram.objects.filter(pk__in={program for program, code in targets})
+
+    def _row_assessment(row):
+        return row.get("latest_assessment") or row["assessment"]
+
     found = []
     for row in effective_control_rows(programs) if targets else []:
         control = row["program_control"]
-        assessment = row["assessment"]
+        assessment = _row_assessment(row)
         if (
             (control.baseline.program_id, control.control.code) in targets
             and assessment
@@ -1497,11 +1501,12 @@ def risk_review_context(risk, user=None):
             found.append(row)
 
     def source(row):
+        assessment = _row_assessment(row)
         return {
             "control_id": str(row["program_control"].pk),
-            "assessment_id": str(row["assessment"].pk),
-            "result": row["assessment"].result,
-            "approved_at": row["assessment"].approved_at.isoformat(),
+            "assessment_id": str(assessment.pk),
+            "result": assessment.result,
+            "approved_at": assessment.approved_at.isoformat(),
             "exception": bool(row["exception"]),
         }
 
@@ -1513,7 +1518,7 @@ def risk_review_context(risk, user=None):
     if user is not None and found:
         allowed = set(
             scoped_assessments(user)
-            .filter(pk__in=[row["assessment"].pk for row in found])
+            .filter(pk__in=[_row_assessment(row).pk for row in found])
             .values_list("pk", flat=True)
         )
         readable_programs = set(
@@ -1522,14 +1527,14 @@ def risk_review_context(risk, user=None):
         readable = [
             row
             for row in found
-            if row["assessment"].pk in allowed
+            if _row_assessment(row).pk in allowed
             and row["program_control"].baseline.program_id in readable_programs
         ]
     return {
         "rows": [
             {
                 "control": row["program_control"],
-                "assessment": row["assessment"],
+                "assessment": _row_assessment(row),
                 "suspended": bool(row["exception"]),
             }
             for row in readable

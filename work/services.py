@@ -1214,7 +1214,7 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     if scheduling_changed or preview_token:
         if task.project_id and (task.status != TaskStatus.TODO or is_group(task)):
             raise ValidationError(gettext("Only uninitiated leaf tasks can be rescheduled."))
-        normalize_task(task, actual_changes)
+        normalize_task(task, actual_changes, previous_dates=previous_dates)
     if (scheduling_changed or preview_token) and task.project_id:
         calculation = review_mutation(
             actor=actor,
@@ -1336,7 +1336,11 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
 
         if task.status != TaskStatus.TODO:
             prepare_task_transition(
-                actor=actor, task=task, target_status=TaskStatus.TODO, justification=justification
+                actor=actor,
+                task=task,
+                target_status=TaskStatus.TODO,
+                justification=justification,
+                authorized=True,
             )
         else:
             task._gantt_execution_start = execution_start(task)

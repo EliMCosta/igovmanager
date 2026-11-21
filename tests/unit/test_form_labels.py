@@ -154,3 +154,64 @@ def test_field_description_is_rendered_beside_the_field(client, user_factory, un
     assert response.status_code == 200
     assert 'aria-describedby="id_service_type_description"' in response.content.decode()
     assert ">Selecione a classificação do serviço no catálogo.</div>" in response.content.decode()
+
+
+@pytest.mark.django_db
+def test_contingency_plan_form_allows_optional_risk_and_scopes_to_risk_unit(unit, other_unit, user_factory):
+    from datetime import date
+
+    from governance.grc_forms import ContingencyPlanForm
+    from governance.models import (
+        ContinuityPlan,
+        ReferenceValue,
+        ReferenceValueKind,
+        RiskContingencyPlan,
+        Service,
+        ServiceType,
+    )
+    from tests.support.risk_governance import create_risk
+
+    empty_form = ContingencyPlanForm()
+    assert empty_form.fields["owner"].queryset.count() == 0
+    assert empty_form.fields["continuity_plan"].queryset.count() == 0
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    other_owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    risk = create_risk(unit, owner)
+    strategy, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.CONTINUITY_STRATEGY,
+        code="FAILOVER-TEST",
+        defaults={"label": "Failover"},
+    )
+    service = Service.objects.create(
+        name="Service unit", service_type=ServiceType.TECHNICAL, description="Tech", unit=unit
+    )
+    other_service = Service.objects.create(
+        name="Service other", service_type=ServiceType.TECHNICAL, description="Tech", unit=other_unit
+    )
+    common = {
+        "strategy": strategy,
+        "activation_criteria": "Outage",
+        "recovery_procedure": "Switch over",
+        "communication_plan": "Notify team",
+        "next_review": date(2026, 12, 31),
+    }
+    plan = ContinuityPlan.objects.create(
+        unit=unit, service=service, code="PCN-01", title="Unit continuity plan", owner=owner, **common
+    )
+    ContinuityPlan.objects.create(
+        unit=other_unit,
+        service=other_service,
+        code="PCN-02",
+        title="Other unit plan",
+        owner=other_owner,
+        **common,
+    )
+
+    scoped_form = ContingencyPlanForm(risk=risk)
+    assert list(scoped_form.fields["owner"].queryset) == [owner]
+    assert list(scoped_form.fields["continuity_plan"].queryset) == [plan]
+
+    instance_form = ContingencyPlanForm(instance=RiskContingencyPlan(risk=risk))
+    assert list(instance_form.fields["owner"].queryset) == [owner]
+    assert list(instance_form.fields["continuity_plan"].queryset) == [plan]

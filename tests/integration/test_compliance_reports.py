@@ -133,7 +133,7 @@ def test_second_line_registers_external_report_and_finding_through_web(tmp_path,
         )
         # Every column of the report's findings table has a value (no Status the finding lacks).
         page = client.get(reverse("compliance:external-report-detail", args=[report.pk])).content.decode()
-        row = re.search(r"<tr>\s*<td>.*?ACH-WEB-01.*?</tr>", page, re.S).group(0)
+        row = re.search(r"<tr>\s*<td[^>]*>.*?ACH-WEB-01.*?</tr>", page, re.S).group(0)
         assert all(cell.strip() for cell in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S))
 
 

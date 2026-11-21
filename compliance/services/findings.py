@@ -720,7 +720,9 @@ def review_finding_response(
 def send_finding_response(response: FindingResponse, actor, *, delivery_reference: str) -> FindingResponse:
     response = (
         FindingResponse.objects.select_for_update(of=("self", "finding"))
-        .select_related("finding__program", "finding__owner", "finding__external_report")
+        .select_related(
+            "finding__program", "finding__owner", "finding__owner_holder", "finding__external_report"
+        )
         .get(pk=response.pk)
     )
     if not can_review_program(actor, response.finding.program, action="publish"):
@@ -740,8 +742,9 @@ def send_finding_response(response: FindingResponse, actor, *, delivery_referenc
     response.delivery_reference = delivery_reference.strip()
     response.save()
     record_transition(response, actor, "SEND", metadata={"delivery_reference": response.delivery_reference})
-    notify(
-        recipient=response.finding.owner,
+    notify_holders(
+        response.finding,
+        "owner",
         key=f"compliance-finding-response-sent:{response.pk}",
         title=format_lazy(gettext_lazy("Reply sent: {value0}"), value0=f"{response.finding.source_label}"),
         message=format_lazy(
@@ -1202,7 +1205,7 @@ def finding_next_action(
             if extension.status == DeadlineExtensionStatus.REQUESTED
         ]
     )
-    if not finding.owner_id:
+    if unassigned(finding, "owner"):
         result = {
             "action": gettext("Assign a person responsible and deadlines"),
             "responsible": gettext("Program coordination"),

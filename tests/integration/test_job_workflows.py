@@ -789,3 +789,96 @@ def test_unlink_element_requires_current_version_and_frees_the_element(actors, p
     bpm.save_revision(
         author, revision, xml=revision.xml.replace("T-0003", "Task_2"), version=revision.version
     )
+
+
+@pytest.mark.parametrize("computer_count", [200, 250])
+def test_legacy_client_sync_drains_cached_pages_within_max_pages_budget(
+    glpi_connection, monkeypatch, settings, computer_count
+):
+    from governance.models import TopologyNode
+    from integrations import jobs
+    from integrations.glpi import LegacyGLPIClient
+
+    settings.GLPI_SYNC_MAX_PAGES = 3
+    computers = [{"id": n, "name": f"Computer-{n}"} for n in range(1, computer_count + 1)]
+    client = LegacyGLPIClient(glpi_connection)
+    http_calls = []
+
+    def raw_list(item_type, *, start=0, limit=200, is_deleted=None, newest_first=False):
+        http_calls.append((item_type, start, is_deleted))
+        if item_type == "Computer" and not is_deleted:
+            return computers[start : start + limit]
+        return []
+
+    monkeypatch.setattr(client, "_raw_list", raw_list)
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: (0, 0, []))
+
+    # Computer consumes all 3 HTTP pages (2 active + 1 deleted); draining the cached slice must
+    # succeed before NetworkEquipment hits the GLPI_SYNC_MAX_PAGES=3 limit.
+    with pytest.raises(GLPIError, match="NetworkEquipment: GLPI synchronization exceeded the page limit"):
+        jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+
+    assert TopologyNode.objects.count() == computer_count
+    assert client.pages_fetched == 3
+    assert http_calls == [("Computer", 0, False), ("Computer", 200, False), ("Computer", 0, True)]
+
+
+def test_legacy_client_sync_does_not_charge_phantom_pages_on_cached_slices(
+    glpi_connection, monkeypatch, settings
+):
+    from governance.models import TopologyNode
+    from integrations import jobs
+    from integrations.glpi import LegacyGLPIClient
+
+    # 3 HTTP pages for Computer (250 items) + 2 each for NetworkEquipment/Appliance/Software/Supplier = 11.
+    settings.GLPI_SYNC_MAX_PAGES = 11
+    computers = [{"id": n, "name": f"Computer-{n}"} for n in range(1, 251)]
+    client = LegacyGLPIClient(glpi_connection)
+
+    def raw_list(item_type, *, start=0, limit=200, is_deleted=None, newest_first=False):
+        if item_type == "Computer" and not is_deleted:
+            return computers[start : start + limit]
+        return []
+
+    monkeypatch.setattr(client, "_raw_list", raw_list)
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: (0, 0, []))
+
+    result = jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+
+    assert result == {"processed": 250, "pushed": 0, "failed": 0}
+    assert TopologyNode.objects.count() == 250
+    assert client.pages_fetched == 11
+
+
+@pytest.mark.parametrize("version", ["10", "11"])
+def test_failed_glpi_page_requests_count_against_max_pages(
+    glpi_connection, unit, monkeypatch, settings, version
+):
+    from integrations import jobs
+    from integrations.glpi import LegacyGLPIClient, V11GLPIClient
+
+    settings.GLPI_SYNC_MAX_PAGES = 1
+    glpi_connection.version = version
+    glpi_connection.operational_unit = unit
+    glpi_connection.save(update_fields=["version", "operational_unit", "updated_at"])
+
+    client = LegacyGLPIClient(glpi_connection) if version == "10" else V11GLPIClient(glpi_connection)
+    attempts = []
+
+    def fail_request(method, path, **kwargs):
+        attempts.append((method, path))
+        raise GLPIError("Remote unavailable")
+
+    monkeypatch.setattr(client, "request", fail_request)
+    if isinstance(client, V11GLPIClient):
+        monkeypatch.setattr(client.legacy, "request", fail_request)
+    monkeypatch.setattr(jobs, "client_for", lambda _: client)
+    monkeypatch.setattr(jobs, "push_unmapped", lambda *args, **kwargs: (0, 0, []))
+
+    with pytest.raises(GLPIError, match="page limit"):
+        jobs.sync_connection({"connection_id": str(glpi_connection.pk)})
+
+    assert len(attempts) == 1
+    assert client.pages_fetched == 1

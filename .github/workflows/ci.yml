@@ -29,14 +29,15 @@ jobs:
       - uses: astral-sh/setup-uv@c18668ad3cf93ea998bef934396af7bb5c839dc7 # v10.2.0
         with:
           enable-cache: true
-      - name: Install WeasyPrint system libraries
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpango-1.0-0 libpangoft2-1.0-0
+      - name: Install WeasyPrint system libraries and gettext
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext libpango-1.0-0 libpangoft2-1.0-0
       - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run python manage.py makemigrations --check --dry-run
       - run: uv run python manage.py check
       - run: uv run python manage.py spectacular --validate --file "$RUNNER_TEMP/openapi.yaml"
+      - run: uv run django-admin compilemessages --ignore=.venv --verbosity=0
       - run: uv run pytest -n auto
 
   assets:
@@ -79,11 +80,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install WeasyPrint system libraries
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpango-1.0-0 libpangoft2-1.0-0
+      - name: Install WeasyPrint system libraries and gettext
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext libpango-1.0-0 libpangoft2-1.0-0
       - run: uv sync --frozen
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: uv run django-admin compilemessages --ignore=.venv --verbosity=0
       - run: uv run python manage.py migrate --noinput
       - name: Start runserver
         run: |

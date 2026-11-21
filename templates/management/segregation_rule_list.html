@@ -67,7 +67,7 @@
         <tr>
           <th scope="row" class="text-start">{{ row.role.display_name }}</th>
           {% for cell in row.cells %}
-            <td class="{% if cell.diagonal %}table-light{% elif cell.incompatible %}table-danger{% else %}table-success{% endif %}">
+            <td class="{% if cell.diagonal %}ui-tone-light{% elif cell.incompatible %}ui-tone-danger{% else %}ui-tone-success{% endif %}">
               <span aria-hidden="true">{% if cell.diagonal %}—{% elif cell.incompatible %}×{% else %}✓{% endif %}</span>
               <span class="sr-only">{% if cell.diagonal %}{% translate "Same role" %}{% elif cell.incompatible %}{% translate "Incompatible roles" %}{% else %}{% translate "No active incompatibility" %}{% endif %}</span>
             </td>

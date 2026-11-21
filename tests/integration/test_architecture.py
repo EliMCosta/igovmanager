@@ -395,3 +395,113 @@ def test_detail_distinguishes_empty_links_from_out_of_scope_links(architect, uni
     assert fields["Parent architecture element"] == "Outside your access scope"
     assert parent.title.encode() not in response.content
     assert parent.code.encode() not in response.content
+
+
+def test_deactivated_owner_and_capability_preserve_snapshots_and_keep_pickers_active(
+    architect, unit, client, user_factory
+):
+    former_owner = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    former_owner.first_name, former_owner.last_name = "Paula", "Former"
+    former_owner.save()
+    capability = m.ReferenceValue.objects.create(
+        kind="BUSINESS_CAPABILITY", code="CAP-OLD", label="Legacy capability"
+    )
+    record = arch.verify(
+        architect,
+        element(architect, unit, "C-OLD", kind="CAPABILITY", owner=former_owner, capability=capability),
+        "Verified capability",
+    )
+    baseline = arch.capture(architect, unit, "Baseline before deactivation")
+
+    former_owner.is_active = False
+    former_owner.save()
+    RoleAssignment.objects.filter(user=former_owner).delete()
+    assert baseline in arch.visible(architect, m.ArchitectureSnapshot)
+    owner_deactivated_baseline = arch.capture(architect, unit, "Baseline after owner deactivation")
+    assert owner_deactivated_baseline in arch.visible(architect, m.ArchitectureSnapshot)
+
+    capability.active = False
+    capability.save()
+    assert baseline in arch.visible(architect, m.ArchitectureSnapshot)
+    record.refresh_from_db()
+    record = arch.verify(architect, record, "Re-verified after capability deactivation")
+    second_baseline = arch.capture(architect, unit, "Baseline after capability deactivation")
+    assert second_baseline in arch.visible(architect, m.ArchitectureSnapshot)
+
+    client.force_login(architect)
+    detail = client.get(reverse("management:architecture-detail", args=["elements", record.pk]))
+    assert detail.status_code == 200
+    fields = dict(detail.context["fields"])
+    assert fields["Owner"] == "Paula Former"
+    assert str(capability) in fields["Organizational capability"]
+
+    api = APIClient()
+    api.force_authenticate(architect)
+    api_resp = api.get(reverse("architecture-elements-detail", args=[record.pk]))
+    assert api_resp.status_code == 200
+    assert api_resp.data["owner"] == former_owner.pk
+    assert api_resp.data["capability"] == capability.pk
+    assert api_resp.data["current_snapshot"] != {"omitted": True}
+
+    create_form = client.get(reverse("management:architecture-create", args=["elements"])).context["form"]
+    assert former_owner not in create_form.fields["owner"].queryset
+    assert capability not in create_form.fields["capability"].queryset
+
+
+def test_retired_architecture_record_cannot_be_reverified(architect, unit, client):
+    source = arch.verify(architect, element(architect, unit, "I-SRC", kind="INTERFACE"), "Verified source")
+    target = arch.verify(architect, element(architect, unit, "I-TGT", kind="INTERFACE"), "Verified target")
+    relation = arch.save_record(
+        architect,
+        m.ArchitectureRelation(),
+        {
+            "unit": unit,
+            "owner": architect,
+            "title": "Integration",
+            "source": source,
+            "target": target,
+            "kind": "INTEGRATES",
+            "rationale": "Exchanges data",
+        },
+    )
+    arch.verify(architect, relation, "Initial verification")
+    arch.retire_relation(architect, relation, "Decommissioned")
+    relation.refresh_from_db()
+    assert relation.state == "RETIRED"
+
+    with pytest.raises(ValidationError, match="retired"):
+        arch.verify(architect, relation, "Attempt to re-verify")
+
+    client.force_login(architect)
+    detail = client.get(reverse("management:architecture-detail", args=["relations", relation.pk]))
+    assert detail.status_code == 200
+    assert detail.context["can_verify"] is False
+
+
+def test_architecture_edit_and_command_enforce_capabilities_and_valid_pairs_on_get(
+    architect, unit, client, user_factory
+):
+    from core.models import AccessRole, Capability
+
+    reader = user_factory(role=None)
+    role = AccessRole.objects.create(code="ARCH_READ_ONLY", name="Arch reader")
+    role.capabilities.set(Capability.objects.filter(code="governance.architecture.read"))
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+
+    item = element(architect, unit, "P-GUARD")
+    client.force_login(reader)
+    assert client.get(reverse("management:architecture-create", args=["elements"])).status_code == 403
+    assert (
+        client.get(
+            reverse("management:architecture-command", args=["elements", item.pk, "verify"])
+        ).status_code
+        == 403
+    )
+
+    client.force_login(architect)
+    assert (
+        client.get(
+            reverse("management:architecture-command", args=["scenarios", item.pk, "verify"])
+        ).status_code
+        == 404
+    )

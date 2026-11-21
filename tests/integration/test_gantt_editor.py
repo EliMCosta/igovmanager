@@ -14,7 +14,7 @@ from tests.support.project_workspace import task_for as task_for
 from work.gantt_services import apply_gantt, editor_data
 from work.models import Task, TaskDependency
 from work.project_services import ProjectConflict, WorkCalendar
-from work.services import update_task
+from work.services import update_project, update_task
 
 project_setup = _fixture_project_setup
 
@@ -595,3 +595,42 @@ def test_gantt_display_filters_do_not_mutate_editor_graph(client, project_setup)
     editor_rows = response.context["gantt_editor_data"]["tasks"]
     assert {str(first.pk), str(second.pk)} <= {row["id"] for row in editor_rows}
     assert all("end_date" not in row and "ancestors" not in row for row in editor_rows)
+
+
+def test_gantt_recalculate_clears_stale_package_dates_without_crashing(project_setup):
+    actor, project = project_setup
+    package = task_for(actor, project, "Empty package", structure_type="PACKAGE")
+    day = date.fromisoformat(working(project))
+    Task.objects.filter(pk=package.pk).update(start_date=day, due_date=day)
+    result = review(actor, project, [{"type": "recalculate", "ref": str(project.pk)}])
+    assert not result["conflicts"]
+    change = next(c for c in result["changes"] if c["id"] == str(package.pk))
+    assert (change["after"]["start"], change["after"]["end"]) == (None, None)
+
+
+def test_assignee_without_reassign_releases_only_pool_tasks(project_setup):
+    actor, project = project_setup
+    role = actor.role_assignments.get().role
+    role.capabilities.remove("management.tasks.reassign")
+    task = task_for(actor, project, "Own task")
+    Task.objects.filter(pk=task.pk).update(assignee=actor)
+    release = {"type": "assign", "ref": str(task.pk), "assignee": None, "justification": "Cannot do it"}
+    with pytest.raises(PermissionDenied):
+        review(actor, project, [release])
+    Task.objects.filter(pk=task.pk).update(required_role=role)
+    preview = review(actor, project, [release])
+    assert not preview["conflicts"]
+    apply_gantt(actor=actor, project=project, token=preview["token"])
+    task.refresh_from_db()
+    assert task.assignee_id is None
+
+
+def test_manager_cannot_preview_non_pool_release_in_scrum(project_setup):
+    actor, project = project_setup
+    project = update_project(actor=actor, project=project, approach="SCRUM", manager_role="SCRUM_MASTER")
+    project = update_project(actor=actor, project=project, gantt_enabled=True)
+    task = task_for(actor, project, "Individual task")
+    release = {"type": "assign", "ref": str(task.pk), "assignee": None, "justification": "Return task"}
+    preview = review(actor, project, [release])
+    assert preview["conflicts"] == ["Operation 1: This task has no task pool role registered."]
+    assert preview["token"] is None

@@ -1651,3 +1651,54 @@ def test_administrator_reaches_release_executors_from_settings(release_setup, us
     assert not response.context["can_create"]
     assert gettext("Ask the Administrator") in response.content.decode()
     assert f'href="{executors}' not in client.get(reverse("management:settings-overview")).content.decode()
+
+
+def test_edit_release_preserves_existing_owner_and_event_action_labels(release_setup, client):
+    from django.urls import reverse
+
+    from governance.release_models import ReleaseEvent
+
+    s = release_setup
+    assert s["release"].owner_id == s["actor"].pk
+    client.force_login(s["reviewer"])
+    response = client.get(reverse("management:release-edit", args=["releases", s["release"].pk]))
+    assert response.status_code == 200
+    assert response.context["form"]["owner"].value() == s["actor"].pk
+
+    for action in ("FUNCTIONAL_ACCEPTANCE", "ACTIVATE", "DEACTIVATE"):
+        event = ReleaseEvent(release=s["release"], actor=s["actor"], action=action, notes="n")
+        assert event.action_label != action
+
+
+@pytest.mark.locale("pt-br")
+def test_release_event_action_labels_translate_in_pt_br(release_setup):
+    from django.utils import translation
+
+    from governance.release_models import ReleaseEvent
+
+    s = release_setup
+    expected_pt = {
+        "APPROVED": "Implantação aprovada",
+        "DEPLOY": "Etapa iniciada",
+        "DEPLOYED": "Implantação confirmada",
+        "FUNCTIONAL_ACCEPTANCE": "Aceite funcional registrado.",
+        "ACTIVATE": "Ativação solicitada.",
+        "DEACTIVATE": "Desativação solicitada.",
+        "ACCEPTED": "Etapa aceita e disponibilizada",
+        "COMPLETED": "Implantação concluída",
+        "REPLANNED": "Implantação replanejada",
+        "ROLLBACK": "Reversão solicitada",
+        "ROLLED_BACK": "Reversão confirmada",
+        "FAILED": "Falha confirmada",
+        "BLOCKED": "Etapa bloqueada",
+        "VERIFYING": "Aguardando confirmação",
+        "CANCELLED": "Implantação cancelada",
+    }
+    for action, pt_label in expected_pt.items():
+        event = ReleaseEvent(release=s["release"], actor=s["actor"], action=action, notes="n")
+        with translation.override("en"):
+            en_label = str(event.action_label)
+        localized = str(event.action_label)
+        assert localized != action
+        assert localized != en_label
+        assert localized == pt_label

@@ -66,6 +66,31 @@ def test_new_project_auto_manual_default_and_missing_conversion_inputs(project_s
         update_task(actor=actor, task=task, scheduling_mode="AUTO")
 
 
+def test_convert_manual_due_only_task_by_supplying_its_start(project_setup):
+    actor, project = project_setup
+    monday = project.planned_start + timedelta(days=(-project.planned_start.weekday()) % 7)
+    friday = monday + timedelta(days=4)
+    task = create_task(
+        actor=actor,
+        project=project,
+        assignee=actor,
+        title="Due Friday",
+        scheduling_mode="MANUAL",
+        due_date=friday,
+    )
+    assert task.start_date is None and task.working_duration is None
+    with pytest.raises(ValidationError, match="ordered dates"):
+        update_task(actor=actor, task=task, scheduling_mode="AUTO", start_date=friday + timedelta(days=3))
+    reviewed(update_task, actor=actor, task=task, scheduling_mode="AUTO", start_date=monday)
+    task.refresh_from_db()
+    assert (task.scheduling_mode, task.start_date, task.due_date, task.working_duration) == (
+        "AUTO",
+        monday,
+        friday,
+        5,
+    )
+
+
 @pytest.mark.parametrize("kind", ["FS", "SS", "FF", "SF"])
 @pytest.mark.parametrize("lag", [-2, 0, 2])
 def test_persisted_signed_links_are_idempotent(project_setup, kind, lag):
@@ -563,3 +588,43 @@ def test_concurrent_preview_apply_has_one_winner(project_setup):
         results = list(pool.map(lambda _: apply(), range(2)))
     assert sorted(results) == ["applied", "stale"]
     assert TaskDependency.objects.filter(successor=second).count() == 1
+
+
+def test_manual_to_auto_with_start_date_preserves_prior_duration_in_service_and_form(project_setup):
+    from work.forms import TaskForm
+    from work.models import Task
+
+    actor, project = project_setup
+    monday = project.planned_start + timedelta(days=(7 - project.planned_start.weekday()) % 7)
+    wednesday = monday + timedelta(days=2)  # 3 working days
+    task = create_task(
+        actor=actor,
+        project=project,
+        title="Manual span",
+        assignee=actor,
+        scheduling_mode="MANUAL",
+        start_date=monday,
+        due_date=wednesday,
+    )
+    Task.objects.filter(pk=task.pk).update(working_duration=None)
+    task.refresh_from_db()
+    assert task.working_duration is None
+
+    next_monday = monday + timedelta(days=7)
+    next_wednesday = next_monday + timedelta(days=2)
+    form_data = {
+        **{
+            name: "" if value is None else str(value)
+            for name, value in model_to_dict(task, fields=TaskForm._meta.fields).items()
+        },
+        "scheduling_mode": "AUTO",
+        "start_date": next_monday.isoformat(),
+        "due_date": wednesday.isoformat(),
+    }
+    form = TaskForm(data=form_data, instance=task, actor=actor)
+    assert form.is_valid(), form.errors
+    assert form.cleaned_data["due_date"] == next_wednesday
+
+    updated = reviewed(update_task, actor=actor, task=task, scheduling_mode="AUTO", start_date=next_monday)
+    assert updated.working_duration == 3
+    assert (updated.start_date, updated.due_date) == (next_monday, next_wednesday)

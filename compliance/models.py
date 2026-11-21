@@ -914,7 +914,7 @@ class ProgramControl(TimeStampedUUIDModel):
                     "The operational manager does not act within the scope of the program."
                 )
         if self.default_reviewer_id:
-            from compliance.permissions import can_review_program
+            from compliance.permissions import can_review_program, same_or_overlapping_party
             from core.models import UserIdentity
 
             cached_identity = self.default_reviewer._state.fields_cache.get("identity_metadata")
@@ -930,12 +930,27 @@ class ProgramControl(TimeStampedUUIDModel):
                 errors["default_reviewer"] = gettext(
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
-            elif self.owner_id and self.owner_id == self.default_reviewer_id:
+            elif same_or_overlapping_party(
+                self.owner_id,
+                self.owner_holder,
+                self.default_reviewer_id,
+                self.default_reviewer_holder,
+            ):
                 errors["default_reviewer"] = gettext("The reviewer cannot run a campaign control.")
             elif self.baseline_id and not can_review_program(self.default_reviewer, self.baseline.program):
                 errors["default_reviewer"] = gettext(
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
+        else:
+            from compliance.permissions import same_or_overlapping_party
+
+            if same_or_overlapping_party(
+                self.owner_id,
+                self.owner_holder,
+                self.default_reviewer_id,
+                self.default_reviewer_holder,
+            ):
+                errors["default_reviewer"] = gettext("The reviewer cannot run a campaign control.")
         if self.baseline_id:
             unit_id = str(self.baseline.program.unit_id or "")
             action = "create" if self._state.adding else "update"
@@ -951,12 +966,6 @@ class ProgramControl(TimeStampedUUIDModel):
                 errors["default_reviewer"] = gettext(
                     "The reviewer shall have the role of Conformity Manager within the scope of the program."
                 )
-        if (
-            "default_reviewer" not in errors
-            and self.owner_holder_id
-            and self.owner_holder_id == self.default_reviewer_holder_id
-        ):
-            errors["default_reviewer"] = gettext("The reviewer cannot run a campaign control.")
         if errors:
             raise ValidationError(errors)
 
@@ -1246,6 +1255,7 @@ class ControlException(TimeStampedUUIDModel):
 
 
 class ControlTest(TimeStampedUUIDModel):
+    copy_requires_review = models.BooleanField(default=False, db_default=False, editable=False)
     approved_revision = models.ForeignKey(
         "compliance.ControlTestRevision",
         on_delete=models.PROTECT,
@@ -3019,6 +3029,15 @@ class FindingRetest(TimeStampedUUIDModel):
         if self.evidence_id and self.evidence.assessment_id != self.assessment_id:
             raise ValidationError(gettext("Choose evidence from this reassessment."))
         return super().save(*args, **kwargs)
+
+    @program_write("self")
+    def delete(self, *args: Any, **kwargs: Any):
+        state, campaign_status = ControlAssessment.objects.values_list("state", "campaign__status").get(
+            pk=self.assessment_id
+        )
+        if state not in ASSESSMENT_EXECUTOR_STATES or campaign_status != CampaignStatus.ACTIVE:
+            raise ValidationError(gettext("A submitted retest is read only."))
+        return super().delete(*args, **kwargs)
 
 
 class FindingResponseStatus(models.TextChoices):

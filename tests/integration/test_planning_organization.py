@@ -161,3 +161,46 @@ def test_plan_codes_do_not_depend_on_interface_language(organization_case, unit,
         f"{cycle.code}-STRAT",
         f"{cycle.code}-TACT-{unit.code}",
     }
+
+
+def test_governance_decision_save_enforces_clean_validation(organization_case, unit, other_unit):
+    from governance.models import GovernanceBody, GovernanceDecision
+
+    manager, approver, _ = organization_case
+    inactive_body = GovernanceBody.objects.create(
+        code="INACTIVE-B8",
+        name="Inactive Body",
+        mandate="Mandate",
+        chair=approver,
+        unit=unit,
+        active=False,
+    )
+    with pytest.raises(ValidationError):
+        GovernanceDecision(
+            reference="DEC-B8-INACTIVE",
+            title="Invalid decision",
+            decision="Decision text",
+            rationale="Rationale",
+            unit=unit,
+            decision_body=inactive_body,
+            owner=manager,
+            decided_on=timezone.localdate(),
+        ).save()
+    foreign_body = GovernanceBody.objects.create(
+        code="FOREIGN-B8",
+        name="Foreign Body",
+        mandate="Mandate",
+        chair=approver,
+        unit=other_unit,
+    )
+    with pytest.raises(ValidationError):
+        GovernanceDecision(
+            reference="DEC-B8-UNIT",
+            title="Cross unit decision",
+            decision="Decision text",
+            rationale="Rationale",
+            unit=unit,
+            decision_body=foreign_body,
+            owner=manager,
+            decided_on=timezone.localdate(),
+        ).save()

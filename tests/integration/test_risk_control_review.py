@@ -7,11 +7,16 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import override
 
-from compliance.models import AssessmentCampaign, ControlAssessment
+from compliance.models import AssessmentCampaign, ControlAssessment, ControlException, ExceptionStatus
 from compliance.models import TestExecution as ControlTestExecution
 from compliance.services.workflow import approve_assessment, submit_assessment
 from core.models import Notification, Role
-from governance.services.risks import record_risk_snapshot, risk_review_context, schedule_risk_reviews
+from governance.services.risks import (
+    record_risk_snapshot,
+    risk_control_posture,
+    risk_review_context,
+    schedule_risk_reviews,
+)
 from tests.support import compliance as cases
 from tests.support.compliance import evidence_file
 from tests.support.compliance_campaigns import running_campaign
@@ -149,3 +154,35 @@ def test_out_of_scope_sources_are_not_disclosed(review_case, user_factory, other
     approve_assessment(assessment, reviewer)
     outsider = user_factory(role=Role.GOVERNANCE_MANAGER, unit=other_unit)
     assert not risk_review_context(risk, outsider)["sources"]
+
+
+def test_active_control_exception_preserves_origin_evaluation_and_review_context(review_case):
+    owner, reviewer, risk, assessment = review_case
+    submit_assessment(assessment, owner)
+    approve_assessment(assessment, reviewer)
+    ControlException.objects.create(
+        program_control=assessment.program_control,
+        justification="Temporary local exception while migrating controls.",
+        compensating_controls="Daily manual audit log review.",
+        valid_until=timezone.localdate() + timedelta(days=30),
+        status=ExceptionStatus.APPROVED,
+        requested_by=owner,
+        decided_by=reviewer,
+        decided_at=timezone.now(),
+    )
+
+    posture = risk_control_posture(risk)
+    assert posture["exception_count"] == 1
+    assert posture["origin_evaluated_count"] == 1
+    assert posture["suspended_count"] == 1
+    assert posture["evaluated_count"] == 0
+    assert posture["controls"][0]["result"] == "EXCEPTION"
+
+    context = risk_review_context(risk, owner)
+    assert context["pending"] is True
+    assert len(context["rows"]) == 1
+    assert context["rows"][0]["assessment"].pk == assessment.pk
+    assert context["rows"][0]["suspended"] is True
+    assert len(context["sources"]) == 1
+    assert context["sources"][0]["assessment_id"] == str(assessment.pk)
+    assert context["sources"][0]["exception"] is True

@@ -33,7 +33,7 @@ class SchedulePreviewRequired(ValidationError):
         super().__init__(gettext("Review the schedule changes before applying."))
 
 
-def normalize_task(task, values, *, creating=False):
+def normalize_task(task, values, *, creating=False, previous_dates=None):
     from .project_services import WorkCalendar
 
     if not task.project_id and task.scheduling_mode == SchedulingMode.AUTO:
@@ -49,7 +49,23 @@ def normalize_task(task, values, *, creating=False):
         and task.scheduling_mode == SchedulingMode.AUTO
         and "start_date" in values
         and "due_date" not in values
+        and (
+            task.working_duration is not None
+            or task.structure_type == TaskStructure.MILESTONE
+            or (previous_dates is not None and previous_dates.get("start_date") is not None)
+        )
     )
+    if (
+        start_only
+        and task.structure_type != TaskStructure.MILESTONE
+        and task.working_duration is None
+        and previous_dates is not None
+        and previous_dates.get("start_date")
+        and previous_dates.get("due_date")
+    ):
+        task.working_duration = max(
+            1, calendar.duration(previous_dates["start_date"], previous_dates["due_date"])
+        )
     if task.start_date and task.due_date and task.start_date > task.due_date and not start_only:
         raise ValidationError(gettext("Report ordered dates on business days."))
     if start_only and task.structure_type == TaskStructure.MILESTONE:
@@ -66,13 +82,10 @@ def normalize_task(task, values, *, creating=False):
     elif (
         task.start_date
         and task.due_date
+        and not start_only
         and (
             task.working_duration is None
-            or (
-                not start_only
-                and {"start_date", "due_date"} & values.keys()
-                and "working_duration" not in values
-            )
+            or ({"start_date", "due_date"} & values.keys() and "working_duration" not in values)
         )
     ):
         task.working_duration = calendar.duration(task.start_date, task.due_date) or (
@@ -257,6 +270,7 @@ def review_mutation(
 
 
 def persist_calculation(actor, project, calculation):
+    from .adapters import set_planned_dates
     from .project_services import deferred_rollup, record, rollup
 
     if calculation is None:
@@ -265,8 +279,11 @@ def persist_calculation(actor, project, calculation):
     with deferred_rollup():
         for change in calculation["changes"]:
             task = Task.objects.get(pk=change["id"])
-            task.start_date = date.fromisoformat(change["start"]) if change["start"] else None
-            task.due_date = date.fromisoformat(change["end"]) if change["end"] else None
+            set_planned_dates(
+                task,
+                date.fromisoformat(change["start"]) if change["start"] else None,
+                date.fromisoformat(change["end"]) if change["end"] else None,
+            )
             task.updated_by = actor
             task.full_clean()
             task.save()
@@ -284,9 +301,9 @@ def persist_calculation(actor, project, calculation):
         )
 
 
-def mark_schedule_dirty(task):
+def mark_schedule_dirty(task) -> bool:
     if not task.project_id:
-        return
+        return False
     if (
         task.project.is_agile
         and task.scheduling_mode == SchedulingMode.MANUAL
@@ -295,12 +312,13 @@ def mark_schedule_dirty(task):
         and not task.incoming_dependencies.exists()
         and not task.outgoing_dependencies.exists()
     ):
-        return
+        return False
     from .project_services import connected_project_ids
 
     Project.objects.filter(pk__in=connected_project_ids({task.project_id})).update(
         schedule_needs_recalculation=True
     )
+    return True
 
 
 def schedule_float(project, rows, dependencies, external=()) -> dict[str, int]:
@@ -342,7 +360,8 @@ def schedule_float(project, rows, dependencies, external=()) -> dict[str, int]:
 
     def latest_origin(task_id, dependency_type, lag, successor_start, successor_end):
         event = successor_start if dependency_type[1] == "S" else successor_end
-        origin = calendar.add(event, -(lag + (dependency_type == "FS")))
+        shift = lag + (dependency_type == "FS")
+        origin = calendar.add(last_working(event), -shift)
         return calendar.add(origin, span(task_id)) if dependency_type[0] == "S" else origin
 
     # Successors before predecessors (Kahn on the reversed graph).

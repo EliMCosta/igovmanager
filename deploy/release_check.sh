@@ -6,6 +6,7 @@ cd "$(dirname "$0")/.."
 : "${POSTGRES_TEST_DB:?Configure a disposable PostgreSQL server and POSTGRES_TEST_DB=test_govtic_release}"
 case "$GOVTIC_IMAGE" in *@sha256:*) ;; *) exit 2;; esac
 case "$TRIVY_IMAGE" in *@sha256:*) ;; *) exit 2;; esac
+.venv/bin/django-admin compilemessages --ignore=.venv --verbosity=0
 .venv/bin/python -m pytest --run-slow
 .venv/bin/python -m pytest --run-slow --ds=tests.settings.postgres \
   -m "postgres or migration"
@@ -29,7 +30,7 @@ npm run diagrams:check
 # acceptance stack (ACCEPTANCE_BASE_URL), browser journeys, and seeded suites on disposable PostgreSQL.
 if [ "${RUN_ACCEPTANCE:-0}" = 1 ]; then
   .venv/bin/python -m tests.acceptance.run --browser chromium
-  .venv/bin/python -m pytest tests/acceptance tests/integration --run-browser -m browser -n4
-  .venv/bin/python -m pytest tests/acceptance tests/integration --ds=tests.settings.postgres \
+  .venv/bin/python -m pytest tests/acceptance tests/integration tests/e2e_review --run-browser -m browser -n4
+  .venv/bin/python -m pytest tests/acceptance tests/integration tests/e2e_review --ds=tests.settings.postgres \
     --run-browser -m 'browser and postgres' -n0
 fi

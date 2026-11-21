@@ -180,9 +180,9 @@ def _validate_referral_values(user, kind: str, raw_values: dict | None, *, creat
     if not raw_values and not (creating and kind == "change"):
         return None
     data = raw_values or {}
-    field_specs: dict[str, serializers.Field] = {
-        "title": serializers.CharField(max_length=220, required=False, allow_blank=True),
-    }
+    field_specs: dict[str, serializers.Field] = {}
+    if not (creating and kind == "change"):
+        field_specs["title"] = serializers.CharField(max_length=220, required=False, allow_blank=True)
     if creating:
         if kind == "task":
             project_model = apps.get_model("work.Project")
@@ -198,7 +198,7 @@ def _validate_referral_values(user, kind: str, raw_values: dict | None, *, creat
             field_specs["approach"] = serializers.ChoiceField(choices=ProjectApproach.choices, required=False)
         elif kind == "change":
             field_specs["change_type"] = serializers.PrimaryKeyRelatedField(
-                queryset=m.ChangeType.objects.filter(active=True),
+                queryset=m.ReferenceValue.objects.filter(kind="CHANGE_TYPE", active=True),
                 required=True,
             )
             field_specs["planned_start"] = serializers.DateTimeField(required=True)

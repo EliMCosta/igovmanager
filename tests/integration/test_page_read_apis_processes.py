@@ -252,3 +252,96 @@ def test_volume_workflow_monitoring_reads_like_its_page(client, actors):  # noqa
     # No cases to list, on the page as through the API.
     assert client.get(reverse("management:process-execution-list", args=[key])).status_code == 404
     assert get(client, reader, f"portfolio/processes/monitoring/{key}/executions")[0] == 404
+
+
+def test_monitoring_period_accepts_single_bound_start_or_end(client, document_case):
+    from datetime import date, timedelta
+
+    from django.test import RequestFactory
+    from django.utils import timezone
+
+    from governance.management_views.process_execution import _period
+
+    author, _reviewer, _release, _control, _document = document_case
+    key = "guiding-documents"
+    today = timezone.localdate()
+    default_start = today - timedelta(days=89)
+    mid_date = today - timedelta(days=10)
+    mid_window_start = mid_date - timedelta(days=89)
+    historical_end = date(2026, 1, 31)
+    historical_start = historical_end - timedelta(days=89)
+
+    status, only_start = get(
+        client, author, f"portfolio/processes/monitoring/{key}", start=mid_date.isoformat()
+    )
+    assert status == 200
+    assert (only_start["start"], only_start["end"]) == (mid_date.isoformat(), today.isoformat())
+
+    status, only_end = get(client, author, f"portfolio/processes/monitoring/{key}", end=mid_date.isoformat())
+    assert status == 200
+    assert (only_end["start"], only_end["end"]) == (mid_window_start.isoformat(), mid_date.isoformat())
+
+    p_start, p_end, p_form = _period(RequestFactory().get("/", {"end": historical_end.isoformat()}))
+    assert (p_start, p_end, p_form.is_valid()) == (historical_start, historical_end, True)
+
+    status, hist_api = get(
+        client, author, f"portfolio/processes/monitoring/{key}", end=historical_end.isoformat()
+    )
+    assert status == 200
+    assert (hist_api["start"], hist_api["end"]) == (historical_start.isoformat(), historical_end.isoformat())
+
+    status, invalid = get(client, author, f"portfolio/processes/monitoring/{key}", start="not-a-date")
+    assert status == 200
+    assert (invalid["start"], invalid["end"]) == (default_start.isoformat(), today.isoformat())
+
+    status, inverted = get(
+        client,
+        author,
+        f"portfolio/processes/monitoring/{key}",
+        start="2026-02-15",
+        end=historical_end.isoformat(),
+    )
+    assert status == 200
+    assert (inverted["start"], inverted["end"]) == (default_start.isoformat(), today.isoformat())
+
+    client.force_login(author)
+    html_only_end = client.get(
+        reverse("management:process-monitoring-detail", args=[key]), {"end": mid_date.isoformat()}
+    )
+    assert html_only_end.status_code == 200
+    assert (html_only_end.context["start"], html_only_end.context["end"]) == (mid_window_start, mid_date)
+
+    html_historical = client.get(
+        reverse("management:process-monitoring-detail", args=[key]), {"end": historical_end.isoformat()}
+    )
+    assert html_historical.status_code == 200
+    assert (html_historical.context["start"], html_historical.context["end"]) == (
+        historical_start,
+        historical_end,
+    )
+
+
+def test_monitoring_period_early_end_date_falls_back_without_overflow_error(client, document_case):
+    from datetime import timedelta
+
+    from django.test import RequestFactory
+    from django.utils import timezone
+
+    from governance.management_views.process_execution import _period
+
+    author, _reviewer, _release, _control, _document = document_case
+    key = "guiding-documents"
+    today = timezone.localdate()
+    default_start = today - timedelta(days=89)
+
+    p_start, p_end, p_form = _period(RequestFactory().get("/", {"end": "0001-01-01"}))
+    assert (p_start, p_end, p_form.is_valid()) == (default_start, today, False)
+
+    status, api_payload = get(client, author, f"portfolio/processes/monitoring/{key}", end="0001-01-01")
+    assert status == 200
+    assert (api_payload["start"], api_payload["end"]) == (default_start.isoformat(), today.isoformat())
+
+    client.force_login(author)
+    html_resp = client.get(reverse("management:process-monitoring-detail", args=[key]), {"end": "0001-01-01"})
+    assert html_resp.status_code == 200
+    assert (html_resp.context["start"], html_resp.context["end"]) == (default_start, today)

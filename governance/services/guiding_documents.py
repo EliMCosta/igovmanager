@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import ProtectedError, Q
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -38,6 +38,7 @@ from governance.models import (
     GuidingDocumentSourceKind,
     GuidingDocumentVisibility,
     InstitutionalIndicatorTarget,
+    InstitutionalObjective,
     InstitutionalObjectiveVersion,
     InstitutionalTheme,
     PlanningGuidingDocument,
@@ -711,10 +712,37 @@ def discard_revision(revision: GuidingDocumentRevision, actor) -> None:
         raise PermissionDenied(gettext("The review of the document is beyond its scope."))
     if revision.state not in EDITABLE_REVISION_STATES:
         raise ValidationError(gettext("Only editable revisions can be deleted."))
+    document = revision.document
     record_transition(revision, actor, "DISCARD")
     file_name = revision.file.name if revision.file else ""
     storage = revision.file.storage if file_name else None
-    revision.delete()
+    objective_ids = []
+    if document.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN:
+        objective_ids = list(
+            InstitutionalObjective.objects.select_for_update(of=("self",))
+            .filter(versions__document_revision=revision)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+        revision.institutional_objective_versions.filter(theme__isnull=False).update(theme=None)
+    try:
+        revision.delete()
+    except ProtectedError as exc:
+        raise ValidationError(
+            gettext("This revision cannot be discarded because other records reference it.")
+        ) from exc
+    for objective in InstitutionalObjective.objects.filter(
+        pk__in=objective_ids,
+        versions__isnull=True,
+        risks__isnull=True,
+        work_projects__isnull=True,
+        architectureelement__isnull=True,
+    ):
+        try:
+            with transaction.atomic():
+                objective.delete()
+        except ProtectedError:
+            continue
     if file_name:
         transaction.on_commit(lambda: storage.delete(file_name))
 

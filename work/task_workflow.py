@@ -142,11 +142,14 @@ def evaluate_project_transition(
         raise ValidationError(gettext("The status of a parent task is calculated from its subtasks."))
     if target == task.status:
         raise ValidationError(gettext("The task is already in this status."))
+    is_pool = bool(task.required_role_id or task.required_capability_id)
     # The assignee of a process step gives it back to its pool, as they may return any pool task.
     own_return = (
         task.source_type == "governance.processtoken"
         and target == "TODO"
-        and task.status == "IN_PROGRESS"
+        and not task.is_terminal
+        and task.status != "TODO"
+        and is_pool
         and task.assignee_id == actor.pk
     )
     if (task.is_terminal or target == "TODO") and not own_return:
@@ -158,12 +161,18 @@ def evaluate_project_transition(
     elif target != "TODO":
         checked("execute", lambda: _require_task_executor(actor, task))
     if task.source_managed and (task.is_terminal or target in TERMINAL or target == "TODO"):
-        # A process task is finished here and goes back to its pool from in progress; the engine settles
-        # cancelling and reopening.
+        # A process task is finished here and goes back to its pool from open states (while
+        # IN_PROGRESS -> TODO on a non-pool step reaches source_transition_blocker for its
+        # manager-reassignment message); the engine settles cancelling and reopening.
         process_move = (
             task.source_type == "governance.processtoken"
             and not task.is_terminal
-            and (target == "DONE" or (target == "TODO" and task.status == "IN_PROGRESS"))
+            and (
+                target == "DONE"
+                or (
+                    target == "TODO" and (task.status == "IN_PROGRESS" or (task.status != "TODO" and is_pool))
+                )
+            )
         )
         if not process_move:
             raise ValidationError(gettext("Change this task in the source module."))

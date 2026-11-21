@@ -983,3 +983,46 @@ def test_solution_option_transition_cost_and_multi_year_tco_render(planning_case
     assert 'class="ui-table-scroll operational-table"' in html
     assert 'data-label="Migration / retirement"' in html
     assert 'data-label="Total cost (3 yr)"' in html
+
+
+def test_editing_solution_or_option_in_approved_revision_redirects_with_error(planning_case, client):
+    actor, *_, revision, action = planning_case
+    solution = action.solution
+    option = solution.selected_option
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    client.force_login(actor)
+
+    sol_detail = reverse("management:planning-value-detail", args=["solutions", solution.pk])
+    for kind, pk in (("solutions", solution.pk), ("options", option.pk)):
+        resp = client.get(reverse("management:planning-value-edit", args=[kind, pk]), follow=True)
+        assert [u.split("?")[0] for u, _ in resp.redirect_chain] == [sol_detail]
+        assert [str(msg) for msg in resp.context["messages"]] == [
+            "Return or revise the plan before editing its technical evidence."
+        ]
+
+
+def test_reopening_selected_solution_clears_selection_and_updates_pending_snapshot(planning_case):
+    from governance.services.planning_value import solution_snapshot
+
+    actor, *_, action = planning_case
+    solution = action.solution
+    option = solution.selected_option
+    assert solution.state == "SELECTED"
+
+    reopened = solutions.save_solution(actor, solution, {"high_risk": not solution.high_risk})
+    reopened.refresh_from_db()
+    assert reopened.state == "DRAFT"
+    assert reopened.selected_option_id is None
+    assert reopened.decision_reason == ""
+    assert reopened.decided_by_id is None
+    assert reopened.decided_at is None
+    assert solution_snapshot(reopened) == {}
+
+    api = APIClient()
+    api.force_authenticate(actor)
+    pending = api.get(f"/api/v1/management/planning/value/solutions/{reopened.pk}/pending/")
+    assert pending.status_code == 200
+    assert pending.json() == {"issues": ["Select an alternative."]}
+
+    edited_opt = solutions.save_option(actor, option, {"description": "Updated after reopen"})
+    assert edited_opt.description == "Updated after reopen"

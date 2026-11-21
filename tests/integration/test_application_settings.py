@@ -778,3 +778,20 @@ def test_my_access_lists_only_the_signed_in_users_roles_read_only(client, unit, 
     }
     html = response.content.decode()
     assert "role-assignment-edit" not in html and "/settings/assignments/" not in html
+
+
+@pytest.mark.django_db
+@pytest.mark.locale("en")
+def test_settings_status_filters_render_active_not_assets_in_english(client, user_factory):
+    admin = user_factory(role=Role.ADMIN, unit=None)
+    client.force_login(admin)
+
+    roles_page = client.get(reverse("management:access-role-list"), {"active": "yes"}).content.decode()
+    assert "Active" in roles_page
+    assert "Assets" not in roles_page
+
+    values_page = client.get(reverse("management:reference-value-list"), {"active": "yes"}).content.decode()
+    assert "Active" in values_page
+    assert "active values" in values_page
+    assert "Assets" not in values_page
+    assert "asset values" not in values_page

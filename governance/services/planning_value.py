@@ -457,8 +457,11 @@ def select_option(actor, demand, option, reason):
     return select_solution(actor, option.solution, option, reason)
 
 
-def solution_snapshot(demand):
-    option = demand.selected_option
+def solution_snapshot(demand, *, option=None):
+    if option is None:
+        if isinstance(demand, m.PlanningSolution) and demand.state != "SELECTED":
+            return {}
+        option = demand.selected_option
     if not option:
         return {}
     return {

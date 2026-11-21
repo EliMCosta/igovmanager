@@ -487,6 +487,14 @@ def detail(request, kind, pk):
         except PermissionDenied:
             pass
     allowed = owner_actions + allowed
+    posted_action = request.POST.get("operation") if request.method == "POST" else None
+    needs_review_fields = (
+        posted_action in {"verify", "revoke", "correlate", "prepare-contract-review"}
+        if request.method == "POST"
+        else any(
+            key in {"verify", "revoke", "correlate", "prepare-contract-review"} for key, label in allowed
+        )
+    )
     action_form = forms.Form(request.POST or None)
     action_form.fields["notes"] = forms.CharField(
         label=_("Action taken") if owner_actions else _("Reason and evidence"),
@@ -496,6 +504,7 @@ def detail(request, kind, pk):
         action_form.fields["effective"] = forms.ChoiceField(
             label=_("Result"),
             choices=[("true", _("Effective")), ("false", _("Further improvement required"))],
+            required=(posted_action == "verify") if request.method == "POST" else True,
         )
     if kind == "agreements" and obj.approved_at and obj.contract_id:
         from governance.models import AcceptanceRecommendation
@@ -509,9 +518,7 @@ def detail(request, kind, pk):
         action_form.fields["recommendation"] = forms.ChoiceField(
             label=_("Recommendation for acceptance"), choices=AcceptanceRecommendation.choices
         )
-    action_form.fields["notes"].required = any(
-        key in {"verify", "revoke", "correlate", "prepare-contract-review"} for key, label in allowed
-    )
+    action_form.fields["notes"].required = needs_review_fields
     for field in action_form.fields.values():
         field.widget.attrs.setdefault("class", "ui-input")
     if request.method == "POST":

@@ -1,7 +1,9 @@
 """Actionable GRC responsibilities in the existing task inbox."""
 
 from django.apps import apps
+from django.db.models import Q
 
+from core.holders import unassigned_q
 from work.adapters import SourceTaskSpec
 from work.models import TERMINAL_TASK_STATUSES, Task
 from work.services import close_source_task, upsert_source_task
@@ -33,7 +35,7 @@ PENDING = {
     "compliance.findingdeadlineextension": ("REQUESTED",),
     "compliance.externalauditdiligenceextension": ("REQUESTED",),
     # Having no owner is not a state: the task to assign one stays open while it is empty.
-    "compliance.compliancefinding": {"owner__isnull": True, "program__archived_at__isnull": True},
+    "compliance.compliancefinding": unassigned_q("owner") & Q(program__archived_at__isnull=True),
     # An acceptance awaiting the second line (risks.acceptance_awaits_decision); the residual and
     # policy limits are not lookups, so record_risk_snapshot closes the task when they clear it.
     "governance.governancerisk": {
@@ -113,14 +115,13 @@ def close_stale() -> int:
         if not tasks:
             continue
         model = apps.get_model(source_type)
-        if not isinstance(open_states, dict):
-            open_states = {f"{_state_field(model)}__in": open_states}
-        live_ids = {
-            str(pk)
-            for pk in model.objects.filter(
-                pk__in=[task.source_object_id for task in tasks], **open_states
-            ).values_list("pk", flat=True)
-        }
+        if isinstance(open_states, Q):
+            live_qs = model.objects.filter(open_states, pk__in=[task.source_object_id for task in tasks])
+        else:
+            if not isinstance(open_states, dict):
+                open_states = {f"{_state_field(model)}__in": open_states}
+            live_qs = model.objects.filter(pk__in=[task.source_object_id for task in tasks], **open_states)
+        live_ids = {str(pk) for pk in live_qs.values_list("pk", flat=True)}
         for task in tasks:
             if task.source_object_id in live_ids:
                 continue

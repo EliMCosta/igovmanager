@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from urllib.parse import urlencode
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -14,7 +15,7 @@ from governance.service_management_models import ServiceImprovement
 from governance.services import service_management as services
 from integrations.models import GLPIConnection
 from integrations.operational_models import OperationalRecord
-from integrations.operations import import_record
+from integrations.operations import import_record, import_service_measurement
 from tests.support import releases as release_fixtures
 from tests.support.client import without_analysis_html
 from tests.support.releases import make_agreement, observation_values
@@ -98,6 +99,89 @@ def test_glpi_projection_retains_local_governance_and_ignores_old_events(release
     assert repeated.pk == record.pk and repeated.status == "2"
     assert repeated.service_id == record.service_id
     assert OperationalRecord.objects.count() == 1
+
+
+@pytest.mark.parametrize(
+    ("name", "stale_first"),
+    [("Legacy service incident", False), ("", True)],
+    ids=["unchanged-incident", "untitled-incident-after-older-event"],
+)
+def test_glpi_projection_reuses_observation_after_normalizing_legacy_id(
+    release_setup, unit, name, stale_first
+):
+    agreement = make_agreement(release_setup, unit)
+    actor = release_setup["actor"]
+    connection = GLPIConnection.objects.create(
+        name="Legacy operational GLPI",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="app",
+        user_token="user",
+        operational_unit=unit,
+        operational_owner=actor,
+    )
+    legacy_id = " 42 "
+    resolved_at = timezone.now().replace(microsecond=0) - timedelta(hours=1)
+    opened_at = resolved_at - timedelta(hours=4)
+    legacy_values = {
+        "title": name or legacy_id,
+        "kind": "INCIDENT",
+        "status": "6",
+        "priority": 4,
+        "opened_at": opened_at,
+        "resolved_at": resolved_at,
+        "source_updated_at": resolved_at,
+        "source_responsible": "",
+        "source_url": connection.base_url + "/front/ticket.form.php?" + urlencode({"id": legacy_id}),
+        "response_minutes": 120,
+        "resolution_minutes": 240,
+    }
+    record = OperationalRecord.objects.create(
+        connection=connection,
+        external_type="Ticket",
+        external_id=legacy_id,
+        observation_digest=services.digest(legacy_values),
+        service=agreement.service,
+        agreement=agreement,
+        unit=unit,
+        owner=actor,
+        **legacy_values,
+    )
+    import_service_measurement(record)
+    original = agreement.observations.get()
+    payload = {
+        "id": legacy_id,
+        "type": 1,
+        "name": name,
+        "status": 6,
+        "priority": 4,
+        "date": opened_at.isoformat(),
+        "solvedate": resolved_at.isoformat(),
+        "date_mod": resolved_at.isoformat(),
+        "takeintoaccount_delay_stat": 7200,
+        "solve_delay_stat": 14400,
+    }
+    if stale_first:
+        import_record(
+            connection,
+            "Ticket",
+            {**payload, "date_mod": (resolved_at - timedelta(minutes=1)).isoformat()},
+        )
+
+    synced = import_record(connection, "Ticket", payload)
+    assert synced.pk == record.pk
+    assert synced.external_id == "42"
+    assert synced.source_url.endswith("?id=42")
+    import_service_measurement(OperationalRecord.objects.get(pk=synced.pk))
+    import_record(connection, "Ticket", {**payload, "id": 42})
+    assert agreement.observations.get().pk == original.pk
+    assert ServiceImprovement.objects.filter(observation__agreement=agreement).count() == 1
+
+    newer = {**payload, "status": 5, "date_mod": (resolved_at + timedelta(minutes=1)).isoformat()}
+    import_record(connection, "Ticket", newer)
+    import_record(connection, "Ticket", newer)
+    assert agreement.observations.count() == 2
+    assert ServiceImprovement.objects.filter(observation__agreement=agreement).count() == 2
 
 
 def test_glpi_sync_reads_operational_records_incrementally(release_setup, unit, monkeypatch):
@@ -736,3 +820,334 @@ def test_consecutive_observation_windows_project_to_consecutive_measurements(rel
         )
     periods = IndicatorMeasurement.objects.filter(indicator=agreement.indicator).order_by("period_start")
     assert list(periods.values_list("period_start", "period_end")) == [(days[0], days[0]), (days[1], days[1])]
+
+
+def test_import_record_validates_priority_delays_and_source_url(release_setup, unit):
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Validation GLPI",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    base_item = {"id": 100, "type": 1, "name": "Validation check", "status": 2}
+
+    for bad_priority in (-1, "-2", "high", True, 1.5):
+        with pytest.raises(ValidationError):
+            import_record(connection, "Ticket", {**base_item, "priority": bad_priority})
+
+    for bad_delay in (-120, "-1", "abc", True, 2.5):
+        with pytest.raises(ValidationError):
+            import_record(connection, "Ticket", {**base_item, "takeintoaccount_delay_stat": bad_delay})
+        with pytest.raises(ValidationError):
+            import_record(connection, "Ticket", {**base_item, "solve_delay_stat": bad_delay})
+
+    # Empty priority defaults to 3 and empty delay statistics normalize to None.
+    record = import_record(
+        connection,
+        "Ticket",
+        {
+            **base_item,
+            "priority": "",
+            "takeintoaccount_delay_stat": "",
+            "solve_delay_stat": "",
+        },
+    )
+    assert record.priority == 3
+    assert record.response_minutes is None
+    assert record.resolution_minutes is None
+
+    # Overlong source_url is caught by OperationalRecord.full_clean() at save time.
+    long_connection = GLPIConnection.objects.create(
+        name="Long URL GLPI",
+        base_url="https://glpi.example/" + "a" * 140,
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    with pytest.raises(ValidationError):
+        import_record(long_connection, "Ticket", {**base_item, "id": "9" * 60})
+    with pytest.raises(ValidationError):
+        import_record(connection, "Ticket", {**base_item, "id": "9" * 180})
+
+    # import_record validates exactly once (via ValidatedRecord.save()), not twice.
+    from unittest.mock import patch
+
+    with patch.object(
+        OperationalRecord, "full_clean", wraps=OperationalRecord.full_clean, autospec=True
+    ) as fc:
+        import_record(connection, "Ticket", {**base_item, "id": 555, "status": 2})
+        assert fc.call_count == 1
+        fc.reset_mock()
+        import_record(connection, "Ticket", {**base_item, "id": 555, "status": 3})
+        assert fc.call_count == 1
+
+    # Invalid IDs and status=None are rejected consistently.
+    for bad_id in (True, False, "../users", "   ", "", None):
+        with pytest.raises(ValidationError):
+            import_record(connection, "Ticket", {**base_item, "id": bad_id})
+
+    with pytest.raises(ValidationError):
+        import_record(connection, "Ticket", {**base_item, "status": None})
+
+    # PostgreSQL-safe integer bounds on priority and delay minutes.
+    with pytest.raises(ValidationError):
+        import_record(connection, "Ticket", {**base_item, "priority": 32_768})
+    with pytest.raises(ValidationError):
+        import_record(
+            connection, "Ticket", {**base_item, "takeintoaccount_delay_stat": 2_147_483_647 * 60 + 1}
+        )
+    with pytest.raises(ValidationError):
+        import_record(connection, "Ticket", {**base_item, "solve_delay_stat": 1_000_000_000_000})
+
+    # Whitespace-padded ID, id=0, and maximum valid integer bounds normalize cleanly.
+    normalized = import_record(
+        connection,
+        "Ticket",
+        {
+            "id": " 123 ",
+            "type": 1,
+            "name": "Padded id",
+            "status": 2,
+            "priority": 32_767,
+            "takeintoaccount_delay_stat": 2_147_483_647 * 60,
+        },
+    )
+    assert normalized.external_id == "123"
+    assert normalized.source_url == "https://glpi.example/front/ticket.form.php?id=123"
+    assert normalized.priority == 32_767
+    assert normalized.response_minutes == 2_147_483_647
+
+    zero_record = import_record(connection, "Ticket", {**base_item, "id": 0})
+    assert zero_record.external_id == "0"
+    assert zero_record.source_url == "https://glpi.example/front/ticket.form.php?id=0"
+
+
+def test_send_governance_update_validates_and_normalizes_remote_id(release_setup, unit):
+    from unittest.mock import MagicMock, patch
+
+    from integrations.glpi import GLPIError
+    from integrations.models import SyncDirection
+    from integrations.operational_models import OperationalUpdate
+    from integrations.operations import send_governance_update
+
+    s = release_setup
+    connection = GLPIConnection.objects.create(
+        name="Followup validation GLPI",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        enabled=True,
+        direction=SyncDirection.BIDIRECTIONAL,
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    record = import_record(
+        connection,
+        "Ticket",
+        {"id": 77, "type": 1, "name": "Writeback validation", "status": 2},
+    )
+
+    def make_update(key):
+        return OperationalUpdate.objects.create(
+            title=f"Update {key}",
+            unit=unit,
+            owner=s["actor"],
+            record=record,
+            event_key=key,
+            content="Status update",
+            state="QUEUED",
+        )
+
+    for idx, (payload, expected_id) in enumerate(
+        (
+            ({"id": 0}, "0"),
+            ([{"id": " 42 "}], "42"),
+        )
+    ):
+        item = make_update(f"create-ok-{idx}")
+        remote = MagicMock()
+        remote.list.return_value = []
+        remote.create.return_value = payload
+        with patch("integrations.glpi.LegacyGLPIClient", return_value=remote):
+            assert send_governance_update(item.pk) == {"state": "SENT"}
+        item.refresh_from_db()
+        assert item.state == "SENT"
+        assert item.remote_id == expected_id
+        assert item.error == ""
+
+    for idx, bad_payload in enumerate(
+        (
+            {"id": "../users"},
+            {"id": True},
+            {"id": "1" * 121},
+        )
+    ):
+        item = make_update(f"create-bad-{idx}")
+        remote = MagicMock()
+        remote.list.return_value = []
+        remote.create.return_value = bad_payload
+        with patch("integrations.glpi.LegacyGLPIClient", return_value=remote):
+            with pytest.raises(GLPIError, match="follow-up identifier"):
+                send_governance_update(item.pk)
+        item.refresh_from_db()
+        assert item.state == "VERIFYING"
+        assert item.remote_id == ""
+        assert "follow-up identifier" in item.error
+
+        # A subsequent list() match with canonical whitespace-padded ID recovers cleanly.
+        remote.list.return_value = [{"id": " 88 ", "content": f"[GovTIC:{item.event_key}]"}]
+        with patch("integrations.glpi.LegacyGLPIClient", return_value=remote):
+            assert send_governance_update(item.pk) == {"state": "SENT"}
+        item.refresh_from_db()
+        assert item.state == "SENT"
+        assert item.remote_id == "88"
+        assert item.error == ""
+        assert remote.create.call_count == 1
+
+    for idx, (entry_patch, expected_id) in enumerate(
+        (
+            ({"id": 0}, "0"),
+            ({"id": " 88 "}, "88"),
+        )
+    ):
+        item = make_update(f"list-ok-{idx}")
+        remote = MagicMock()
+        remote.list.return_value = [{"content": f"[GovTIC:{item.event_key}]", **entry_patch}]
+        with patch("integrations.glpi.LegacyGLPIClient", return_value=remote):
+            assert send_governance_update(item.pk) == {"state": "SENT"}
+        item.refresh_from_db()
+        assert item.state == "SENT"
+        assert item.remote_id == expected_id
+        assert item.error == ""
+        remote.create.assert_not_called()
+
+    for idx, entry_patch in enumerate(
+        (
+            {},
+            {"id": "../users"},
+            {"id": "1" * 121},
+        )
+    ):
+        item = make_update(f"list-bad-{idx}")
+        remote = MagicMock()
+        remote.list.return_value = [{"content": f"[GovTIC:{item.event_key}]", **entry_patch}]
+        with patch("integrations.glpi.LegacyGLPIClient", return_value=remote):
+            with pytest.raises(GLPIError, match="follow-up identifier"):
+                send_governance_update(item.pk)
+        item.refresh_from_db()
+        assert item.state == "QUEUED"
+        assert item.remote_id == ""
+        assert "follow-up identifier" in item.error
+        remote.create.assert_not_called()
+
+
+def test_improvement_create_task_succeeds_while_awaiting_verification(client, release_setup, unit):
+    s = release_setup
+    improvement = ServiceImprovement.objects.create(
+        title="Stabilize service",
+        owner=s["actor"],
+        unit=unit,
+        source_key="stabilize-task",
+        expected_result="Healthy service",
+        due_date=timezone.localdate() + timedelta(days=7),
+    )
+    services.record_improvement_action(actor=s["actor"], record=improvement, notes="Applied patch")
+
+    client.force_login(s["reviewer"])
+    url = reverse("management:service-management-detail", args=["improvements", improvement.pk])
+    page = client.get(url)
+    assert page.status_code == 200
+    assert {"verify", "create-task"} <= set(dict(page.context["actions"]))
+    html = page.content.decode()
+    assert 'name="operation" value="create-task" formnovalidate' in html
+    assert 'name="operation" value="verify" formnovalidate' not in html
+
+    missing_verify = client.post(url, {"operation": "verify"})
+    assert missing_verify.status_code == 200
+
+    created = client.post(url, {"operation": "create-task"})
+    assert created.status_code == 302
+    improvement.refresh_from_db()
+    assert improvement.task_id is not None
+
+
+def test_service_management_api_rejects_null_notes_as_blank(client, release_setup, unit):
+    import json
+
+    s = release_setup
+    policy = make_policy(s, unit)
+    improvement = ServiceImprovement.objects.create(
+        title="Verify null notes",
+        owner=s["actor"],
+        unit=unit,
+        source_key="null-notes",
+        expected_result="Stable",
+        due_date=timezone.localdate() + timedelta(days=7),
+    )
+    services.record_improvement_action(actor=s["actor"], record=improvement, notes="Done")
+    connection = GLPIConnection.objects.create(
+        name="Null notes GLPI",
+        base_url="https://glpi.example",
+        version="10",
+        app_token="a",
+        user_token="u",
+        operational_unit=unit,
+        operational_owner=s["actor"],
+    )
+    operation = import_record(
+        connection,
+        "Ticket",
+        {"id": 999, "type": 1, "name": "Incident", "status": 2, "priority": 3},
+    )
+    operation.stage = s["stage"]
+    operation.save()
+    agreement = make_agreement(s, unit)
+
+    client.force_login(s["reviewer"])
+    revoke_resp = client.post(
+        f"/api/v1/management/service-management/policies/{policy.pk}/revoke/",
+        json.dumps({"notes": None}),
+        content_type="application/json",
+    )
+    assert revoke_resp.status_code == 400
+    policy.refresh_from_db()
+    assert policy.revoked_at is None
+
+    verify_resp = client.post(
+        f"/api/v1/management/service-management/improvements/{improvement.pk}/verify/",
+        json.dumps({"notes": None, "effective": True}),
+        content_type="application/json",
+    )
+    assert verify_resp.status_code == 400
+    improvement.refresh_from_db()
+    assert improvement.verified_at is None and improvement.verification == ""
+
+    correlate_resp = client.post(
+        f"/api/v1/management/service-management/operations/{operation.pk}/correlate/",
+        json.dumps({"notes": None}),
+        content_type="application/json",
+    )
+    assert correlate_resp.status_code == 400
+    operation.refresh_from_db()
+    assert operation.correlation_confirmed is False
+
+    review_resp = client.post(
+        f"/api/v1/management/service-management/agreements/{agreement.pk}/prepare-contract-review/",
+        json.dumps(
+            {
+                "reference_month": str(timezone.localdate().replace(day=1)),
+                "gross_amount": "100.00",
+                "recommendation": "ACCEPT",
+                "notes": None,
+            }
+        ),
+        content_type="application/json",
+    )
+    assert review_resp.status_code == 400

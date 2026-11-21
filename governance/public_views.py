@@ -109,9 +109,7 @@ def _decimal(value) -> Decimal:
 
 def _public_page_snapshots():
     active_ids = InstitutionalPage.objects.filter(active=True).values("id")
-    return published_snapshots(PublicationResource.PAGE).filter(
-        publication__resource_id__in=active_ids
-    )
+    return published_snapshots(PublicationResource.PAGE).filter(publication__resource_id__in=active_ids)
 
 
 def home(request: HttpRequest) -> HttpResponse:

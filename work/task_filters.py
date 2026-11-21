@@ -13,6 +13,19 @@ from core.list_filters import filter_field, filter_options, filter_values, query
 
 from .models import TERMINAL_TASK_STATUSES, TaskKind, TaskStatus, WorkPriority
 
+MAX_DB_INT = 2**63 - 1
+MAX_DB_INT_DIGITS = len(str(MAX_DB_INT))
+
+
+def bounded_pk(value: str) -> int | None:
+    if not (isinstance(value, str) and value.isascii() and value.isdigit()):
+        return None
+    stripped = value.lstrip("0")
+    if not stripped or len(stripped) > MAX_DB_INT_DIGITS:
+        return None
+    parsed = int(stripped)
+    return parsed if parsed <= MAX_DB_INT else None
+
 
 def filter_tasks(tasks, params, user, *, board_view=False):
     params = query_params(params)
@@ -27,10 +40,9 @@ def filter_tasks(tasks, params, user, *, board_view=False):
     due = params.get("due", "").strip()
     deadline_filter = params.get("deadline", "").strip()
     assignee = params.get("assignee", "").strip()
+    assignee_pk = bounded_pk(assignee)
     selected_assignee = (
-        get_user_model().objects.filter(pk=assignee).first()
-        if assignee.isascii() and assignee.isdigit()
-        else None
+        get_user_model().objects.filter(pk=assignee_pk).first() if assignee_pk is not None else None
     )
     if query:
         tasks = tasks.filter(Q(title__icontains=query) | Q(description__icontains=query))
@@ -80,7 +92,7 @@ def filter_tasks(tasks, params, user, *, board_view=False):
     tasks = filter_options(tasks, params, "project", project_id, _filter_project_id)
 
     tasks = filter_field(tasks, params, "domain", "domain", default=domain)
-    assignees = [value for value in filter_values(params, "assignee") if value.isascii() and value.isdigit()]
+    assignees = [pk for value in filter_values(params, "assignee") if (pk := bounded_pk(value)) is not None]
     if assignees:
         tasks = tasks.filter(assignee_id__in=assignees)
     if legacy_group == "execute":

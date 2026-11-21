@@ -2,7 +2,7 @@
 
 import logging
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import parse_qs, urlencode
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -16,8 +16,9 @@ from django.utils.translation import gettext as _
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import authorized_queryset, has_action_capability
 from core.review import record_transition
-from governance.service_management_models import ServiceImprovement
+from governance.service_management_models import ServiceImprovement, ServiceObservation
 from governance.services.service_management import digest, ingest_observation
+from integrations.glpi import resolve_by_external_id, validate_external_id
 from integrations.models import SyncDirection
 from integrations.operational_models import (
     OperationalRecord,
@@ -36,6 +37,65 @@ def source_date(value):
     if result is None:
         raise ValidationError(_("The operational event contains an invalid date."))
     return timezone.make_aware(result) if timezone.is_naive(result) else result
+
+
+def _parse_priority(value) -> int:
+    if value in (None, ""):
+        return 3
+    if isinstance(value, bool):
+        raise ValidationError(_("The operational event contains an invalid priority."))
+    try:
+        # JSON may send whole numbers as floats (3.0); fractional values stay invalid.
+        parsed = (
+            int(value)
+            if isinstance(value, int | str) or (isinstance(value, float) and value.is_integer())
+            else None
+        )
+    except ValueError:
+        parsed = None
+    if parsed is None or parsed < 0 or parsed > 32_767:
+        raise ValidationError(_("The operational event contains an invalid priority."))
+    return parsed
+
+
+def _parse_delay_minutes(value) -> int | None:
+    if value in (None, ""):
+        return None
+    if isinstance(value, bool):
+        raise ValidationError(_("The operational event contains an invalid delay statistic."))
+    try:
+        # JSON may send whole numbers as floats (3.0); fractional values stay invalid.
+        seconds = (
+            int(value)
+            if isinstance(value, int | str) or (isinstance(value, float) and value.is_integer())
+            else None
+        )
+    except ValueError:
+        seconds = None
+    if seconds is None or seconds < 0:
+        raise ValidationError(_("The operational event contains an invalid delay statistic."))
+    minutes = (seconds + 59) // 60
+    if minutes > 2_147_483_647:
+        raise ValidationError(_("The operational event contains an invalid delay statistic."))
+    return minutes
+
+
+def _record_url_with_id(url, external_id):
+    return f"{url.partition('?')[0]}?{urlencode({'id': external_id})}"
+
+
+def _observation_digest(record, external_id, values):
+    """Keep the source event identity when the only change is the spelling of its ticket number."""
+    previous = {field: getattr(record, field) for field in values}
+    old_url = previous["source_url"]
+    old_id = parse_qs(old_url.partition("?")[2]).get("id", [""])[0]
+    if old_id != external_id and old_id.strip() == external_id:
+        previous["source_url"] = _record_url_with_id(old_url, external_id)
+        if previous["title"] == old_id and values["title"] == external_id:
+            previous["title"] = external_id
+    if previous == values and record.observation_digest:
+        return record.observation_digest
+    return digest(values)
 
 
 @transaction.atomic
@@ -59,35 +119,52 @@ def import_record(connection, external_type, item):
         raise ValidationError(
             _("Configure an active operational owner with permission in the projection unit.")
         )
-    if external_type not in {"Ticket", "Problem", "Change"} or not item.get("id"):
+    raw_id = item.get("id")
+    if type(raw_id) is int:
+        raw_id = str(raw_id)
+    if (
+        external_type not in {"Ticket", "Problem", "Change"}
+        or raw_id is None
+        or raw_id == ""
+        or not isinstance(raw_id, str)
+    ):
         raise ValidationError(_("Invalid operational record type or identifier."))
+    external_id = validate_external_id(raw_id)
     kind = {"Problem": "PROBLEM", "Change": "CHANGE"}.get(external_type)
     if kind is None:
         if str(item.get("type")) not in {"1", "2"}:
             raise ValidationError(_("Tickets must identify incident or request type."))
         kind = "INCIDENT" if str(item["type"]) == "1" else "REQUEST"
+    raw_status = item.get("status")
     values = {
-        "title": str(item.get("name") or item.get("title") or item["id"])[:220],
+        "title": str(item.get("name") or item.get("title") or external_id)[:220],
         "kind": kind,
-        "status": str(item.get("status", ""))[:80],
-        "priority": int(item.get("priority") or 3),
+        "status": ("" if raw_status is None else str(raw_status))[:80],
+        "priority": _parse_priority(item.get("priority")),
         "opened_at": source_date(item.get("date")),
         "resolved_at": source_date(item.get("solvedate")),
         "source_updated_at": source_date(item.get("date_mod")),
         "source_responsible": str(item.get("users_id_recipient") or "")[:240],
-        "source_url": connection.base_url.rstrip("/")
-        + f"/front/{external_type.lower()}.form.php?"
-        + urlencode({"id": item["id"]}),
-        "response_minutes": (int(item["takeintoaccount_delay_stat"]) + 59) // 60
-        if item.get("takeintoaccount_delay_stat") is not None
-        else None,
-        "resolution_minutes": (int(item["solve_delay_stat"]) + 59) // 60
-        if item.get("solve_delay_stat") is not None
-        else None,
+        "source_url": _record_url_with_id(
+            connection.base_url.rstrip("/") + f"/front/{external_type.lower()}.form.php", external_id
+        ),
+        "response_minutes": _parse_delay_minutes(item.get("takeintoaccount_delay_stat")),
+        "resolution_minutes": _parse_delay_minutes(item.get("solve_delay_stat")),
     }
-    identity = {"connection": connection, "external_type": external_type, "external_id": str(item["id"])}
-    record = OperationalRecord.objects.select_for_update().filter(**identity).first()
+    identity = {"connection": connection, "external_type": external_type, "external_id": external_id}
+    record = resolve_by_external_id(
+        OperationalRecord.objects.select_for_update().filter(
+            connection=connection, external_type=external_type
+        ),
+        external_id,
+        error_message=_(
+            "Multiple operational records match the normalized external identifier {value0}."
+        ).format(value0=f"{external_id}"),
+    )
     if record:
+        legacy_external_id = record.external_id != external_id
+        if legacy_external_id:
+            record.external_id = external_id
         if record.unit_id != connection.operational_unit_id:
             raise ValidationError(_("The projection unit cannot change for existing operational records."))
         if (
@@ -95,16 +172,24 @@ def import_record(connection, external_type, item):
             and values["source_updated_at"]
             and values["source_updated_at"] < record.source_updated_at
         ):
+            if legacy_external_id:
+                OperationalRecord.objects.filter(pk=record.pk).update(external_id=external_id)
             return record
         if record.source_updated_at and not values["source_updated_at"]:
             raise ValidationError(_("A dated operational record requires a source update timestamp."))
+        record.observation_digest = _observation_digest(record, external_id, values)
         if record.opened_at != values["opened_at"] or record.kind != values["kind"]:
             record.correlation_confirmed, record.correlation_notes = False, ""
         for key, value in values.items():
             setattr(record, key, value)
     else:
-        record = OperationalRecord(**identity, **values, unit=connection.operational_unit, owner=owner)
-    record.observation_digest = digest(values)
+        record = OperationalRecord(
+            **identity,
+            **values,
+            observation_digest=digest(values),
+            unit=connection.operational_unit,
+            owner=owner,
+        )
     record.save()
     evaluate_rules(record)
     import_service_measurement(record)
@@ -217,20 +302,45 @@ def import_service_measurement(record):
         return
     if not record.agreement_id:
         return
-    agreement = record.agreement
+    source = f"GLPI:{record.connection_id}"
+    prefix = f"{record.external_type}:"
+    event_id = f"{prefix}{record.external_id}:{record.observation_digest}"
+    title, evidence = record.title, record.source_url
+    # Reuse a legacy key with the same source event digest and normalized ticket number.
+    earlier_events = (
+        ServiceObservation.objects.filter(
+            unit_id=record.unit_id,
+            source=source,
+            external_id__startswith=prefix,
+            external_id__endswith=f":{record.observation_digest}",
+            period_start=record.opened_at,
+            period_end=record.resolved_at,
+        )
+        .exclude(external_id=event_id)
+        .order_by("pk")
+        .values_list("external_id", "title")
+    )
+    for earlier_id, earlier_title in earlier_events:
+        old_id = earlier_id.removeprefix(prefix).rsplit(":", 1)[0]
+        if old_id.strip() == record.external_id:
+            event_id = earlier_id
+            evidence = _record_url_with_id(evidence, old_id)
+            if title == record.external_id and earlier_title == old_id:
+                title = earlier_title
+            break
     ingest_observation(
         actor=record.owner,
         values={
-            "title": record.title,
+            "title": title,
             "unit": record.unit,
             "owner": record.owner,
-            "agreement": agreement,
-            "source": f"GLPI:{record.connection_id}",
-            "external_id": f"{record.external_type}:{record.external_id}:{record.observation_digest}",
+            "agreement": record.agreement,
+            "source": source,
+            "external_id": event_id,
             "period_start": record.opened_at,
             "period_end": record.resolved_at,
             "method": "GLPI calendar-aware response and resolution statistics, seconds rounded up to minutes. Service availability is not inferred from a ticket.",
-            "evidence": record.source_url,
+            "evidence": evidence,
             "quality": "INCOMPLETE",
             "availability": None,
             "response_minutes": record.response_minutes,
@@ -296,8 +406,24 @@ def queue_change_update(change):
             )
 
 
+def _followup_id(result) -> str:
+    from integrations.glpi import GLPIError
+
+    if isinstance(result, dict):
+        value = result.get("id")
+    elif isinstance(result, list) and result and isinstance(result[0], dict):
+        value = result[0].get("id")
+    else:
+        value = None
+    candidate = str(value) if type(value) is int else value
+    try:
+        return validate_external_id(candidate)
+    except ValidationError as exc:
+        raise GLPIError(_("GLPI did not confirm the follow-up identifier.")) from exc
+
+
 def send_governance_update(update_id):
-    from integrations.glpi import GLPIError, LegacyGLPIClient, close_client, validate_external_id
+    from integrations.glpi import GLPIError, LegacyGLPIClient, close_client
 
     with transaction.atomic():
         item = (
@@ -331,7 +457,8 @@ def send_governance_update(update_id):
             entries = client.list(path, start=page * 200, limit=200)
             found = next((entry for entry in entries if marker in str(entry.get("content", ""))), None)
             if found:
-                item.remote_id, item.state, item.error = str(found["id"]), "SENT", ""
+                remote_id = _followup_id(found)
+                item.remote_id, item.state, item.error = remote_id, "SENT", ""
                 item.save()
                 return {"state": "SENT"}
             if len(entries) < 200:
@@ -353,14 +480,15 @@ def send_governance_update(update_id):
                 "is_private": 1,
             },
         )
-        if not isinstance(result, dict) or not result.get("id"):
-            raise GLPIError("GLPI did not confirm the follow-up identifier.")
-        item.remote_id, item.state, item.error = str(result["id"]), "SENT", ""
+        remote_id = _followup_id(result)
+        item.remote_id, item.state, item.error = remote_id, "SENT", ""
         item.save()
         return {"state": "SENT"}
     except Exception as exc:
-        item.error = str(exc)[:8000]
-        item.save(update_fields=["error", "updated_at"])
+        OperationalUpdate.objects.filter(pk=item.pk).update(
+            error=str(exc)[:8000],
+            updated_at=timezone.now(),
+        )
         raise
     finally:
         close_client(client)

@@ -57,6 +57,7 @@ def validate_activation(stage, actor, action):
             raise ValidationError(_("Production requires an approved change."))
     current = releases.state_map(stage.target)
     proposed = {k: row.available for k, row in current.items() if row.available_id}
+    any_available = False
     for version in releases.stage_versions(stage):
         releases.require_version(actor, version)
         row = current.get(version.target_key)
@@ -65,9 +66,13 @@ def validate_activation(stage, actor, action):
         if action == "ACTIVATE":
             proposed[version.target_key] = version
         else:
-            if row.available_id != version.pk:
+            if row.available_id not in {version.pk, None}:
                 raise ValidationError(_("The available version no longer matches this stage."))
+            if row.available_id == version.pk:
+                any_available = True
             proposed.pop(version.target_key, None)
+    if action == "DEACTIVATE" and not any_available:
+        raise ValidationError(_("No items on this stage are currently available to deactivate."))
     releases.resolve_dependencies(proposed)
 
 
@@ -89,6 +94,13 @@ def start_activation(*, actor, stage, action, notes):
         raise ValidationError(_("The destination has an unconfirmed operation."))
     if not settings.RELEASE_CALLBACK_BASE_URL:
         raise ValidationError(_("Configure the release callback URL."))
+    current = releases.state_map(stage.target)
+    target_versions = [
+        v
+        for v in releases.stage_versions(stage)
+        if action != "DEACTIVATE"
+        or (current.get(v.target_key) is not None and current[v.target_key].available_id == v.pk)
+    ]
     operation = ReleaseExecution(
         stage=stage,
         executor=stage.executor,
@@ -108,14 +120,23 @@ def start_activation(*, actor, stage, action, notes):
             "audience": stage.target.audience,
         },
         "items": [
-            {"item_key": v.target_key, "version_id": str(v.pk), "sha256": v.sha256}
-            for v in releases.stage_versions(stage)
+            {
+                "item_key": v.target_key,
+                "version_id": str(v.pk),
+                "sha256": (
+                    (v.guiding_revision.source_sha256 if v.guiding_revision.file else "")
+                    if v.guiding_revision_id
+                    else v.sha256
+                ),
+            }
+            for v in target_versions
         ],
         "callback_url": settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
         + reverse("release-callback", args=[operation.pk]),
     }
     operation.save()
     stage.state = "RUNNING"
+    stage.blocker, stage.blocker_i18n = "", {}
     stage.save()
     releases.reopen_release(stage.release)
     BackgroundJob.enqueue(
@@ -147,6 +168,7 @@ def finish_activation(operation, data, actor=None):
         stage.accepted_at = timezone.now()
     stage.save()
     operation.state, operation.result, operation.completed_at = data["status"], data, timezone.now()
+    operation.error = ""
     operation.save()
     releases.event(
         stage.release,
@@ -160,7 +182,8 @@ def finish_activation(operation, data, actor=None):
 
     queue_execution_evidence(operation)
     if (
-        stage.state == "ACCEPTED"
+        success
+        and stage.state == "ACCEPTED"
         and stage.target.environment == "PRODUCTION"
         and stage.target.audience in stage.target.GENERAL_AUDIENCES
     ):

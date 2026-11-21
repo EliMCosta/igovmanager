@@ -768,3 +768,126 @@ def test_finance_collections_delete_only_a_forecast_of_the_users_own_scope(
 
     assert client.delete(f"{FORECASTS}{own_forecast.pk}/").status_code == 204
     assert not m.FinancialForecast.objects.filter(pk=own_forecast.pk).exists()
+
+
+def test_direct_entry_api_returns_400_for_missing_target_or_unlinked_budget_item(
+    client, unit, user_factory, planning_case
+):
+    from tests.support.financial_permissions import grant_financial_operator
+
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    operator = user_factory(role=None)
+    grant_financial_operator(operator, unit)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    client.force_login(operator)
+
+    missing_target = _post(
+        client,
+        ENTRIES,
+        {
+            "supplier": str(supplier.pk),
+            "description": "Missing target",
+            "entry_type": "COMMITMENT",
+            "reference": "NE-NO-TARGET",
+            "occurred_on": date(item.fiscal_year, 1, 1).isoformat(),
+            "amount": "10",
+            "fiscal_year": item.fiscal_year,
+        },
+    )
+    unlinked_item = _post(
+        client,
+        ENTRIES,
+        {
+            "supplier": str(supplier.pk),
+            "budget_item": str(item.pk),
+            "description": "Unlinked item",
+            "entry_type": "COMMITMENT",
+            "reference": "NE-UNLINKED",
+            "occurred_on": date(item.fiscal_year, 1, 1).isoformat(),
+            "amount": "10",
+            "fiscal_year": item.fiscal_year,
+        },
+    )
+
+    assert missing_target.status_code == 400
+    assert unlinked_item.status_code == 400
+
+
+def test_payment_officer_reversal_without_source_returns_400_while_wrong_kind_returns_403(
+    client, unit, user_factory
+):
+    contract = _contract(unit, "REV-400")
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-REV")
+    appropriation = _appropriation(unit, "PAY-AP")
+    supplier = m.Supplier.objects.create(legal_name="Pay supplier")
+    direct_commitment = m.FinancialEntry.objects.create(
+        budget_exception_reason="Explicit isolated test exception.",
+        supplier=supplier,
+        appropriation=appropriation,
+        description="Direct commitment",
+        entry_type="COMMITMENT",
+        amount=Decimal("100"),
+        reference="NE-DIR-REV",
+        occurred_on=timezone.localdate(),
+        fiscal_year=YEAR,
+    )
+    client.force_login(user_factory(role=Role.PAYMENT_OFFICER, unit=unit))
+
+    direct_missing_source = _post(
+        client,
+        ENTRIES,
+        {
+            "supplier": str(supplier.pk),
+            "appropriation": str(appropriation.pk),
+            "description": "Missing reversal_of",
+            "entry_type": "REVERSAL",
+            "reference": "EST-DIR-NONE",
+            "occurred_on": timezone.localdate().isoformat(),
+            "amount": "10",
+        },
+    )
+    contract_missing_source = _post(
+        client,
+        CONTRACT_ENTRIES,
+        {
+            "contract": str(contract.pk),
+            "entry_type": "REVERSAL",
+            "reference": "EST-CON-NONE",
+            "occurred_on": timezone.localdate().isoformat(),
+            "amount": "10",
+        },
+    )
+    direct_forbidden_reversal = _post(
+        client,
+        ENTRIES,
+        {
+            "supplier": str(supplier.pk),
+            "appropriation": str(appropriation.pk),
+            "description": "Unauthorized commitment reversal",
+            "entry_type": "REVERSAL",
+            "reversal_of": str(direct_commitment.pk),
+            "reference": "EST-DIR-403",
+            "occurred_on": timezone.localdate().isoformat(),
+            "amount": "10",
+        },
+    )
+    contract_forbidden_reversal = _post(
+        client,
+        CONTRACT_ENTRIES,
+        {
+            "contract": str(contract.pk),
+            "entry_type": "REVERSAL",
+            "reversal_of": str(commitment.pk),
+            "reference": "EST-CON-403",
+            "occurred_on": timezone.localdate().isoformat(),
+            "amount": "10",
+        },
+    )
+
+    assert direct_missing_source.status_code == 400
+    assert contract_missing_source.status_code == 400
+    assert direct_forbidden_reversal.status_code == 403
+    assert contract_forbidden_reversal.status_code == 403

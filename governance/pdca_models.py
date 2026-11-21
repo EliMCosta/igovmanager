@@ -302,7 +302,12 @@ class PlanningImprovement(TimeStampedUUIDModel):
     )
 
     def clean(self):
-        if self.owner_id and not self.owner.is_active:
+        previous_owner_id = (
+            None
+            if self._state.adding
+            else type(self).objects.filter(pk=self.pk).values_list("owner_id", flat=True).first()
+        )
+        if self.owner_id and self.owner_id != previous_owner_id and not self.owner.is_active:
             raise ValidationError({"owner": gettext("Select an active guardian.")})
         if self.task_id and self.review_id:
             cycle = self.review.period.plan_revision.plan.cycle

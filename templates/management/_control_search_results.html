@@ -20,7 +20,7 @@
   </div>
   {% if page.paginator.num_pages > 1 %}
   <nav class="mt-4" aria-label="{% translate "Controls pagination" %}">
-    <div class="ui-button-group ui-button-group-small">
+    <div class="ui-button-group">
       {% if page.has_previous %}<button type="button"
           class="ui-button-icon ui-button ui-button-secondary"
           hx-get="{% scope_link %}{{ search_url }}?page={{ page.previous_page_number }}&amp;q={{ query|urlencode }}&amp;release={{ release_id }}{% endscope_link %}"
@@ -28,7 +28,7 @@
           hx-sync="closest form:replace"
           hx-include="closest [data-control-picker]"
           aria-label="{% translate "Prev" %}"
-          title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</button>{% endif %}<span class="ui-button ui-button-secondary disabled">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>{% if page.has_next %}<button type="button"
+          title="{% translate "Prev" %}">{% include "_action_icon.html" with name="back" label=_("Prev") %}</button>{% endif %}<span class="ui-button ui-button-secondary" aria-disabled="true">{% blocktranslate with number=page.number total=page.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</span>{% if page.has_next %}<button type="button"
           class="ui-button-icon ui-button ui-button-secondary"
           hx-get="{% scope_link %}{{ search_url }}?page={{ page.next_page_number }}&amp;q={{ query|urlencode }}&amp;release={{ release_id }}{% endscope_link %}"
           hx-target="closest [data-control-results]"

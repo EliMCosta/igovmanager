@@ -12,34 +12,38 @@ from core.models import NotificationSeverity
 from core.review import notify, record_transition, request_subject, settle_requests
 
 CONTENT = ("name", "objective", "procedure", "expected_result")
+APPROVAL_CONTEXT_VERSION = 3
 
 
-def approval_context(test, *, content=None):
+def approval_context(test, *, content=None, version=APPROVAL_CONTEXT_VERSION):
     """Versioned, conservative application scope; no baseline IDs or operational dates."""
     import json
 
     item = test.program_control
-    return {
-        "version": 1,
+    configuration = {
+        field: getattr(item, field)
+        for field in (
+            "classification",
+            "local_title",
+            "implementation_guidance",
+            "execution_mode",
+            "target_maturity",
+            "cadence",
+            "owner_id",
+            "inherited",
+        )
+    }
+    if version >= 2:
+        configuration["owner_holder_id"] = str(item.owner_holder_id or "")
+    context = {
+        "version": version,
         "program": str(item.baseline.program_id),
         "unit": str(item.baseline.program.unit_id or ""),
         "release": str(item.baseline.release_id),
         "control": str(item.control_id),
         "control_hash": item.control.content_hash,
         "content": {field: getattr(content or test, field) for field in CONTENT},
-        "configuration": {
-            field: getattr(item, field)
-            for field in (
-                "classification",
-                "local_title",
-                "implementation_guidance",
-                "execution_mode",
-                "target_maturity",
-                "cadence",
-                "owner_id",
-                "inherited",
-            )
-        },
+        "configuration": configuration,
         "origins": sorted(
             [
                 {key: value for key, value in origin.items() if key not in {"direct_id", "requirement_id"}}
@@ -61,24 +65,78 @@ def approval_context(test, *, content=None):
             )
         },
     }
+    if version >= 2:
+        context["executor_holder"] = str(test.default_executor_holder_id or "")
+    if version >= 3:
+        _use_holder_identities(context)
+    return context
+
+
+def _use_holder_identities(context):
+    """Bind the approval to the holder across changes of occupant."""
+    if context["configuration"]["owner_holder_id"]:
+        context["configuration"]["owner_id"] = None
+    if context["executor_holder"]:
+        context["executor"] = ""
+
+
+def _has_holder_identities(test) -> bool:
+    return bool(test.program_control.owner_holder_id or test.default_executor_holder_id)
+
+
+def _matching_approval_context(test, revision):
+    import json
+
+    stored = revision.approval_context
+    if not isinstance(stored, dict) or not stored:
+        return None
+    version = stored.get("version")
+    if version not in (1, 2, APPROVAL_CONTEXT_VERSION):
+        return None
+    # Legacy v1 contexts never stored holder IDs.
+    if version == 1 and (_has_holder_identities(test) or _has_holder_identities(revision.test)):
+        return None
+    current = json.loads(json.dumps(approval_context(test, version=version)))
+    if version == 2 and current != stored:
+        # Both v2 formats were written. Only an exact match to the holder-only format
+        # can pass here. An occupant recorded in the original v2 remains binding.
+        _use_holder_identities(current)
+    return current if current == stored else None
 
 
 def approved_procedure(test):
     revision = test.approved_revision
-    if not test.active or not revision or revision.state != "APPROVED":
+    if not test.active or test.copy_requires_review or not revision or revision.state != "APPROVED":
         return None
     # Existing procedures retain their original approval. Cross-test reuse always checks context.
     if revision.test_id != test.pk:
-        import json
-
-        current = json.loads(json.dumps(approval_context(test)))
-        if not revision.approval_context or current != revision.approval_context:
+        current = _matching_approval_context(test, revision)
+        if not current:
             return None
         if not any(
             row.source_revision_id == revision.pk and row.context == current for row in test.reuses.all()
         ):
             return None
     return revision
+
+
+def procedure_requires_rereview(test) -> bool:
+    """Identify active copies awaiting review or relying on an incompatible approval."""
+    if not test.active:
+        return False
+    if test.copy_requires_review:
+        return True
+    revision = test.approved_revision
+    return bool(
+        revision
+        and revision.state == "APPROVED"
+        and revision.test_id != test.pk
+        and approved_procedure(test) is None
+    )
+
+
+def procedures_requiring_rereview(item) -> list[ControlTest]:
+    return [test for test in item.tests.all() if procedure_requires_rereview(test)]
 
 
 def approved_tests(item):
@@ -88,8 +146,6 @@ def approved_tests(item):
 @program_write("test")
 @transaction.atomic
 def reuse_procedure(test, source, actor):
-    import json
-
     from compliance.models import ProcedureReuse
 
     test = (
@@ -102,8 +158,8 @@ def reuse_procedure(test, source, actor):
     if not can_manage_program(actor, test.program_control.baseline.program, action="create"):
         raise PermissionDenied
     revision = approved_procedure(source)
-    current = json.loads(json.dumps(approval_context(test)))
-    if not revision or not revision.approval_context or current != revision.approval_context:
+    current = _matching_approval_context(test, revision) if revision else None
+    if not revision or not current:
         return False
     if test.approved_revision_id and test.approved_revision_id != revision.pk:
         return False
@@ -242,7 +298,9 @@ def review_revision(revision, actor, *, approve, notes=""):
     revision.save()
     if approve:
         ControlTest.objects.filter(pk=revision.test_id).update(
-            approved_revision=revision, **{f: getattr(revision, f) for f in CONTENT}
+            approved_revision=revision,
+            copy_requires_review=False,
+            **{f: getattr(revision, f) for f in CONTENT},
         )
     notify(
         revision.author,
@@ -272,6 +330,11 @@ def test_snapshot(test):
         "version": revision.version,
         "semver": revision.semver,
         "default_executor": str(test.default_executor_id or ""),
+        **(
+            {"default_executor_holder": str(test.default_executor_holder_id)}
+            if test.default_executor_holder_id
+            else {}
+        ),
     }
 
 

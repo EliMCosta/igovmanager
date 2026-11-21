@@ -705,3 +705,47 @@ def test_product_owner_prioritises_and_accepts_backlog_but_not_sprints(
     client.force_login(owner)
     page = client.get(reverse("management:project-workspace", args=[project.pk, "backlog"])).content.decode()
     assert 'value="order_backlog"' in page and "New Sprint" not in page
+
+
+def test_scrum_backlog_creation_succeeds_when_project_manager_lacks_task_execute(
+    scrum_setup, unit, user_factory
+):
+    from core.models import AccessRole, Capability
+    from work.services import create_project
+
+    actor, _ = scrum_setup
+    role = AccessRole.objects.create(code="SCRUM_NO_EXEC", name="Scrum PM without task execute")
+    role.capabilities.add(
+        *Capability.objects.filter(
+            code__in=[
+                "portfolio.projects.read",
+                "portfolio.projects.update",
+                "management.tasks.read",
+                "management.tasks.create",
+                "management.tasks.update",
+            ]
+        )
+    )
+    pm = user_factory(role=role, unit=unit)
+    project = create_project(
+        actor=actor,
+        manager=pm,
+        unit=unit,
+        code="SCRUM-NOEXEC",
+        title="Scrum without execute",
+        description="Manager cannot execute tasks",
+        planned_start=timezone.localdate(),
+        planned_end=timezone.localdate() + timezone.timedelta(days=30),
+        approach="SCRUM",
+        manager_role="SCRUM_MASTER",
+        scrum_enabled=True,
+    )
+    item = save_scrum(actor=pm, project=project, kind="backlog", values={"title": "Story 1"})
+    assert item.delivery.assignee_id == pm.pk
+
+    # Even if project.manager loses task read/execute entirely, fallback keeps delivery unassigned.
+    role.capabilities.set(
+        Capability.objects.filter(code__in=["portfolio.projects.read", "portfolio.projects.update"])
+    )
+    second = save_scrum(actor=actor, project=project, kind="backlog", values={"title": "Story 2"})
+    assert second.delivery.assignee_id is None

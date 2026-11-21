@@ -142,7 +142,7 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
         # Like the form: a blank fiscal year follows the entry date or what the entry charges.
         if not attrs.get("fiscal_year") and attrs.get("occurred_on"):
             attrs["fiscal_year"] = finance.blank_fiscal_year(attrs)
-        from governance.services.financial_access import require_entry_permission
+        from governance.services.financial_access import has_entry_target, require_entry_permission
 
         values = (
             {f.name: getattr(self.instance, f.name) for f in FinancialEntry._meta.fields if not f.primary_key}
@@ -150,7 +150,7 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
             else {}
         )
         candidate = FinancialEntry(**{**values, **attrs})
-        if candidate.appropriation_id or candidate.budget_item_id or candidate.reversal_of_id:
+        if has_entry_target(candidate):
             require_entry_permission(
                 self.context["request"].user, candidate, "update" if self.instance else "create"
             )

@@ -228,3 +228,34 @@ def test_external_xml_with_an_unrelated_resource_code_keeps_unique_name_matching
     result = import_project(actor=actor, project=project, content=content)
     assert project.tasks.get(title="External task").assignee_id == actor.pk
     assert result["tasks"] == 2
+
+
+def test_agile_import_marks_dirty_when_first_task_is_summary_or_manual_dateless(project_setup):
+    from work.services import update_project
+
+    actor, project = project_setup
+    project = update_project(
+        actor=actor, project=project, approach="SCRUM", manager_role="SCRUM_MASTER", scrum_enabled=True
+    )
+    start = project.planned_start.isoformat()
+    end = (project.planned_start + timedelta(days=1)).isoformat()
+    content = _xml(
+        "<Task><UID>1</UID><Name>Phase</Name><Summary>1</Summary><OutlineLevel>1</OutlineLevel></Task>"
+        f"<Task><UID>2</UID><Name>Step 1</Name><OutlineLevel>2</OutlineLevel>"
+        f"<Start>{start}T09:00:00</Start><Finish>{end}T18:00:00</Finish></Task>"
+    )
+    import_project(actor=actor, project=project, content=content)
+    project.refresh_from_db()
+    assert project.schedule_needs_recalculation is True
+
+    # Also when the first task is a manual dateless isolated task followed by a dated/auto task.
+    project.schedule_needs_recalculation = False
+    project.save(update_fields=["schedule_needs_recalculation"])
+    manual_first = _xml(
+        "<Task><UID>1</UID><Name>Backlog idea</Name><Manual>1</Manual><OutlineLevel>1</OutlineLevel></Task>"
+        f"<Task><UID>2</UID><Name>Scheduled work</Name><OutlineLevel>1</OutlineLevel>"
+        f"<Start>{start}T09:00:00</Start><Finish>{end}T18:00:00</Finish></Task>"
+    )
+    import_project(actor=actor, project=project, content=manual_first)
+    project.refresh_from_db()
+    assert project.schedule_needs_recalculation is True

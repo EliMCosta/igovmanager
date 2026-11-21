@@ -375,7 +375,7 @@ def team(actor, revision, *, consolidate=False, action="update"):
         ensure_cycle_manager(actor, cycle, action="execute")
     elif not (
         _has_cycle_capability(actor, cycle, CapabilityCode.PLANNING_MANAGE, action=action)
-        or _has_cycle_contributor_capability(actor, cycle, action=action)
+        or _has_cycle_contributor_capability(actor, cycle, action=action, institutional_unit_id="")
     ):
         raise PermissionDenied
 
@@ -418,6 +418,7 @@ def _has_cycle_contributor_capability(
     cycle: PlanningCycle,
     *,
     action: str = "create",
+    institutional_unit_id: str | None = None,
 ) -> bool:
     if not user.is_authenticated:
         return False
@@ -425,6 +426,7 @@ def _has_cycle_contributor_capability(
         return _has_planning_capability(
             user,
             CapabilityCode.PLANNING_CONTRIBUTE,
+            unit_id=institutional_unit_id,
             action=action,
         )
     return any(

@@ -57,7 +57,7 @@ def rendered_past_merges(process, target):
 
 
 def graph_of(key):
-    """Resolve canonical task content like resolveCatalogGraph in process-diagram-builder.js."""
+    """Resolve canonical task content like resolveCatalogGraph in process-diagram-builder.mjs."""
     entry = reference.get(key)
     for node in entry.get("nodes", []):
         if task_key := node.get("task_key"):

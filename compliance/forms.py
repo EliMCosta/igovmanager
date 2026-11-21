@@ -59,7 +59,7 @@ from core.holder_forms import (
     holderize,
 )
 from core.holders import holder_label
-from core.models import CapabilityCode, OrganizationUnit
+from core.models import CapabilityCode, Holder, OrganizationUnit
 from core.people import people
 from core.review import reviewer_queryset
 from governance.models import (
@@ -1189,10 +1189,15 @@ class AssessmentReviewForm(ReviewForm):
                 program,
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
                 "create",
-                include=[getattr(owner, "pk", owner)],
+                include=[getattr(owner, "pk", owner)] if owner and not isinstance(owner, Holder) else (),
             )
             self.fields["action_owner"].label_from_instance = picker_label
             self.initial.setdefault("action_owner", owner)
+            holderize(
+                self,
+                "action_owner",
+                grant=(CapabilityCode.COMPLIANCE_FINDINGS_MANAGE, "create", str(program.unit_id or "")),
+            )
         else:
             for name in list(self.fields):
                 if name != "notes":

@@ -52,7 +52,7 @@
           <h2>{% translate "Subgraph of" %} {{ root.label }}</h2>
           <p class="text-sm text-muted mb-0">{% translate "Depth" %} {{ depth }} · {% translate "Direction: consumer to dependency" %}</p>
         </div>
-        <span class="graph-loading" data-graph-loading role="status"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {% translate "Loading" %}</span>
+        <span class="graph-loading inline-flex items-center gap-2" data-graph-loading role="status"><span class="ui-spinner" aria-hidden="true"></span> {% translate "Loading" %}</span>
       </div>
       <div class="flex flex-wrap gap-2 mb-3" data-graph-controls hidden>
         <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-zoom="1.25">{% translate "Zoom in" %}</button>

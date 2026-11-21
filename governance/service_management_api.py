@@ -276,6 +276,7 @@ class ManagedViewSet(
             raise serializers.ValidationError(_("Select a service agreement."))
         from governance.models import AcceptanceRecommendation
 
+        notes = request.data.get("notes")
         review = run(
             services.prepare_contract_review,
             actor=request.user,
@@ -287,7 +288,7 @@ class ManagedViewSet(
             recommendation=serializers.ChoiceField(choices=AcceptanceRecommendation.choices).run_validation(
                 request.data.get("recommendation")
             ),
-            notes=str(request.data.get("notes", "")),
+            notes="" if notes is None else str(notes),
         )
         return response.Response({"review": str(review.pk), "state": review.state}, status=201)
 
@@ -345,11 +346,12 @@ class ManagedViewSet(
         record = self.get_object()
         if not isinstance(record, m.ChangePolicy):
             raise serializers.ValidationError(_("Only policies can be revoked."))
+        notes = request.data.get("notes")
         record = run(
             services.revoke_policy,
             actor=request.user,
             record=record,
-            notes=str(request.data.get("notes", "")),
+            notes="" if notes is None else str(notes),
         )
         return response.Response(self.get_serializer(record).data)
 
@@ -359,11 +361,12 @@ class ManagedViewSet(
         if not isinstance(record, (m.ServiceImprovement, m.ChangeReview)):
             raise serializers.ValidationError(_("This record does not have an effectiveness review."))
         value = serializers.BooleanField().run_validation(request.data.get("effective", True))
+        notes = request.data.get("notes")
         record = run(
             services.verify_record,
             actor=request.user,
             record=record,
-            notes=str(request.data.get("notes", "")),
+            notes="" if notes is None else str(notes),
             effective=value,
         )
         return response.Response(self.get_serializer(record).data)
@@ -375,8 +378,12 @@ class ManagedViewSet(
         record = self.get_object()
         if not isinstance(record, OperationalRecord):
             raise serializers.ValidationError(_("Select an operational record."))
+        notes = request.data.get("notes")
         record = run(
-            confirm_correlation, actor=request.user, record=record, notes=str(request.data.get("notes", ""))
+            confirm_correlation,
+            actor=request.user,
+            record=record,
+            notes="" if notes is None else str(notes),
         )
         return response.Response(self.get_serializer(record).data)
 

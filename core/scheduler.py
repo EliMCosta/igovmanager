@@ -7,7 +7,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from core.localization import organization_locale
-from core.models import BackgroundJob
+from core.models import SCHEDULER_LOCK, BackgroundJob
 
 logger = logging.getLogger(__name__)
 # The local time from which the daily bpms.date_starts job runs; the process page says it.
@@ -24,7 +24,7 @@ def schedule_periodic_jobs() -> int:
 def _schedule_periodic_jobs() -> int:
     if connection.vendor == "postgresql":
         with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [734_821_049])
+            cursor.execute("SELECT pg_try_advisory_xact_lock(%s)", [SCHEDULER_LOCK])
             if not cursor.fetchone()[0]:
                 return 0
     from governance.services.releases import schedule_releases

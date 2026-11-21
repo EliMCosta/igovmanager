@@ -47,7 +47,7 @@ from governance.services.planning import (
     triage_need,
 )
 from governance.services.planning_access import scoped_planning_cycles
-from tests.support.client import without_analysis_html
+from tests.support.client import refused_post, without_analysis_html
 from tests.support.planning import _approved_foundation as _approved_foundation
 from tests.support.planning import _cycle as _cycle
 from tests.support.planning import _decision as _decision
@@ -783,3 +783,226 @@ def test_planning_contributor_is_not_offered_a_new_cycle(client, unit, user_fact
     listing = client.get(reverse("management:planning-list")).content.decode()
     assert reverse("management:planning-cycle-create") not in listing
     assert client.get(reverse("management:planning-cycle-create")).status_code == 403
+
+
+@pytest.mark.django_db
+def test_planning_team_member_delete_enforces_team_editable(planning_case, user_factory):
+    from tests.support.planning_workspace import add_team_member
+
+    _manager, _approver, cycle, *_rest = planning_case
+    assert not cycle.team_editable()
+    member = add_team_member(cycle, user_factory())
+    with pytest.raises(ValidationError):
+        member.delete()
+    assert PlanningTeamMember.objects.filter(pk=member.pk).exists()
+
+
+@pytest.mark.django_db
+def test_planning_budget_execution_clean_handles_none_amounts(planning_case):
+    from governance.models import ICTPlanRevision, PlanningBudgetExecution, PlanningMonitoringPeriod
+
+    _manager, _approver, _cycle, _foundation, _need, revision, _action = planning_case
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    revision.refresh_from_db()
+    period = PlanningMonitoringPeriod.objects.create(
+        plan_revision=revision,
+        period_start=revision.start_date,
+        period_end=revision.start_date + timedelta(days=30),
+        due_date=revision.start_date + timedelta(days=45),
+    )
+    budget_item = revision.planningbudgetitems.get()
+    PlanningBudgetExecution(
+        period=period, budget_item=budget_item, committed_amount=None, executed_amount=Decimal("10")
+    ).clean()
+    PlanningBudgetExecution(
+        period=period, budget_item=budget_item, committed_amount=Decimal("10"), executed_amount=None
+    ).clean()
+
+
+@pytest.mark.django_db
+def test_planning_need_clean_rejects_whitespace_reasons(planning_case):
+    _manager, _approver, _cycle, _foundation, need, _revision, _action = planning_case
+    rejected = PlanningNeed(
+        campaign=need.campaign,
+        unit=need.unit,
+        requester=need.requester,
+        code="NEED-WS-DEC",
+        category=need.category,
+        title="Rejected need",
+        description="Desc",
+        justification="Why",
+        expected_outcome="Outcome",
+        state=PlanningNeedState.REJECTED,
+        decision_reason="   ",
+    )
+    with pytest.raises(ValidationError) as exc_info:
+        rejected.clean()
+    assert "decision_reason" in exc_info.value.message_dict
+
+    ranked = PlanningNeed(
+        campaign=need.campaign,
+        unit=need.unit,
+        requester=need.requester,
+        code="NEED-WS-RANK",
+        category=need.category,
+        title="Ranked need",
+        description="Desc",
+        justification="Why",
+        expected_outcome="Outcome",
+        state=PlanningNeedState.ACCEPTED,
+        manual_rank=1,
+        rank_override_reason="   ",
+    )
+    with pytest.raises(ValidationError) as rank_exc:
+        ranked.clean()
+    assert "rank_override_reason" in rank_exc.value.message_dict
+
+
+@pytest.mark.django_db
+def test_planning_need_defer_below_requires_cycle_manager_permission(
+    planning_case, other_unit, user_factory, client
+):
+    from core.access_control import granular_codes_for_capability
+    from governance.services.planning import defer_needs_below_rank
+
+    _manager, _approver, _cycle, _foundation, _need, revision, _action = planning_case
+    outsider = user_factory(role=Role.VIEWER, unit=other_unit)
+    role = AccessRole.objects.create(code="OTHER_UNIT_PLAN_MGR", name="Other unit planning manager")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE))
+    )
+    RoleAssignment.objects.create(user=outsider, role=role, unit=other_unit)
+    client.force_login(outsider)
+    response = client.post(
+        reverse("management:planning-need-defer-below", args=[revision.pk]),
+        {"rank": "1", "reason": "Unauthorized cut"},
+    )
+    assert refused_post(response)
+    with pytest.raises(PermissionDenied):
+        defer_needs_below_rank(revision, outsider, rank=1, reason="Unauthorized cut", needs=[])
+
+
+@pytest.mark.django_db
+def test_defer_needs_below_rank_rejects_non_editable_revision_with_empty_targets(planning_case, client):
+    from django.contrib.messages import get_messages
+
+    from governance.models import ICTPlanRevision, ICTPlanRevisionState
+    from governance.services.planning import defer_needs_below_rank
+
+    manager, _approver, _cycle, _foundation, _need, revision, _action = planning_case
+    for state in (
+        ICTPlanRevisionState.REVIEW,
+        ICTPlanRevisionState.APPROVED,
+        ICTPlanRevisionState.DISCARDED,
+    ):
+        ICTPlanRevision.objects.filter(pk=revision.pk).update(state=state)
+        revision.refresh_from_db()
+        with pytest.raises(ValidationError, match="cannot be changed in this state"):
+            defer_needs_below_rank(revision, manager, rank=99, reason="Cut off", needs=[])
+
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state=ICTPlanRevisionState.REVIEW)
+    client.force_login(manager)
+    response = client.post(
+        reverse("management:planning-need-defer-below", args=[revision.pk]),
+        {"rank": "99", "reason": "Cut off"},
+        follow=True,
+    )
+    assert response.status_code == 200
+    msgs = list(get_messages(response.wsgi_request))
+    assert any(msg.level_tag == "error" for msg in msgs)
+    assert not any("No undecided need is ranked below this position." in str(msg) for msg in msgs)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_ict_strategic_objective_version_delete_preserves_practice_linked_objective_and_is_atomic(
+    planning_case, client, unit
+):
+    from django.contrib.messages import get_messages
+
+    from governance.models import (
+        ICTObjectiveAlignment,
+        ICTPlanRevision,
+        ICTStrategicObjective,
+        ICTStrategicObjectiveVersion,
+        ITProcess,
+        PlanningIndicatorCommitment,
+        ProcessPractice,
+        ReferenceValue,
+    )
+
+    manager, _approver, _cycle, _foundation, _need, revision, _action = planning_case
+    ICTPlanRevision.objects.filter(pk=revision.pk).update(state="DRAFT")
+    revision.refresh_from_db()
+
+    category = ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="PROC_PLAN_DEL", defaults={"label": "Management"}
+    )[0]
+    proc = ITProcess.objects.create(
+        code="PROC-PLAN-DEL",
+        name="Plan delete process",
+        description="Process description",
+        purpose="Process purpose",
+        inputs="Input",
+        outputs="Output",
+        category=category,
+        unit=unit,
+        owner=manager,
+        next_review=timezone.localdate() + timedelta(days=30),
+    )
+
+    # Case 1: unreferenced version whose objective is linked to ProcessPractice deletes cleanly and preserves objective.
+    fresh_obj = ICTStrategicObjective.objects.create(
+        code="OE-PRAC-PRESERVE",
+        unit=unit,
+    )
+    fresh_ver = ICTStrategicObjectiveVersion.objects.create(
+        plan_revision=revision,
+        objective=fresh_obj,
+        title="Practice linked objective",
+        description="Desc",
+        target_description="Target",
+        start_date=revision.start_date,
+        target_date=revision.end_date,
+        owner=manager,
+    )
+    ProcessPractice.objects.create(
+        title="Practice linking objective",
+        unit=unit,
+        owner=manager,
+        process=proc,
+        framework="ITIL",
+        framework_version="4",
+        reference="CHG-PLAN",
+        applicability="Applicable",
+        authority=manager,
+        entry_criteria="Entry",
+        exit_criteria="Exit",
+        objective=fresh_obj,
+    )
+
+    client.force_login(manager)
+    ok_resp = client.post(
+        reverse("management:planning-content-delete", args=["objective", fresh_ver.pk]),
+        follow=True,
+    )
+    assert ok_resp.status_code == 200
+    assert any(msg.level_tag == "success" for msg in get_messages(ok_resp.wsgi_request))
+    assert not ICTStrategicObjectiveVersion.objects.filter(pk=fresh_ver.pk).exists()
+    assert ICTStrategicObjective.objects.filter(pk=fresh_obj.pk).exists()
+
+    # Case 2: version protected by PlanningIndicatorCommitment rolls back atomically (including CASCADE alignment).
+    protected_ver = ICTStrategicObjectiveVersion.objects.filter(plan_revision=revision).first()
+    assert PlanningIndicatorCommitment.objects.filter(objective=protected_ver).exists()
+    alignment_ids = list(
+        ICTObjectiveAlignment.objects.filter(ict_objective_version=protected_ver).values_list("pk", flat=True)
+    )
+    assert alignment_ids
+    err_resp = client.post(
+        reverse("management:planning-content-delete", args=["objective", protected_ver.pk]),
+        follow=True,
+    )
+    assert err_resp.status_code == 200
+    assert any(msg.level_tag == "error" for msg in get_messages(err_resp.wsgi_request))
+    assert ICTStrategicObjectiveVersion.objects.filter(pk=protected_ver.pk).exists()
+    assert ICTStrategicObjective.objects.filter(pk=protected_ver.objective_id).exists()
+    assert ICTObjectiveAlignment.objects.filter(pk__in=alignment_ids).count() == len(alignment_ids)

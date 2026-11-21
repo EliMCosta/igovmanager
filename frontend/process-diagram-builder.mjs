@@ -1,4 +1,4 @@
-import { layoutGraph } from './process-diagram-layout.js';
+import { layoutGraph } from './process-diagram-layout.mjs';
 
 // Shared by the offline catalog command and the read-only template viewer.
 // Graph semantics are supplied by the caller. Layout never adds workflow steps or dependencies.

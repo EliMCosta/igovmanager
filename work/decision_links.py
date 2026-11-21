@@ -1,5 +1,6 @@
 """Cross-references between authorized decisions and their current responsibility tasks."""
 
+from django.db.models import Q
 from django.urls import reverse
 
 from .models import Task
@@ -27,7 +28,7 @@ def attach_decision_tasks(user, decisions, visible_rows):
             same_responsibility = task.source_key.endswith(":reviewer")
         else:
             pending = PENDING.get(model)
-            live = bool(pending) and (isinstance(pending, dict) or rows[0]["source_state"] in pending)
+            live = bool(pending) and (isinstance(pending, (dict, Q)) or rows[0]["source_state"] in pending)
             same_responsibility = task.source_key.endswith(":grc-pending") and len(rows) == 1 and live
         if not same_responsibility:
             continue

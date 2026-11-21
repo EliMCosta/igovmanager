@@ -472,9 +472,7 @@ def record_endpoint(kind, *, detail=False):
                 justification=reason,
                 preview_token=request.data.get("preview_token"),
             )
-            return Response(
-                serializer_class(instance, context=context).data, status=200 if detail else 201
-            )
+            return Response(serializer_class(instance, context=context).data, status=200 if detail else 201)
         return Response(serializer_class(list(queryset), many=True, context=context).data)
 
     name = kind.replace("-", "_") + ("_edit" if detail else "_records")

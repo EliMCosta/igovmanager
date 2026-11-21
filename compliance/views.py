@@ -247,7 +247,7 @@ from core.list_filters import (
     search_filter,
 )
 from core.localization import localized_date
-from core.models import AuditEvent, BackgroundJob, CapabilityCode
+from core.models import AuditEvent, BackgroundJob, CapabilityCode, Holder
 from core.module_access import require_modules
 from core.permissions import (
     CapabilityGrants,
@@ -324,7 +324,11 @@ def _program_for_user(
 def _assessment_for_user(request, pk):
     return get_object_or_404(
         scoped_assessments(request.user)
-        .select_related("finding_retest__finding", "finding_retest__evidence")
+        .select_related(
+            "program_control__owner_holder",
+            "finding_retest__finding",
+            "finding_retest__evidence",
+        )
         .prefetch_related("evidence__collectedexecutionevidence_set__execution"),
         pk=pk,
     )
@@ -1515,7 +1519,7 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
     if not request.POST.get("confirm"):
         plan = baseline_default_changes(baseline, **options)
         display = {
-            "owner": lambda value: person_label(value) if value else "—",
+            "owner": lambda value: (str(value) if isinstance(value, Holder) else person_label(value)) or "—",
             "target_maturity": lambda value: "—" if value is None else str(value),
             "execution_mode": lambda value: ExecutionMode(value).label,
             "cadence": lambda value: ControlCadence(value).label,
@@ -1524,7 +1528,9 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
             (
                 item.control.code,
                 str(ProgramControl._meta.get_field(field).verbose_name),
-                display[field](getattr(item, field)),
+                holder_label(item, "owner") or "—"
+                if field == "owner"
+                else display[field](getattr(item, field)),
                 display[field](value),
             )
             for item, new in plan
@@ -1550,15 +1556,19 @@ def baseline_apply_defaults(request: HttpRequest, pk) -> HttpResponse:
             },
         )
 
-    with transaction.atomic():
-        locked = BaselineRevision.objects.select_for_update().get(pk=baseline.pk)
-        if locked.state != BaselineState.DRAFT:
-            raise PermissionDenied(gettext("The active baseline is unchangeable."))
-        changed = apply_baseline_defaults(locked, request.user, **options)
-    messages.success(
-        request,
-        gettext("Default configuration applied to %(count)s control(s).") % {"count": changed},
-    )
+    try:
+        with transaction.atomic():
+            locked = BaselineRevision.objects.select_for_update().get(pk=baseline.pk)
+            if locked.state != BaselineState.DRAFT:
+                raise PermissionDenied(gettext("The active baseline is unchangeable."))
+            changed = apply_baseline_defaults(locked, request.user, **options)
+    except ValidationError as exc:
+        messages.error(request, _error_message(exc))
+    else:
+        messages.success(
+            request,
+            gettext("Default configuration applied to %(count)s control(s).") % {"count": changed},
+        )
     return redirect("compliance:baseline-detail", pk=baseline.pk)
 
 
@@ -1987,7 +1997,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
     if finding:
         from compliance.services.journey import reassessment_controls
 
-        selected_controls = list(reassessment_controls(finding).select_related("control"))
+        selected_controls = list(reassessment_controls(finding).select_related("control", "owner_holder"))
         if not selected_controls:
             raise Http404
         control = selected_controls[0]
@@ -2001,7 +2011,7 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
         if (
             reviewer
             and reviewer.is_active
-            and all(reviewer.pk != item.owner_id for item in selected_controls)
+            and not any(holds(reviewer, item, "owner") for item in selected_controls)
             and can_review_program(reviewer, program)
         ):
             initial["reviewer"] = reviewer.pk
@@ -2079,22 +2089,57 @@ def campaign_create(request: HttpRequest, program_pk, *, finding=None) -> HttpRe
         baseline_controls = {
             str(item.pk): item
             for item in program.current_baseline.controls.select_related(
-                "control", "owner", "default_reviewer"
-            ).prefetch_related("exceptions", "tests")
+                "control",
+                "owner",
+                "owner_holder__position__unit",
+                "owner_holder__position__career_position",
+                "owner_holder__position__function",
+                "owner_holder__role",
+                "owner_holder__unit",
+                "default_reviewer",
+                "default_reviewer_holder__position__unit",
+                "default_reviewer_holder__position__career_position",
+                "default_reviewer_holder__position__function",
+                "default_reviewer_holder__role",
+                "default_reviewer_holder__unit",
+            ).prefetch_related(
+                "exceptions",
+                "tests__default_executor",
+                "tests__default_executor_holder__position__unit",
+                "tests__default_executor_holder__position__career_position",
+                "tests__default_executor_holder__position__function",
+                "tests__default_executor_holder__role",
+                "tests__default_executor_holder__unit",
+                "tests__approved_revision",
+                "tests__reuses",
+            )
         }
+
+        def _readiness_assignee_label(person, holder) -> str:
+            if person and holder:
+                return f"{holder} ({person_label(person)})"
+            if person:
+                return person_label(person)
+            if holder and holder.role_id:
+                return str(holder)
+            return ""
+
         preview = journey["operation"]["controls"]
+        role_members_cache: dict = {}
         for row in preview:
             row["selected"] = row["id"] in selected
             item = baseline_controls.get(row["id"])
-            check = control_readiness(item, on_date=on_date, busy=False) if item else {}
-            row["default_executor_label"] = (
-                person_label(check["executor"]) if check.get("executor") else gettext("Not allocated")
+            check = (
+                control_readiness(item, on_date=on_date, busy=False, role_members_cache=role_members_cache)
+                if item
+                else {}
             )
-            row["default_reviewer_label"] = (
-                person_label(check["reviewer"])
-                if check.get("reviewer")
-                else gettext("Campaign default / review pool")
-            )
+            row["default_executor_label"] = _readiness_assignee_label(
+                check.get("executor"), check.get("executor_holder")
+            ) or gettext("Not allocated")
+            row["default_reviewer_label"] = _readiness_assignee_label(
+                check.get("reviewer"), check.get("reviewer_holder")
+            ) or gettext("Campaign default / review pool")
             row["selected_executor_id"] = form.raw_control_executors.get(row["id"], "")
             row["selected_reviewer_id"] = form.raw_control_reviewers.get(row["id"], "")
     return render(
@@ -2816,7 +2861,8 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
     reviewer_turn = (
         assessment.state == AssessmentState.SUBMITTED
         and assessment.campaign.status == CampaignStatus.ACTIVE
-        and request.user.pk not in {assessment.executor_id, assessment.submitted_by_id}
+        and request.user.pk != assessment.submitted_by_id
+        and not holds(request.user, assessment, "executor")
         and (unassigned(assessment, "reviewer") or holds(request.user, assessment, "reviewer"))
     )
     return render(
@@ -2865,7 +2911,7 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
                     assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
                     or assessment.test_runs.filter(result=TestResult.FAIL).exists()
                 ),
-                owner=assessment.program_control.owner_id,
+                owner=assessment.program_control.owner_holder or assessment.program_control.owner_id,
             ),
         },
     )
@@ -3108,7 +3154,7 @@ def assessment_review(request: HttpRequest, pk, decision: str) -> HttpResponse:
                 assessment.result in {ConformityResult.PARTIAL, ConformityResult.NONCONFORMING}
                 or assessment.test_runs.filter(result=TestResult.FAIL).exists()
             ),
-            owner=assessment.program_control.owner_id,
+            owner=assessment.program_control.owner_holder or assessment.program_control.owner_id,
         )
     )
     if form.is_valid():
@@ -4019,7 +4065,7 @@ def external_finding_create(request: HttpRequest, report_pk) -> HttpResponse:
             messages.success(
                 request,
                 gettext("External finding recorded and assigned.")
-                if finding.owner_id
+                if not unassigned(finding, "owner")
                 else gettext("External finding recorded without a person responsible: assign one next."),
             )
             return redirect("compliance:finding-detail", pk=finding.pk)
@@ -4360,7 +4406,7 @@ def finding_action_create(request: HttpRequest, finding_pk) -> HttpResponse:
     form = FindingActionForm(
         request.POST or None,
         finding=finding,
-        initial={"owner": finding.owner_id, "due_date": finding.remediation_due_date},
+        initial={"owner": finding.owner_holder or finding.owner_id, "due_date": finding.remediation_due_date},
     )
     if request.method == "POST" and form.is_valid():
         try:

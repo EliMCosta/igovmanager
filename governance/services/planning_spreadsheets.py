@@ -17,9 +17,10 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.localization import format_date
 from core.models import CapabilityCode
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import CapabilityGrants, scope_queryset
 from governance.models import (
     GovernanceRisk,
+    ICTPlanKind,
     ICTStrategicObjectiveVersion,
     PlanningAction,
     PlanningBudgetItem,
@@ -32,6 +33,7 @@ from governance.models import (
     PlanningOperationalObjective,
     PlanningPersonnelAction,
     PlanningRisk,
+    PlanningScope,
     PlanningTacticalObjective,
 )
 from governance.services import planning as domain
@@ -119,15 +121,42 @@ EXPORT_CAPABILITIES = (
 )
 
 
-def can_export_planning(user, cycle=None) -> bool:
-    """An export grant that reaches the cycle: organization-wide, or held by a member of its team."""
-    if not any(has_action_capability(user, capability, "export") for capability in EXPORT_CAPABILITIES):
-        return False
-    if cycle is None:
+def _export_units(user) -> set[str] | None:
+    grants = CapabilityGrants(user)
+    units = set()
+    for capability in EXPORT_CAPABILITIES:
+        allowed = grants.units(capability, "export")
+        if allowed is None:
+            return None
+        units.update(allowed)
+    return units
+
+
+def can_export_planning(user, cycle=None, *, plan=None) -> bool:
+    allowed = _export_units(user)
+    if allowed is None:
         return True
-    return any(
-        has_action_capability(user, capability, "export", unit_id="") for capability in EXPORT_CAPABILITIES
-    ) or planning_access._is_cycle_team_member(user, cycle)
+    if plan is not None:
+        cycle = plan.cycle
+    if cycle is None:
+        return bool(allowed)
+    if not allowed or cycle.scope == PlanningScope.INSTITUTIONAL:
+        return False
+    if not planning_access._is_cycle_team_member(user, cycle):
+        return False
+    unit_ids = planning_access.cycle_unit_ids(cycle)
+    if plan is not None and plan.kind == ICTPlanKind.TACTICAL:
+        return str(plan.unit_id) in unit_ids & allowed
+    return bool(unit_ids) and unit_ids <= allowed
+
+
+def _exportable_rows(queryset, units, *fields):
+    """Rows without a separate owning unit inherit the plan's export scope."""
+    if units is None:
+        return queryset
+    for field in fields or ("unit_id",):
+        queryset = queryset.filter(Q(**{f"{field}__in": units}) | Q(**{f"{field}__isnull": True}))
+    return queryset
 
 
 def _visible(queryset, user, cycle):
@@ -142,7 +171,9 @@ def inventory_workbook(revision, user) -> bytes:
     needs = (
         list(
             _visible(
-                campaign.needs.select_related("unit").prefetch_related("scores__criterion"),
+                _exportable_rows(campaign.needs.all(), _export_units(user))
+                .select_related("unit")
+                .prefetch_related("scores__criterion"),
                 user,
                 cycle,
             )
@@ -207,6 +238,7 @@ def action_plan_workbook(revision, user) -> bytes:
     from governance.services.planning_workspace import related_items
 
     cycle = revision.plan.cycle
+    units = _export_units(user)
     # Only actions whose whole objective chain the user may see: operational → tactical → IT strategic
     # objective, or (macro actions of the strategic plan) strategic goal → IT strategic objective.
     objectives = _visible(ICTStrategicObjectiveVersion.objects.all(), user, cycle)
@@ -220,7 +252,9 @@ def action_plan_workbook(revision, user) -> bytes:
     )
     actions = list(
         _visible(
-            PlanningAction.objects.filter(plan_revision=revision)
+            _exportable_rows(
+                PlanningAction.objects.filter(plan_revision=revision), units, "execution_unit_id"
+            )
             .filter(
                 Q(operational_objective__in=operational)
                 | Q(objective__in=objectives)
@@ -244,7 +278,9 @@ def action_plan_workbook(revision, user) -> bytes:
     from governance.services.planning_solutions import visible as visible_solutions
 
     visible_solution_ids = set(
-        visible_solutions(user).filter(plan_revision=revision).values_list("pk", flat=True)
+        _exportable_rows(visible_solutions(user).filter(plan_revision=revision), units).values_list(
+            "pk", flat=True
+        )
     )
     rows = []
     for action in actions:
@@ -274,7 +310,10 @@ def action_plan_workbook(revision, user) -> bytes:
             str(action.solution) if action.solution_id and action.solution_id in visible_solution_ids else "",
         ]
         # An action without a visible need still gets its row, with the need left blank.
-        needs = [str(need) for need in related_items(action, "needs", user, cycle).order_by("code")] or [""]
+        needs = [
+            str(need)
+            for need in _exportable_rows(related_items(action, "needs", user, cycle), units).order_by("code")
+        ] or [""]
         for index, need in enumerate(needs):
             values = list(details)
             if index:
@@ -287,8 +326,14 @@ def personnel_plan_workbook(revision, user) -> bytes:
     from governance.services.planning_workspace import related_items
 
     cycle = revision.plan.cycle
+    units = _export_units(user)
     items = _visible(
-        PlanningPersonnelAction.objects.filter(plan_revision=revision)
+        _exportable_rows(
+            PlanningPersonnelAction.objects.filter(plan_revision=revision),
+            units,
+            "unit_id",
+            "action__execution_unit_id",
+        )
         .select_related("owner", "training_track", "unit")
         .order_by("code"),
         user,
@@ -307,7 +352,9 @@ def personnel_plan_workbook(revision, user) -> bytes:
             format_date(item.due_date),
             _person(item.owner),
             ", ".join(
-                related_items(item, "needs", user, cycle).order_by("code").values_list("code", flat=True)
+                _exportable_rows(related_items(item, "needs", user, cycle), units)
+                .order_by("code")
+                .values_list("code", flat=True)
             ),
         ]
         for item in items
@@ -327,7 +374,15 @@ def budget_plan_workbook(revision, user) -> bytes:
     cycle = revision.plan.cycle
     actions = _visible_action_codes(revision, user, cycle)
     classes = expenditure_classes()
-    items = _visible(PlanningBudgetItem.objects.filter(plan_revision=revision), user, cycle)
+    items = _visible(
+        _exportable_rows(
+            PlanningBudgetItem.objects.filter(plan_revision=revision),
+            _export_units(user),
+            "action__execution_unit_id",
+        ),
+        user,
+        cycle,
+    )
     rows = [
         [
             item.fiscal_year,
@@ -347,17 +402,25 @@ def budget_plan_workbook(revision, user) -> bytes:
 
 def risk_plan_workbook(revision, user) -> bytes:
     cycle = revision.plan.cycle
+    units = _export_units(user)
     actions = _visible_action_codes(revision, user, cycle)
     items = list(
         _visible(
-            PlanningRisk.objects.filter(plan_revision=revision).select_related("owner").order_by("code"),
+            _exportable_rows(
+                PlanningRisk.objects.filter(plan_revision=revision), units, "action__execution_unit_id"
+            )
+            .select_related("owner")
+            .order_by("code"),
             user,
             cycle,
         )
     )
     corporate = dict(
         scope_queryset(
-            GovernanceRisk.objects.filter(pk__in={item.linked_risk_id for item in items}), user
+            _exportable_rows(
+                GovernanceRisk.objects.filter(pk__in={item.linked_risk_id for item in items}), units
+            ),
+            user,
         ).values_list("pk", "code")
     )
     rows = [

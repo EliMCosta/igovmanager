@@ -54,7 +54,7 @@ def create_pending(finding, actor):
 def refresh_pending(finding):
     """Hand the open disposition task to the finding's current owner, as only they may decide it."""
     item = FindingDisposition.objects.filter(finding=finding, decision="PENDING").first()
-    if item and finding.owner_id:
+    if item and not unassigned(finding, "owner"):
         item.task = _pending_task(item, finding)
         item.save(update_fields=["task"])
 

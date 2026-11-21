@@ -569,3 +569,42 @@ def test_process_task_team_visibility_matches_its_sql_twin(unit, other_unit, use
         set(),
         set(),
     ]
+
+
+@pytest.mark.django_db
+def test_task_list_ignores_out_of_range_integer_assignee_without_crashing(client, user_factory):
+    from work.task_filters import MAX_DB_INT, bounded_pk
+
+    user = user_factory()
+    grant_work_management(user)
+    task = Task.objects.create(title="Visible task", assignee=user)
+
+    assert bounded_pk("9" * 5000) is None
+    assert bounded_pk("0" * 5000) is None
+    assert bounded_pk("0" * 5000 + str(user.pk)) == user.pk
+    assert bounded_pk(str(MAX_DB_INT)) == MAX_DB_INT
+    assert bounded_pk(str(MAX_DB_INT + 1)) is None
+
+    client.force_login(user)
+    response = client.get(
+        reverse("management:task-list"),
+        {"tab": "managed", "assignee": "999999999999999999999999999999"},
+    )
+    assert response.status_code == 200
+    assert [row.pk for row in response.context["page"]] == [task.pk]
+
+    huge_response = client.get(
+        reverse("management:task-list"),
+        {"tab": "managed", "assignee": "9" * 5000},
+        follow=True,
+    )
+    assert huge_response.status_code == 200
+    assert [row.pk for row in huge_response.context["page"]] == [task.pk]
+
+    bulk_response = client.post(
+        reverse("management:task-bulk"),
+        {"action": "assign", "ids": [str(task.pk)], "assignee": "9" * 5000, "justification": "Valid reason"},
+    )
+    assert bulk_response.status_code == 302
+    task.refresh_from_db()
+    assert task.assignee_id == user.pk

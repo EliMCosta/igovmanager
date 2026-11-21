@@ -961,3 +961,54 @@ def test_improvement_api_creates_through_the_service_and_keeps_its_task(
     assert response.status_code == 400
     item.refresh_from_db()
     assert item.owner == manager
+
+
+def test_verify_improvement_succeeds_when_owner_is_later_deactivated(
+    planning_case, catalog_factory, user_factory
+):
+    from core.models import Role
+    from work.services import transition_task
+
+    manager, approver, revision, action, *_ = commitment_case(planning_case, catalog_factory)
+    planning_cases.add_team_member(revision.plan.cycle, approver)
+    approve(revision, manager, approver)
+    period = revision.monitoring_periods.order_by("period_start").first()
+    review = m.PlanningManagementReview.objects.create(
+        period=period,
+        action=action,
+        analysis="Weak",
+        has_deviation=True,
+        disposition="CORRECT",
+        rationale="Fix",
+        updated_by=manager,
+    )
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=action.execution_unit)
+    item = pdca.create_improvement(
+        actor=manager,
+        review=review,
+        description="Verify resilient owner deactivation",
+        owner=owner,
+        due_date=timezone.localdate() + timedelta(days=10),
+    )
+    transition_task(actor=owner, task=item.task, action="start")
+    transition_task(actor=owner, task=item.task, action="done")
+    m.PlanningMonitoringPeriod.objects.filter(pk=period.pk).update(state="APPROVED")
+
+    # Deactivating the improvement owner later must not block verification.
+    owner.is_active = False
+    owner.save(update_fields=["is_active"])
+    verified = pdca.verify_improvement(
+        actor=manager,
+        improvement=item,
+        verification="Confirmed fixed after owner left.",
+    )
+    assert verified.completed_at is not None
+
+    # Assigning an inactive owner on creation still fails validation.
+    with pytest.raises(ValidationError, match="active guardian"):
+        m.PlanningImprovement(
+            review=review,
+            description="Blocked inactive owner",
+            owner=owner,
+            due_date=timezone.localdate() + timedelta(days=10),
+        ).full_clean()

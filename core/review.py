@@ -219,11 +219,12 @@ def record_transition(instance, actor, action: str, *, metadata: dict | None = N
     )
 
 
-def notify_holders(obj, field: str, *, key: str, **kwargs):
-    """``notify`` whoever answers for ``obj.field``: its person, or each holder of its role (one key each)."""
+def notify_holders(obj, field: str, *, key: str, exclude_user_ids=(), **kwargs):
+    """Notify eligible holders of ``obj.field``, using one key per recipient for roles."""
     from core.holders import holder_users
 
     people = holder_users(obj, field)
     pooled = getattr(obj, f"{field}_id") is None
     for person in people:
-        notify(person, key=f"{key}:{person.pk}" if pooled else key, **kwargs)
+        if person.pk not in exclude_user_ids:
+            notify(person, key=f"{key}:{person.pk}" if pooled else key, **kwargs)

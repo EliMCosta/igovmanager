@@ -19,7 +19,8 @@ from governance.models import (
     TopologyNode,
 )
 from governance.models.contracts import tax_id_key
-from integrations.glpi import BaseGLPIClient, GLPIError
+from integrations.glpi import BaseGLPIClient, GLPIError, resolve_by_external_id, validate_external_id
+from integrations.identifiers import ExternalNumber
 from integrations.models import (
     ExternalEntityType,
     ExternalMapping,
@@ -133,12 +134,7 @@ def _link_existing(mapping: ExternalMapping, external: dict) -> None:
     if mapping.local_id:
         return
     item = None
-    if mapping.entity_type == ExternalEntityType.CI:
-        item = TopologyNode.objects.filter(
-            external_source=f"GLPI:{mapping.connection_id}",
-            external_id=f"{mapping.external_type}:{mapping.external_id}",
-        ).first()
-    elif mapping.entity_type == ExternalEntityType.SUPPLIER and external["tax_id"]:
+    if mapping.entity_type == ExternalEntityType.SUPPLIER and external["tax_id"]:
         # The caller then compares both sides as a first content: a difference becomes a conflict.
         mapped = ExternalMapping.objects.filter(
             entity_type=ExternalEntityType.SUPPLIER, local_id__isnull=False
@@ -164,12 +160,29 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
 def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict | None = None):
     item = _mapping_local(mapping)
     if mapping.entity_type == ExternalEntityType.CI:
+        canonical_external_id = f"{mapping.external_type}:{mapping.external_id}"
         defaults = {
             "kind": NodeKind.CI,
             "label": external["label"],
             "active": external["active"],
             "metadata": raw or {},
         }
+        source = f"GLPI:{mapping.connection_id}"
+        if item is None or item.external_source == source:
+            candidates = TopologyNode.objects.alias(identifier=ExternalNumber(after_type=True)).filter(
+                external_source=source, identifier=canonical_external_id
+            )
+            matches = list(candidates.order_by()[:2])
+            if len(matches) > 1 or (matches and item and matches[0].pk != item.pk):
+                raise GLPIError(
+                    gettext(
+                        "Multiple GLPI configuration items match the normalized external identifier {value0}."
+                    ).format(value0=f"{mapping.external_id}")
+                )
+            if matches:
+                item = matches[0]
+            if item:
+                item.external_id = canonical_external_id
         if item:
             for field, value in defaults.items():
                 setattr(item, field, value)
@@ -177,7 +190,7 @@ def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict
         else:
             item, _ = TopologyNode.objects.update_or_create(
                 external_source=f"GLPI:{mapping.connection_id}",
-                external_id=f"{mapping.external_type}:{mapping.external_id}",
+                external_id=canonical_external_id,
                 defaults=defaults,
             )
     elif mapping.entity_type == ExternalEntityType.SUPPLIER:
@@ -254,18 +267,40 @@ def sync_external_item(
     item_type: str,
     item: dict,
 ) -> ExternalMapping:
-    external_id = str(item.get("id") or "")
-    if not external_id:
+    raw_id = item.get("id")
+    if type(raw_id) is int:
+        raw_id = str(raw_id)
+    if not raw_id:
         raise GLPIError(gettext("{value0} without external identifier.").format(value0=f"{item_type}"))
+    try:
+        external_id = validate_external_id(raw_id)
+    except ValidationError as exc:
+        raise GLPIError(
+            gettext("Invalid external identifier for {value0}.").format(value0=f"{item_type}")
+        ) from exc
     external = normalize_external(
         entity_type, item_type, item, external_id, tax_country=connection.supplier_tax_country
     )
-    mapping, _ = ExternalMapping.objects.get_or_create(
-        connection=connection,
-        external_type=item_type,
-        external_id=external_id,
-        defaults={"entity_type": entity_type},
-    )
+    try:
+        mapping = resolve_by_external_id(
+            ExternalMapping.objects.filter(connection=connection, external_type=item_type),
+            external_id,
+            error_message=gettext(
+                "Multiple GLPI mappings match the normalized external identifier {value0}."
+            ).format(value0=f"{external_id}"),
+        )
+    except ValidationError as exc:
+        raise GLPIError(exc.messages[0]) from exc
+    if mapping is None:
+        mapping, _ = ExternalMapping.objects.get_or_create(
+            connection=connection,
+            external_type=item_type,
+            external_id=external_id,
+            defaults={"entity_type": entity_type},
+        )
+    elif mapping.external_id != external_id:
+        mapping.external_id = external_id
+        mapping.save(update_fields=["external_id", "updated_at"])
     if mapping.entity_type != entity_type:
         raise GLPIError(
             gettext("Mapping {value0} has incompatible local type.").format(value0=f"{mapping.pk}")
@@ -281,7 +316,7 @@ def sync_external_item(
     if entity_type in {ExternalEntityType.TICKET, ExternalEntityType.CHANGE, ExternalEntityType.PROBLEM}:
         from integrations.operations import import_record
 
-        import_record(connection, item_type, item)
+        import_record(connection, item_type, {**item, "id": external_id})
         mapping.state = SyncState.SYNCED
         mapping.baseline_external = shared_external
         mapping.conflict = {}
@@ -356,9 +391,11 @@ def _created_id(result: Any) -> str:
         value = result[0].get("id")
     else:
         value = None
-    if not value:
-        raise GLPIError(gettext("GLPI did not return the identifier of the created record."))
-    return str(value)
+    candidate = str(value) if type(value) is int else value
+    try:
+        return validate_external_id(candidate)
+    except ValidationError as exc:
+        raise GLPIError(gettext("GLPI did not return the identifier of the created record.")) from exc
 
 
 class SyncLeaseLostError(GLPIError):

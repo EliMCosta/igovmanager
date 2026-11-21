@@ -125,8 +125,7 @@ def _scoped_suppliers_for(user):
     finance_caps = (BUDGET, CapabilityCode.FINANCIAL_EXECUTE, CapabilityCode.FINANCIAL_PAY)
     with authorization_only(user):
         if has_action_capability(user, CapabilityCode.SUPPLIERS_MANAGE, "read") or any(
-            globally_scoped(user, capability=cap)
-            for cap in (CapabilityCode.CONTRACTS_INSPECT, *finance_caps)
+            globally_scoped(user, capability=cap) for cap in (CapabilityCode.CONTRACTS_INSPECT, *finance_caps)
         ):
             return scoped_suppliers(user, *finance_caps)
         finance_units = set().union(*(permitted_unit_ids(user, capability=cap) for cap in finance_caps))

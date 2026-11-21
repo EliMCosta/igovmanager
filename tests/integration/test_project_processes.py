@@ -563,10 +563,35 @@ def test_the_assignee_returns_a_pooled_step_and_a_board_move_back_to_do_empties_
     review = work.return_task_to_pool(actor=helper, task=review, justification="Still can't")
     assert (review.status, review.assignee_id) == ("TODO", None)
 
+    for status in ("WAITING", "BLOCKED"):
+        review = work.claim_task(actor=helper, task=review)
+        review = work.transition_task(actor=helper, task=review, target_status="IN_PROGRESS")
+        review = work.transition_task(actor=helper, task=review, target_status=status, justification="Hold")
+        moved = move_card(
+            actor=helper,
+            task=review,
+            version=review.updated_at.isoformat(),
+            target_status="TODO",
+            justification="Back from hold",
+        )
+        assert (moved.status, moved.assignee_id, moved.claimed_at) == ("TODO", None, None)
+
+        review = work.claim_task(actor=helper, task=moved)
+        review = work.transition_task(actor=helper, task=review, target_status="IN_PROGRESS")
+        review = work.transition_task(
+            actor=helper, task=review, target_status=status, justification="Hold again"
+        )
+        review = work.return_task_to_pool(actor=w.manager, task=review, justification="Manager return")
+        assert (review.status, review.assignee_id) == ("TODO", None)
+
     # A step its process gives to someone goes back through the manager's change of who performs it.
     prepare = task_at(begin(w, business_key="Product Y"), "Prepare")
     prepare = work.transition_task(actor=w.member, task=prepare, target_status="IN_PROGRESS")
     refused(w.manager, prepare, "TODO", "This step is assigned by its process; ask the project manager")
+    for status in ("WAITING", "BLOCKED"):
+        held = work.transition_task(actor=w.member, task=prepare, target_status=status, justification="Hold")
+        refused(w.manager, held, "TODO", "Change this task in the source module.")
+        prepare = work.transition_task(actor=w.member, task=held, target_status="IN_PROGRESS")
 
 
 def test_a_step_asking_for_evidence_finishes_with_the_file_sent_with_it(world, actors, client):

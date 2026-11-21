@@ -6,6 +6,7 @@ from django.utils.translation import gettext, gettext_lazy
 
 from core.identity import ImmutableIdentityModel
 from core.models import OrganizationUnit, TimeStampedUUIDModel
+from integrations.identifiers import ExternalNumber
 
 from .models import (
     Application,
@@ -131,7 +132,10 @@ class TopologyNode(TimeStampedUUIDModel):
                 name="uniq_topology_external",
             )
         ]
-        indexes = [models.Index(fields=["kind", "active"], name="node_kind_active_idx")]
+        indexes = [
+            models.Index(fields=["kind", "active"], name="node_kind_active_idx"),
+            models.Index("external_source", ExternalNumber(after_type=True), name="glpi_node_number_idx"),
+        ]
 
     def clean(self) -> None:
         linked = [
@@ -164,7 +168,7 @@ class TopologyNode(TimeStampedUUIDModel):
             expected = NodeKind.CONTRACT
         elif self.supplier_id:
             expected = NodeKind.SUPPLIER
-        for field in ("service", "product", "application", "configuration_item"):
+        for field in ("service", "product", "application", "configuration_item", "process", "contract"):
             local = getattr(self, field)
             if local and self.unit_id != local.unit_id:
                 raise ValidationError(

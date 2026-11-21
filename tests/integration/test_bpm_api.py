@@ -394,3 +394,86 @@ def test_bpm_api_strict_payloads_previous_cycle_and_referral_validation(
         content_type="application/json",
     )
     assert bad_refer.status_code == 400
+
+
+def test_bpm_api_change_referral_create_and_fulfil(client, actors, process, unit, user_factory):
+    owner, reviewer = actors
+    change_type = m.ReferenceValue.objects.get(kind="CHANGE_TYPE", code="NORMAL")
+    cycle = bpm.start(
+        owner,
+        process,
+        title="Roll out workflow change",
+        problem="Manual step",
+        expected_outcome="Automated",
+        due_date=timezone.localdate() + timedelta(days=30),
+    )
+    cycle.refresh_from_db()
+    cycle = bpm.update_analysis(
+        owner,
+        cycle,
+        version=cycle.version,
+        values={"analysis": "Current step is manual", "baseline_evidence": "3-day queue"},
+    )
+    as_is = cycle.revisions.get(purpose="AS_IS")
+    as_is = bpm.model_decision(owner, as_is, "submit", "", as_is.version)
+    bpm.model_decision(reviewer, as_is, "approve", "Approved", as_is.version)
+
+    client.force_login(owner)
+    now = timezone.now()
+    change_values = {
+        "change_type": str(change_type.pk),
+        "planned_start": (now + timedelta(days=2)).isoformat(),
+        "planned_end": (now + timedelta(days=3)).isoformat(),
+        "likelihood": 2,
+    }
+    # Creating a change referral must reject "title" cleanly with 400 (matching bpm.create_destination).
+    with_title = client.post(
+        f"/api/v1/portfolio/process-cycles/{cycle.pk}/refer/",
+        {
+            "kind": "change",
+            "reason": "Change with title",
+            "create": True,
+            "values": {**change_values, "title": "X"},
+        },
+        content_type="application/json",
+    )
+    assert with_title.status_code == 400
+
+    # Creating a change referral via API succeeds with 201 and creates a ChangeAssessment.
+    created = client.post(
+        f"/api/v1/portfolio/process-cycles/{cycle.pk}/refer/",
+        {"kind": "change", "reason": "Assess deployment impact", "create": True, "values": change_values},
+        content_type="application/json",
+    )
+    assert created.status_code == 201, created.content
+    assert created.json()["target_id"]
+
+    # Fulfilling a pending change referral assigned to a change manager succeeds with 200.
+    change_role = AccessRole.objects.create(code="CHG_MGR", name="Change manager")
+    change_role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.CHANGES_MANAGE))
+    )
+    change_mgr = user_factory(role=None)
+    RoleAssignment.objects.create(user=change_mgr, role=change_role, unit=unit)
+
+    pending = client.post(
+        f"/api/v1/portfolio/process-cycles/{cycle.pk}/refer/",
+        {
+            "kind": "change",
+            "reason": "Secondary change assessment",
+            "key": "change:secondary",
+            "assignee": change_mgr.pk,
+        },
+        content_type="application/json",
+    )
+    assert pending.status_code == 201, pending.content
+    referral_id = pending.json()["id"]
+
+    client.force_login(change_mgr)
+    fulfilled = client.post(
+        f"/api/v1/portfolio/process-referrals/{referral_id}/fulfil/",
+        {"values": change_values},
+        content_type="application/json",
+    )
+    assert fulfilled.status_code == 200, fulfilled.content
+    assert fulfilled.json()["target_id"]

@@ -2152,7 +2152,7 @@ class FinancialEntryForm(StyledModelForm):
         from governance.services.finance import blank_fiscal_year
 
         cleaned_data = super().clean()
-        from governance.services.financial_access import require_entry_permission
+        from governance.services.financial_access import has_entry_target, require_entry_permission
 
         if self.user is not None and cleaned_data.get("entry_type"):
             entry = FinancialEntry(
@@ -2163,7 +2163,10 @@ class FinancialEntryForm(StyledModelForm):
                 }
             )
             entry.contract_id = self.instance.contract_id
-            require_entry_permission(self.user, entry, "create" if self.instance._state.adding else "update")
+            if has_entry_target(entry):
+                require_entry_permission(
+                    self.user, entry, "create" if self.instance._state.adding else "update"
+                )
         if not cleaned_data.get("fiscal_year") and cleaned_data.get("occurred_on"):
             cleaned_data["fiscal_year"] = blank_fiscal_year(cleaned_data, self.instance.contract)
         return cleaned_data
@@ -2243,18 +2246,17 @@ class DirectFinancialEntryForm(FinancialEntryForm):
         ).exclude(pk=self.instance.pk)
         from governance.services.finance import items_within
 
-        self._limit_budget_items(
-            items_within(
-                PlanningBudgetItem.objects.filter(
-                    plan_revision__state="APPROVED",
-                    fiscal_year__in=appropriations.values("fiscal_year"),
-                    action__isnull=False,
-                ),
-                appropriations,
-            )
-            .exclude(plan_revision__plan__kind="STRATEGIC")
-            .select_related("action")
-        )
+        items = items_within(
+            PlanningBudgetItem.objects.filter(
+                plan_revision__state="APPROVED",
+                fiscal_year__in=appropriations.values("fiscal_year"),
+                action__isnull=False,
+            ),
+            appropriations,
+        ).exclude(plan_revision__plan__kind="STRATEGIC")
+        if self.instance.pk and self.instance.budget_item_id:
+            items = items | PlanningBudgetItem.objects.filter(pk=self.instance.budget_item_id)
+        self._limit_budget_items(items.select_related("action"))
 
 
 class ContractObligationForm(StyledModelForm):

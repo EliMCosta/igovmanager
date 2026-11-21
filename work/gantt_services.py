@@ -497,9 +497,10 @@ def _reschedule_task(draft, task, op, kind, grouped):
         if op["start"] < task.project.planned_start or op["start"] > op["end"]:
             raise ValidationError(gettext("Report ordered dates within the project start boundary."))
         values.update(start_date=op["start"], due_date=op["end"])
+    previous_dates = {"start_date": task.start_date, "due_date": task.due_date}
     for name, value in values.items():
         setattr(task, name, value)
-    normalize_task(task, values)
+    normalize_task(task, values, previous_dates=previous_dates)
     return task
 
 
@@ -525,12 +526,18 @@ def _update_task(draft, task, op, kind, grouped):
 
 def _assign_task(draft, task, op, kind, grouped):
     actor = draft.actor
-    if not can_reassign_task(actor, task) and not (op["assignee"] is None and task.assignee_id == actor.pk):
+    pool_task = bool(task.required_role_id or task.required_capability_id)
+    if not can_reassign_task(actor, task) and not (
+        # Mirrors return_task_to_pool: an assignee may only release a pool task.
+        op["assignee"] is None and task.assignee_id == actor.pk and pool_task
+    ):
         raise PermissionDenied(gettext("You can't assign this task."))
     if task.is_terminal or task.source_managed:
         raise ValidationError(gettext("This task does not allow changing the person responsible."))
     task.assignee = _related(get_user_model(), op["assignee"])
     if task.assignee is None:
+        if not pool_task:
+            raise ValidationError(gettext("This task has no task pool role registered."))
         if not op.get("justification", "").strip():
             raise ValidationError(
                 gettext("Please state the justification for returning the task to the pool.")
@@ -543,6 +550,7 @@ def _assign_task(draft, task, op, kind, grouped):
                 justification=op["justification"],
                 dependencies=list(draft.dependencies.values()),
                 grouped=grouped,
+                authorized=True,
             )
             draft.warnings.extend(task.transition_warnings)
     validate_draft_task(task, draft.dependencies.values())
@@ -604,8 +612,8 @@ def _recalculate(draft, kind):
     for change in schedule:
         target = ids[change["id"]]
         target.start_date, target.due_date = (
-            date.fromisoformat(change["start"]),
-            date.fromisoformat(change["end"]),
+            date.fromisoformat(change["start"]) if change["start"] else None,
+            date.fromisoformat(change["end"]) if change["end"] else None,
         )
         validate_draft_task(target, draft.dependencies.values())
     return [{**change, "id": draft.refs[UUID(change["id"])]} for change in schedule]

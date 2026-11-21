@@ -1034,3 +1034,85 @@ def test_manual_confirmation_rejects_an_instant_after_the_window(release_setup, 
         )
     s["stage"].refresh_from_db()
     assert s["stage"].state == "VERIFYING"
+
+
+def test_start_activation_includes_guiding_revision_sha256(release_setup, unit, user_factory):
+    import hashlib
+
+    from django.core.files.uploadedfile import SimpleUploadedFile
+
+    from core.models import Role
+    from governance.models import GuidingDocument, GuidingDocumentSourceKind, GuidingDocumentVisibility
+    from governance.services.guiding_documents import approve_revision, submit_revision
+    from tests.support.grc_governance import _catalog, _draft_revision, _passive_pdf_bytes
+
+    s = release_setup
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    document = GuidingDocument.objects.create(
+        code="GD-ACT", kind="POLICY", unit=unit, owner=author, visibility=GuidingDocumentVisibility.INTERNAL
+    )
+    control_release, control = _catalog(author)
+    revision = _draft_revision(document, control_release, control, author)
+    pdf_bytes = _passive_pdf_bytes()
+    revision.source_kind = GuidingDocumentSourceKind.FILE
+    revision.url = ""
+    revision.mime_type = "application/pdf"
+    revision.file = SimpleUploadedFile("policy.pdf", pdf_bytes, content_type="application/pdf")
+    revision.size = len(pdf_bytes)
+    revision.source_sha256 = hashlib.sha256(pdf_bytes).hexdigest()
+    revision.save()
+    submit_revision(revision, author, approver)
+    revision = approve_revision(revision, approver)
+
+    gd_version = create_version(
+        actor=s["actor"],
+        target=document,
+        label=revision.semver,
+        guiding_revision=revision,
+    )
+    approve_version(actor=s["reviewer"], version=gd_version)
+
+    release = Release.objects.create(
+        code="R-GD",
+        title="Guiding doc release",
+        unit=unit,
+        owner=s["actor"],
+        justification="J",
+        acceptance_criteria="A",
+        communication="C",
+        deployment_plan="D",
+        rollback_plan="R",
+    )
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    stage = ReleaseStage.objects.create(
+        release=release,
+        position=1,
+        title="Activation",
+        target=s["target"],
+        executor=s["executor"],
+        planned_start=timezone.now() - timedelta(minutes=1),
+        planned_end=timezone.now() + timedelta(hours=1),
+        activation_required=True,
+        acceptance_owner=s["reviewer"],
+    )
+    StageItem.objects.create(
+        stage=stage, item=ReleaseItem.objects.create(release=release, version=gd_version)
+    )
+    from tests.support.planning_helpers import plan_source_execution
+
+    plan_source_execution(release)
+    approve_release(actor=s["actor"], release=release)
+    callback(dispatch(start_execution(actor=s["actor"], stage=stage)))
+    accept_stage(actor=s["reviewer"], stage=stage, notes="Functionally accepted")
+
+    activation = start_execution(actor=s["actor"], stage=stage, action="ACTIVATE", notes="Activate GD")
+    assert activation.payload["items"] == [
+        {
+            "item_key": gd_version.target_key,
+            "version_id": str(gd_version.pk),
+            "sha256": revision.source_sha256,
+        }
+    ]
+    assert revision.source_sha256 != ""

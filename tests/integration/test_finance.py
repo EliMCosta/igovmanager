@@ -2615,3 +2615,147 @@ def test_a_far_future_entry_date_is_refused_and_an_old_one_keeps_the_pages_up(un
     client.force_login(user_factory(role=Role.BUDGET_MANAGER, unit=unit))
     for name in ("management:finance", "management:finance-cash"):
         assert client.get(reverse(name) + f"?year={YEAR}").status_code == 200, name
+
+
+def test_editing_direct_entry_preserves_superseded_budget_item(client, unit, user_factory, planning_case):
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    appropriation = _appropriation(unit, fiscal_year=item.fiscal_year, amount=str(item.planned_amount))
+    m.PlanningBudgetItem.objects.filter(pk=item.pk).update(appropriation=appropriation)
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    supplier = m.Supplier.objects.create(legal_name="Direct supplier")
+    entry = m.FinancialEntry.objects.create(
+        supplier=supplier,
+        description="Licences",
+        budget_item=item,
+        entry_type="COMMITMENT",
+        amount=Decimal("10"),
+        reference="NE-SUPERSEDED",
+        occurred_on=date(item.fiscal_year, 1, 10),
+        fiscal_year=item.fiscal_year,
+    )
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    client.force_login(user_factory(role=Role.FINANCIAL_EXECUTOR, unit=unit))
+    url = reverse("management:finance-entry-edit", args=[entry.pk])
+    response = client.post(
+        url,
+        {
+            "entry_type": "COMMITMENT",
+            "supplier": str(supplier.pk),
+            "description": "Licences updated",
+            "reference": "NE-SUPERSEDED",
+            "process_reference": "PROC-1",
+            "appropriation": str(appropriation.pk),
+            "budget_item": str(item.pk),
+            "fiscal_year": str(item.fiscal_year),
+            "amount": "10.0000",
+            "occurred_on": date(item.fiscal_year, 1, 10).isoformat(),
+            "notes": "Updated notes",
+        },
+    )
+    assert response.status_code == 302, getattr(response.context.get("form"), "errors", None)
+    entry.refresh_from_db()
+    assert entry.description == "Licences updated"
+    assert entry.notes == "Updated notes"
+
+
+def test_financial_forms_validate_missing_target_or_reversal_before_permission_denied(
+    unit, user_factory, planning_case
+):
+    from django.core.exceptions import PermissionDenied
+
+    from governance.forms import DirectFinancialEntryForm, FinancialEntryForm
+    from governance.services.finance import ledger_appropriations_for
+
+    *_, revision, _ = planning_case
+    item = revision.planningbudgetitems.get()
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="APPROVED")
+    m.ICTPlan.objects.filter(pk=revision.plan_id).update(current_revision=revision)
+    appropriation = _appropriation(unit, code="FORM-AP", fiscal_year=item.fiscal_year)
+    supplier = m.Supplier.objects.create(legal_name="Form supplier")
+    contract = _contract(unit, number="FORM-CON")
+    commitment = financial_entry(contract, "COMMITMENT", "100", "NE-FORM")
+
+    executor = user_factory(role=Role.FINANCIAL_EXECUTOR, unit=unit)
+    scoped = ledger_appropriations_for(executor, "create")
+
+    missing_target = DirectFinancialEntryForm(
+        data={
+            "entry_type": "COMMITMENT",
+            "supplier": str(supplier.pk),
+            "description": "Missing target",
+            "reference": "NE-MISSING-TARGET",
+            "amount": "10",
+            "occurred_on": TODAY.isoformat(),
+        },
+        appropriations=scoped,
+        user=executor,
+    )
+    assert not missing_target.is_valid()
+    assert "appropriation" in missing_target.errors
+
+    unlinked_item = DirectFinancialEntryForm(
+        data={
+            "entry_type": "COMMITMENT",
+            "supplier": str(supplier.pk),
+            "budget_item": str(item.pk),
+            "description": "Unlinked budget item",
+            "reference": "NE-UNLINKED-ITEM",
+            "amount": "10",
+            "occurred_on": TODAY.isoformat(),
+            "fiscal_year": str(item.fiscal_year),
+        },
+        appropriations=scoped,
+        user=executor,
+    )
+    assert not unlinked_item.is_valid()
+    assert "appropriation" in unlinked_item.errors
+
+    payment_officer = user_factory(role=Role.PAYMENT_OFFICER, unit=unit)
+    reversal_missing_source = FinancialEntryForm(
+        data={
+            "entry_type": "REVERSAL",
+            "reference": "EST-NO-SOURCE",
+            "amount": "10",
+            "occurred_on": TODAY.isoformat(),
+        },
+        instance=m.FinancialEntry(contract=contract),
+        user=payment_officer,
+    )
+    assert not reversal_missing_source.is_valid()
+    assert "reversal_of" in reversal_missing_source.errors
+
+    # A valid-unit unauthorized reversal still raises PermissionDenied.
+    forbidden_reversal = FinancialEntryForm(
+        data={
+            "entry_type": "REVERSAL",
+            "reversal_of": str(commitment.pk),
+            "reference": "EST-FORBIDDEN",
+            "amount": "10",
+            "occurred_on": TODAY.isoformat(),
+        },
+        instance=m.FinancialEntry(contract=contract),
+        user=payment_officer,
+    )
+    with pytest.raises(PermissionDenied):
+        forbidden_reversal.is_valid()
+
+    # Valid-unit unauthorized direct commitment reversal still raises PermissionDenied.
+    direct_commitment = _direct(supplier, appropriation, "COMMITMENT", "50", "NE-DIR-FORB")
+    forbidden_direct = DirectFinancialEntryForm(
+        data={
+            "entry_type": "REVERSAL",
+            "reversal_of": str(direct_commitment.pk),
+            "supplier": str(supplier.pk),
+            "appropriation": str(appropriation.pk),
+            "description": "Unauthorized commitment reversal",
+            "reference": "EST-FORBIDDEN-DIR",
+            "amount": "10",
+            "occurred_on": TODAY.isoformat(),
+        },
+        appropriations=ledger_appropriations_for(payment_officer, "create"),
+        user=payment_officer,
+    )
+    with pytest.raises(PermissionDenied):
+        forbidden_direct.is_valid()

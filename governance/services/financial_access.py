@@ -21,6 +21,18 @@ def entry_capability(entry):
     )
 
 
+def has_entry_target(entry) -> bool:
+    """Whether ``entry`` identifies both its capability source and a unit to authorize against."""
+    if entry.entry_type == FinancialEntryType.REVERSAL and not entry.reversal_of_id:
+        return False
+    original = entry.reversal_of if entry.reversal_of_id else entry
+    return bool(
+        original.contract_id
+        or original.appropriation_id
+        or (original.budget_item_id and original.budget_item.appropriation_id)
+    )
+
+
 def can_write_entry(user, entry, action="create"):
     original = entry.reversal_of if entry.reversal_of_id else entry
     unit_id = (

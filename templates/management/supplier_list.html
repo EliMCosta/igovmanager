@@ -26,7 +26,7 @@
     <tbody>
       {% for supplier in page %}
       <tr>
-        <td>
+        <td data-label="{% translate "Legal name" %}">
           {% module_link "management:supplier-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:supplier-detail' supplier.pk %}{% endscope_link %}">{{ supplier.legal_name }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "Trade name" %}">{{ supplier.trade_name|default:"—" }}</td>

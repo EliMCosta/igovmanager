@@ -166,6 +166,10 @@ def save_solution(actor, instance, values):
     }
     if creating or _decision_basis(instance, basis["needs"], basis["goals"]) != decided:
         instance.state = "DRAFT"
+        instance.selected_option = None
+        instance.decision_reason = ""
+        instance.decided_by = None
+        instance.decided_at = None
     instance.save()
     _set_links(actor, instance, relations)
     record_transition(instance, actor, "SOLUTION_SAVED")

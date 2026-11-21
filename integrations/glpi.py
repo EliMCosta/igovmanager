@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from core.outbound import pinned_request
+from integrations.identifiers import ExternalNumber
 from integrations.models import GLPIConnection, GLPIVersion
 from integrations.security import validate_outbound_url
 
@@ -43,6 +44,14 @@ def validate_external_id(value: str) -> str:
     if not (1 <= len(cleaned) <= 120) or not cleaned.isascii() or not cleaned.isdecimal():
         raise ValidationError("Invalid external identifier.")
     return cleaned
+
+
+def resolve_by_external_id(queryset, external_id: str, *, error_message: str):
+    """Return the unique row matching normalized ``external_id``, including legacy padded rows."""
+    matches = list(queryset.alias(number=ExternalNumber()).filter(number=external_id).order_by()[:2])
+    if len(matches) > 1:
+        raise ValidationError(error_message)
+    return matches[0] if matches else None
 
 
 def _resolve_api_url(api_root: str, path: str) -> str:
@@ -92,7 +101,10 @@ def _bounded_request(
         ) from exc
     if not verify:
         raise GLPIError(gettext("TLS certificate verification cannot be disabled."))
-    tls = ssl.create_default_context(cafile=settings.GLPI_CA_BUNDLE or None)
+    try:
+        tls = ssl.create_default_context(cafile=settings.GLPI_CA_BUNDLE or None)
+    except (ssl.SSLError, OSError) as exc:
+        raise GLPIError(gettext("Invalid TLS CA bundle configuration for GLPI.")) from exc
     pinned_url, host_headers, extensions = pinned_request(url, address)
     headers = dict(kwargs.pop("headers", {}))
     headers.update(host_headers)
@@ -136,6 +148,14 @@ class BaseGLPIClient:
     def __init__(self, connection: GLPIConnection):
         self.connection = connection
         self.base_url = connection.base_url.rstrip("/") + "/"
+        self._sync_pages_fetched: int = 0
+
+    @property
+    def pages_fetched(self) -> int:
+        return self._sync_pages_fetched
+
+    def _has_cached_list(self, item_type: str, modified_since: datetime | None = None) -> bool:
+        return False
 
     def request(self, method: str, path: str, **kwargs: Any) -> Any:
         raise NotImplementedError
@@ -181,7 +201,9 @@ class LegacyGLPIClient(BaseGLPIClient):
         super().__init__(connection)
         self._token: str | None = None
         self._item_lists: dict[tuple[str, datetime | None], list[dict]] = {}
-        self._sync_pages_fetched: int = 0
+
+    def _has_cached_list(self, item_type: str, modified_since: datetime | None = None) -> bool:
+        return (item_type, modified_since) in self._item_lists
 
     @property
     def api_root(self) -> str:
@@ -314,6 +336,7 @@ class LegacyGLPIClient(BaseGLPIClient):
         for _page_number in range(page_limit):
             if deadline is not None and time.monotonic() >= deadline:
                 raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
+            self._sync_pages_fetched += 1
             page = self._raw_list(
                 item_type,
                 start=start,
@@ -321,10 +344,9 @@ class LegacyGLPIClient(BaseGLPIClient):
                 is_deleted=is_deleted,
                 newest_first=modified_since is not None,
             )
-            self._sync_pages_fetched += 1
             if deadline is not None and time.monotonic() >= deadline:
                 raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-            fingerprint = tuple(str(item.get("id") or "") for item in page)
+            fingerprint = tuple("" if item.get("id") is None else str(item.get("id")) for item in page)
             if page and fingerprint in seen_pages:
                 raise GLPIError(
                     gettext("The pagination of {value0} did not advance.").format(value0=f"{item_type}")
@@ -407,8 +429,8 @@ class LegacyGLPIClient(BaseGLPIClient):
                 raise GLPIError(
                     gettext("The {value0} listing exceeded the page limit.").format(value0=f"{item_type}")
                 )
-            items = self._raw_list(item_type, start=start, limit=limit)
             self._sync_pages_fetched += 1
+            items = self._raw_list(item_type, start=start, limit=limit)
         return items
 
     def get(self, item_type: str, external_id: str) -> dict:
@@ -473,6 +495,13 @@ class V11GLPIClient(BaseGLPIClient):
     def __init__(self, connection: GLPIConnection):
         super().__init__(connection)
         self.legacy = LegacyGLPIClient(connection)
+
+    @property
+    def pages_fetched(self) -> int:
+        return self._sync_pages_fetched + self.legacy.pages_fetched
+
+    def _has_cached_list(self, item_type: str, modified_since: datetime | None = None) -> bool:
+        return item_type in self.LEGACY_TYPES and self.legacy._has_cached_list(item_type, modified_since)
 
     def _clear_access_token(self) -> None:
         self.connection.access_token = ""
@@ -595,9 +624,11 @@ class V11GLPIClient(BaseGLPIClient):
             raise GLPIError(
                 gettext("The {value0} listing exceeded the page limit.").format(value0=f"{item_type}")
             )
+        route = self._route(item_type)
+        self._sync_pages_fetched += 1
         result = self.request(
             "GET",
-            self._route(item_type),
+            route,
             params={"start": start, "limit": limit},
         )
         if isinstance(result, list):

@@ -247,9 +247,13 @@ def edit(request, kind, pk=None):
     model, title = resource(kind)
     if kind == "snapshots":
         raise Http404
-    item = get_object_or_404(service.visible(request.user, model), pk=pk) if pk else model(owner=request.user)
     if pk:
+        item = get_object_or_404(service.visible(request.user, model), pk=pk)
         service.require(request.user, item)
+    else:
+        if not action_units(request.user, "create").exists():
+            raise PermissionDenied
+        item = model(owner=request.user)
     form = record_form(model, request.user, request.POST or None, instance=item)
     # A solution assessment links here to create its target scenario and expects to come back.
     back = request.GET.get("next", "")
@@ -367,7 +371,7 @@ def detail(request, kind, pk):
         field = model._meta.get_field(name)
         value = getattr(item, name)
         if field.is_relation:
-            allowed = service.related(request.user, field.related_model)
+            allowed = service.readable_related(request.user, field.related_model)
             if field.many_to_many:
                 visible = ", ".join(str(row) for row in value.filter(pk__in=allowed))
                 value = visible or (
@@ -386,8 +390,10 @@ def detail(request, kind, pk):
     can_edit = kind != "snapshots" and has_action_capability(
         request.user, service.CAP, "update", unit_id=str(item.unit_id)
     )
-    can_verify = kind in {"elements", "relations"} and has_action_capability(
-        request.user, service.REVIEW, "review", unit_id=str(item.unit_id)
+    can_verify = (
+        kind in {"elements", "relations"}
+        and item.state != "RETIRED"
+        and has_action_capability(request.user, service.REVIEW, "review", unit_id=str(item.unit_id))
     )
     can_realize = (
         kind == "transitions"
@@ -436,9 +442,25 @@ def detail(request, kind, pk):
 @login_required
 def command(request, operation, kind="elements", pk=None):
     check_read(request.user)
-    item = get_object_or_404(service.visible(request.user, resource(kind)[0]), pk=pk) if pk else None
+    model = resource(kind)[0]
+    supported = {
+        ("verify", "elements"),
+        ("verify", "relations"),
+        ("retire", "relations"),
+        ("realize", "transitions"),
+    }
+    if operation in {"verify", "realize", "retire"}:
+        if (operation, kind) not in supported or not pk:
+            raise Http404
+    elif operation == "capture":
+        if kind != "elements" or pk is not None:
+            raise Http404
+    else:
+        raise Http404
+    item = get_object_or_404(service.visible(request.user, model), pk=pk) if pk else None
     fields = {}
     if operation in {"verify", "realize", "retire"}:
+        service.require(request.user, item, "review")
         fields["evidence"] = forms.CharField(
             label=_("Acceptance or verification evidence"), widget=forms.Textarea
         )
@@ -453,14 +475,12 @@ def command(request, operation, kind="elements", pk=None):
                 queryset=service.related(request.user, m.ChangeAssessment).filter(status="IMPLEMENTED"),
                 required=False,
             )
-    elif operation == "capture":
+    else:
         units = action_units(request.user, "review")
         if not units.exists():
             raise PermissionDenied
         fields["unit"] = forms.ModelChoiceField(label=_("Unit"), queryset=units)
         fields["title"] = forms.CharField(label=_("Baseline title"))
-    else:
-        raise Http404
     form = type("ArchitectureCommand", (CommandForm,), fields)(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:

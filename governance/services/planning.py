@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections import defaultdict
 from copy import deepcopy
 from datetime import timedelta
 from decimal import Decimal
@@ -4882,6 +4883,16 @@ def measurement_window(commitment, period):
     return _add_months(revision.start_date, elapsed // cadence // every * every * cadence), period.period_end
 
 
+def approved_measurements_for_commitments(commitments, period):
+    indicators_by_window = defaultdict(set)
+    for commitment in commitments:
+        indicators_by_window[measurement_window(commitment, period)].add(commitment.indicator_id)
+    window_filter = Q(pk__in=[])
+    for (start, end), indicator_ids in indicators_by_window.items():
+        window_filter |= Q(indicator_id__in=indicator_ids, period_start=start, period_end=end)
+    return IndicatorMeasurement.objects.filter(window_filter, state=MeasurementState.APPROVED)
+
+
 def due_indicator_commitments(period):
     return [
         commitment
@@ -5278,8 +5289,10 @@ def _submit_monitoring_period(period: PlanningMonitoringPeriod, actor, recorder)
     )
     plan_measurements = list(
         IndicatorMeasurement.objects.select_for_update().filter(
-            source_monitoring_period=period,
-            planning_links__period=period,
+            pk__in=PlanningIndicatorMeasurement.objects.filter(
+                period=period,
+                measurement__source_monitoring_period=period,
+            ).values("measurement_id")
         )
     )
     for measurement in plan_measurements:
@@ -5471,8 +5484,10 @@ def decide_monitoring_period(
     if outcome == PlanningDecisionOutcome.APPROVED:
         plan_measurements = list(
             IndicatorMeasurement.objects.select_for_update().filter(
-                source_monitoring_period=period,
-                planning_links__period=period,
+                pk__in=PlanningIndicatorMeasurement.objects.filter(
+                    period=period,
+                    measurement__source_monitoring_period=period,
+                ).values("measurement_id")
             )
         )
         for measurement in plan_measurements:
@@ -5508,8 +5523,10 @@ def decide_monitoring_period(
             )
     else:
         for measurement in IndicatorMeasurement.objects.select_for_update().filter(
-            source_monitoring_period=period,
-            planning_links__period=period,
+            pk__in=PlanningIndicatorMeasurement.objects.filter(
+                period=period,
+                measurement__source_monitoring_period=period,
+            ).values("measurement_id"),
             state=MeasurementState.REVIEW,
         ):
             measurement.state = MeasurementState.RETURNED
@@ -6717,6 +6734,9 @@ def defer_needs_below_rank(revision, actor, *, rank: int, reason: str, needs):
     """Postpone every undecided, uncovered accepted need ranked below ``rank`` (cut-off line)."""
     from core.bulk import run_bulk
 
+    ensure_cycle_manager(actor, revision.plan.cycle, action="update")
+    if revision.state not in {ICTPlanRevisionState.DRAFT, ICTPlanRevisionState.RETURNED}:
+        raise ValidationError(gettext("The contents of the plan cannot be changed in this state."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Justify the delay of necessity."))

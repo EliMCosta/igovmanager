@@ -13,12 +13,12 @@
   });
   const fitsSolution = (name, value) => !value || !solution?.value || (membership[solution.value]?.[name] || []).includes(value);
   const solutionNote = document.createElement('p');
-  solutionNote.className = 'form-text';
+  solutionNote.className = 'ui-hint';
   solutionNote.setAttribute('role', 'status');
   solution?.insertAdjacentElement('afterend', solutionNote);
   // Says what a level change cleared instead of clearing it silently (R12-PLAN-01).
   const note = document.createElement('p');
-  note.className = 'form-text text-warning-emphasis';
+  note.className = 'ui-hint text-warning';
   note.setAttribute('role', 'status');
   note.id = 'alignment-level-note';
   level.setAttribute('aria-describedby', note.id);

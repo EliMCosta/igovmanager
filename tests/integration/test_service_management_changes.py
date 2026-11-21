@@ -1191,3 +1191,136 @@ def test_a_deactivated_production_stage_is_activated_again_after_its_change_cons
         actor=s["actor"], stage=stage, action="ACTIVATE", notes="Restore availability"
     )
     assert activation.action == "ACTIVATE"
+
+
+def test_execution_evidence_collection_supports_role_held_assessment(
+    release_setup, local_baseline, user_factory
+):
+    from compliance.models import AssessmentCampaign, CampaignStatus, ControlAssessment, TestExecution
+    from core.models import AccessRole, Holder, RoleAssignment
+    from governance.service_management_models import ExecutionEvidenceCollection
+
+    s = release_setup
+    manager, baseline, _item = local_baseline
+    grc_fixtures.activate(baseline, manager)
+    program = baseline.program
+    program_control = baseline.controls.first()
+    exec_role = AccessRole.objects.create(code="EXEC_HOLDER_TEST", name="Executor role")
+    holder_user = user_factory(role=None)
+    non_holder = user_factory(role=None)
+    RoleAssignment.objects.create(user=holder_user, role=exec_role, unit=program.unit)
+    holder = Holder.objects.create(role=exec_role, unit=program.unit)
+
+    campaign = AssessmentCampaign.objects.create(
+        program=program,
+        baseline=baseline,
+        name="Role-held evidence",
+        status=CampaignStatus.ACTIVE,
+        starts_on=timezone.localdate(),
+        due_date=timezone.localdate() + timedelta(days=7),
+        created_by=manager,
+    )
+    assessment = ControlAssessment.objects.create(
+        campaign=campaign,
+        program_control=program_control,
+        executor=None,
+        executor_holder=holder,
+        due_date=timezone.localdate() + timedelta(days=5),
+    )
+    test_execution = TestExecution.objects.create(assessment=assessment)
+
+    valid_collection = ExecutionEvidenceCollection(
+        title="Role-held evidence collection",
+        unit=program.unit,
+        owner=holder_user,
+        stage=s["stage"],
+        test_execution=test_execution,
+    )
+    valid_collection.full_clean()
+
+    invalid_collection = ExecutionEvidenceCollection(
+        title="Non-holder collection",
+        unit=program.unit,
+        owner=non_holder,
+        stage=s["stage"],
+        test_execution=test_execution,
+    )
+    with pytest.raises(ValidationError, match="executor"):
+        invalid_collection.full_clean()
+
+
+def test_partial_deactivate_failure_can_retry_and_clears_stale_error_and_blocker(release_setup, unit):
+    s = release_setup
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    stage, change = _production_stage(s, unit, activation_required=True)
+    plan_source_execution(change)
+    release_fixtures.callback(dispatch(start_execution(actor=s["actor"], stage=stage)))
+    accept_stage(actor=s["actor"], stage=stage, notes="Functional acceptance")
+    release_fixtures.callback(
+        dispatch(start_execution(actor=s["actor"], stage=stage, action="ACTIVATE", notes="Go live"))
+    )
+
+    with patch("governance.services.releases.project_catalog") as project_catalog:
+        op = dispatch(start_execution(actor=s["actor"], stage=stage, action="DEACTIVATE", notes="Take down"))
+        op.error = "Previous timeout"
+        op.save(update_fields=["error"])
+        release_fixtures.callback(op, status="FAILED", failed=s["service"].target_key)
+
+    project_catalog.assert_not_called()
+    op.refresh_from_db()
+    stage.refresh_from_db()
+    assert op.error == ""
+    assert stage.state == "ACCEPTED"
+    assert (
+        DeploymentState.objects.get(target_environment=stage.target, product=s["new"].product).available_id
+        is None
+    )
+    assert (
+        DeploymentState.objects.get(
+            target_environment=stage.target, service=s["service"].service
+        ).available_id
+        == s["service"].pk
+    )
+
+    stage.blocker = "Temporary blocker"
+    stage.blocker_i18n = {"key": "blocker.temp"}
+    stage.save(update_fields=["blocker", "blocker_i18n"])
+    retry = start_execution(actor=s["actor"], stage=stage, action="DEACTIVATE", notes="Retry take down")
+    assert [item["item_key"] for item in retry.payload["items"]] == [s["service"].target_key]
+    stage.refresh_from_db()
+    assert (stage.blocker, stage.blocker_i18n) == ("", {})
+    release_fixtures.callback(dispatch(retry))
+    stage.refresh_from_db()
+    assert stage.state == "DEPLOYED"
+    assert not DeploymentState.objects.filter(
+        target_environment=stage.target, available__isnull=False
+    ).exists()
+
+
+def test_deactivate_rejected_when_all_stage_items_already_unavailable(release_setup, unit):
+    from governance.services.release_activation import validate_activation
+
+    s = release_setup
+    s["executor"].protocol_version, s["executor"].supports_activation = 2, True
+    s["executor"].save()
+    stage, change = _production_stage(s, unit, activation_required=True)
+    plan_source_execution(change)
+    release_fixtures.callback(dispatch(start_execution(actor=s["actor"], stage=stage)))
+    accept_stage(actor=s["actor"], stage=stage, notes="Functional acceptance")
+    release_fixtures.callback(
+        dispatch(start_execution(actor=s["actor"], stage=stage, action="ACTIVATE", notes="Go live"))
+    )
+
+    stage.refresh_from_db()
+    DeploymentState.objects.filter(target_environment=stage.target).update(available=None)
+    before_count = stage.executions.count()
+
+    with pytest.raises(ValidationError, match="currently available to deactivate"):
+        validate_activation(stage, s["actor"], "DEACTIVATE")
+    with pytest.raises(ValidationError, match="currently available to deactivate"):
+        start_execution(actor=s["actor"], stage=stage, action="DEACTIVATE", notes="No-op deactivate")
+
+    stage.refresh_from_db()
+    assert stage.state == "ACCEPTED"
+    assert stage.executions.count() == before_count

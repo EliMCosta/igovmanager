@@ -39,9 +39,15 @@ def seed(apps, schema_editor):
             )
         if not created:
             continue  # Preserve existing role customizations.
-        existing = set(Capability.objects.using(alias).filter(code__in=permissions).values_list("code", flat=True))
+        existing = set(
+            Capability.objects.using(alias).filter(code__in=permissions).values_list("code", flat=True)
+        )
         through.objects.using(alias).bulk_create(
-            [through(accessrole_id=code, capability_id=permission) for permission in permissions if permission in existing],
+            [
+                through(accessrole_id=code, capability_id=permission)
+                for permission in permissions
+                if permission in existing
+            ],
             ignore_conflicts=True,
         )
 
@@ -49,7 +55,11 @@ def seed(apps, schema_editor):
     left, right = sorted(("AUDITOR", "COMPLIANCE_EXECUTOR"))
     if not Rule.objects.using(alias).filter(role_a_id=left, role_b_id=right).exists():
         auditors = Assignment.objects.using(alias).filter(role_id="AUDITOR").values("user_id")
-        if Assignment.objects.using(alias).filter(user_id__in=auditors, role_id="COMPLIANCE_EXECUTOR").exists():
+        if (
+            Assignment.objects.using(alias)
+            .filter(user_id__in=auditors, role_id="COMPLIANCE_EXECUTOR")
+            .exists()
+        ):
             raise RuntimeError("Resolve existing AUDITOR / COMPLIANCE_EXECUTOR assignments before migrating.")
         Rule.objects.using(alias).create(
             role_a_id=left,

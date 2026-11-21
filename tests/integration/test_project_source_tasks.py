@@ -141,26 +141,65 @@ def test_other_source_tasks_in_a_project_are_still_settled_by_their_source(proje
 
 def test_a_process_task_returns_to_its_pool_in_a_project(project_setup):
     actor, project = project_setup
-    from core.models import AccessRole
+    from core.models import AccessRole, Capability
 
     role = AccessRole.objects.get(code="TEST_PROJECT_MANAGER")
-    task, _ = upsert_source_task(
+    capability = Capability.objects.get(pk="management.tasks.execute")
+    parent_id = str(project.tasks.get(title="Main delivery").pk)
+    role_task, _ = upsert_source_task(
         SourceTaskSpec(
             source_type=PROCESS,
             source_object_id="7",
             responsibility_key="task",
-            title="Pool task",
+            title="Pool role task",
             unit_id=None,
             required_role_id=str(role.pk),
             project_id=str(project.pk),
-            parent_id=str(project.tasks.get(title="Main delivery").pk),
+            parent_id=parent_id,
         ),
         actor=actor,
     )
-    Task.objects.filter(pk=task.pk).update(assignee=actor, status="IN_PROGRESS")
-    task.refresh_from_db()
-    task = return_task_to_pool(actor=actor, task=task, justification="Someone else")
-    assert (task.status, task.assignee_id) == ("TODO", None)
+    for status in ("IN_PROGRESS", "WAITING", "BLOCKED"):
+        Task.objects.filter(pk=role_task.pk).update(assignee=actor, status=status)
+        role_task.refresh_from_db()
+        role_task = return_task_to_pool(actor=actor, task=role_task, justification="Someone else")
+        assert (role_task.status, role_task.assignee_id) == ("TODO", None)
+
+    cap_task, _ = upsert_source_task(
+        SourceTaskSpec(
+            source_type=PROCESS,
+            source_object_id="7b",
+            responsibility_key="task",
+            title="Pool capability task",
+            unit_id=None,
+            required_capability_id=capability.pk,
+            project_id=str(project.pk),
+            parent_id=parent_id,
+        ),
+        actor=actor,
+    )
+    for status in ("IN_PROGRESS", "WAITING", "BLOCKED"):
+        Task.objects.filter(pk=cap_task.pk).update(assignee=actor, status=status)
+        cap_task.refresh_from_db()
+        cap_task = return_task_to_pool(actor=actor, task=cap_task, justification="Pool return")
+        assert (cap_task.status, cap_task.assignee_id) == ("TODO", None)
+        Task.objects.filter(pk=cap_task.pk).update(assignee=actor, status=status)
+        cap_task.refresh_from_db()
+        cap_task = transition_task(
+            actor=actor, task=cap_task, target_status="TODO", justification="Direct return"
+        )
+        assert (cap_task.status, cap_task.assignee_id) == ("TODO", None)
+
+    non_pool_task = source_task(actor, project, "7c")
+    Task.objects.filter(pk=non_pool_task.pk).update(status="IN_PROGRESS")
+    non_pool_task.refresh_from_db()
+    with pytest.raises(ValidationError, match="assigned by its process"):
+        transition_task(actor=actor, task=non_pool_task, target_status="TODO", justification="No pool")
+    for status in ("WAITING", "BLOCKED"):
+        Task.objects.filter(pk=non_pool_task.pk).update(status=status)
+        non_pool_task.refresh_from_db()
+        with pytest.raises(ValidationError, match="source module"):
+            transition_task(actor=actor, task=non_pool_task, target_status="TODO", justification="No pool")
 
 
 def test_a_new_process_task_reopens_a_completed_delivery(project_setup):

@@ -1653,7 +1653,7 @@ def workspace(request, cycle):
         else [],
         "campaign_team_url": url("preparation"),
         "needs": needs,
-        "can_export_planning": can_export_planning(user, cycle),
+        "can_export_planning": bool(revision and can_export_planning(user, plan=revision.plan)),
         "criteria": criteria,
         "can_create_need": can_create_need,
         "can_reopen_campaign": can_reopen_campaign,

@@ -23,8 +23,7 @@
   {% if batch.error %}<div data-error-message class="ui-alert ui-alert-danger">{{ batch.error }}</div>{% endif %}
   {% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %}
   <div class="ui-alert ui-alert-info flex items-center gap-4" role="status">
-    <div class="spinner-border spinner-border-sm" aria-hidden="true">
-    </div>{% if batch.status == 'UPLOADED' %}{% translate "File received. Waiting for validation." %}{% elif batch.confirmed_at %}{% translate "Applying the confirmed lines." %}{% else %}{% translate "Validation is running. Validation result will be loaded automatically." %}{% endif %}</div>
+    <span class="ui-spinner" aria-hidden="true"></span>{% if batch.status == 'UPLOADED' %}{% translate "File received. Waiting for validation." %}{% elif batch.confirmed_at %}{% translate "Applying the confirmed lines." %}{% else %}{% translate "Validation is running. Validation result will be loaded automatically." %}{% endif %}</div>
   {% endif %}
   {% if can_confirm %}{% module_link "management:import-confirm" hide %}
   <section class="panel mb-4" aria-labelledby="import-confirm-title">

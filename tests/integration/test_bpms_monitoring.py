@@ -280,10 +280,21 @@ def test_targets_alert_the_assignee_and_escalate_to_the_owner(actors, process, u
 
     assert monitoring.alert_overdue(now=now + timedelta(days=3))["sent"] == 1
     assert alerts.get().recipient == starter
-    assert monitoring.alert_overdue(now=now + timedelta(days=10))["sent"] == 2
+    second = monitoring.alert_overdue(now=now + timedelta(days=10))
+    assert second == {"sent": 2, "updated": 0, "settled": 0}
     summary = alerts.get(recipient=owner)
+    assert summary.read_at is None
     assert process.name in summary.title and key in summary.link
     assert monitoring.owner_for(key, process.unit_id) == owner.pk
+    # Repeating alert_overdue keeps the owner summary unread; completing the task settles it.
+    assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 0, "updated": 0, "settled": 0}
+    summary.refresh_from_db()
+    assert summary.read_at is None
+    work.transition_task(actor=starter, task=open_task(process.instances.get()), action="done")
+    run_jobs()
+    assert monitoring.alert_overdue(now=now + timedelta(days=10))["settled"] == 3
+    summary.refresh_from_db()
+    assert summary.read_at is not None
 
 
 def test_no_late_work_alerts_while_the_processes_module_is_off(actors, process, user_factory):
@@ -484,3 +495,33 @@ def test_executable_monitoring_redacts_references_for_non_operators(client, acto
     assert client.get(f"/api/v1/portfolio/processes/executions/{observed.pk}/").json()["record"] == (
         "CONFIDENTIAL-CASE-42"
     )
+
+
+def test_second_overdue_episode_with_same_counts_reopens_settled_owner_summary(actors, process, user_factory):
+    owner, starter = actors
+    adopt(actors, process, ONE_TASK)
+    key = f"itprocess:{process.pk}"
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER)
+    monitoring.set_targets(manager, key, {"UT-0952": 2})
+
+    now = timezone.now()
+    inst1 = begin(starter, process, business_key="EP-1")
+    first = monitoring.alert_overdue(now=now + timedelta(days=10))
+    assert first == {"sent": 2, "updated": 0, "settled": 0}
+    summary = Notification.objects.get(dedup_key=f"process-overdue:owner:{key}:{owner.pk}")
+    assert summary.read_at is None
+
+    work.transition_task(actor=starter, task=open_task(inst1), action="done")
+    run_jobs()
+    assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 0, "updated": 0, "settled": 2}
+    summary.refresh_from_db()
+    assert summary.read_at is not None
+
+    # A second overdue episode with the exact same counts (1 late, 1 >= 7d) re-opens the owner summary.
+    inst2 = begin(starter, process, business_key="EP-2")
+    m.ActivityOccurrence.objects.filter(execution=execution(inst2)).update(entered_at=now)
+    second = monitoring.alert_overdue(now=now + timedelta(days=10))
+    assert second == {"sent": 1, "updated": 1, "settled": 0}
+    summary.refresh_from_db()
+    assert summary.read_at is None
+    assert monitoring.alert_overdue(now=now + timedelta(days=10)) == {"sent": 0, "updated": 0, "settled": 0}

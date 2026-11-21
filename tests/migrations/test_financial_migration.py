@@ -4,6 +4,8 @@ import pytest
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
 
+pytestmark = [pytest.mark.migration, pytest.mark.slow]
+
 
 @pytest.mark.django_db(transaction=True)
 def test_budget_exception_migration_forward_and_reverse():

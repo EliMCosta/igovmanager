@@ -335,3 +335,76 @@ def test_earned_value_uses_the_same_weights_for_planning_and_execution(project_s
     assert data["planned_value"] == data["earned_value"] == Decimal("500")
     assert data["schedule_variance"] == 0
     assert data["spi"] == 1
+
+
+def test_external_ss_zero_lag_to_non_working_day_computes_accurate_negative_float(project_setup):
+    _, project = project_setup
+    project.planned_end = date(2026, 11, 20)
+    rows = [{"id": "a", "start": "2026-11-16", "end": "2026-11-16", "status": "TODO", "group": False}]
+    # Saturday 2026-11-14 -> latest working start for A is Friday 2026-11-13 (-1 working day from Mon 11-16).
+    successor = SimpleNamespace(start_date=date(2026, 11, 14), due_date=date(2026, 11, 14))
+    link = SimpleNamespace(predecessor_id="a", successor=successor, dependency_type="SS", lag=0)
+    assert schedule_float(project, rows, [], [link]) == {"a": -1}
+
+
+def test_external_dependencies_to_non_working_days_cover_all_types_lags_and_holidays(project_setup):
+    from work.project_models import CalendarException
+
+    _, project = project_setup
+    project.planned_end = date(2026, 11, 30)
+    sat = SimpleNamespace(start_date=date(2026, 11, 14), due_date=date(2026, 11, 14))
+
+    def row(start, end):
+        return [
+            {"id": "a", "start": start, "end": end, "status": "TODO", "group": False},
+            {"id": "cap", "start": "2026-11-20", "end": "2026-11-20", "status": "TODO", "group": False},
+        ]
+
+    def ext(dep_type, lag, successor=sat):
+        return [SimpleNamespace(predecessor_id="a", successor=successor, dependency_type=dep_type, lag=lag)]
+
+    # FS+0 and FS+2 to weekend Saturday 2026-11-14 (last working day Friday 11-13)
+    assert schedule_float(project, row("2026-11-12", "2026-11-12"), [], ext("FS", 0))["a"] == 0
+    assert schedule_float(project, row("2026-11-13", "2026-11-13"), [], ext("FS", 0))["a"] == -1
+    assert schedule_float(project, row("2026-11-16", "2026-11-16"), [], ext("FS", 0))["a"] == -2
+    assert schedule_float(project, row("2026-11-10", "2026-11-10"), [], ext("FS", 2))["a"] == 0
+    assert schedule_float(project, row("2026-11-11", "2026-11-11"), [], ext("FS", 2))["a"] == -1
+
+    # Multi-day predecessors with positive and negative shift to Saturday 2026-11-14
+    assert schedule_float(project, row("2026-11-11", "2026-11-13"), [], ext("SS", 1))["a"] == 1
+    assert schedule_float(project, row("2026-11-12", "2026-11-16"), [], ext("SS", 1))["a"] == 0
+    assert schedule_float(project, row("2026-11-13", "2026-11-17"), [], ext("SS", 1))["a"] == -1
+    assert schedule_float(project, row("2026-11-10", "2026-11-12"), [], ext("FF", 1))["a"] == 0
+    assert schedule_float(project, row("2026-11-11", "2026-11-13"), [], ext("FF", 1))["a"] == -1
+    assert schedule_float(project, row("2026-11-12", "2026-11-16"), [], ext("SF", 1))["a"] == 0
+    assert schedule_float(project, row("2026-11-13", "2026-11-17"), [], ext("SF", 1))["a"] == -1
+    assert schedule_float(project, row("2026-11-13", "2026-11-16"), [], ext("FF", -1))["a"] == 0
+    assert schedule_float(project, row("2026-11-16", "2026-11-17"), [], ext("FF", -1))["a"] == -1
+
+    # Zero-shift variants (SS+0, FF+0, SF+0, FS-1) to Saturday 2026-11-14
+    for dep_type, lag in (("SS", 0), ("FF", 0), ("SF", 0), ("FS", -1)):
+        assert schedule_float(project, row("2026-11-13", "2026-11-13"), [], ext(dep_type, lag))["a"] == 0
+        assert schedule_float(project, row("2026-11-16", "2026-11-16"), [], ext(dep_type, lag))["a"] == -1
+
+    # Negative-lag milestones (SS-2, FS-2) to Saturday 2026-11-14
+    assert schedule_float(project, row("2026-11-17", "2026-11-17"), [], ext("SS", -2))["a"] == 0
+    assert schedule_float(project, row("2026-11-18", "2026-11-18"), [], ext("SS", -2))["a"] == -1
+    assert schedule_float(project, row("2026-11-16", "2026-11-16"), [], ext("FS", -2))["a"] == 0
+    assert schedule_float(project, row("2026-11-17", "2026-11-17"), [], ext("FS", -2))["a"] == -1
+
+    # Internal chain propagation: a -> b -> ext(Sat 11-14) via FS+0
+    chain_rows = [
+        {"id": "a", "start": "2026-11-09", "end": "2026-11-12", "status": "TODO", "group": False},
+        {"id": "b", "start": "2026-11-13", "end": "2026-11-13", "status": "TODO", "group": False},
+    ]
+    chain_deps = [
+        {"predecessor": "a", "successor": "b", "lag": 0, "dependency_type": "FS", "external": False}
+    ]
+    chain_ext = [SimpleNamespace(predecessor_id="b", successor=sat, dependency_type="FS", lag=0)]
+    assert schedule_float(project, chain_rows, chain_deps, chain_ext) == {"a": -1, "b": -1}
+
+    # Holiday exception on Wednesday 2026-11-11 (last working day Tuesday 11-10)
+    CalendarException.objects.create(project=project, date=date(2026, 11, 11), working=False, label="Holiday")
+    holiday = SimpleNamespace(start_date=date(2026, 11, 11), due_date=date(2026, 11, 11))
+    assert schedule_float(project, row("2026-11-09", "2026-11-09"), [], ext("FS", 0, holiday))["a"] == 0
+    assert schedule_float(project, row("2026-11-10", "2026-11-10"), [], ext("FS", 0, holiday))["a"] == -1

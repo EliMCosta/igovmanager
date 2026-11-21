@@ -1111,3 +1111,10 @@ def test_renewal_demand_notice_reaches_every_renewal_recipient(
     assert Notification.objects.filter(
         recipient=manager, dedup_key__startswith="contract-renewal-demand:"
     ).exists()
+
+
+def test_flow_calendar_remove_rejects_invalid_uuid_with_400(client, user_factory):
+    client.force_login(user_factory(role=Role.ADMIN))
+    url = reverse("management:flow-calendar")
+    assert client.post(url, {"operation": "remove", "day": "not-a-uuid"}).status_code == 400
+    assert client.post(url, {"operation": "remove", "day": ""}).status_code == 400

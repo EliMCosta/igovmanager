@@ -31,7 +31,7 @@
         <h4>
           {% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.title }}</a>{% endmodule_link %}
         </h4>
-{% for warning in row.schedule_warnings %}<p class="small project-text-overdue">{{ warning }}</p>{% endfor %}
+{% for warning in row.schedule_warnings %}<p class="text-sm project-text-overdue">{{ warning }}</p>{% endfor %}
         {% if row.blocked_by_dependency %}
         <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> {% translate "Dependence pending:" %} {% if row.blocked_start %}{% translate "start" %}{% endif %}{% if row.blocked_start and row.blocked_finish %} {% translate "and" %} {% endif %}{% if row.blocked_finish %}{% translate "conclusion" %}{% endif %}</button>
         <div id="dependencies-{{ row.id }}" class="project-dependency-popover" popover>
@@ -75,7 +75,7 @@
     </div>
     {% if cards.has_next %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cards.more_url }}{% endscope_link %}" data-board-more>{% translate "Load more" %} · {{ label }}</a>{% endif %}
     {% if cards.has_previous %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cards.previous_url }}{% endscope_link %}">{% translate "Previous tasks" %} · {{ label }}</a>
-    <p class="small">{% blocktranslate with number=cards.number total=cards.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</p>
+    <p class="text-sm text-muted">{% blocktranslate with number=cards.number total=cards.paginator.num_pages %}Page {{ number }} of {{ total }}{% endblocktranslate %}</p>
     {% endif %}
   </section>
 {% endfor %}

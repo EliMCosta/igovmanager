@@ -12,6 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import resolve, reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -205,7 +206,15 @@ def edit(request, kind, pk=None):
     model, title = definition(kind)
     instance = get_object_or_404(services.visible(request.user, model), pk=pk) if pk else model()
     if pk:
-        services.require(request.user, instance)
+        try:
+            services.require(request.user, instance)
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            if kind == "options" and instance.solution_id:
+                return redirect(url("solutions", instance.solution_id))
+            if kind == "lots":
+                return redirect(url("procurements", instance.procurement_id))
+            return redirect(url(kind, instance.pk))
     fields = [
         f.name
         for f in model._meta.fields
@@ -452,7 +461,7 @@ def edit(request, kind, pk=None):
             # choice_issues judges the chosen alternative; before a choice, any that would need it.
             or (
                 instance.selected_option.approach in COMPLETE_ANALYSIS_APPROACHES
-                if instance.selected_option_id
+                if instance.state == "SELECTED" and instance.selected_option_id
                 else pk and instance.options.filter(approach__in=COMPLETE_ANALYSIS_APPROACHES).exists()
             )
         )
@@ -531,7 +540,7 @@ def detail(request, kind, pk):
     editable = True
     try:
         services.require(request.user, record)
-    except PermissionDenied:
+    except (PermissionDenied, ValidationError):
         editable = False
     fields, narrative = [], []
     for field in model._meta.fields:
@@ -1048,14 +1057,29 @@ def benefit_review(request, pk):
     )
 
 
+REFER_SOURCE_KINDS = {"improvement", "risk", "decision", "operation", "finding", "contract", "result"}
+
+
 @login_required
 @require_POST
 def refer(request, kind, pk):
+    if kind not in REFER_SOURCE_KINDS:
+        raise Http404
     started = timezone.now()
     try:
         demand = services.refer_source(request.user, kind, pk)
     except ObjectDoesNotExist as exc:
         raise Http404 from exc
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        referer = request.META.get("HTTP_REFERER", "")
+        if referer and url_has_allowed_host_and_scheme(
+            referer, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+        ):
+            return redirect(referer)
+        if kind == "improvement":
+            return redirect("management:service-management-detail", kind="improvements", pk=pk)
+        return redirect(url("needs"))
     if demand.created_at >= started:
         messages.success(request, _("Demand registered. Review it and complete what is missing."))
     return redirect(url("needs", demand.pk))

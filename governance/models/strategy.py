@@ -410,7 +410,7 @@ class GovernanceDecision(TimeStampedUUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.reference = self.reference.strip().upper()
-        self._validate_closed_immutability()
+        self.clean()
         super().save(*args, **kwargs)
 
     @property

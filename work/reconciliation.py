@@ -30,6 +30,7 @@ from .services import (
     source_task_unchanged,
     upsert_source_task,
 )
+from .task_filters import MAX_DB_INT, bounded_pk
 
 logger = logging.getLogger(__name__)
 
@@ -213,19 +214,66 @@ def reconcile_after_commit(user_ids) -> None:
     pending.add(ids)
 
 
+def _normalize_user_ids(user_ids) -> set[int]:
+    normalized: set[int] = set()
+    for value in user_ids:
+        if isinstance(value, bool) or value is None:
+            continue
+        if isinstance(value, int):
+            if 0 < value <= MAX_DB_INT:
+                normalized.add(value)
+        elif isinstance(value, str):
+            if (parsed := bounded_pk(value.strip())) is not None:
+                normalized.add(parsed)
+    return normalized
+
+
 def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
     full = user_ids is None
+    requested_ids = None if full else _normalize_user_ids(user_ids)
+    if not full and not requested_ids:
+        return ReconciliationResult().as_dict()
     users = get_user_model().objects.filter(is_active=True)
-    if user_ids is not None:
-        users = users.filter(pk__in=user_ids)
+    if not full:
+        users = users.filter(pk__in=requested_ids)
     users = list(users)
-    affected_ids = {user.pk for user in users}
+    affected_ids = {user.pk for user in users} if full else set(requested_ids)
     grouped, active_by_user = _candidate_records(users)
+    open_tasks = Task.objects.filter(source_type__in=["governance", "compliance"]).exclude(
+        status__in=TERMINAL_TASK_STATUSES
+    )
+    handover_ids = {}
+    if not full:
+        for task in open_tasks.filter(assignee_id__in=affected_ids):
+            key = task.source_snapshot.get("responsibility_key", "")
+            lead_ids = {
+                item["_candidate_user_id"] for item in grouped.get(key, ()) if item["group"] != "follow"
+            }
+            if lead_ids:
+                continue
+            participants = {
+                int(value)
+                for value in task.source_snapshot.get("participant_ids", [])
+                if str(value).isdigit()
+            }
+            remaining = participants - affected_ids
+            if remaining:
+                handover_ids[key] = affected_ids | remaining
+        if handover_ids:
+            # A replacement is reconciled only for the shared task that triggered its lookup.
+            extra_ids = set().union(*handover_ids.values()) - affected_ids
+            extra_users = list(get_user_model().objects.filter(is_active=True, pk__in=extra_ids))
+            extra_grouped, _ = _candidate_records(extra_users)
+            for key, participants in handover_ids.items():
+                for item in extra_grouped.get(key, ()):
+                    if item["_candidate_user_id"] in participants:
+                        grouped[key].append(item)
     existing_by_key = _existing_responsibility_by_key(None if full else grouped)
     result = ReconciliationResult()
     active_source_keys: set[str] = set()
 
     for key, candidates in grouped.items():
+        synced_ids = handover_ids.get(key, affected_ids)
         existing = existing_by_key.get(key)
         if existing and existing.source_key:
             active_source_keys.add(existing.source_key)
@@ -238,6 +286,7 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
                 int(value) for value in old_snapshot.get("automatic_follower_ids", []) if str(value).isdigit()
             }
             holder = existing.assignee_id if existing else None
+            current_participants = {item["_candidate_user_id"] for item in candidates}
             leads = [item for item in candidates if item["group"] != "follow"]
             primary = next((item for item in leads if item["_candidate_user_id"] == holder), None)
             if primary is None and leads:
@@ -248,16 +297,15 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             # follower who held a follow-up gives it up once leads exist.
             kept = primary is not None and (
                 primary["_candidate_user_id"] == holder
-                or (not full and holder in old_participants - old_followers - affected_ids)
+                or (not full and holder in old_participants - old_followers - synced_ids)
             )
             if primary is None:
                 primary = min(candidates, key=lambda item: item["_candidate_user_id"])
-                assignee_id = holder or primary["_candidate_user_id"]
+                assignee_id = holder if holder in current_participants else primary["_candidate_user_id"]
             else:
                 assignee_id = holder if kept else primary["_candidate_user_id"]
-            current_participants = {item["_candidate_user_id"] for item in candidates}
             participants = (
-                current_participants if full else (old_participants - affected_ids) | current_participants
+                current_participants if full else (old_participants - synced_ids) | current_participants
             )
             current_followers = {
                 item["_candidate_user_id"] for item in candidates if item["group"] == "follow"
@@ -265,11 +313,12 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             if primary.get("_role_held"):
                 # A role in a unit answers: its other holders follow the one shared task.
                 current_followers |= {item["_candidate_user_id"] for item in leads} - {assignee_id}
-            followers = current_followers if full else (old_followers - affected_ids) | current_followers
+            followers = current_followers if full else (old_followers - synced_ids) | current_followers
             if (
-                primary["group"] == "follow"
+                not full
+                and primary["group"] == "follow"
                 and existing
-                and existing.assignee_id not in affected_ids | {None}
+                and existing.assignee_id not in synced_ids | {None}
             ):
                 # Only followers were synced: the task stays as its holder's sync left it. Rebuilt from a
                 # follower's row it turned into a follow-up and back on every sync, each time reopened
@@ -342,9 +391,6 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             result.failures += 1
 
     # Failed keys stay in active_source_keys, so their tasks are never closed as stale.
-    open_tasks = Task.objects.filter(source_type__in=["governance", "compliance"]).exclude(
-        status__in=TERMINAL_TASK_STATUSES
-    )
     if full:
         stale = open_tasks.exclude(source_key__in=active_source_keys)
         for source_key in stale.values_list("source_key", flat=True):
@@ -356,10 +402,10 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             participants = {
                 int(value) for value in snapshot.get("participant_ids", []) if str(value).isdigit()
             }
+            key = snapshot.get("responsibility_key", "")
+            synced_ids = handover_ids.get(key, affected_ids)
             impacted = {
-                user_id
-                for user_id in participants & affected_ids
-                if snapshot.get("responsibility_key", "") not in active_by_user[user_id]
+                user_id for user_id in participants & synced_ids if key not in active_by_user[user_id]
             }
             if not impacted:
                 continue

@@ -363,7 +363,7 @@
     const duration = field(form, gettext("Duration (working days)"), "working_duration", task?.working_duration ?? ""); duration.min = task?.type === "MILESTONE" ? 0 : 1;
     const earliest = field(form, gettext("Start no earlier than"), "earliest_start", task?.earliest_start || "");
     const deadline = field(form, gettext("Deadline"), "deadline", task?.deadline || "");
-    form.append(node("p", gettext("Automatic start edits set an earliest-start constraint; finish edits change working duration. Deadlines warn without fixing dates."), {class:"small text-muted"}));
+    form.append(node("p", gettext("Automatic start edits set an earliest-start constraint; finish edits change working duration. Deadlines warn without fixing dates."), {class:"ui-hint"}));
     if (task) for (const input of [mode,duration,earliest,deadline]) input.disabled = !canDates(task) || task.source_managed;
     const assignee = field(form, gettext("Owner"), "assignee", task ? task.assignee : base.actor, [{ id: "", label: gettext("Task pool") }, ...base.users]);
     const reason = field(form, gettext("Justification (when required)"), "justification"); reason.maxLength = 4000;
@@ -377,7 +377,7 @@
       const deliveries = parents.filter(item => item.structure_role === "DELIVERY");
       parent = field(form, gettext("Parent item"), "parent", base.approach !== "SCRUM" && deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: gettext("Select") }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
       parent.required = base.approach !== "SCRUM";
-      form.append(node("p", gettext("For simple steps of a task, prefer the checklist. Subtasks remain available."), { class: "small text-muted" }));
+      form.append(node("p", gettext("For simple steps of a task, prefer the checklist. Subtasks remain available."), { class: "ui-hint" }));
       type.addEventListener("change", () => {
         for (const option of parent.options) {
           const candidate = current(option.value);
@@ -481,7 +481,7 @@
     if (external) { predecessor.disabled = true; successor.disabled = true; }
     const dependencyType = field(form, gettext("Type of dependency"), "dependency_type", dep?.dependency_type || "FS", [{ id: "FS", label: gettext("FS · Finish → Start") }, { id: "SS", label: gettext("SS · Start → Start") }, { id: "FF", label: gettext("FF · Finish → Finish") }, { id: "SF", label: gettext("SF · Start → Finish") }]);
     const lag = field(form, gettext("Lead / lag (working days)"), "lag", dep?.lag || 0); lag.min = -3650; lag.max = 3650; lag.required = true;
-    const lagHelp = node("p", gettext("Whole working days in the successor project calendar. Negative values are lead time; positive values are lag. Execution restrictions still require recorded actual events."), {id:"gantt-lag-help", class:"ui-help"}); form.append(lagHelp); lag.setAttribute("aria-describedby",lagHelp.id);
+    const lagHelp = node("p", gettext("Whole working days in the successor project calendar. Negative values are lead time; positive values are lag. Execution restrictions still require recorded actual events."), {id:"gantt-lag-help", class:"ui-hint"}); form.append(lagHelp); lag.setAttribute("aria-describedby",lagHelp.id);
     const reason = field(form, gettext("Justification of the change/removal"), "justification"); reason.required = !!dep;
     const error = node("p", "", { role: "alert", class: "project-text-overdue" }); form.append(error);
     const commit = deleting => {
@@ -591,7 +591,7 @@
         return;
       } else {
         content.append(node("p", interpolate(gettext("%(value0)s affected items. Includes indirect changes and items outside the current filters."), {value0: result.changes.length}, true)));
-        const table = node("table", null, { class: "table" });
+        const table = node("table", null, { class: "ui-table" });
         const head = node("tr", null); for (const title of [gettext("Item"), gettext("Before"), gettext("After")]) head.append(node("th", title));
         const thead = node("thead", null); thead.append(head); table.append(thead);
         const body = node("tbody", null);

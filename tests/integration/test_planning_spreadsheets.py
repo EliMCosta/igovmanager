@@ -136,3 +136,107 @@ def test_need_import_rejects_normalized_duplicate_headers_before_creating_needs(
     assert response.status_code == 200
     assert "duplicate columns" in response.content.decode()
     assert set(PlanningNeed.objects.values_list("pk", flat=True)) == before
+
+
+def test_can_export_planning_rejects_team_member_with_unrelated_unit_export_grant(
+    planning_case, other_unit, user_factory
+):
+    from core.access_control import granular_codes_for_capability
+    from core.models import AccessRole, Capability, CapabilityCode, Role, RoleAssignment
+    from governance.services.planning_spreadsheets import can_export_planning
+    from tests.support.planning_workspace import add_team_member
+
+    _manager, _approver, cycle, *_rest = planning_case
+    exporter = user_factory(role=Role.VIEWER, unit=other_unit)
+    role = AccessRole.objects.create(code="OTHER_UNIT_EXP_B7", name="Other unit exporter")
+    role.capabilities.add(
+        *Capability.objects.filter(code__in=granular_codes_for_capability(CapabilityCode.PLANNING_MANAGE))
+    )
+    RoleAssignment.objects.create(user=exporter, role=role, unit=other_unit)
+    add_team_member(cycle, exporter)
+    assert can_export_planning(exporter, cycle) is False
+
+
+def test_exports_cover_the_plan_and_its_annex_rows(client, unit, other_unit, user_factory):
+    from core.models import AccessRole, Capability, CapabilityCode, Role
+    from core.permissions import action_capability_candidates
+    from governance.models import ICTPlanKind
+    from governance.services.planning import submit_plan_revision
+    from governance.services.planning_spreadsheets import can_export_planning
+    from tests.support.planning import (
+        _approve_plan,
+        _approved_foundation,
+        _cycle,
+        _decision,
+        _revision,
+        _strategic_content,
+        _tactical_content,
+        _tactical_plan,
+    )
+    from tests.support.planning_workspace import add_team_member
+
+    manager, approver = user_factory(superuser=True), user_factory(superuser=True)
+    cycle = _cycle(
+        mode="SEPARATE", manager=manager, approver=approver, units=[unit, other_unit], suffix="EXPORT"
+    )
+    foundation, need = _approved_foundation(cycle, manager, approver, unit)
+    strategic = _revision(cycle.plans.get(kind=ICTPlanKind.STRATEGIC), foundation, manager)
+    objective, _ = _strategic_content(strategic, manager)
+    submit_plan_revision(strategic, manager, approver)
+    _approve_plan(strategic, approver, **_decision("EXPORT-STRATEGY"))
+    strategic.refresh_from_db()
+    own = _revision(_tactical_plan(cycle, unit), foundation, manager, strategic=strategic)
+    other = _revision(_tactical_plan(cycle, other_unit), foundation, manager, strategic=strategic)
+    action, _, risk = _tactical_content(own, objective, need, manager)
+    personnel = PlanningPersonnelAction.objects.get(plan_revision=own, code="PES-001")
+    exporter = user_factory(role=Role.VIEWER, unit=unit)
+    add_team_member(cycle, exporter)
+    consolidated = _cycle(
+        mode="CONSOLIDATED", manager=manager, approver=approver, units=[unit, other_unit], suffix="EXPORT-ALL"
+    )
+    add_team_member(consolidated, exporter)
+    consolidated_plan = consolidated.plans.get()
+
+    def grant(capability, to_unit):
+        role = AccessRole.objects.create(code=f"EXPORT_{to_unit.code}", name=f"Export {to_unit.code}")
+        role.capabilities.set(
+            Capability.objects.filter(
+                code__in=[
+                    action_capability_candidates(capability, action)[0] for action in ("read", "export")
+                ]
+            )
+        )
+        exporter.role_assignments.create(role=role, unit=to_unit)
+
+    def annex(revision, kind):
+        return client.get(reverse("management:planning-revision-spreadsheet", args=[revision.pk, kind]))
+
+    grant(CapabilityCode.PLANNING_MANAGE, unit)
+    client.force_login(exporter)
+    assert not can_export_planning(exporter, plan=consolidated_plan)
+    assert annex(other, "actions").status_code == annex(strategic, "actions").status_code == 403
+    assert (
+        client.get(f"/api/v1/management/planning/revisions/{other.pk}/spreadsheets/actions.xlsx/").status_code
+        == 403
+    )
+    assert any(row[1] == need.code for row in _sheet(annex(own, "inventory"))[1:])
+    assert any(row[3] == action.code for row in _sheet(annex(own, "actions"))[1:])
+
+    # Shared foundations and cross-unit assignments can bring another unit into an otherwise local plan.
+    PlanningNeed.objects.filter(pk=need.pk).update(unit=other_unit)
+    personnel.needs.add(need)
+    assert all(row[1] != need.code for row in _sheet(annex(own, "inventory"))[1:])
+    action_rows = [row for row in _sheet(annex(own, "actions"))[1:] if row[3] == action.code]
+    assert action_rows and all(not row[0] for row in action_rows)
+    PlanningPersonnelAction.objects.filter(pk=personnel.pk).update(unit=None, action=action)
+    type(action).objects.filter(pk=action.pk).update(execution_unit=other_unit)
+    assert all(row[3] != action.code for row in _sheet(annex(own, "actions"))[1:])
+    assert all(row[0] != personnel.code for row in _sheet(annex(own, "personnel"))[1:])
+    assert all(row[1] != action.code for row in _sheet(annex(own, "budget"))[1:])
+    assert all(row[0] != risk.code for row in _sheet(annex(own, "risks"))[1:])
+
+    grant(CapabilityCode.PLANNING_MONITOR, other_unit)
+    assert can_export_planning(exporter, plan=consolidated_plan)
+    assert annex(other, "actions").status_code == annex(strategic, "actions").status_code == 200
+    assert any(row[1] == need.code for row in _sheet(annex(own, "inventory"))[1:])
+    assert any(row[0] == personnel.code for row in _sheet(annex(own, "personnel"))[1:])

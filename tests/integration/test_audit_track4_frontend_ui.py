@@ -68,7 +68,7 @@ def test_f01_module_link_unwraps_wrapped_anchors_and_templates_render_balanced_h
     ctx = Context({"request": request})
 
     wrapped = Template(
-        '{% load module_access %}'
+        "{% load module_access %}"
         '{% module_link "management:indicator-list" %}'
         '<p class="mt-4"><a href="/manage/indicators/">View all process indicators</a></p>'
         "{% endmodule_link %}"
@@ -96,7 +96,9 @@ def test_f01_module_link_unwraps_wrapped_anchors_and_templates_render_balanced_h
         "management/_process_monitoring.html",
         {
             "request": request,
-            "process": SimpleNamespace(pk="00000000-0000-0000-0000-000000000001", code="PRC-01", review_overdue=False),
+            "process": SimpleNamespace(
+                pk="00000000-0000-0000-0000-000000000001", code="PRC-01", review_overdue=False
+            ),
             "deviation_count": 0,
             "measurement_gap_count": 0,
             "supporting_workflows": [],
@@ -1590,7 +1592,9 @@ def test_g19_planning_cycle_detail_gates_profile_link_on_capability_not_is_super
     assert profile_url in admin_html
 
     # Direct template capability gate check for global_capabilities (matching unit_id="" in profile view):
-    template_source = (REPO_ROOT / "templates/management/planning_cycle_detail.html").read_text(encoding="utf-8")
+    template_source = (REPO_ROOT / "templates/management/planning_cycle_detail.html").read_text(
+        encoding="utf-8"
+    )
     assert "request.user.is_superuser" not in template_source
     assert " in capabilities" not in template_source
     assert "'settings.governance.update' in global_capabilities" in template_source

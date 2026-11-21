@@ -428,6 +428,11 @@ class PlanningTeamMember(TimeStampedUUIDModel):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    def delete(self, *args: Any, **kwargs: Any):
+        if not self.cycle.team_editable():
+            raise ValidationError(gettext("The team can only change during the preparation of a review."))
+        return super().delete(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"{self.cycle.code} · {self.user} · {self.get_role_display()}"
 
@@ -1264,9 +1269,12 @@ class PlanningNeed(TimeStampedUUIDModel):
                 raise ValidationError(
                     {"merged_into": gettext("The need for fate must be from the campaign.")}
                 )
-        if self.state in {PlanningNeedState.MERGED, PlanningNeedState.REJECTED} and not self.decision_reason:
+        if (
+            self.state in {PlanningNeedState.MERGED, PlanningNeedState.REJECTED}
+            and not (self.decision_reason or "").strip()
+        ):
             raise ValidationError({"decision_reason": gettext("Please state the reasons for the decision.")})
-        if self.manual_rank and not self.rank_override_reason:
+        if self.manual_rank and not (self.rank_override_reason or "").strip():
             raise ValidationError(
                 {"rank_override_reason": gettext("Justify the manual change of classification.")}
             )
@@ -2332,6 +2340,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
         self.full_clean()
         super().save(*args, **kwargs)
 
+    @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any):
         plan_state = ICTPlanRevision.objects.values_list("state", flat=True).get(pk=self.plan_revision_id)
         if plan_state not in {
@@ -2345,6 +2354,7 @@ class ICTStrategicObjectiveVersion(TimeStampedUUIDModel):
             not objective.versions.exists()
             and not objective.governance_decisions.exists()
             and not objective.indicators.exists()
+            and not objective.processpractice_set.exists()
         ):
             objective.delete()
         return result
@@ -4469,7 +4479,11 @@ class PlanningBudgetExecution(TimeStampedUUIDModel):
             raise ValidationError(
                 {"budget_item": gettext("The budget doesn't belong to the monitored plan.")}
             )
-        if self.executed_amount > self.committed_amount:
+        if (
+            self.executed_amount is not None
+            and self.committed_amount is not None
+            and self.executed_amount > self.committed_amount
+        ):
             raise ValidationError(
                 {"executed_amount": gettext("The executed amount cannot exceed the committed amount.")}
             )

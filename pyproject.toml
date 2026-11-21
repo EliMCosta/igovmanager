@@ -28,7 +28,9 @@ dependencies = [
   "psycopg[binary]>=3.2.10,<4",
   "pyotp>=2.9,<3",
   "pypdf>=6.21.4,<7",
+  "python-dateutil>=2.9,<3",
   "python-dotenv>=1.1,<2",
+  "pyyaml>=6.0,<7",
   "qrcode>=8.2,<9",
   "weasyprint>=70,<71",
 ]

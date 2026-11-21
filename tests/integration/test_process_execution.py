@@ -1110,3 +1110,107 @@ def test_a_domain_visibility_rule_narrows_executions_and_the_panel(monkeypatch, 
     assert rows["guiding-documents"]["figures"]["running"] == 0
     detail = reverse("management:process-execution-detail", args=[_execution(revision).pk])
     assert client.get(detail).status_code == 404
+
+
+def test_summary_and_alert_overdue_tolerate_running_execution_without_timestamps(document_case, user_factory):
+    from governance.models import ActivityTarget
+    from governance.services import process_execution as svc
+
+    author, _reviewer, _release, _control, _document = document_case
+    ProcessExecution.objects.create(
+        definition=svc.definition_for("guiding-documents"),
+        process_key="guiding-documents",
+        subject_type="governance.guidingdocumentrevision",
+        subject_id="999999",
+        subject_label="Needs rebuild",
+        unit=author.role_assignments.first().unit,
+        state=ExecutionState.RUNNING,
+        coverage=ExecutionCoverage.PARTIAL,
+        started_at=None,
+        first_event_at=None,
+        needs_rebuild=True,
+    )
+    ActivityTarget.objects.create(process_key="guiding-documents", activity="", target_days=1)
+    today = timezone.localdate()
+    summary = svc.summary(svc.executions(author, "guiding-documents"), today - timedelta(days=7), today)
+    assert summary["running"] == 1
+    assert summary["age_median"] is None
+    assert summary["age_max"] is None
+    assert svc.alert_overdue(now=timezone.now() + timedelta(days=10)) == {
+        "sent": 0,
+        "updated": 0,
+        "settled": 0,
+    }
+
+
+def test_volume_workflows_reject_indicator_source_and_measurement_prepare(client, unit, user_factory):
+    from django.urls import reverse
+
+    from governance.models import (
+        Criticality,
+        IndicatorOperationalSource,
+        ITProcess,
+        OperationalMeasure,
+        PerformanceIndicator,
+        ReferenceValue,
+    )
+
+    manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    contract_mgr = user_factory(role=Role.CONTRACT_MANAGER, unit=unit)
+    cat, _ = ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="OPS-VOL", defaults={"label": "Operations"}
+    )
+    uom, _ = ReferenceValue.objects.get_or_create(
+        kind="INDICATOR_UNIT", code="COUNT", defaults={"label": "Count"}
+    )
+    proc = ITProcess.objects.create(
+        code="VOL-PROC",
+        name="Contract volume process",
+        description="Desc",
+        purpose="Purpose",
+        inputs="In",
+        outputs="Out",
+        unit=unit,
+        owner=manager,
+        category=cat,
+        criticality=Criticality.MEDIUM,
+        next_review=timezone.localdate() + timedelta(days=90),
+        workflow_keys=["contract-administration"],
+    )
+    indicator = PerformanceIndicator.objects.create(
+        code="IND-VOL",
+        name="Volume indicator",
+        description="Desc",
+        unit=unit,
+        process=proc,
+        owner=manager,
+        management_level="OPERATIONAL",
+        nature="OUTPUT",
+        unit_of_measure=uom,
+        direction="AT_LEAST",
+        target_value=1,
+        warning_value=1,
+        periodicity="MONTHLY",
+        calculation_method="Count",
+    )
+    # Assign both governance indicator capability and contract reading to manager.
+    role = RoleAssignment.objects.create(
+        user=manager, role=contract_mgr.role_assignments.first().role, unit=unit
+    )
+    assert role
+    client.force_login(manager)
+    assert monitoring.counted_by_volume("contract-administration")
+
+    source_resp = client.post(
+        reverse("management:process-monitoring-indicator-source", args=["contract-administration"]),
+        {"indicator": indicator.pk, "measure": OperationalMeasure.COMPLETED},
+    )
+    assert source_resp.status_code == 404
+    assert not IndicatorOperationalSource.objects.filter(indicator=indicator).exists()
+
+    today = timezone.localdate()
+    prepare_resp = client.post(
+        reverse("management:process-monitoring-measurement-prepare", args=["contract-administration"]),
+        {"indicator": indicator.pk, "start": today - timedelta(days=7), "end": today},
+    )
+    assert prepare_resp.status_code == 404

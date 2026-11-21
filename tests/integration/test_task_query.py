@@ -151,3 +151,24 @@ def test_negated_custom_field_conditions_keep_tasks_without_the_field(project_se
     ):
         assert matched(text) == ["B", "C"], text
     assert matched("cf.severity = High") == ["A"]
+
+
+@pytest.mark.parametrize(
+    "bad_query",
+    [
+        "status = (",
+        "status = )",
+        "status = ,",
+        "status = =",
+        "title = (",
+        "status IN ()",
+        "(status IN (TODO, ))",
+        "status IN ((), TODO)",
+        "status IN (=, TODO)",
+        'ORDER BY "title"',
+    ],
+)
+def test_non_value_tokens_and_empty_lists_raise_validation_error(project_setup, bad_query):  # noqa: F811
+    actor, _ = project_setup
+    with pytest.raises(ValidationError):
+        compile_query(bad_query, actor)

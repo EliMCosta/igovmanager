@@ -5,6 +5,7 @@ import json
 from collections import OrderedDict
 from datetime import timedelta
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -31,9 +32,9 @@ from compliance.models import (
     ResponsibilityKind,
     SCFControl,
 )
-from compliance.permissions import can_manage_program, can_review_program
-from core.holders import assignee_ref, same_assignee, set_assignee, unassigned
-from core.models import AuditEvent, RoleAssignment
+from compliance.permissions import can_manage_program, can_review_program, same_or_overlapping_party
+from core.holders import assignee_ref, resolved_user_id, role_grants, same_assignee, set_assignee, unassigned
+from core.models import AuditEvent, CapabilityCode, RoleAssignment
 from governance.models import (
     GuidingDocumentKind,
     GuidingDocumentRevision,
@@ -198,8 +199,14 @@ def rebuild_baseline_controls(baseline: BaselineRevision) -> list[ProgramControl
             "baseline__program",
             "control",
             "owner",
+            "owner_holder__role",
+            "owner_holder__unit",
+            "owner_holder__position",
             "default_reviewer",
             "default_reviewer__identity_metadata",
+            "default_reviewer_holder__role",
+            "default_reviewer_holder__unit",
+            "default_reviewer_holder__position",
         )
     }
     retained: list[ProgramControl] = []
@@ -393,7 +400,13 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
             "inherited": item.inherited,
             "mode": item.execution_mode,
             "owner": str(item.owner_id or ""),
+            **({"owner_holder": str(item.owner_holder_id)} if item.owner_holder_id else {}),
             **({"default_reviewer": str(item.default_reviewer_id)} if item.default_reviewer_id else {}),
+            **(
+                {"default_reviewer_holder": str(item.default_reviewer_holder_id)}
+                if item.default_reviewer_holder_id
+                else {}
+            ),
             "rasci": sorted(
                 f"{assignment.responsibility}:{assignment.user_id}"
                 for assignment in item.responsibilities.all()
@@ -417,11 +430,60 @@ def _snapshot_hash(items: list[ProgramControl]) -> str:
     ).hexdigest()
 
 
+def _owner_holder_problem(item: ProgramControl, program: ComplianceProgram) -> str | None:
+    holder = item.owner_holder
+    if holder is None or not holder.role_id:
+        return None
+    unit_id = str(program.unit_id or "")
+    if not (
+        role_grants(holder, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "update", unit_id)
+        or role_grants(holder, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute", unit_id)
+    ):
+        return gettext("The operational manager does not act within the scope of the program.")
+    return None
+
+
+def _default_reviewer_holder_problem(
+    item: ProgramControl, program: ComplianceProgram, *, role_members_cache: dict | None = None
+) -> str | None:
+    holder = item.default_reviewer_holder
+    if holder is None:
+        return None
+    if same_or_overlapping_party(
+        item.owner_id,
+        item.owner_holder,
+        item.default_reviewer_id,
+        holder,
+        role_members_cache=role_members_cache,
+    ):
+        return gettext("The reviewer cannot run a campaign control.")
+    if holder.position_id:
+        if not item.default_reviewer_id:
+            return gettext("The default assurance reviewer must be active.")
+        return None
+    if holder.role_id and not role_grants(
+        holder, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review", str(program.unit_id or "")
+    ):
+        return gettext(
+            "The reviewer shall have the role of Conformity Manager within the scope of the program."
+        )
+    return None
+
+
 def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = True) -> list[dict]:
     baseline = BaselineRevision.objects.select_related("program", "parent_revision").get(pk=baseline.pk)
     items = list(
         baseline.controls.select_related(
-            "control", "owner", "default_reviewer", "default_reviewer__identity_metadata"
+            "control",
+            "owner",
+            "owner_holder__role",
+            "owner_holder__unit",
+            "owner_holder__position",
+            "default_reviewer",
+            "default_reviewer__identity_metadata",
+            "default_reviewer_holder__role",
+            "default_reviewer_holder__unit",
+            "default_reviewer_holder__position",
         ).prefetch_related(
             "responsibilities__user",
             "services",
@@ -457,9 +519,11 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
         .exclude(classification=RequirementClass.MCR)
         .count()
     )
+    role_members_cache: dict = {}
     owner_issues = sum(
         unassigned(item, "owner")
         or (item.owner_id and not item.owner.is_active)
+        or bool(_owner_holder_problem(item, baseline.program))
         or bool(
             item.default_reviewer_id
             and (
@@ -468,9 +532,18 @@ def baseline_readiness(baseline: BaselineRevision, *, include_planning: bool = T
                     item.default_reviewer._state.fields_cache.get("identity_metadata")
                     and item.default_reviewer._state.fields_cache["identity_metadata"].technical_account
                 )
-                or item.default_reviewer_id == item.owner_id
+                or same_or_overlapping_party(
+                    item.owner_id,
+                    item.owner_holder,
+                    item.default_reviewer_id,
+                    item.default_reviewer_holder,
+                    role_members_cache=role_members_cache,
+                )
                 or not can_review_program(item.default_reviewer, baseline.program)
             )
+        )
+        or bool(
+            _default_reviewer_holder_problem(item, baseline.program, role_members_cache=role_members_cache)
         )
         for item in items
     )
@@ -692,6 +765,7 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
         raise ValidationError(gettext("The adopted organizational review needs to be active."))
     if baseline.controls.filter(exceptions__status=ExceptionStatus.REQUESTED).exists():
         raise ValidationError(gettext("Decide all exception requests before activating the baseline."))
+    role_members_cache: dict = {}
     for item in items:
         if unassigned(item, "owner"):
             raise ValidationError(
@@ -701,12 +775,20 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
             raise ValidationError(
                 gettext("The controller {value0} is inactive.").format(value0=f"{item.control.code}")
             )
+        if problem := _owner_holder_problem(item, baseline.program):
+            raise ValidationError(f"{item.control.code}: {problem}")
         if item.default_reviewer_id:
             if not item.default_reviewer.is_active:
                 raise ValidationError(
                     f"{item.control.code}: {gettext('The default assurance reviewer must be active.')}"
                 )
-            if item.default_reviewer_id == item.owner_id:
+            if same_or_overlapping_party(
+                item.owner_id,
+                item.owner_holder,
+                item.default_reviewer_id,
+                item.default_reviewer_holder,
+                role_members_cache=role_members_cache,
+            ):
                 raise ValidationError(
                     f"{item.control.code}: {gettext('The reviewer cannot run a campaign control.')}"
                 )
@@ -714,6 +796,10 @@ def activate_baseline(baseline: BaselineRevision, actor) -> BaselineRevision:
                 raise ValidationError(
                     f"{item.control.code}: {gettext('The reviewer shall have the role of Conformity Manager within the scope of the program.')}"
                 )
+        if problem := _default_reviewer_holder_problem(
+            item, baseline.program, role_members_cache=role_members_cache
+        ):
+            raise ValidationError(f"{item.control.code}: {problem}")
         responsibilities = list(item.responsibilities.all())
         responsible_ids = {
             assignment.user_id
@@ -1090,7 +1176,14 @@ def create_next_baseline(
     test_source = source or parent_revision
     if test_source:
         source_tests = {
-            item.control.code: list(item.tests.select_related("default_executor"))
+            item.control.code: list(
+                item.tests.select_related(
+                    "default_executor",
+                    "default_executor_holder__role",
+                    "default_executor_holder__unit",
+                    "default_executor_holder__position",
+                )
+            )
             for item in test_source.controls.select_related("control").prefetch_related("tests")
         }
         from compliance.permissions import can_execute_program
@@ -1098,17 +1191,40 @@ def create_next_baseline(
 
         needs_review = 0
         for item in baseline.controls.select_related("control", "baseline__program"):
+            program_unit = str(item.baseline.program.unit_id or "")
             for source_test in source_tests.get(item.control.code, []):
                 executor = source_test.default_executor
+                executor_holder = source_test.default_executor_holder
+                if executor_holder is not None:
+                    if executor_holder.role_id:
+                        executor = None
+                        if not role_grants(
+                            executor_holder,
+                            CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
+                            "execute",
+                            program_unit,
+                        ):
+                            executor_holder = None
+                    elif executor_holder.position_id:
+                        resolved = resolved_user_id(executor_holder)
+                        if resolved != getattr(executor, "pk", None):
+                            executor = (
+                                get_user_model().objects.filter(pk=resolved).first() if resolved else None
+                            )
+                        if executor is None:
+                            executor_holder = None
                 if executor is not None and (
                     not executor.is_active
                     or executor.is_superuser
                     or not can_execute_program(executor, item.baseline.program)
                 ):
                     executor = None
+                    if executor_holder is not None and executor_holder.position_id:
+                        executor_holder = None
                 test = ControlTest.objects.create(
                     program_control=item,
                     default_executor=executor,
+                    default_executor_holder=executor_holder,
                     **{
                         field: getattr(source_test, field)
                         for field in (
@@ -1122,6 +1238,9 @@ def create_next_baseline(
                     },
                 )
                 if not reuse_procedure(test, source_test, actor):
+                    if source_test.approved_revision_id or source_test.copy_requires_review:
+                        test.copy_requires_review = True
+                        test.save(update_fields=["copy_requires_review"])
                     needs_review += 1
         if needs_review:
             warnings.append(

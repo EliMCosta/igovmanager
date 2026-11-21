@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, QuerySet
 from rest_framework.permissions import BasePermission
@@ -18,6 +19,77 @@ from core.visibility import Visibility, visible_q
 
 COMPLIANCE_CAPABILITY = CapabilityCode.COMPLIANCE_VIEW
 COMPLIANCE_ASSURANCE_CAPABILITY = CapabilityCode.COMPLIANCE_ASSURANCE_READ
+
+
+def active_role_user_ids(holder, *, cache: dict | None = None) -> set[int]:
+    """Active user PKs holding ``holder.role`` in ``holder.unit`` (mirrors ``core.holders.holder_users``)."""
+    if holder is None or not holder.role_id:
+        return set()
+    key = (holder.role_id, holder.unit_id)
+    if cache is not None and key in cache:
+        return cache[key]
+    from core.models import RoleAssignment
+
+    ids = set(
+        RoleAssignment.objects.filter(
+            user__is_active=True,
+            role_id=holder.role_id,
+            unit_id=holder.unit_id,
+            role__active=True,
+        ).values_list("user_id", flat=True)
+    )
+    if cache is not None:
+        cache[key] = ids
+    return ids
+
+
+def excluded_assessment_reviewer_ids(executor_id, executor_holder, submitted_by_id, *, cache=None):
+    """The current executor(s) and the person who submitted cannot decide the assessment."""
+    return active_role_user_ids(executor_holder, cache=cache) | ({executor_id, submitted_by_id} - {None})
+
+
+def same_or_overlapping_party(
+    executor,
+    executor_holder,
+    reviewer,
+    reviewer_holder,
+    *,
+    role_members_cache: dict | None = None,
+    submitted_by_id=None,
+) -> bool:
+    uid_exec = getattr(executor, "pk", executor)
+    uid_rev = getattr(reviewer, "pk", reviewer)
+    if uid_exec is None and executor_holder is not None and executor_holder.position_id:
+        from core.holders import resolved_user_id
+
+        uid_exec = resolved_user_id(executor_holder)
+    if uid_rev is None and reviewer_holder is not None and reviewer_holder.position_id:
+        from core.holders import resolved_user_id
+
+        uid_rev = resolved_user_id(reviewer_holder)
+    if executor_holder is not None and reviewer_holder is not None:
+        if executor_holder.pk is not None and executor_holder.pk == reviewer_holder.pk:
+            return True
+        if executor_holder.position_id and executor_holder.position_id == reviewer_holder.position_id:
+            return True
+        if (
+            executor_holder.role_id
+            and executor_holder.role_id == reviewer_holder.role_id
+            and executor_holder.unit_id == reviewer_holder.unit_id
+        ):
+            return True
+    if not uid_rev and not (reviewer_holder and reviewer_holder.role_id):
+        return False
+    excluded = excluded_assessment_reviewer_ids(
+        uid_exec, executor_holder, submitted_by_id, cache=role_members_cache
+    )
+    if uid_rev in excluded:
+        return True
+    if reviewer_holder is not None and reviewer_holder.role_id:
+        reviewers = active_role_user_ids(reviewer_holder, cache=role_members_cache)
+        # Before submission, staffing/readiness checks handle an empty reviewer role separately.
+        return (bool(reviewers) or submitted_by_id is not None) and reviewers.issubset(excluded)
+    return False
 
 
 def is_audit_user(user) -> bool:
@@ -56,7 +128,7 @@ def can_access_compliance(user, *, known_roles=None, known_capabilities=None) ->
                 for candidate in action_capability_candidates(capability, "read")
             ):
                 return True
-        elif has_action_capability(user, COMPLIANCE_CAPABILITY, "read"):
+        elif has_action_capability(user, _read_capability(user), "read"):
             return True
     elif is_audit_user(user):
         return has_action_capability(user, COMPLIANCE_ASSURANCE_CAPABILITY, "read")
@@ -178,6 +250,20 @@ def can_execute_program(user, program) -> bool:
         "execute",
         unit_id=str(program.unit_id or ""),
     )
+
+
+def role_has_program_executor(holder, program, *, cache=None) -> bool:
+    """An active member must be able to open and execute the program in its unit."""
+    key = ("executor", holder.role_id, holder.unit_id, program.pk)
+    if cache is not None and key in cache:
+        return cache[key]
+    members = get_user_model().objects.filter(
+        is_active=True, pk__in=active_role_user_ids(holder, cache=cache)
+    )
+    eligible = any(can_execute_program(member, program) for member in members)
+    if cache is not None:
+        cache[key] = eligible
+    return eligible
 
 
 def can_execute_assessment(user, assessment) -> bool:
@@ -346,7 +432,7 @@ def review_queue_assessments(user) -> QuerySet:
             campaign__status=CampaignStatus.ACTIVE,
             campaign__program_id__in=reviewable_program_ids,
         )
-        .exclude(executor=user)
+        .exclude(held_by_q(user, "executor"))
         .exclude(submitted_by=user)
         .filter(held_by_q(user, "reviewer") | unassigned_q("reviewer"))
         .order_by("submitted_at", "pk")

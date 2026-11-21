@@ -163,6 +163,7 @@ from .services import (
     update_task,
 )
 from .source_adapters import ProcessTokenAdapter
+from .task_filters import bounded_pk
 from .task_templates import can_manage_templates, save_template
 from .task_workflow import completion_readiness, transition_options
 
@@ -1599,6 +1600,9 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
         }
         if any(name in form.changed_data for name in form.custom_field_names):
             data["custom_values"] = form.cleaned_data["custom_values"]
+        if task.source_managed and not data and not request.POST.get("preview_token"):
+            messages.success(request, gettext("Task updated."))
+            return redirect("management:task-detail", pk=task.pk)
         try:
             task = update_task(
                 actor=request.user, task=task, preview_token=request.POST.get("preview_token"), **data
@@ -1780,9 +1784,10 @@ def task_bulk(request: HttpRequest) -> HttpResponse:
         return retry(gettext("State the reason for this bulk action."))
     assignee = None
     if action == "assign":
+        assignee_pk = bounded_pk(assignee_id)
         assignee = (
-            get_user_model().objects.filter(pk=assignee_id, is_active=True).first()
-            if assignee_id.isascii() and assignee_id.isdigit()
+            get_user_model().objects.filter(pk=assignee_pk, is_active=True).first()
+            if assignee_pk is not None
             else None
         )
         if assignee is None:

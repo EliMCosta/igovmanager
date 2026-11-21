@@ -346,3 +346,16 @@ def test_schedule_interval_and_days_to_complete_are_bounded(unit, user_factory, 
     with pytest.raises(ValidationError, match=f"less than or equal to {limit}"):
         routines.save_routine(actor, values, schedule_values={**schedule, field: value})
     routines.save_routine(actor, values, schedule_values={**schedule, field: limit})
+
+
+def test_generate_all_and_generate_skip_closed_routine_after_owner_deactivation(routine_setup):
+    actor, routine = routine_setup
+    routine = routines.change_state(actor, routine, "activate")
+    routine = routines.change_state(actor, routine, "close", reason="Discontinued before generation")
+    actor.is_active = False
+    actor.save(update_fields=["is_active"])
+    assert routines.generate_all(routine.pk) == {"generated": 0, "pending": 0, "failures": 0}
+    assert routines.generate(routine.pk) == {"generated": 0, "pending": False}
+    routine.refresh_from_db()
+    assert routine.last_error == ""
+    assert not routine.occurrences.exists()

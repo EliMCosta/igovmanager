@@ -5,16 +5,22 @@
   // (light/dark/system) and density, falling back to the OS preference.
   const root = document.documentElement;
   const media = window.matchMedia("(prefers-color-scheme: dark)");
+  const memory = Object.create(null);
+  const fallbackKeys = Object.create(null);
 
   const stored = (key) => {
-    try { return window.localStorage.getItem(key); } catch { return null; }
+    if (fallbackKeys[key]) return memory[key] ?? null;
+    try { return window.localStorage.getItem(key); } catch { return memory[key] ?? null; }
   };
 
   const store = (key, value, fallback) => {
+    if (value === fallback) delete memory[key];
+    else memory[key] = value;
     try {
       if (value === fallback) window.localStorage.removeItem(key);
       else window.localStorage.setItem(key, value);
-    } catch { /* storage unavailable: session-only choice */ }
+      delete fallbackKeys[key];
+    } catch { fallbackKeys[key] = true; /* storage unavailable: session-only choice */ }
   };
 
   // The management shell carries the choices saved on the person's profile; they replace this device's.

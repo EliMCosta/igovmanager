@@ -563,10 +563,14 @@ class ExecutionEvidenceCollection(ManagedRecord):
     enabled = models.BooleanField(default=True)
 
     def clean(self):
+        from core.holders import holds
+
         super().clean()
         if self.test_execution_id and self.test_execution.assessment.campaign.program.unit_id != self.unit_id:
             raise ValidationError(_("The compliance assessment belongs to another unit."))
-        if self.test_execution_id and self.test_execution.assessment.executor_id != self.owner_id:
+        if self.test_execution_id and (
+            not self.owner_id or not holds(self.owner, self.test_execution.assessment, "executor")
+        ):
             raise ValidationError(_("The collection owner must be the assessment executor."))
 
 

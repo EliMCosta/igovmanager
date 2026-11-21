@@ -78,6 +78,11 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "program_control__control",
             "approved_by",
             "executor",
+            "executor_holder__position__unit",
+            "executor_holder__position__career_position",
+            "executor_holder__position__function",
+            "executor_holder__role",
+            "executor_holder__unit",
         )
         .prefetch_related("evidence")
     )
@@ -104,7 +109,15 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 if not any(exception.effective for exception in item.exceptions.all())
             ],
             ControlAssessment.objects.select_related(
-                "campaign", "program_control__control", "approved_by", "executor"
+                "campaign",
+                "program_control__control",
+                "approved_by",
+                "executor",
+                "executor_holder__position__unit",
+                "executor_holder__position__career_position",
+                "executor_holder__position__function",
+                "executor_holder__role",
+                "executor_holder__unit",
             ),
         )
         for item in controls:
@@ -162,6 +175,11 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
             "assessment__program_control__control",
             "external_report",
             "owner",
+            "owner_holder__position__unit",
+            "owner_holder__position__career_position",
+            "owner_holder__position__function",
+            "owner_holder__role",
+            "owner_holder__unit",
         )
         .prefetch_related(
             "risks",
@@ -572,7 +590,7 @@ def create_rta(a, actor):
         "period_end": a.due_date.isoformat(),
         "as_of": a.approved_at.date().isoformat(),
         "recipients": gettext("Assessor: {value0}; reviewer: {value1}").format(
-            value0=person_label(a.executor), value1=person_label(a.approved_by)
+            value0=holder_label(a, "executor"), value1=person_label(a.approved_by)
         ),
         "version": 1,
         "consolidated_at": a.approved_at.isoformat(),

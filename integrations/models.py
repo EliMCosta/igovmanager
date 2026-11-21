@@ -9,6 +9,7 @@ from django.utils.translation import gettext, gettext_lazy
 from core.encryption import EncryptedTextField
 from core.identity import ImmutableIdentityModel
 from core.models import TimeStampedUUIDModel
+from integrations.identifiers import ExternalNumber
 
 
 class GLPIVersion(models.TextChoices):
@@ -217,7 +218,10 @@ class ExternalMapping(TimeStampedUUIDModel):
                 name="uniq_external_local_owner",
             ),
         ]
-        indexes = [models.Index(fields=["connection", "state"], name="mapping_connection_state_idx")]
+        indexes = [
+            models.Index(fields=["connection", "state"], name="mapping_connection_state_idx"),
+            models.Index("connection", "external_type", ExternalNumber(), name="glpi_mapping_number_idx"),
+        ]
 
     def mark_synced(self, local_payload: dict, external_payload: dict) -> None:
         self.state = SyncState.SYNCED

@@ -692,6 +692,10 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         self._validate_classification()
+        if self.owner_holder_id and self.owner_holder.role_id:
+            raise ValidationError(
+                {"owner": gettext("The process owner must be a person or a position, not a role.")}
+            )
         if holder_problem(self, "owner", CapabilityCode.PROCESSES_MANAGE, "update", self.unit_id):
             raise ValidationError({"owner": gettext("No one occupies this position or the seats above it.")})
         _validate_reference(
@@ -744,6 +748,7 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
                             )
                         }
                     )
+                validate_catalogue_unit_change(self)
         if self.last_review and self.next_review and self.next_review <= self.last_review:
             raise ValidationError({"next_review": gettext("The next revision should be after the last one.")})
 

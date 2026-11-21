@@ -591,10 +591,31 @@ def _observations(revision, start, end, restricted, user):
     )
 
 
+def _suggestion_window(commitment, period):
+    from governance.services.planning import measurement_window
+
+    revision = getattr(period, "plan_revision", None)
+    indicator = getattr(commitment, "indicator", None)
+    has_snapshot = hasattr(commitment, "definition_snapshot")
+    snapshot = getattr(commitment, "definition_snapshot", None) or {}
+    raw_periodicity = snapshot.get("periodicity") if isinstance(snapshot, dict) else None
+    snapshot_code = raw_periodicity.get("code") if isinstance(raw_periodicity, dict) else raw_periodicity
+    has_periodicity = has_snapshot and (bool(snapshot_code) or hasattr(indicator, "periodicity"))
+    cycle = getattr(getattr(revision, "plan", None), "cycle", None)
+    has_revision_dates = (
+        getattr(revision, "start_date", None) is not None
+        and getattr(cycle, "monitoring_cadence", None) is not None
+    )
+    if has_periodicity and has_revision_dates:
+        return measurement_window(commitment, period)
+    return period.period_start, period.period_end
+
+
 def suggested_measurement(commitment, period, *, user, restricted=True):
-    """Value calculated for the exact period when the indicator has a system source; None without data."""
+    """Value calculated for the measurement window when the indicator has a system source; None without data."""
     source = commitment.indicator.system_source
-    revision, start, end = period.plan_revision, period.period_start, period.period_end
+    revision = period.plan_revision
+    start, end = _suggestion_window(commitment, period)
     if source == m.IndicatorSystemSource.PROCUREMENT_CYCLE_DAYS:
         days = [
             item.cycle_days()

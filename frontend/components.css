@@ -98,7 +98,7 @@
   .ui-tone-success, .ui-alert-success { color: var(--gov-success); background: var(--gov-success-soft); }
   .ui-tone-warning, .ui-alert-warning { color: var(--gov-warning); background: var(--gov-warning-soft); }
   .ui-tone-danger, .ui-alert-danger { color: var(--gov-danger); background: var(--gov-danger-soft); }
-  .ui-tone-secondary, .ui-tone-light, .ui-tone-dark, .ui-alert-secondary, .ui-alert-light, .ui-alert-debug { color: var(--gov-ink-soft); background: var(--gov-bg-strong); }
+  .ui-tone-neutral, .ui-tone-secondary, .ui-tone-light, .ui-tone-dark, .ui-alert-secondary, .ui-alert-light, .ui-alert-debug { color: var(--gov-ink-soft); background: var(--gov-bg-strong); }
   .ui-alert { position: relative; padding: 1rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-lg); margin-bottom: 1rem; }
   .ui-alert-dismissible { padding-inline-end: 3.5rem; }
   .ui-dismiss { position: absolute; inset-block-start: .5rem; inset-inline-end: .5rem; }

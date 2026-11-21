@@ -208,7 +208,9 @@ def test_campaign_form_says_where_recurrence_is_configured(client, catalog_facto
     assert "Schedule assessments" in page.content.decode()
 
 
-def test_campaign_administration_menu_is_only_for_program_managers(client, catalog_factory, user_factory, unit):
+def test_campaign_administration_menu_is_only_for_program_managers(
+    client, catalog_factory, user_factory, unit
+):
     manager, campaign, _ = running_campaign(catalog_factory, user_factory, unit)
     url = reverse("compliance:campaign-detail", args=[campaign.pk])
     export = reverse("compliance:report-request", args=[campaign.program_id])

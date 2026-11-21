@@ -272,3 +272,61 @@ def test_deleting_a_connected_node_commits_without_dangling_reachability(client,
     assert not TopologyEdge.objects.filter(target_id=external.pk).exists()
     assert not TopologyReachability.objects.exclude(ancestor__in=nodes).exists()
     assert not TopologyReachability.objects.exclude(descendant__in=nodes).exists()
+
+
+@pytest.mark.django_db
+def test_topology_node_clean_enforces_unit_for_process_and_contract(unit, other_unit, user_factory):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from governance.models import Contract, ITProcess, ReferenceValue, Supplier
+
+    actor = user_factory(role=None)
+    category = ReferenceValue.objects.get_or_create(
+        kind="PROCESS_CATEGORY", code="PROC_TOP", defaults={"label": "Management"}
+    )[0]
+    process = ITProcess.objects.create(
+        code="TP-1",
+        name="Process",
+        description="d",
+        purpose="p",
+        inputs="i",
+        outputs="o",
+        category=category,
+        unit=unit,
+        owner=actor,
+        next_review=timezone.localdate() + timedelta(days=30),
+    )
+    supplier = Supplier.objects.create(legal_name="Supplier")
+    contract = Contract.objects.create(
+        number="C-1", year=2026, object="Service", supplier=supplier, unit=unit
+    )
+
+    for linked_node in (process.topology_node, contract.topology_node):
+        linked_node.unit = other_unit
+        with pytest.raises(ValidationError) as exc:
+            linked_node.full_clean()
+        assert "unit" in exc.value.message_dict
+
+
+@pytest.mark.django_db
+def test_unit_scoped_user_cannot_clear_external_ci_unit_and_stranger_gets_403_on_graph(
+    client, unit, user_factory
+):
+    from governance.models import TopologyNode
+
+    external = TopologyNode.objects.create(
+        kind="CI", label="External CI", unit=unit, external_source="cmdb", external_id="ci-clear-1"
+    )
+    scoped_user = user_factory(role=Role.SERVICE_ARCHITECT, unit=unit)
+    client.force_login(scoped_user)
+    response = client.post(reverse("management:topology-node-scope", args=[external.pk]), {"unit": ""})
+    assert response.status_code == 200
+    assert "unit" in response.context["form"].errors
+    external.refresh_from_db()
+    assert external.unit_id == unit.pk
+
+    stranger = user_factory(role=None)
+    client.force_login(stranger)
+    assert client.get(reverse("management:topology-graph", args=[external.pk])).status_code == 403

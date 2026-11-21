@@ -7,30 +7,62 @@ from django.utils.translation import gettext, gettext_lazy
 
 from compliance.lifecycle import archived
 from compliance.models import CLOSED_ACTION_STATUSES, CLOSED_ASSESSMENT_STATES, ControlAssessment
-from compliance.permissions import can_execute_program, can_manage_program, can_review_program
-from compliance.services.procedures import approved_tests
-from core.holders import holder_label, holds, unassigned
+from compliance.permissions import (
+    active_role_user_ids,
+    can_execute_program,
+    can_manage_program,
+    can_review_program,
+    role_has_program_executor,
+)
+from compliance.services.procedures import approved_tests, procedures_requiring_rereview
+from core.holders import holder_label, holds, role_grants, unassigned
 from core.issues import Issue
 from core.models import CapabilityCode, Role
 from core.permissions import has_action_capability, has_role
 
 
-def control_readiness(item, *, on_date=None, busy=None):
+def control_readiness(item, *, on_date=None, busy=None, role_members_cache=None):
     on_date = on_date or timezone.localdate()
     program = item.baseline.program
+    program_unit = str(program.unit_id or "")
     tests = approved_tests(item)
+    rereview = procedures_requiring_rereview(item)
+    cache = role_members_cache if role_members_cache is not None else {}
 
     def eligible(person):
         return bool(person and person.is_active and can_execute_program(person, program))
 
-    def role_held(holder):
-        return bool(holder and holder.role_id)
+    def role_held(holder, capability, action):
+        return bool(
+            holder
+            and holder.role_id
+            and role_grants(holder, capability, action, program_unit)
+            and (
+                role_has_program_executor(holder, program, cache=cache)
+                if action == "execute"
+                else active_role_user_ids(holder, cache=cache)
+            )
+        )
 
     executor, executor_holder = (
         (tests[0].default_executor, tests[0].default_executor_holder) if tests else (None, None)
     )
-    if not (eligible(executor) or (not executor and role_held(executor_holder))):
+    if not (
+        eligible(executor)
+        or (not executor and role_held(executor_holder, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute"))
+    ):
         executor, executor_holder = item.owner, item.owner_holder
+    executor_ready = eligible(executor) or (
+        not executor and role_held(executor_holder, CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE, "execute")
+    )
+    if not executor_ready:
+        executor, executor_holder = None, None
+    owner_role_inactive = bool(
+        not item.owner_id
+        and item.owner_holder_id
+        and item.owner_holder.role_id
+        and not (item.owner_holder.role.active and item.owner_holder.unit.active)
+    )
     reason = ""
     if program.unit_id and item.execution_mode != "LOCAL":
         reason = "central"
@@ -39,9 +71,11 @@ def control_readiness(item, *, on_date=None, busy=None):
         for exception in item.exceptions.all()
     ):
         reason = "exception"
-    elif unassigned(item, "owner") or (item.owner_id and not item.owner.is_active):
+    elif unassigned(item, "owner") or (item.owner_id and not item.owner.is_active) or owner_role_inactive:
         reason = "owner"
-    elif not (eligible(executor) or (not executor and role_held(executor_holder))):
+    elif rereview:
+        reason = "procedure_review"
+    elif not executor_ready:
         reason = "executor"
     elif (
         busy
@@ -67,10 +101,11 @@ def control_readiness(item, *, on_date=None, busy=None):
         else None
     )
     reviewer_holder = getattr(item, "default_reviewer_holder", None)
-    if not (reviewer or role_held(reviewer_holder)):
+    if not (reviewer or role_held(reviewer_holder, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "review")):
         reviewer_holder = None
     return {
         "reason": reason,
+        "procedure_review_required": bool(rereview),
         "tests": tests,
         "executor": executor,
         "executor_holder": executor_holder,
@@ -83,6 +118,7 @@ REASONS = {
     "central": gettext_lazy("Assessed by the organizational program"),
     "exception": gettext_lazy("Effective exception"),
     "owner": gettext_lazy("Assign an active control owner"),
+    "procedure_review": gettext_lazy("Re-review affected test procedures"),
     "executor": gettext_lazy("Assign an eligible executor"),
     "busy": gettext_lazy("Already in a running campaign"),
 }
@@ -121,7 +157,8 @@ def assessment_guidance(assessment, user, *, include_pending=True):
             can_review_program(user, assessment.campaign.program)
             or can_review_program(user, assessment.campaign.program, action="approve")
         )
-        and user.pk not in {assessment.executor_id, assessment.submitted_by_id}
+        and user.pk != assessment.submitted_by_id
+        and not holds(user, assessment, "executor")
         and (unassigned(assessment, "reviewer") or holds(user, assessment, "reviewer"))
     )
     result = assessment_next_action(assessment, can_execute=execute and include_pending)
@@ -239,7 +276,7 @@ def finding_guidance(finding, user, *, verification=None):
         edit and finding.external_report_id and not {"SUBMITTED", "APPROVED", "SENT"} & responses.keys()
     )
     if followup["pending"]:
-        if not finding.owner_id:
+        if unassigned(finding, "owner"):
             pass
         elif followup["risks"] == "pending":
             if edit:
@@ -450,11 +487,23 @@ def program_journey(program, user, *, on_date=None):
 
         items = list(
             baseline.controls.select_related(
-                "control", "owner", "default_reviewer", "baseline__program"
+                "control",
+                "owner",
+                "owner_holder__role",
+                "owner_holder__unit",
+                "default_reviewer",
+                "default_reviewer_holder__role",
+                "default_reviewer_holder__unit",
+                "baseline__program",
             ).prefetch_related(
                 Prefetch(
                     "tests",
-                    queryset=ControlTest.objects.select_related("approved_revision", "default_executor"),
+                    queryset=ControlTest.objects.select_related(
+                        "approved_revision",
+                        "default_executor",
+                        "default_executor_holder__role",
+                        "default_executor_holder__unit",
+                    ),
                 ),
                 "exceptions",
             )
@@ -471,6 +520,7 @@ def program_journey(program, user, *, on_date=None):
             prefetch_related_objects(
                 reused,
                 "tests__reuses",
+                "tests__approved_revision__test__program_control",
                 "responsibilities",
                 "services",
                 "processes",
@@ -485,8 +535,14 @@ def program_journey(program, user, *, on_date=None):
             .values_list("program_control__control_id", flat=True)
         )
         rows = []
+        role_members_cache: dict = {}
         for item in items:
-            check = control_readiness(item, on_date=on_date, busy=item.control_id in busy_controls)
+            check = control_readiness(
+                item,
+                on_date=on_date,
+                busy=item.control_id in busy_controls,
+                role_members_cache=role_members_cache,
+            )
             rows.append(
                 {
                     "id": str(item.pk),

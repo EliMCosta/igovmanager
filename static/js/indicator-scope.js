@@ -5,12 +5,12 @@
   if (!target || !level || !unit) return;
   const form = target.form;
   const note = document.createElement('p');
-  note.className = 'form-text';
+  note.className = 'ui-hint';
   note.setAttribute('role', 'status');
   note.id = 'indicator-scope-note';
   target.insertAdjacentElement('afterend', note);
   const levelNote = document.createElement('p');
-  levelNote.className = 'form-text';
+  levelNote.className = 'ui-hint';
   levelNote.setAttribute('role', 'status');
   level.insertAdjacentElement('afterend', levelNote);
   const kinds = Array.from(target.options).map(option => option.value).filter(Boolean);

@@ -7,6 +7,7 @@ import json
 from collections import deque
 from copy import deepcopy
 
+from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
@@ -140,10 +141,10 @@ def safe_definition(actor, model, content, *, allowed_references=None):
         if allowed_references is not None:
             if model not in allowed_references:
                 allowed_references[model] = {
-                    str(pk) for pk in related(actor, model).values_list("pk", flat=True)
+                    str(pk) for pk in readable_related(actor, model).values_list("pk", flat=True)
                 }
             return allowed_references[model]
-        rows = related(actor, model)
+        rows = readable_related(actor, model)
         if ids is not None:
             rows = rows.filter(pk__in=ids)
         return {str(pk) for pk in rows.values_list("pk", flat=True)}
@@ -204,11 +205,18 @@ def can_export(actor):
     )
 
 
-def related(actor, model):
+def readable_related(actor, model):
+    return related(actor, model, include_inactive=True)
+
+
+def related(actor, model, *, include_inactive=False):
     if model in {item[0] for item in RESOURCES.values()}:
         return visible(actor, model)
     if model is OrganizationUnit:
-        return scope_queryset(model.objects.filter(active=True), actor, field="pk", roles=(CAP, REVIEW))
+        units = model.objects.all() if include_inactive else model.objects.filter(active=True)
+        return scope_queryset(units, actor, field="pk", roles=(CAP, REVIEW))
+    if include_inactive and model is get_user_model():
+        return model.objects.all()
     from governance.models import (
         GuidingDocument,
         ICTPlanRevision,
@@ -220,7 +228,8 @@ def related(actor, model):
     from governance.release_api import scoped
 
     if model is ReferenceValue:
-        return model.objects.filter(kind="BUSINESS_CAPABILITY", active=True)
+        values = model.objects.filter(kind="BUSINESS_CAPABILITY")
+        return values if include_inactive else values.filter(active=True)
     if model is TopologyNode:
         from governance.services.topology import scoped_topology_nodes
 
@@ -427,6 +436,8 @@ def verify(actor, record, evidence, *, transition=None):
     lock()
     record = type(record).objects.select_for_update().get(pk=record.pk)
     require(actor, record, "review")
+    if record.state == "RETIRED":
+        raise ValidationError(_("A retired architecture record cannot be verified again."))
     if (
         isinstance(record, m.ArchitectureElement)
         and m.ArchitectureTransition.objects.filter(

@@ -12,7 +12,7 @@ import '@bpmn-io/properties-panel/dist/assets/properties-panel.css';
 import 'bpmn-js-bpmnlint/dist/assets/css/bpmn-js-bpmnlint.css';
 import './bpm-editor.css';
 import BpmnFactory from 'bpmn-js/lib/features/modeling/BpmnFactory';
-import { graphToBpmn } from './process-diagram-builder';
+import { graphToBpmn } from './process-diagram-builder.mjs';
 import ExecutionProperties from './bpm-properties';
 import govtic from './igovmanager-moddle.json';
 

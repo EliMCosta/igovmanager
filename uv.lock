@@ -935,7 +935,9 @@ dependencies = [
     { name = "psycopg", extra = ["binary"] },
     { name = "pyotp" },
     { name = "pypdf" },
+    { name = "python-dateutil" },
     { name = "python-dotenv" },
+    { name = "pyyaml" },
     { name = "qrcode" },
     { name = "weasyprint" },
 ]
@@ -978,7 +980,9 @@ requires-dist = [
     { name = "psycopg", extras = ["binary"], specifier = ">=3.2.10,<4" },
     { name = "pyotp", specifier = ">=2.9,<3" },
     { name = "pypdf", specifier = ">=6.21.4,<7" },
+    { name = "python-dateutil", specifier = ">=2.9,<3" },
     { name = "python-dotenv", specifier = ">=1.1,<2" },
+    { name = "pyyaml", specifier = ">=6.0,<7" },
     { name = "qrcode", specifier = ">=8.2,<9" },
     { name = "weasyprint", specifier = ">=70,<71" },
 ]

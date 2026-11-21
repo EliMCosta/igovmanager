@@ -82,12 +82,14 @@ def catalog_list(request: HttpRequest) -> HttpResponse:
 def catalog_detail(request: HttpRequest, pk) -> HttpResponse:
     release = get_object_or_404(SCFCatalogRelease, pk=pk)
     controls = release.controls.select_related("domain", "parent")
+    domains = list(release.domains.all())
     query = request.GET.get("q", "").strip()
-    domain = request.GET.get("domain", "")
+    domain_ids = filter_values(request.GET, "domain", allowed={str(d.pk) for d in domains})
+    domain = domain_ids[0] if domain_ids else ""
     if query:
         controls = controls.filter(Q(code__icontains=query) | Q(title__icontains=query))
-    if domain:
-        controls = controls.filter(domain_id__in=filter_values(request.GET, "domain"))
+    if domain_ids:
+        controls = controls.filter(domain_id__in=domain_ids)
     page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     return render(
         request,
@@ -97,7 +99,7 @@ def catalog_detail(request: HttpRequest, pk) -> HttpResponse:
             "page": page,
             "query": query,
             "domain": domain,
-            "domains": release.domains.all(),
+            "domains": domains,
             "sources": release.reference_sources.filter(mapping_count__gt=0).order_by("name")[:100],
         },
     )

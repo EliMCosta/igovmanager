@@ -264,6 +264,7 @@ from governance.services.guiding_documents import (
     discard_revision,
     reassign_revision,
     return_revision,
+    revision_authors,
     revoke_revision,
     submit_revision,
     update_revision,
@@ -2975,7 +2976,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             request,
             roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
             unit_id=revision.document.unit_id,
-            exclude_user_ids={request.user.pk, revision.created_by_id},
+            exclude_user_ids=revision_authors(revision) | {request.user.pk},
         )
         try:
             item = submit_revision(revision, request.user, reviewer)
@@ -3006,7 +3007,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             request,
             roles=(CapabilityCode.GUIDING_DOCUMENTS_REVIEW,),
             unit_id=revision.document.unit_id,
-            exclude_user_ids={revision.created_by_id, revision.submitted_by_id},
+            exclude_user_ids=revision_authors(revision),
         )
         try:
             item = reassign_revision(revision, request.user, reviewer, reason=_request_reason(request))
@@ -3094,16 +3095,25 @@ class InstitutionalObjectiveVersionViewSet(viewsets.ModelViewSet):
         _ensure_institutional_revision(self.request.user, revision, action=action)
 
     def perform_create(self, serializer):
-        self._ensure_revision(serializer.validated_data["document_revision"], action="create")
-        serializer.save()
+        revision = serializer.validated_data["document_revision"]
+        self._ensure_revision(revision, action="create")
+        with transaction.atomic():
+            serializer.save()
+            record_transition(revision, self.request.user, "EDIT")
 
     def perform_update(self, serializer):
-        self._ensure_revision(serializer.instance.document_revision, action="update")
-        serializer.save()
+        revision = serializer.instance.document_revision
+        self._ensure_revision(revision, action="update")
+        with transaction.atomic():
+            serializer.save()
+            record_transition(revision, self.request.user, "EDIT")
 
     def perform_destroy(self, instance):
-        self._ensure_revision(instance.document_revision, action="delete")
-        instance.delete()
+        revision = instance.document_revision
+        self._ensure_revision(revision, action="delete")
+        with transaction.atomic():
+            instance.delete()
+            record_transition(revision, self.request.user, "EDIT")
 
 
 class InstitutionalThemeViewSet(viewsets.ModelViewSet):
@@ -3120,28 +3130,37 @@ class InstitutionalThemeViewSet(viewsets.ModelViewSet):
         return self.queryset.filter(document_revision__document__in=documents)
 
     def perform_create(self, serializer):
+        revision = serializer.validated_data["document_revision"]
         _ensure_institutional_revision(
             self.request.user,
-            serializer.validated_data["document_revision"],
+            revision,
             action="create",
         )
-        serializer.save()
+        with transaction.atomic():
+            serializer.save()
+            record_transition(revision, self.request.user, "EDIT")
 
     def perform_update(self, serializer):
+        revision = serializer.instance.document_revision
         _ensure_institutional_revision(
             self.request.user,
-            serializer.instance.document_revision,
+            revision,
             action="update",
         )
-        serializer.save()
+        with transaction.atomic():
+            serializer.save()
+            record_transition(revision, self.request.user, "EDIT")
 
     def perform_destroy(self, instance):
+        revision = instance.document_revision
         _ensure_institutional_revision(
             self.request.user,
-            instance.document_revision,
+            revision,
             action="delete",
         )
-        instance.delete()
+        with transaction.atomic():
+            instance.delete()
+            record_transition(revision, self.request.user, "EDIT")
 
 
 class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
@@ -3169,22 +3188,25 @@ class InstitutionalIndicatorTargetViewSet(viewsets.ModelViewSet):
         )
 
     def perform_create(self, serializer):
-        self._ensure_version(
-            serializer.validated_data["institutional_objective_version"],
-            action="create",
-        )
-        serializer.save()
+        version = serializer.validated_data["institutional_objective_version"]
+        self._ensure_version(version, action="create")
+        with transaction.atomic():
+            serializer.save()
+            record_transition(version.document_revision, self.request.user, "EDIT")
 
     def perform_update(self, serializer):
-        self._ensure_version(
-            serializer.instance.institutional_objective_version,
-            action="update",
-        )
-        serializer.save()
+        version = serializer.instance.institutional_objective_version
+        self._ensure_version(version, action="update")
+        with transaction.atomic():
+            serializer.save()
+            record_transition(version.document_revision, self.request.user, "EDIT")
 
     def perform_destroy(self, instance):
-        self._ensure_version(instance.institutional_objective_version, action="delete")
-        instance.delete()
+        version = instance.institutional_objective_version
+        self._ensure_version(version, action="delete")
+        with transaction.atomic():
+            instance.delete()
+            record_transition(version.document_revision, self.request.user, "EDIT")
 
 
 class RiskPolicyViewSet(viewsets.ModelViewSet):

@@ -233,7 +233,7 @@ def generate(routine_id, *, limit=100):
         .select_related("owner", "unit", "assignee")
         .get(pk=routine_id)
     )
-    if routine.activated_at is None:
+    if routine.activated_at is None or routine.state == "CLOSED":
         return {"generated": 0, "pending": False}
     routine.full_clean()
     validate_assignment(routine)
@@ -291,7 +291,7 @@ def generate(routine_id, *, limit=100):
 
 
 def generate_all(routine_id=None):
-    rows = Routine.objects.filter(activated_at__isnull=False)
+    rows = Routine.objects.filter(activated_at__isnull=False).exclude(state="CLOSED")
     if routine_id:
         rows = rows.filter(pk=routine_id)
     result = {"generated": 0, "pending": 0, "failures": 0}

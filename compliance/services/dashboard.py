@@ -49,7 +49,7 @@ from compliance.permissions import (
     scoped_programs,
 )
 from core.forms import person_label
-from core.holders import held_by_q, holder_label
+from core.holders import held_by_q, holder_label, unassigned_q
 from core.localization import localized_date
 from core.models import CapabilityCode, RoleAssignment
 from core.permissions import has_action_capability
@@ -139,7 +139,7 @@ def effective_control_rows(programs) -> list[dict]:
     if reused:
         prefetch_related_objects(
             reused,
-            "tests__approved_revision",
+            "tests__approved_revision__test__program_control",
             "tests__reuses",
             "services",
             "processes",
@@ -612,10 +612,6 @@ def build_compliance_dashboard(user) -> dict:
     return context
 
 
-def _person(user) -> str:
-    return person_label(user) if user else ""
-
-
 def second_line_reviewers(program, cache: dict | None = None) -> str:
     """The second-line reviewers who can act on the program, by name; the role when none is eligible.
 
@@ -761,7 +757,10 @@ def external_audit_followups(engagement) -> list[dict]:
             responses = list(finding.responses.all())
             statuses = {response.status for response in responses}
             if FindingResponseStatus.SENT not in statuses:
-                action, responsible = gettext("Prepare and submit formal response"), _person(finding.owner)
+                action, responsible = (
+                    gettext("Prepare and submit formal response"),
+                    holder_label(finding, "owner"),
+                )
                 if FindingResponseStatus.APPROVED in statuses:
                     action = gettext("Register the external submission of the approved response")
                     responsible = reviewer
@@ -870,7 +869,7 @@ def decision_sources(user) -> list[tuple]:
         else []
     )
 
-    def row(item, *, reference, title, program, owner, due_date, url, status=None):
+    def row(item, *, reference, title, program, owner, due_date, url, status=None, owner_label: str = ""):
         return {
             "source_type": item._meta.label_lower,
             "source_object_id": str(item.pk),
@@ -880,6 +879,7 @@ def decision_sources(user) -> list[tuple]:
             "reference": reference,
             "program": program,
             "owner": owner,
+            "owner_label": owner_label,
             "response_due_date": due_date,
             "remediation_due_date": None,
             "response_overdue": bool(due_date and due_date < today),
@@ -923,6 +923,7 @@ def decision_sources(user) -> list[tuple]:
             title=control.title,
             program=item.campaign.program,
             owner=item.executor,
+            owner_label=holder_label(item, "executor"),
             due_date=item.due_date,
             url=reverse("compliance:assessment-detail", args=[item.pk]),
             status=item.get_state_display(),
@@ -939,7 +940,9 @@ def decision_sources(user) -> list[tuple]:
     sources = []
     if reviewable:
         with authorization_only(user):
-            assessments = review_queue_assessments(user).select_related("program_control__control")
+            assessments = review_queue_assessments(user).select_related(
+                "program_control__control", "executor_holder"
+            )
         sources += [
             (assessments, "campaign__program__unit_id", assessment_row),
             (
@@ -1014,7 +1017,7 @@ def decision_sources(user) -> list[tuple]:
         # Without an owner nobody answers the finding: the coordination assigns one (reassign_finding).
         sources.append(
             (
-                ComplianceFinding.objects.filter(owner__isnull=True, program_id__in=coordinated)
+                ComplianceFinding.objects.filter(unassigned_q("owner"), program_id__in=coordinated)
                 .exclude(program__status=ProgramStatus.ARCHIVED)
                 .select_related(
                     "program",

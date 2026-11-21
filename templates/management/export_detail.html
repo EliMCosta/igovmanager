@@ -42,9 +42,7 @@
     <p>{% translate "You can leave this page and return to the request from Exports." %}</p>
     {% else %}
     <div class="flex items-center gap-4">
-      <div class="spinner-border text-primary" aria-hidden="true">
-        <span class="sr-only">{% translate "Processing" %}</span>
-      </div>
+      <span class="ui-spinner" aria-hidden="true"></span><span class="sr-only">{% translate "Processing" %}</span>
       <span>{% translate "The worker is generating the file without blocking its navigation." %}</span>
     </div>
     {% endif %}
