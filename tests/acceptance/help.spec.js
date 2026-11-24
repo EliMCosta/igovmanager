@@ -15,7 +15,11 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.goto("/manage/tasks/");
     const help = page.getByRole("link", { name: "Help for this page", exact: true });
     await expect(help).toBeVisible();
-    const box = await help.boundingBox();
+    // Read the rendered dimensions directly, without rounding two viewport coordinates separately.
+    const box = await help.evaluate(element => {
+      const { width, height } = element.getBoundingClientRect();
+      return { width, height };
+    });
     expect(box.width).toBeGreaterThanOrEqual(44);
     expect(box.height).toBeGreaterThanOrEqual(44);
     await help.focus();

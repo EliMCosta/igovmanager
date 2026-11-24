@@ -42,6 +42,7 @@ These values are consumed by web, worker, and application management commands.
 | `POSTGRES_RUNTIME_PASSWORD` | Required by production Compose/provisioning | **Secret:** distinct restricted-role password, passed to web/worker as `POSTGRES_PASSWORD`. |
 | `DB_CONN_MAX_AGE` | `60` seconds | Persistent database connection lifetime; direct/custom-container setting. |
 | `DB_CONNECT_TIMEOUT` | `5` seconds | PostgreSQL connect timeout; direct/custom-container setting. |
+| `PGOPTIONS` | `-c jit=off` | PostgreSQL session options for Django connections. Set `-c jit=on` to enable compilation for analytical workloads. |
 | `DJANGO_TEST_SQLITE` | `false` | Explicit local demonstration database `.test.sqlite3`; never production. |
 | `DJANGO_SETTINGS_MODULE` | `config.settings` from manage.py | Alternate settings entry point; pytest defaults to `tests.settings.sqlite`. |
 

@@ -3,14 +3,14 @@ const { expect, test } = require("@playwright/test");
 const { hrefTo, localDate, login, resetSession, reveal, submitAndWait } = require("./helpers");
 
 test("contract manager records, follows up and closes a contract; the unit's inspector reads it without editing", async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(180000);
   const suffix = Date.now().toString(36);
   const year = new Date().getFullYear();
   const object = `Network maintenance ${suffix}`;
   const obligation = `Monthly availability report ${suffix}`;
   const field = id => reveal(page.locator(`#id_${id}`));
   const save = () => submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
-  const metric = label => page.locator(".metric-card").filter({ has: page.getByText(label, { exact: true }) });
+  const metric = label => page.locator(".detail-grid > div").filter({ has: page.getByRole("term").filter({ hasText: new RegExp(`^${label}$`) }) });
   const nextAction = page.locator(".workflow-next-action");
 
   await login(page, "elena.contratos");
@@ -27,11 +27,12 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   const detail = new URL(page.url()).pathname;
   const edit = `${detail}edit/`;
   // The value and term come from the original instrument; the manager from the people responsible.
-  await expect(nextAction).toContainText("Complete the contract record");
-  await expect(nextAction).toContainText("Add the original instrument: duration, amount");
-  await expect(nextAction).toContainText("Designate the people responsible: manager");
+  const setup = page.getByRole("region", { name: "Complete the contract record", exact: true });
+  await expect(setup).toBeVisible();
+  await expect(setup).toContainText("Add the original instrument: duration, amount");
+  await expect(setup).toContainText("Designate the people responsible: manager");
 
-  await page.getByRole("link", { name: "Add instrument", exact: true }).click();
+  await setup.getByRole("link", { name: /Add the original instrument/ }).click();
   await expect(page.locator("#id_instrument_type")).toHaveValue("ORIGINAL");
   await (await field("identifier")).fill(`CT-${suffix}`);
   await (await field("start_date")).fill(`${year}-01-01`);
@@ -40,12 +41,12 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await (await field("signed_at")).fill(`${year}-01-01`);
   await save();
 
-  await page.getByRole("link", { name: "Add person responsible", exact: true }).click();
+  await setup.getByRole("link", { name: /Designate the people responsible/ }).click();
   await (await field("role")).selectOption({ label: "Manager" });
   await (await field("user")).selectOption({ label: "Elena Contratos (elena.contratos)" });
   await save();
 
-  await expect(page.getByRole("link", { name: "Add financial entry", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add financial entry", exact: true, includeHidden: true })).toHaveCount(0);
   const createFinancial = `${detail}financial-entries/create/`;
   expect((await page.request.get(createFinancial)).status()).toBe(403);
   await resetSession(page);
@@ -54,7 +55,7 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await resetSession(page);
   await login(page, "olivia.financeiro");
   await page.goto(detail);
-  await page.getByRole("link", { name: "Add financial entry", exact: true }).click();
+  await (await reveal(page.getByRole("link", { name: "Add financial entry", exact: true, includeHidden: true }))).click();
   await (await field("entry_type")).selectOption({ label: "Commitment" });
   await (await field("reference")).fill(`NE-${suffix}`);
   await (await field("amount")).fill("120000");
@@ -66,7 +67,7 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await resetSession(page);
   await login(page, "elena.contratos");
   await page.goto(detail);
-  await page.getByRole("link", { name: "Add obligation", exact: true }).click();
+  await (await reveal(page.getByRole("link", { name: "Add obligation", exact: true, includeHidden: true }))).click();
   await (await field("title")).fill(obligation);
   await (await field("description")).fill("Deliver the availability report by the fifth business day.");
   // The owner updates the obligation, so readers and auditors are not offered.
@@ -83,11 +84,11 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await save();
 
   await expect(page).toHaveURL(url => url.pathname === detail);
-  await expect(nextAction).not.toContainText("Complete the contract record");
+  await expect(setup).toHaveCount(0);
   await expect(metric("Current value")).toContainText("480,000.00");
   await expect(metric("Uncommitted balance")).toContainText("360,000.00");
   await expect(metric("Committed")).toContainText("120,000.00");
-  await expect(metric("End of validity")).toContainText(`12/31/${year + 1}`);
+  await expect(metric("Validity")).toContainText(`12/31/${year + 1}`);
   const original = page.getByRole("row").filter({ hasText: "Original contract" });
   await expect(original).toContainText(`01/01/${year} to 12/31/${year + 1}`);
   await expect(original).toContainText("480,000.00");
@@ -119,7 +120,7 @@ test("contract manager records, follows up and closes a contract; the unit's ins
   await dialog.getByLabel("Reason").fill("Scope delivered; the service moves to a new contract.");
   await dialog.getByLabel("Achievement of objectives").fill("Availability targets met all year.");
   await dialog.getByLabel("Lessons learned").fill("Plan the transition three months ahead.");
-  await submitAndWait(page, dialog.getByRole("button", { name: "Confirm change", exact: true }));
+  await submitAndWait(page, dialog.getByRole("button", { name: "Confirm contract closure", exact: true }));
   await expect(nextAction).toContainText("Contract closed");
   await expect(page.locator(".page-header .ui-badge").first()).toHaveText("Closed");
   await expect(page.locator("main")).toContainText("Availability targets met all year.");

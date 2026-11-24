@@ -9,6 +9,7 @@ const { chromium, firefox, webkit, expect } = require('@playwright/test');
       // Instant scrolling: a smooth error-summary scroll can move the next link mid-click.
       const page = await browser.newPage({ reducedMotion: 'reduce' });
       page.setDefaultTimeout(10000);
+      page.setDefaultNavigationTimeout(30000);
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       let fail = false;

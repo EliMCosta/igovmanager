@@ -16,7 +16,8 @@ from core.models import Role
 def test_session_warning_expiry_and_editing_recovery(
     client, user_factory, unit, live_server, settings, tmp_path, browser_engine
 ):
-    settings.SESSION_IDLE_TIMEOUT = 12
+    # Keep a recovered session active through the second-tab login and manual checks.
+    settings.SESSION_IDLE_TIMEOUT = 30
     settings.SESSION_WARNING_SECONDS = 8
     settings.SESSION_ABSOLUTE_TIMEOUT = 120
     settings.SESSION_COOKIE_SECURE = False
@@ -46,6 +47,6 @@ def test_session_warning_expiry_and_editing_recovery(
         ),
         capture_output=True,
         text=True,
-        timeout=100,
+        timeout=180,
     )
     assert result.returncode == 0, result.stdout + result.stderr

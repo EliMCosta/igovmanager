@@ -1,7 +1,7 @@
 """Repeat the real-login journey in disposable clones of the acceptance PostgreSQL.
 
 Run with the project virtualenv: python -m tests.acceptance.compliance_risk.
-The source is always govtic-acceptance; its database and files are never modified.
+The source is the selected acceptance stack. Each run reads a snapshot of its database.
 Each browser gets a separate PostgreSQL container, web server, worker and media root.
 """
 
@@ -45,8 +45,9 @@ def main():
     if output.exists() and any(output.iterdir()):
         parser.error("Use a new output directory; existing evidence must be preserved")
     output.mkdir(parents=True, exist_ok=True)
+    project = os.environ.get("COMPOSE_PROJECT_NAME", "govtic-acceptance")
     metadata = json.loads(
-        command(["podman", "inspect", "govtic-acceptance_web_1"], capture_output=True, text=True).stdout
+        command(["podman", "inspect", f"{project}_web_1"], capture_output=True, text=True).stdout
     )[0]
     source_env = dict(item.split("=", 1) for item in metadata["Config"]["Env"])
     source_env = {
@@ -57,7 +58,7 @@ def main():
     assert source_env["ACCEPTANCE_MODE"] == "true"
     source_db = source_env["POSTGRES_DB"]
     source_user = source_env["POSTGRES_USER"]
-    source_pg = "govtic-acceptance_postgres_1"
+    source_pg = f"{project}_postgres_1"
     pg_image = json.loads(command(["podman", "inspect", source_pg], capture_output=True, text=True).stdout)[
         0
     ]["ImageName"]
@@ -158,9 +159,7 @@ def main():
                 .rsplit(":", 1)[1]
             )
             mail_image = json.loads(
-                command(
-                    ["podman", "inspect", "govtic-acceptance_mailpit_1"], capture_output=True, text=True
-                ).stdout
+                command(["podman", "inspect", f"{project}_mailpit_1"], capture_output=True, text=True).stdout
             )[0]["ImageName"]
             command(
                 [
@@ -194,7 +193,7 @@ def main():
                 "POSTGRES_HOST": "127.0.0.1",
                 "POSTGRES_PORT": pg_port,
                 "POSTGRES_PASSWORD": "journey-disposable-only",
-                "LDAP_URI": "ldap://127.0.0.1:10389",
+                "LDAP_URI": f"ldap://127.0.0.1:{os.environ.get('ACCEPTANCE_LDAP_PORT', '10389')}",
                 "LDAP_GROUP_ROLE_MAP_FILE": str(REPO_ROOT / "deploy/ldap-demo/role-map.json"),
                 "SMTP_HOST": "127.0.0.1",
                 "SMTP_PORT": smtp_port,
@@ -305,7 +304,8 @@ def main():
                     env=env,
                     stdout=log,
                     stderr=log,
-                    timeout=900,
+                    # The cross-role journey captures every step, accessibility check and export.
+                    timeout=3600,
                 )
             if browser == "chromium":
                 with (folder / "roadmap.log").open("w") as log:

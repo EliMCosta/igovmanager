@@ -122,7 +122,6 @@ class RiskReferralViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer):
         values = dict(serializer.validated_data)
         risk = get_object_or_404(risks.visible_risks(self.request.user), pk=values.pop("risk").pk)
-        risks._ensure_risk_manager(self.request.user, risk)
         try:
             serializer.instance = risks.send_treatment(risk, self.request.user, **values)
         except DjangoValidationError as exc:

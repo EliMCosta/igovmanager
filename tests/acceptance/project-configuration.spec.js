@@ -30,8 +30,8 @@ for (const width of [1440, 768, 390]) {
       await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
       const labels = await page.locator('[data-project-tabs] a').allTextContents();
       expect(labels.map(label => label.trim())).toEqual([
-        'Overview', 'Scope and tasks', 'Product backlog', 'Sprints',
-        'Processes', 'Team', 'Management', 'Settings', 'History',
+        'Overview', 'Task board', 'Product backlog', 'Sprints',
+        'Processes', 'Team', 'Management', 'Executive summary and relations', 'Settings', 'History',
       ]);
       await page.screenshot({ path: testInfo.outputPath('settings.png'), fullPage: true });
       if (width === 768) {

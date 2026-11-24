@@ -35,12 +35,9 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   await page.getByLabel(/^Title/).fill("Early refinement");
   await (await reveal(page.locator("#id_assignee"))).selectOption(data.actor);
   await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('button', { name: 'Change status', exact: true }).click();
-  await submitAndWait(page, page.locator('form:has(input[name=target_status][value=IN_PROGRESS]) button[type=submit]'));
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('button', { name: 'Change status', exact: true }).click();
-  await submitAndWait(page, page.locator('form:has(input[name=target_status][value=DONE]) button[type=submit]'));
+  await submitAndWait(page, page.getByRole('button', { name: 'Start work', exact: true }));
+  await (await reveal(page.locator('#task-completion-note'))).fill('Service work completed and checked.');
+  await submitAndWait(page, page.getByRole('button', { name: 'Confirm completion', exact: true }));
   await page.goto(deliveryURL);
   await expect(page.getByRole("link", { name: "Early refinement", exact: true })).toBeVisible();
   await page.locator("#task-choice").selectOption(data.task);
@@ -60,12 +57,9 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   }
   await submitAndWait(page, page.getByRole("button", { name: "Start sprint", exact: true }));
   await page.getByRole("link", { name: "Implement service desk", exact: true }).click();
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('button', { name: 'Change status', exact: true }).click();
-  await submitAndWait(page, page.locator('form:has(input[name=target_status][value=IN_PROGRESS]) button[type=submit]'));
-  await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('button', { name: 'Change status', exact: true }).click();
-  await submitAndWait(page, page.locator('form:has(input[name=target_status][value=DONE]) button[type=submit]'));
+  await submitAndWait(page, page.getByRole('button', { name: 'Start work', exact: true }));
+  await (await reveal(page.locator('#task-completion-note'))).fill('Service work completed and checked.');
+  await submitAndWait(page, page.getByRole('button', { name: 'Confirm completion', exact: true }));
   await page.goto(sprintURL);
   await submitAndWait(page, page.getByRole("article", { name: "Digital service", exact: true }).getByRole("button", { name: "Finish item", exact: true }));
   await page.getByText("Close sprint", { exact: true }).click();

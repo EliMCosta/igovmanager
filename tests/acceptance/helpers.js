@@ -34,27 +34,39 @@ async function loadActionUI(page) {
 
 // Register the navigation before submitting: a completed click need not mean
 // that the POST has committed or its redirected document has loaded.
-async function submitAndWait(page, submit) {
+async function submitAndWait(page, submit, { timeout } = {}) {
   await Promise.all([
-    page.waitForNavigation({ waitUntil: "domcontentloaded" }),
-    submit.click(),
+    page.waitForNavigation({ waitUntil: "domcontentloaded", timeout }),
+    submit.click({ timeout }),
   ]);
 }
 
-async function login(page, username, { totp = "" } = {}) {
-  await page.goto("/account/login/");
+async function submitProjectCard(form, activate) {
+  const page = form.page();
+  const target = new URL(await form.getAttribute("action"), page.url()).pathname;
+  const [response] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === target),
+    activate(),
+  ]);
+  expect(response.ok()).toBe(true);
+}
+
+async function login(page, username, { totp = "", password = PASSWORD } = {}) {
+  await page.goto("/account/login/", { waitUntil: "domcontentloaded" });
   const usernameField = page.getByLabel(/^username/i);
   await expect(usernameField).toBeFocused();
   await usernameField.fill(username);
-  await page.getByLabel(/^password/i).fill(PASSWORD);
+  await page.getByLabel(/^password/i).fill(password);
   if (totp) {
     await page.locator(".login-totp > summary").click();
     await page.getByLabel(/TOTP code/i).fill(totp);
   }
+  // Directory authentication and the redirected management page are separate server requests.
+  const timeout = 90000;
   const [response] = await Promise.all([
     page.waitForResponse(response => response.request().method() === "POST" &&
-      new URL(response.url()).pathname === "/account/login/"),
-    submitAndWait(page, page.getByRole("button", { name: "Sign in", exact: true })),
+      new URL(response.url()).pathname === "/account/login/", { timeout }),
+    submitAndWait(page, page.getByRole("button", { name: "Sign in", exact: true }), { timeout }),
   ]);
   await response.finished();
 }
@@ -82,7 +94,7 @@ const endsWith = (attribute, suffix) => `:is([${attribute}$="${suffix}"], [${att
 // first group overview they can read (governance/management_views/overview.py:index).
 async function expectManagementHome(page, { settings = false, overview = "" } = {}) {
   const [path, heading] = settings ? ["/manage/settings/", "Settings"]
-    : overview ? [`/manage/${overview}/overview/`, "Overview"] : ["/manage/tasks/", "Tasks"];
+    : overview ? [`/manage/${overview}/overview/`, / · Overview$/] : ["/manage/tasks/", "Tasks"];
   await expectPage(page, path);
   await expect(page.getByRole("heading", { name: heading, exact: true })).toBeVisible();
 }
@@ -99,11 +111,11 @@ async function openPreferences(page) {
   }
 }
 
-async function setLanguage(page, code) {
+async function setLanguage(page, code, effectiveLanguage = code) {
   await openPreferences(page);
   await page.locator("#language-select").selectOption(code);
-  await page.locator(".language-selector button[type=submit]").click();
-  await expect(page.locator("html")).toHaveAttribute("lang", code);
+  await submitAndWait(page, page.locator(".language-selector button[type=submit]"));
+  await expect(page.locator("html")).toHaveAttribute("lang", effectiveLanguage);
 }
 
 // Sectioned forms show one section at a time; open the one holding `field` from the form menu.
@@ -121,7 +133,7 @@ async function reveal(field) {
 
 async function resetSession(page) {
   await page.context().clearCookies();
-  await page.goto("/account/login/");
+  await page.goto("/account/login/", { waitUntil: "domcontentloaded" });
 }
 
 async function csrfToken(page) {
@@ -182,8 +194,30 @@ function dateTimeInForm(ms, timeZone = "America/Sao_Paulo") {
   }).format(ms).replace(" ", "T");
 }
 
+// A one-page PDF with an exact cross-reference table: uploads are parsed strictly (governance/services/files.py).
+function onePagePdf() {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 72] >>",
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => {
+    const offset = body.length;
+    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = body.length;
+  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  body += offsets.map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
+  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(body);
+}
+
 module.exports = {
+  onePagePdf,
   submitAndWait,
+  submitProjectCard,
   apiList,
   loadTranslations,
   loadActionUI,

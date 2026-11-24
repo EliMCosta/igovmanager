@@ -2407,7 +2407,21 @@ def planning_action_projects(request, pk):
 
     kind = request.POST.get("kind", "projects")
     form = LinkForm(request.POST if request.method == "POST" and kind == "projects" else None)
+    if request.method == "POST" and kind == "projects" and form.is_valid():
+        try:
+            link_project(
+                actor=request.user,
+                action=action,
+                project=form.cleaned_data["project"],
+                remove=request.POST.get("operation") == "remove",
+            )
+        except ValidationError as exc:
+            form.add_error(None, _validation_text(exc))
+        else:
+            messages.success(request, gettext("Execution links updated."))
+            return redirect("management:planning-action-projects", pk=action.pk)
     execution_forms = {}
+    available_targets = {}
     for execution_kind, label in (("tasks", gettext("Activity")), ("routines", gettext("Routine"))):
         item_form = ExecutionForm(
             request.POST if request.method == "POST" and kind == execution_kind else None,
@@ -2420,8 +2434,11 @@ def planning_action_projects(request, pk):
             item_form.fields["target"] = ActivityChoiceField(
                 queryset=None, widget=ActivitySelect(attrs={"class": "ui-select"})
             )
-        targets = linked_targets if request.POST.get("operation") == "remove" else eligible_targets
-        item_form.fields["target"].queryset = targets(request.user, action, execution_kind)
+        available_targets[execution_kind] = eligible_targets(request.user, action, execution_kind)
+        if request.method == "POST" and kind == execution_kind and request.POST.get("operation") == "remove":
+            item_form.fields["target"].queryset = linked_targets(request.user, action, execution_kind)
+        else:
+            item_form.fields["target"].queryset = available_targets[execution_kind]
         item_form.fields["target"].label = label
         item_form.fields["target"].widget.attrs["data-searchable"] = "true"
         execution_forms[execution_kind] = item_form
@@ -2455,8 +2472,8 @@ def planning_action_projects(request, pk):
     # The pickers (and reuse buttons) offer only what a link would add; posting also accepts tasks
     # already linked, so picking one again re-confirms its scope.
     for execution_kind, item_form in execution_forms.items():
-        item_form.fields["target"].queryset = eligible_targets(
-            request.user, action, execution_kind, unlinked=True
+        item_form.fields["target"].queryset = available_targets[execution_kind].exclude(
+            planning_action_links__action=action
         )
         if execution_kind == "tasks":
             field = item_form.fields["target"]
@@ -2464,19 +2481,6 @@ def planning_action_projects(request, pk):
             item_form.activity_origins = sorted(
                 {activity_origin(task) for task in field.queryset}, key=lambda item: item[1]
             )
-    if request.method == "POST" and kind == "projects" and form.is_valid():
-        try:
-            link_project(
-                actor=request.user,
-                action=action,
-                project=form.cleaned_data["project"],
-                remove=request.POST.get("operation") == "remove",
-            )
-        except ValidationError as exc:
-            form.add_error(None, _validation_text(exc))
-        else:
-            messages.success(request, gettext("Execution links updated."))
-            return redirect("management:planning-action-projects", pk=action.pk)
     # "Reuse link" offers only what this action does not execute yet.
     predecessors = (
         project_references(action.predecessor_action, request.user).exclude(
@@ -2491,11 +2495,7 @@ def planning_action_projects(request, pk):
     )
     execution = execution_summary(request.user, action)
     # Only rows the link would accept (open, in scope) can be re-confirmed; the rest keep "Unlink".
-    drifted = (
-        drifted_task_ids(action, eligible_targets(request.user, action, "tasks").values("pk"))
-        if editable
-        else set()
-    )
+    drifted = drifted_task_ids(action, available_targets["tasks"].values("pk")) if editable else set()
     for item in execution["tasks"]:
         item["status_label"] = TaskStatus(item["status"]).label
         item["drifted"] = item["id"] in drifted

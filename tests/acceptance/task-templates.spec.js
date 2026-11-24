@@ -13,6 +13,7 @@ async function fillField(page, row, { key, label, type, options = "" }) {
 test("a task template gives its tasks defaults and required fields the assignee fills before completing", async ({ page }) => {
   test.setTimeout(120000);
   page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(30000);
   const suffix = Date.now().toString(36);
   const name = `Certificate change ${suffix}`;
   const title = `Rotate the portal certificate ${suffix}`;
@@ -32,7 +33,7 @@ test("a task template gives its tasks defaults and required fields the assignee 
   // 2. The task form's picker applies the defaults and asks for the template's field.
   await page.goto("/manage/tasks/create/");
   await page.getByRole("combobox", { name: "Task template" }).selectOption({ label: name });
-  await page.getByRole("button", { name: "Apply template", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Apply template", exact: true }));
   await expect(page.locator("#id_priority")).toHaveValue("HIGH");
   await expect(page.locator("#id_estimated_hours")).toHaveValue("3.00");
   // Manual tasks get required values at creation; only generated work skips them (docs/architecture/data-model.md).
@@ -45,7 +46,7 @@ test("a task template gives its tasks defaults and required fields the assignee 
   const taskUrl = new URL(page.url()).pathname;
   await expect(page.locator(".detail-header-meta")).toContainText("High");
   await expect(page.locator(".detail-header-meta")).toContainText("Marta Projetos");
-  await expect(page.getByRole("region", { name: "Effort" })).toContainText("3.00 h estimated");
+  await expect(page.locator("summary").filter({ hasText: "Effort" })).toContainText("3.00 h estimated");
   const fields = page.getByRole("region", { name: "Custom fields" });
   await expect(fields).toContainText(name);
   await expect(fields).toContainText("High");

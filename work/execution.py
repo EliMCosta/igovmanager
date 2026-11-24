@@ -33,11 +33,10 @@ def eligible_targets(actor, action, kind, *, unlinked=False):
 
         # Open work the action can execute: not closed and not a module record that only
         # mirrors a review (those run under their own gate).
-        rows = (
-            task_queryset_for_user(actor)
-            .filter(project__isnull=True, structure_type="ACTIVITY", routine_occurrence__isnull=True)
-            .exclude(status__in=TERMINAL_TASK_STATUSES)
-        )
+        open_activities = Task.objects.filter(
+            project__isnull=True, structure_type="ACTIVITY", routine_occurrence__isnull=True
+        ).exclude(status__in=TERMINAL_TASK_STATUSES)
+        rows = task_queryset_for_user(actor, open_activities)
         # ponytail: the policy reads each source task's snapshot in Python; fine for open tasks.
         context = [
             task.pk
@@ -74,8 +73,11 @@ def is_project_task(actor, kind, pk) -> bool:
 
 def linked_targets(actor, action, kind):
     """Linked items stay listed and removable after they leave the cycle scope."""
-    rows = task_queryset_for_user(actor) if kind == "tasks" else visible_routines(actor)
-    return rows.filter(planning_action_links__action=action).distinct()
+    if kind == "tasks":
+        return task_queryset_for_user(
+            actor, Task.objects.filter(planning_action_links__action=action)
+        ).distinct()
+    return visible_routines(actor).filter(planning_action_links__action=action).distinct()
 
 
 def offered_rows(rows, targets):
@@ -357,17 +359,13 @@ def consolidated_effort(actor, actions, *, start=None, end=None):
         project_ids.update(
             p.pk for p in project_references(action, actor) if can_view_project_detail(actor, p)
         )
-    task_ids = (
-        task_queryset_for_user(actor)
-        .filter(structure_type="ACTIVITY")
-        .filter(
-            Q(project_id__in=project_ids)
-            | Q(planning_action_links__action_id__in=action_ids, planning_action_links__kind="EXECUTION")
-            | Q(routine_occurrence__routine__planning_action_links__action_id__in=action_ids)
-        )
-        .values("pk")
-        .distinct()
+    activities = Task.objects.filter(
+        Q(project_id__in=project_ids)
+        | Q(planning_action_links__action_id__in=action_ids, planning_action_links__kind="EXECUTION")
+        | Q(routine_occurrence__routine__planning_action_links__action_id__in=action_ids),
+        structure_type="ACTIVITY",
     )
+    task_ids = task_queryset_for_user(actor, activities).values("pk").distinct()
     entries = TaskTimeEntry.objects.filter(task_id__in=task_ids)
     if start:
         entries = entries.filter(spent_on__gte=start)

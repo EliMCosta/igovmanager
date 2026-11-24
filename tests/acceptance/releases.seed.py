@@ -133,9 +133,6 @@ release = Release.objects.create(
     rollback_plan="Restore the previous version after the owner decides",
 )
 items = [ReleaseItem.objects.create(release=release, version=v) for v in (new, sv, manual_version)]
-# Like a planning manager would, authorize the change and release coordination tasks through a plan action.
-for source in (change, release):
-    plan_source_execution(source)
 stages = []
 targets = []
 for position, environment, audience, title in [
@@ -159,6 +156,9 @@ for position, environment, audience, title in [
         StageItem.objects.create(stage=stage, item=item)
     stages.append(str(stage.pk))
     targets.append(str(target.pk))
+# Confirm the coordination task's scope with the actual first stage in place.
+for source in (change, release):
+    plan_source_execution(source)
 application = Application.objects.create(
     name="Catalog application", description="Application description", unit=unit, owner=actor
 )

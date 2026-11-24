@@ -406,8 +406,8 @@
     "compliance/services/findings.py#submit_finding_response": "9a85dece19da1cb6f956303c4e0aaa094561f511aabfd5fe69e4759d9eae2836",
     "compliance/services/findings.py#sync_owner_task": "57235759f55008214ff05b7c5b475a3881a8b43eb138546e1e71610937cbaabe",
     "compliance/services/findings.py#transition_finding_action": "a34cbf67e643f7b54d377aa541d36c3250b12829ee0d90e2ac2ef2e82af83fb2",
-    "compliance/services/followup.py": "0800a9ac0d80ebe475f4ba0bf98be3d865204e8c64811d00a51cc7d840b54718",
-    "compliance/services/followup.py#reconcile_verification_tasks": "0d323219272657bfa2ffc4887eaeeaa4dc95bc9baeceea217b86fc9a54ca581f",
+    "compliance/services/followup.py": "f1c3874701d3fa8a97ec91ec30d81ea22fc6a1f0906b5aee23722444ebdcdeb1",
+    "compliance/services/followup.py#reconcile_verification_tasks": "7790ff6c25b5aa3dc00388d35295f455e834d47f9aff4487fafeca97b66ff537",
     "compliance/services/workflow.py#approve_assessment": "349ae06b65760ff79bd36c4e48c8c767e76062ee2e7104b1919b8bf660cf7252",
     "governance/services/execution_authority.py#guard_source_save": "6a1bcb890dc197375eefa530103a104ec992e017b68394d2ad1734745a6c3242"
   },

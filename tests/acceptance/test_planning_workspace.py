@@ -135,17 +135,32 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
         "node",
         "tests/acceptance/planning-workspace.browser.cjs",
     ]
-    result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=300)
-    assert result.returncode == 0, result.stdout + result.stderr
+
+    def run_stage(timeout):
+        cidfile = tmp_path / f"{payload.get('stage', 'plan')}.cid"
+        args = [*command[:2], "--cidfile", str(cidfile), *command[2:]]
+        try:
+            result = subprocess.run(
+                args, input=json.dumps(payload), text=True, capture_output=True, timeout=timeout
+            )
+        except subprocess.TimeoutExpired:
+            # Stopping the Podman client can leave a browser using the live SQLite database.
+            if cidfile.exists():
+                subprocess.run(["podman", "rm", "--force", "--ignore", "--cidfile", str(cidfile)], check=True)
+            raise
+        assert result.returncode == 0, result.stdout + result.stderr
+        return result.stdout
+
+    # This phase creates and independently approves both plans in a separate-plan cycle.
+    plan_output = run_stage(600)
     cycle = PlanningCycle.objects.get(code=payload["code"])
     _record_ledger_execution(cycle, payload["unit"], today)
     # A period closes only after it ends: end the first quarter today instead of waiting for it.
     ICTPlanRevision.objects.get(
         plan__cycle=cycle, plan__kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED"
     ).monitoring_periods.filter(period_start=today).update(period_end=today)
-    payload.update(stage="monitoring", **json.loads(result.stdout.strip().splitlines()[-1]))
-    result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=300)
-    assert result.returncode == 0, result.stdout + result.stderr
+    payload.update(stage="monitoring", **json.loads(plan_output.strip().splitlines()[-1]))
+    run_stage(300)
     approved = ICTPlanRevision.objects.get(
         plan__cycle=cycle, plan__kind="TACTICAL" if mode == "SEPARATE" else "CONSOLIDATED"
     )
@@ -160,8 +175,7 @@ def test_browser_planning_complete_journey(mode, planning_case, live_server, cli
         historyUrl=reverse("management:planning-cycle-detail", args=[cycle.pk])
         + f"?tab=versions&revision={approved.pk}",
     )
-    result = subprocess.run(command, input=json.dumps(payload), text=True, capture_output=True, timeout=90)
-    assert result.returncode == 0, result.stdout + result.stderr
+    run_stage(90)
 
 
 @pytest.mark.browser

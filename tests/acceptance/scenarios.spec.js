@@ -173,7 +173,7 @@ test("approved planning passes editorial publication in the browser", async ({ p
   const publisher = users.find(item => item.username === "joao.multifuncao");
   const response = await page.goto(`/manage/management/planning/cycles/${cycle.id}/?tab=versions`);
   expect(response.status()).toBe(200);
-  await page.locator(`form[action*="/PLAN/${plan.id}/"] button`).click();
+  await submitAndWait(page, page.locator(`form[action*="/PLAN/${plan.id}/"] button`));
   await expect(page.getByRole("heading", { name: "Public preview", exact: true })).toBeVisible();
   const submission = page.locator(".workflow-action").filter({
     has: page.locator(`form${endsWith("action", "/send/")}`),
@@ -195,6 +195,8 @@ test("contract review supports creation, editing, return, and independent approv
   browser,
   baseURL,
 }) => {
+  // The preparer and reviewer each revisit their work queue after the return and resubmission.
+  test.setTimeout(240000);
   const suffix = Date.now().toString(36);
   await login(page, "elena.contratos");
   const contracts = await apiList(page, "/api/v1/portfolio/contracts/");
@@ -239,7 +241,7 @@ test("contract review supports creation, editing, return, and independent approv
   const detail = `/manage/portfolio/contracts/${contract.id}/`;
   const task = `Monitoring record · PW-${suffix}`;
   const reviewRow = (current) =>
-    current.locator("#contract-monitoring tbody tr:not(.workflow-note-row)").first();
+    current.locator("#contract-monitoring tbody tr").filter({ has: current.locator(".imr-period") });
   const sendForReview = async (current) => {
     const row = reviewRow(current);
     await row.locator("summary", { hasText: "Send for review" }).click();
@@ -259,13 +261,13 @@ test("contract review supports creation, editing, return, and independent approv
   await (await reveal(page.locator("#id_gross_amount"))).fill("1000.00");
   await (await reveal(page.locator("#id_recommendation"))).selectOption("ACCEPT");
   await (await reveal(page.locator("#id_evidence_url"))).fill("https://evidence.example.invalid/playwright-contract");
-  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
+  await submitAndWait(page, page.getByRole("button", { name: "Save draft", exact: true }));
   await expect(page.getByRole("alert").filter({ hasText: "Monitoring record saved as draft." })).toBeVisible();
   await expect(reviewRow(page)).toContainText("Draft");
 
   await reviewRow(page).getByRole("link", { name: "Edit", exact: true }).click();
   await (await reveal(page.locator("#id_gross_amount"))).fill("1200.00");
-  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
+  await submitAndWait(page, page.getByRole("button", { name: "Save draft", exact: true }));
   await expect(reviewRow(page)).toContainText("1,200.00");
 
   await sendForReview(page);
@@ -298,10 +300,14 @@ test("contract review supports creation, editing, return, and independent approv
     await expect(page.locator("#contract-monitoring")).toContainText("Attach the inspection calculation worksheet.");
     await expect(await inbox(page)).toContainText(task);
     await page.goto(detail);
+    await reviewRow(page).getByRole("link", { name: "Edit", exact: true }).click();
+    await (await reveal(page.locator("#id_evidence_url"))).fill("https://evidence.example.invalid/inspection-calculation");
+    await submitAndWait(page, page.getByRole("button", { name: "Save corrections", exact: true }));
     await sendForReview(page);
 
     await reviewer.goto(detail);
     await submitAndWait(reviewer, reviewRow(reviewer).getByRole("button", { name: "Approve", exact: true }));
+    await reveal(reviewRow(reviewer));
     await expect(reviewRow(reviewer)).toContainText("Approved");
     await expect(await inbox(reviewer)).not.toContainText(task);
   } finally {
@@ -582,7 +588,7 @@ test("second line, inspectors, and auditors view results and private attachments
   await page.goto("/manage/portfolio/contracts/");
   await page.getByRole("link", { name: /ACE-001/ }).click();
   await expect(
-    page.getByText("Monthly availability report"),
+    page.getByText("Monthly availability report", { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByText("Accept with deduction", { exact: true }),

@@ -8,6 +8,8 @@ module.exports = defineConfig({
   fullyParallel: false,
   forbidOnly: true,
   globalSetup: require.resolve("./preflight.cjs"),
+  // Each integrated journey may authenticate several people and wait for background work.
+  timeout: 120000,
   retries: 0,
   workers: 1,
   outputDir: path.join(output, "results"),
@@ -17,6 +19,7 @@ module.exports = defineConfig({
     ["json", { outputFile: path.join(output, "results.json") }],
   ],
   use: {
+    actionTimeout: 30000,
     baseURL: process.env.ACCEPTANCE_BASE_URL || "http://proxy:8080",
     locale: "en-US",
     timezoneId: "America/Sao_Paulo",

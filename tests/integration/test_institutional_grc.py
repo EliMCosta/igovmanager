@@ -104,6 +104,25 @@ def test_partial_procedure_edits_preserve_draft_content(grc_case, client, return
     assert test.procedure == "Inspect sample"
 
 
+def test_manager_creates_referral_using_the_api(grc_case, client):
+    owner, _, _, _, risk = grc_case
+    client.force_login(owner)
+    response = client.post(
+        reverse("risk-referral-list"),
+        {
+            "risk": str(risk.pk),
+            "authority": "Governance committee",
+            "reference": "SEI-API",
+            "expected_on": timezone.localdate().isoformat(),
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 201
+    referral = risk.referrals.get(pk=response.json()["id"])
+    assert referral.recorded_by == owner
+    assert referral.outcome == "PENDING"
+
+
 @pytest.mark.parametrize("channel", ["web", "api"])
 def test_external_return_requires_date(grc_case, client, channel, second_manager):
     owner, _, _, _, risk = grc_case

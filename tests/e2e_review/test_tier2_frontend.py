@@ -574,6 +574,10 @@ def test_t2_15_05_session_lifetime_network_abort_503_malformed_json_401_account_
     }});
     await page.route('http://govtic.test/account/session/', async route => {{
       sessionHits += 1;
+      if (mode === 'first_submit_timeout' && route.request().method() === 'GET') {{
+        mode = 'ok';
+        return; // Leave this status request unanswered until the browser's deadline.
+      }}
       if (mode === 'abort') return route.abort('failed');
       if (mode === '503') return route.fulfill({{ status: 503, contentType: 'text/html', body: '<h1>503</h1>' }});
       if (mode === 'badjson') return route.fulfill({{ status: 200, contentType: 'application/json', body: '{{bad' }});
@@ -706,10 +710,37 @@ def test_t2_15_05_session_lifetime_network_abort_503_malformed_json_401_account_
     );
     const onMismatch = await state();
 
+    const rejectedSaves = saveHits;
+    const checksBeforeRecovery = sessionHits;
+    await resetToOk();
+    // Submit twice while a passive check is in flight. Only the fresh,
+    // authenticated check may release the original form.
+    let markHeartbeatStarted;
+    const heartbeatStarted = new Promise(resolve => {{
+      markHeartbeatStarted = resolve;
+    }});
+    await page.route('http://govtic.test/account/session/', route => {{
+      markHeartbeatStarted(route);
+    }}, {{ times: 1 }});
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    const heartbeat = await heartbeatStarted;
+    await page.evaluate(() => {{
+      const form = document.getElementById('work-form');
+      form.requestSubmit();
+      form.requestSubmit();
+    }});
+    const confirmed = page.waitForResponse(response =>
+      response.url().endsWith('/account/session/') && response.request().method() === 'GET');
+    mode = 'first_submit_timeout';
+    await heartbeat.abort('failed');
+    await confirmed;
+    await page.waitForURL('http://govtic.test/save/');
+
     return {{
       resets: [resetAfterAbort, resetAfter503, resetAfterBadJson],
       saveHits,
-      sessionHits,
+      rejectedSaves,
+      checksBeforeRecovery,
       onAbort,
       on503,
       onBadJson,
@@ -721,8 +752,9 @@ def test_t2_15_05_session_lifetime_network_abort_503_malformed_json_401_account_
 """
     )
     assert result["resets"] == [True, True, True]
-    assert result["saveHits"] == 0
-    assert result["sessionHits"] == 10
+    assert result["rejectedSaves"] == 0
+    assert result["checksBeforeRecovery"] == 10
+    assert result["saveHits"] == 1
     for key in ("onAbort", "on503", "onBadJson"):
         assert result[key]["open"] is True
         assert result[key]["errorHidden"] is False

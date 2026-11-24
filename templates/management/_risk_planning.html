@@ -38,7 +38,7 @@
   {% endif %}
   {% endif %}
   {% if not risk_planning.closed %}
-  <details class="text-sm"><summary>{% translate "How it works" %}</summary>
+  <details class="text-sm"><summary class="min-h-6">{% translate "How it works" %}</summary>
     <p class="mt-2{% if risk_planning.new %} mb-0{% endif %}">{% translate "Before execution: tactical detail, required planning deliberations, a current execution window and the external decision when required. These requirements are independent." %}</p>
     {% if not risk_planning.new %}<p class="mb-0">{% translate "Change these links in an editable plan revision. Planning authorization does not replace the treatment's external decision." %}</p>{% endif %}
   </details>

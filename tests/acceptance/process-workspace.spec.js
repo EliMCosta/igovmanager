@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { PASSWORD, endsWith, expectPage, hrefTo, openPreferences, reveal } = require('./helpers');
+const { PASSWORD, endsWith, expectPage, hrefTo, setLanguage, reveal, submitAndWait } = require('./helpers');
 
 for (const [language, createLabel, childLabel] of [
   ['en', 'New process', 'Add child'],
@@ -11,6 +11,7 @@ for (const [language, createLabel, childLabel] of [
     const context = await browser.newContext({ baseURL, locale: 'en-US' });
     const page = await context.newPage();
     let originalLanguage;
+    let originalLocale;
     try {
       await page.goto('/account/login/');
       await page.locator('[name=username]').fill('bruno.governanca');
@@ -18,10 +19,9 @@ for (const [language, createLabel, childLabel] of [
       await page.locator('.login-card button[type=submit]').click();
       await expectPage(page, '/manage/tasks/');
       originalLanguage = await page.locator('#language-select').inputValue();
+      originalLocale = await page.locator('html').getAttribute('lang');
       // Capture the original selection before changing the authenticated preference.
-      await openPreferences(page);
-      await page.locator('#language-select').selectOption(language);
-      await page.locator('.language-selector button[type=submit]').click();
+      await setLanguage(page, language);
       await expect(page.locator('html')).toHaveAttribute('lang', language);
       const catalogLink = page.locator(`a${hrefTo('/manage/portfolio/processes/')}`).first();
       if (!(await catalogLink.isVisible())) {
@@ -46,7 +46,7 @@ for (const [language, createLabel, childLabel] of [
       await fill(`GR-${suffix}`, `Process group ${suffix}`);
       await (await field('classification_level')).selectOption('PROCESS_GROUP');
       await (await field('unit')).selectOption({ index: 1 });
-      await page.locator('.form-actions-sticky button[type=submit]').click();
+      await submitAndWait(page, page.locator('.form-actions-sticky button[type=submit]'));
       await expect(page.locator('h1')).toHaveText(`Process group ${suffix}`);
       const groupUrl = page.url();
       await page.getByRole('link', { name: childLabel, exact: true }).click();
@@ -57,7 +57,7 @@ for (const [language, createLabel, childLabel] of [
       const defineSteps = await reveal(page.locator('#id_define_steps'));
       await expect(defineSteps).toBeChecked();
       await defineSteps.uncheck();
-      await page.locator('.form-actions-sticky button[type=submit]').click();
+      await submitAndWait(page, page.locator('.form-actions-sticky button[type=submit]'));
       await expect(page.locator('h1')).toHaveText(`Child process ${suffix}`);
       await expect(page.locator(`nav a${hrefTo(new URL(groupUrl).pathname)}`).filter({ hasText: `Process group ${suffix}` })).toHaveCount(1);
       for (const width of [1440, 768, 390]) {
@@ -74,14 +74,13 @@ for (const [language, createLabel, childLabel] of [
       expect(await page.evaluate(() => document.activeElement !== document.body)).toBe(true);
       await page.locator(`#improvement a${endsWith("href", "/start/")}`).click();
       await expect(page.locator('[name=title]')).toHaveValue(`Child process ${suffix}`);
-      await page.locator('.form-actions-sticky button[type=submit]').click();
+      await submitAndWait(page, page.locator('.form-actions-sticky button[type=submit]'));
+      await page.locator('details.workflow-roadmap > summary').click();
       await expect(page.locator('ol.workflow-stepper[aria-label] [aria-current="step"]')).toBeVisible();
     } finally {
       if (originalLanguage !== undefined && await page.locator('#language-select').count()) {
         await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
-        await openPreferences(page);
-        await page.locator('#language-select').selectOption(originalLanguage);
-        await page.locator('.language-selector button[type=submit]').click();
+        await setLanguage(page, originalLanguage, originalLocale);
       }
       await context.close();
     }

@@ -124,6 +124,8 @@
   .ui-progress-bar { height: 100%; border-radius: inherit; background: var(--gov-primary-solid); transition: width var(--gov-dur) var(--gov-ease); }
   /* Side-by-side action buttons; an opened <details> takes the full row for its form. */
   .ui-action-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
+  .ui-action-row > details { min-width: 0; max-width: 100%; }
+  .ui-action-row > details > summary { max-width: 100%; white-space: normal; }
   .ui-action-row > details[open] { flex-basis: 100%; }
   @media (max-width: 1023.98px), (pointer: coarse) {
     .ui-button, .ui-menu-item, .ui-input, .ui-select, .ui-page-link { min-height: 2.75rem; }

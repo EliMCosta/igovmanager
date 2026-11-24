@@ -1,29 +1,8 @@
 const { expect, test } = require("@playwright/test");
 
-const { submitAndWait, csrfToken, login, resetSession, reveal } = require("./helpers");
-
-// A one-page PDF with an exact cross-reference table: uploads are parsed strictly (governance/services/files.py).
-function onePagePdf() {
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
-    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 72 72] >>",
-  ];
-  let body = "%PDF-1.4\n";
-  const offsets = objects.map((object, index) => {
-    const offset = body.length;
-    body += `${index + 1} 0 obj\n${object}\nendobj\n`;
-    return offset;
-  });
-  const xref = body.length;
-  body += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  body += offsets.map(offset => `${String(offset).padStart(10, "0")} 00000 n \n`).join("");
-  body += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(body);
-}
+const { submitAndWait, csrfToken, login, onePagePdf, resetSession, reveal } = require("./helpers");
 
 test("a guiding document revision is approved by another governance manager and becomes current", async ({ page }) => {
-  test.setTimeout(90000);
   page.on("dialog", dialog => dialog.accept());
   const suffix = Date.now().toString(36);
   const code = `POL-PW-${suffix}`.toUpperCase();

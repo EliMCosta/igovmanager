@@ -1,4 +1,5 @@
 const {chromium, expect} = require('@playwright/test');
+const { submitAndWait } = require('./helpers');
 const fs = require('node:fs');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 
@@ -16,7 +17,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('#id_title')).toHaveValue(data.title);
     await expect(page.locator('#id_planned_start')).toHaveValue(data.start);
     await expect(page.locator('#id_planned_end')).toHaveValue(data.end);
-    await page.getByRole('button', {name:'Create and associate portfolio', exact:true}).click();
+    await submitAndWait(page, page.getByRole('button', {name:'Create and associate portfolio', exact:true}));
     await expect(page.getByRole('heading', {name:data.labels.associatedPlan})).toBeVisible();
     const portfolioURL = page.url();
     const sidebar = page.locator('.sidebar');
@@ -29,7 +30,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await page.goto(new URL(data.projectURL, data.base).href);
     await expect(page.locator('#id_manager')).toHaveValue(String(data.manager));
     await page.locator('#id_code').fill('UI-TACT-PROJECT');
-    await page.getByRole('button', {name:'Create and bind project', exact:true}).click();
+    await submitAndWait(page, page.getByRole('button', {name:'Create and bind project', exact:true}));
     await expect(page).toHaveURL(/\/manage\/portfolio\/projects\/[a-f0-9-]+\/(\?[^#]*)?$/);
     await page.goto(portfolioURL);
     await page.getByRole('link', {name:'List', exact:true}).click();

@@ -171,7 +171,7 @@ test("planning provides local navigation and six workspace areas", async ({
   await phases.getByRole("link", { name: "Plan", exact: true }).click();
   await expect(phases.locator('[aria-current="page"]')).toHaveText("Plan");
   await expect(
-    page.locator('a[href*="/manage/management/strategy/ict-objectives/"]').first(),
+    localNavigation.getByRole("link", { name: "Strategic IT objectives", exact: true }),
   ).toBeVisible();
 });
 
@@ -198,7 +198,8 @@ test("inspectors and editors enter the consolidated lists directly", async ({
   await login(page, "gina.editorial");
   response = await page.goto("/manage/operation/publications/prepare/");
   expect(response.status()).toBe(200);
-  await expect(page.locator("#publication-source-type option")).toHaveCount(8);
+  const sourceTypes = await page.locator("#publication-source-type option").evaluateAll(options => options.map(option => option.value).sort());
+  expect(sourceTypes).toEqual(["CONTRACT", "GUIDING_DOCUMENT", "PAGE", "PLAN", "PROCESS", "SERVICE", "SUPPLIER"]);
   if (await page.locator("details.filter-options:not([open]) > summary").count()) await page.locator("details.filter-options:not([open]) > summary").click();
   await expect(page.locator("#content").getByRole("combobox", { name: "Unit", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: /^(Ready|Update draft)$/ }).first()).toBeVisible();
@@ -314,7 +315,7 @@ test("dashboard drill-downs are focusable and responsive", async ({ page }) => {
     await page.goto("/manage/management/overview/");
     await expectNoDocumentOverflow(page);
     await expect(
-      page.getByRole("heading", { name: "Overview", exact: true }),
+      page.getByRole("heading", { name: "Management · Overview", level: 1 }),
     ).toBeVisible();
     const metricLinks = page.locator(".metric-card a");
     expect(await metricLinks.count()).toBeGreaterThan(8);
@@ -380,7 +381,7 @@ test("each group has an overview and preserves the selected unit", async ({ page
       const response = await page.goto(url);
       // Firefox may revalidate the cached overview and receive 304 Not Modified.
       expect([200, 304], url).toContain(response.status());
-      await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+      await expect(page.getByRole("heading", { name: / · Overview$/, level: 1 })).toBeVisible();
       await expect(scope).toHaveValue(selectedUnit);
       const overviewLink = page.locator(`[data-navigation-section="${section}"] a`).first();
       const target = new URL(await overviewLink.getAttribute("href"), page.url());

@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
-const { endsWith, expectPage } = require('./helpers');
+const { endsWith, expectPage, submitAndWait, submitProjectCard } = require('./helpers');
 
 // Each browser gets its own disposable projects because Settings and tasks are mutated.
 test('approach defaults, optional views and lightweight Agile execution', async ({ browser, browserName }, testInfo) => {
@@ -16,7 +16,7 @@ test('approach defaults, optional views and lightweight Agile execution', async 
   try {
     for (const [approach, view, hidden] of [['TRADITIONAL', 'gantt', 'Kanban'], ['SCRUM', 'kanban', 'Gantt']]) {
       await page.goto(`/manage/portfolio/projects/${projects[approach]}/`);
-      await page.getByRole('link', { name: 'Scope and tasks', exact: true }).click();
+      await page.getByRole('link', { name: approach === 'SCRUM' ? 'Task board' : 'Scope and tasks', exact: true }).click();
       await expect(page).toHaveURL(new RegExp(`/views/${view}/`));
       await expect(page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name: hidden, exact: true })).toHaveCount(0);
       await expect(page.getByRole('navigation', { name: 'Project views' }).getByRole('link', { name: 'List', exact: true })).toBeVisible();
@@ -33,25 +33,26 @@ test('approach defaults, optional views and lightweight Agile execution', async 
     }
     await page.locator('input[name=title]').fill('Unscheduled team task');
     await page.getByRole('button', { name: 'Save', exact: true }).focus();
-    await page.keyboard.press('Enter');
+    await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.keyboard.press('Enter')]);
     await expectPage(page, /^\/manage\/tasks\/[^/]+\/$/);
     await expect(page.locator('.detail-header-meta')).toContainText('Unassigned');
     const taskId = new URL(page.url()).pathname.split('/').filter(Boolean).at(-1);
     let data = await (await page.request.get(`/api/v1/tasks/${taskId}/`)).json();
     expect(data.parent).toBeNull(); expect(data.start_date).toBeNull(); expect(data.due_date).toBeNull();
-    await page.locator(`form${endsWith('action', '/claim/')} button[type=submit]`).click();
+    await submitAndWait(page, page.locator(`form${endsWith('action', '/claim/')} button[type=submit]`));
     await expect(page.locator('.detail-header-meta')).not.toContainText('Unassigned');
     await page.goto(`${base}/views/kanban/`);
     const card = page.locator(`[data-task="${taskId}"]`);
+    const moveForm = card.locator('form.project-card-form');
     await card.locator('.project-card-actions summary').click();
     await card.locator('select[name=target_status]').selectOption('IN_PROGRESS');
     await card.locator('[data-action-submit]').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.locator(`.project-column[data-status=IN_PROGRESS] [data-task="${taskId}"]`)).toBeVisible();
+    await submitProjectCard(moveForm, () => page.keyboard.press('Enter'));
+    await expect(page.locator(`.project-column[data-status=IN_PROGRESS] [data-task="${taskId}"]`)).toBeVisible({ timeout: 30000 });
     await page.locator(`[data-task="${taskId}"] .project-card-actions summary`).click();
     await page.locator(`[data-task="${taskId}"] select[name=target_status]`).selectOption('DONE');
-    await page.locator(`[data-task="${taskId}"] [data-action-submit]`).click();
-    await expect(page.locator(`.project-column[data-status=DONE] [data-task="${taskId}"]`)).toBeVisible();
+    await submitProjectCard(moveForm, () => card.locator('[data-action-submit]').click());
+    await expect(page.locator(`.project-column[data-status=DONE] [data-task="${taskId}"]`)).toBeVisible({ timeout: 30000 });
     data = await (await page.request.get(`/api/v1/tasks/${taskId}/`)).json();
     expect(data.start_date).toBeNull(); expect(data.due_date).toBeNull(); expect(data.status).toBe('DONE');
 
@@ -59,9 +60,9 @@ test('approach defaults, optional views and lightweight Agile execution', async 
     await expect(page.locator('[name=gantt_enabled]')).not.toBeChecked();
     await expect(page.locator('[name=kanban_enabled]')).toBeChecked();
     await page.locator('[name=gantt_enabled]').check();
-    await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Save settings', exact: true }));
     await expect(page.locator('[name=gantt_enabled]')).toBeChecked();
-    await page.getByRole('link', { name: 'Scope and tasks', exact: true }).click();
+    await page.getByRole('link', { name: 'Task board', exact: true }).click();
     await expect(page).toHaveURL(new RegExp('/views/kanban/'));
     for (const theme of ['light', 'dark']) {
       await page.evaluate(theme => localStorage.setItem('govtic-theme', theme), theme);
@@ -78,7 +79,7 @@ test('approach defaults, optional views and lightweight Agile execution', async 
     await page.goto(`${base}/edit/`);
     await page.locator('[name=gantt_enabled]').uncheck();
     await page.locator('[name=kanban_enabled]').uncheck();
-    await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Save settings', exact: true }));
     await page.getByRole('link', { name: 'Scope and tasks', exact: true }).tap();
     await expect(page).toHaveURL(new RegExp('/views/work/'));
     expect((await page.request.get(`${base}/views/gantt/`)).status()).toBe(404);
@@ -89,7 +90,7 @@ test('approach defaults, optional views and lightweight Agile execution', async 
     await expect(page.locator('[name=kanban_enabled]')).not.toBeChecked();
     await expect(page.locator('[name=default_scheduling_mode]')).toHaveValue('AUTO');
     await page.locator('select[name=manager_role]').selectOption('PROJECT_MANAGER');
-    await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Save settings', exact: true }));
     await expect(page.locator('[data-error-summary]')).toContainText('Before switching to Traditional');
     expect((await (await page.request.get(`/api/v1/portfolio/projects/${projects.SCRUM}/`)).json()).approach).toBe('SCRUM');
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });

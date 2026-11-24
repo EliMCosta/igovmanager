@@ -98,7 +98,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await identity('manager');
     if (data.stage === 'publication') {
       await go(data.historyUrl);
-      await page.locator(`form[action*="/PLAN/${data.publicationPlan}/"] button`).click();
+      await Promise.all([
+        page.waitForNavigation(),
+        page.locator(`form[action*="/PLAN/${data.publicationPlan}/"] button`).click(),
+      ]);
       await expect(page.getByRole('heading',{name:'Public preview',exact:true})).toBeVisible();
       const submission = page.locator('.workflow-action').filter({
         has: page.locator('form[action*="/send/"]'),
@@ -108,8 +111,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await Promise.all([page.waitForNavigation(), submission.locator('form').getByRole('button').click()]);
       const publicationUrl = page.url();
       await identity('approver'); await go(publicationUrl);
-      await page.getByRole('button',{name:'Approve and publish',exact:true}).click();
-      await expect(page.locator('body')).toContainText('Published');
+      await action('Approve and publish');
+      await expect(page.locator('main .detail-header-meta .ui-badge')).toHaveText('Published');
       console.log(JSON.stringify({published:true}));
       return;
     }

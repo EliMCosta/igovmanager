@@ -73,6 +73,7 @@ from governance.models import (
     RiskStatus,
     Service,
 )
+from governance.services.institutional_risks import return_treatment, send_treatment
 from governance.services.planning import decide_plan_revision, submit_plan_revision
 from tests.support.synthetic_data._shared import (
     INSTITUTIONAL_CONTROL_CODES,
@@ -644,6 +645,25 @@ def _seed_compliance(context: SyntheticContext) -> None:
         justification="Await legal validation of the formal response.",
     )
     decide_deadline_extension(deadline, carla, approve=True, notes="One-time extension approved.")
+    referral = send_treatment(
+        access_risk,
+        bruno,
+        authority="Synthetic risk committee",
+        reference="ACE-RISK-02-DEC",
+        expected_on=context.today,
+    )
+    return_treatment(
+        referral,
+        admin,
+        outcome="APPROVED",
+        decided_on=context.today,
+        notes="Fictitious decision approving the extraordinary access review.",
+        document=_pdf_upload(
+            "acceptance-risk-02-decision.pdf",
+            title="ACE-RISK-02 synthetic decision",
+            content="The synthetic risk committee approves the extraordinary access review for this test.",
+        ),
+    )
     transition_finding_action(action, diego, FindingActionStatus.IN_PROGRESS)
     create_action_evidence(
         actor=diego,

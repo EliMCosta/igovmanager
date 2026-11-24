@@ -145,7 +145,11 @@ else:
             "PORT": int(os.getenv("POSTGRES_PORT", "5432")),
             "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
             "CONN_HEALTH_CHECKS": True,
-            "OPTIONS": {"connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "5"))},
+            "OPTIONS": {
+                "connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "5")),
+                # Compiling the permission predicates dominates short, paginated reads.
+                "options": os.getenv("PGOPTIONS", "-c jit=off"),
+            },
         }
     }
     if not DATABASES["default"]["PASSWORD"]:

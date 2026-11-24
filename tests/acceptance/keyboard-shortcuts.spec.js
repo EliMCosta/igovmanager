@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { login, reveal } = require("./helpers");
+const { login, reveal, submitAndWait } = require("./helpers");
 
 test("task and account shortcuts move keyboard focus to their destinations", async ({ page }) => {
   await login(page, "bruno.governanca");
@@ -11,7 +11,7 @@ test("task and account shortcuts move keyboard focus to their destinations", asy
     options.find(option => option.textContent.includes("(bruno.governanca)"))?.value);
   expect(ownOption).toBeTruthy();
   await assignee.selectOption(ownOption);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
   await page.goto(`/manage/tasks/?view=list&q=${encodeURIComponent(title)}`);
   await page.keyboard.press("Tab");
@@ -38,6 +38,7 @@ test("task and account shortcuts move keyboard focus to their destinations", asy
   await expect(comment).toBeFocused();
   const note = `Keyboard validation ${Date.now()}`;
   await page.keyboard.type(note);
+  await expect(comment).toHaveValue(note);
   await page.keyboard.press("Tab");
   await Promise.all([page.waitForNavigation(), page.keyboard.press("Enter")]);
   await expect(page.locator("main")).toContainText(note);

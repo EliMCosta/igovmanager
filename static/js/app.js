@@ -820,12 +820,18 @@
     for (let element = target; element; element = element.parentElement) {
       if (element.matches('details')) element.open = true;
     }
+    return target;
   };
   revealDisclosure(location.hash);
   window.addEventListener('hashchange', () => revealDisclosure(location.hash));
   document.addEventListener('click', (event) => {
     const link = event.target.closest('a[href^="#"]');
-    if (link && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) revealDisclosure(link.hash);
+    if (!link || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target = revealDisclosure(link.hash);
+    // WebKit's fragment navigation can focus an editor without accepting typed text.
+    if (link.classList.contains('skip-link') && target?.matches('input, textarea, select')) {
+      target.focus({ preventScroll: true });
+    }
   });
   const openAncestors = (element) => {
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {

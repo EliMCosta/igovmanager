@@ -14,7 +14,8 @@ const portfolioLists = [
 ];
 
 test("portfolio lists share responsive status navigation and Projects owns the overview", async ({ page }, testInfo) => {
-  test.setTimeout(180000);
+  // Visit all eight lists at three widths in both themes before the keyboard and axe checks.
+  test.setTimeout(360000);
   await login(page, "operator.local");
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));

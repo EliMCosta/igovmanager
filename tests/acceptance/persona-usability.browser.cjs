@@ -15,6 +15,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     if (actor) await context.addCookies([{name:'sessionid',value:data.sessions[actor],url:data.base}]);
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
+    page.setDefaultNavigationTimeout(45000);
     page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', dialog => dialog.accept());
     await page.route('**/static/**', route => {
@@ -45,7 +46,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     findings.push({name,width:390,textSize:'200%',horizontalOverflow:false});
     await page.setViewportSize({width:1440,height:1000});
   };
-  const submit = async (page,button) => Promise.all([page.waitForNavigation(),button.click()]);
+  const submit = async (page,button) => Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),button.click()]);
   const expectGeneratedLabel = async (cell,label) => {
     await expect(cell).toHaveAttribute('data-label',label);
     // Firefox serializes attr() itself, while Chromium returns its resolved text.

@@ -31,6 +31,7 @@ const { chromium, expect } = require('@playwright/test');
       await expect(page.getByRole('heading', {name: `Revision ${s.procedureVersion} · Approved`, exact:true})).toBeVisible();
       await login(s.ownerSession);
       await page.goto(s.dispositionURL);
+      await page.locator('[name=severity]').selectOption('HIGH');
       await page.locator('[name=decision]').selectOption('KEEP');
       await page.locator('[name=rationale]').fill('Planning remains adequate; correct during execution.');
       await page.getByRole('button',{name:'Registration destination',exact:true}).click();

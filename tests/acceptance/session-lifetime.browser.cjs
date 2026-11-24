@@ -13,7 +13,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   page.on('pageerror', error => errors.push(error.message));
   try {
     expect((await page.goto(data.base + data.url)).status()).toBe(200);
-    const originalAccount = JSON.parse(await page.locator('#session-lifetime').textContent()).user;
+    const {user: originalAccount, idle} = JSON.parse(await page.locator('#session-lifetime').textContent());
+    const expiryTimeout = (Math.ceil(idle) + 5) * 1000;
     page.on('response', async response => {
       if (new URL(response.url()).pathname !== '/account/session/') return;
       const state = await response.json().catch(() => ({}));
@@ -30,13 +31,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     });
     await page.locator('#session-test-file').setInputFiles({name: 'evidence.txt', mimeType: 'text/plain', buffer: Buffer.from('fictional evidence')});
     const dialog = page.locator('#session-dialog');
-    await expect(dialog).toBeVisible({timeout: 15000});
+    await expect(dialog).toBeVisible({timeout: expiryTimeout});
     await expect(dialog.locator('[data-session-warning]')).toBeVisible();
     await dialog.locator('[data-session-continue]').focus();
     await page.keyboard.press('Enter');
     await expect(dialog).not.toBeVisible();
     // Passive checks do not keep the server session alive.
-    await expect(dialog.locator('[data-session-expired]')).toBeVisible({timeout: 18000});
+    await expect(dialog.locator('[data-session-expired]')).toBeVisible({timeout: expiryTimeout});
     const originalURL = page.url();
     const response = await page.request.get(data.base + '/account/session/');
     expect(response.status()).toBe(401);
@@ -130,7 +131,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(tab).toHaveURL(data.base + '/account/login/');
       await tab.locator('[name=username]').fill(username);
       await tab.locator('[name=password]').fill('correct-horse-battery-staple');
-      await tab.locator('form:has([name=username]) button[type=submit]').click();
+      await Promise.all([
+        tab.waitForNavigation({waitUntil:'domcontentloaded'}),
+        tab.locator('form:has([name=username]) button[type=submit]').click(),
+      ]);
       try { await expect(tab).not.toHaveURL(/\/account\/login\//); }
       catch (error) { throw new Error(`Login failed. Browser errors: ${JSON.stringify(errors)}. ${error.message}`); }
       await tab.close();

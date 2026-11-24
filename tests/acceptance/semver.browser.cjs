@@ -1,4 +1,5 @@
 const { chromium, expect } = require('@playwright/test');
+const {submitAndWait} = require('./helpers');
 const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('fs');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -33,11 +34,11 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       expect(report.violations.map(v => ({id:v.id, nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
       await page.screenshot({path: `${data.artifacts}/semver-${width}.png`, fullPage:true});
     }
-    await form.locator('button[type="submit"]').click();
+    await submitAndWait(page, form.locator('button[type="submit"]'));
     await expect(page).toHaveURL(/records\/versions\//);
     await go();
     await form.locator('input[name="label"]').fill('1.1.0-beta.1');
-    await form.locator('button[type="submit"]').click();
+    await submitAndWait(page, form.locator('button[type="submit"]'));
     await expect(page.getByText('This version already exists for this item.', {exact:true}).first()).toBeVisible();
     await expect(form.locator('input[name="label"]')).toHaveValue('1.1.0-beta.1');
     expect(errors).toEqual([]);

@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
-const { hrefTo } = require('./helpers');
+const { hrefTo, submitAndWait } = require('./helpers');
 
 for (const width of [1440, 768, 390]) {
   for (const theme of ['light', 'dark']) {
@@ -33,7 +33,10 @@ for (const width of [1440, 768, 390]) {
         const release = row.locator(`input[value="${fixture.releases[0]}"]`);
         await release.check();
         await page.getByRole('button', { name: 'Save settings', exact: true }).focus();
-        await page.keyboard.press('Enter');
+        await Promise.all([
+          page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
+          page.keyboard.press('Enter'),
+        ]);
         await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
         await expect(version).toBeChecked();
         await expect(release).toBeChecked();
@@ -54,7 +57,7 @@ for (const width of [1440, 768, 390]) {
         await expect(release).not.toBeChecked();
         // An active project must keep a product or service contribution.
         await version.check();
-        await page.getByRole('button', { name: 'Save settings', exact: true }).click();
+        await submitAndWait(page, page.getByRole('button', { name: 'Save settings', exact: true }));
         await expect(page.getByRole('alert').filter({ hasText: 'Project updated.' })).toBeVisible();
         expect(errors).toEqual([]);
       } finally {

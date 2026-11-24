@@ -96,7 +96,7 @@ const unscoped = href => {
         await visit(form.path);
         const cancel = page.getByRole('link', { name: 'Cancel', exact: true });
         expect(unscoped(await cancel.getAttribute('href'))).toBe(form.destination);
-        await keyboard(cancel);
+        await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}), keyboard(cancel)]);
         await expect(page).toHaveURL(url => unscoped(url.href) === form.destination);
         await visit(form.path);
         await save();
@@ -170,7 +170,10 @@ const unscoped = href => {
           await keyboard(roadmap.locator(':scope > summary'));
           checkedRoadmaps++;
         }
-        await expect(page.locator('section').filter({ has: page.locator('#finding-actions') }).getByRole('link', { name: 'Add', exact: true })).toBeVisible();
+        const actionEntry = page.locator('#finding-disposition > summary').or(
+          page.locator('section').filter({ has: page.locator('#finding-actions') }).getByRole('link', { name: 'Add', exact: true })
+        );
+        await expect(actionEntry).toBeVisible();
         await page.screenshot({ path: `/screenshots/${name}-${width}-finding-${index}.png`, fullPage: true });
         const sourceLink = page.locator('.management-breadcrumbs').getByRole('link', { name: journey.sourceLabel, exact: true });
         expect(unscoped(await sourceLink.getAttribute('href'))).toBe(journey.source);

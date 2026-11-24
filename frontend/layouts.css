@@ -33,6 +33,11 @@ html {
   scroll-padding-top: calc(var(--gov-topbar-occlusion, var(--gov-topbar-height, 0px)) + 1rem);
 }
 
+/* Focus and picker updates must keep the same control under a pressed pointer. */
+html:has(main form) {
+  scroll-behavior: auto;
+}
+
 body {
   min-height: 100dvh;
   color: var(--gov-ink);
@@ -3395,6 +3400,7 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
 .form-section-nav-list { display: flex; flex-wrap: wrap; gap: var(--gov-space-1); margin: 0; padding: 0; list-style: none; }
 [data-section-navigation] .form-section { margin-top: 0; padding-top: 0; border-top: 0; }
 .form-section-nav-link {
+  min-block-size: 24px;
   display: block; padding: var(--gov-space-2) var(--gov-space-3);
   border-inline-start: .1875rem solid transparent; border-radius: var(--gov-radius-sm);
   color: var(--gov-ink-soft); font-size: var(--gov-text-sm); line-height: var(--gov-leading-normal); text-decoration: none;
@@ -3440,6 +3446,8 @@ form label:not([class]), .ui-choice-label { color: var(--gov-ink-soft); font-siz
   border-radius: var(--gov-radius);
   background: var(--gov-surface-soft, var(--gov-bg));
 }
+
+.readiness-item > div { min-width: 0; overflow-wrap: anywhere; }
 
 .readiness-item small {
   display: block;
@@ -4567,7 +4575,7 @@ a.panel:focus-visible {
   }
 
   .readiness-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* On a phone, keep the action and its expandable roadmap in reading order. */

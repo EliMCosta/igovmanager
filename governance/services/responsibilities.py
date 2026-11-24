@@ -1931,7 +1931,7 @@ def collect_open_responsibilities(
         CapabilityCode.COMPLIANCE_VIEW, selected_unit
     ) or access.has_capability_in_scope(CapabilityCode.COMPLIANCE_ASSURANCE_READ, selected_unit)
     if compliance_access:
-        from compliance.services.followup import with_followup
+        from compliance.services.followup import with_finding_links
 
         personal_findings = (
             scoped_compliance_findings(user)
@@ -1941,8 +1941,10 @@ def collect_open_responsibilities(
         if selected_unit is not None:
             personal_findings = personal_findings.filter(unit_scope_query(selected_unit, "program__unit"))
         records["findings"] = list(
-            _dashboard_findings(with_followup(personal_findings))
-            .filter(Q(followup_has_risks=False) | Q(external_report__isnull=False, followup_reply_sent=False))
+            _dashboard_findings(with_finding_links(personal_findings))
+            .filter(
+                Q(followup_has_risks=False) | Q(external_report__isnull=False, _dashboard_response_sent=False)
+            )
             .select_related("program__unit", "assessment__program_control__control", "assessment__campaign")
         )
         personal_diligences = (

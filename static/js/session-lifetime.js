@@ -10,9 +10,12 @@
   let expired = false;
   let pending = null;
   let checking = false;
-  let lastActivity = 0;
+  // The server already recorded activity for the navigation that rendered this page.
+  const activityInterval = Math.min(60000, Math.max(1000, (config.idle - config.warning) * 500));
+  let lastActivity = Date.now();
   let dismissedUntil = 0;
   const allowedSubmissions = new WeakSet();
+  const verifyingForms = new WeakSet();
   const open = () => { if (!dialog.open) dialog.showModal(); };
   const close = () => { if (dialog.open) dialog.close(); };
   const clearPaletteRecents = () => window.govticClearPaletteRecents?.(); // app.js loads first
@@ -34,10 +37,13 @@
     find("check").hidden = !expired && !absoluteWarning;
     if (expired || (Math.min(idle, absolute) - now <= config.warning * 1000 && now >= dismissedUntil)) open();
   };
-  const requestStatus = async (activity) => {
+  const requestStatus = async (activity, retryTimeout = false) => {
+    const signal = AbortSignal.timeout(10000);
     try {
       const response = await fetch(config.url, {
-        method: activity ? "POST" : "GET", credentials: "same-origin", cache: "no-store", signal: AbortSignal.timeout(10000),
+        method: activity ? "POST" : "GET", credentials: "same-origin", cache: "no-store", signal,
+        // A passive GET may finish while WebKit is loading the next document.
+        keepalive: !activity,
         headers: activity ? {"X-CSRFToken": config.csrf} : {},
       });
       if (response.status === 401 || response.status === 403) {
@@ -64,12 +70,13 @@
       render();
       return true;
     } catch {
+      if (retryTimeout && signal.aborted && !expired) return requestStatus(activity);
       clearFeedback();
       find("error").hidden = false; open(); return false;
     }
   };
-  const status = (activity = false) => {
-    if (!pending) pending = requestStatus(activity).finally(() => { pending = null; });
+  const status = (activity = false, {retryTimeout = false} = {}) => {
+    if (!pending) pending = requestStatus(activity, retryTimeout).finally(() => { pending = null; });
     return pending;
   };
   // Seed CSRF from the server; no credentials or form contents go into browser storage.
@@ -77,7 +84,10 @@
   for (const name of ["pointerdown", "keydown", "input", "wheel", "touchmove"]) {
     document.addEventListener(name, event => {
       if (!event.isTrusted || expired || dialog.contains(event.target)) return;
-      if (Date.now() - lastActivity >= 60000) void status(true);
+      // Dismissing a local dialog must also work when the session endpoint is offline.
+      const submitter = event.target.closest?.("button, input[type=submit], input[type=image]");
+      if (submitter?.form?.method === "dialog") return;
+      if (Date.now() - lastActivity >= activityInterval) void status(true);
     }, {capture: true, passive: true});
   }
   const verify = async (activity = false) => {
@@ -125,9 +135,21 @@
     if (allowedSubmissions.has(form)) { allowedSubmissions.delete(form); return; }
     event.preventDefault(); event.stopImmediatePropagation();
     if (expired) { render(); return; }
-    if (await status(true)) {
-      allowedSubmissions.add(form);
-      form.requestSubmit(event.submitter);
+    if (verifyingForms.has(form)) return;
+    verifyingForms.add(form);
+    try {
+      // A failed background heartbeat must not consume the user's submission.
+      // Recheck the session before sending any form data, including after a transient failure.
+      if (pending) await pending;
+      if (expired) return;
+      // The native request records activity on the server; this check only needs
+      // the current identity, remaining lifetime and CSRF token.
+      if (await status(false, {retryTimeout: true})) {
+        allowedSubmissions.add(form);
+        form.requestSubmit(event.submitter);
+      }
+    } finally {
+      verifyingForms.delete(form);
     }
   }, true);
   document.addEventListener("htmx:beforeOnLoad", event => {

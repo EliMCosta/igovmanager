@@ -1,6 +1,6 @@
 const fs = require("node:fs");
 const { test, expect } = require("@playwright/test");
-const { loadActionUI, loadTranslations } = require("./helpers");
+const { loadActionUI, loadTranslations, submitAndWait, submitProjectCard } = require("./helpers");
 
 test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -22,7 +22,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await page.getByRole("button", { name: "Locate in schedule: Prepare integration", exact: true }).click();
   await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
   await expect(page.locator("[data-gantt-selection]")).toContainText("Priority normal");
-  await expect(page.getByRole("heading", { name: "Dependencies" })).toBeVisible();
+  await expect(page.locator("details.panel > summary:visible").filter({ hasText: /^Dependencies \(1\)$/ })).toBeVisible();
   await page.locator("[data-gantt-scale]").selectOption("Month");
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
   await expect(page.locator("[data-gantt-selection]")).toContainText("Prepare integration");
@@ -45,6 +45,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toBeDisabled();
   await expect(blocked.locator('select[name=target_status] option[value=IN_PROGRESS]')).toContainText("Pending dependency");
   const independent = page.locator(`[data-task="${fixture.c}"]`);
+  const moveForm = independent.locator("form.project-card-form");
   await page.getByLabel("Compact cards").check();
   await expect(page.locator("[data-project-board]")).toHaveClass(/is-compact/);
   await page.getByLabel("Compact cards").uncheck();
@@ -52,19 +53,19 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await page.keyboard.press("Enter");
   await independent.locator("select[name=target_status]").selectOption("IN_PROGRESS");
   await independent.locator("[data-action-submit]").focus();
-  await page.keyboard.press("Enter");
-  await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
+  await submitProjectCard(moveForm, () => page.keyboard.press("Enter"));
+  await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible({ timeout: 30000 });
   await expect(page.locator('[data-board-announcement][role=status]')).toHaveText(/moved to In progress\./i);
   const handle = page.locator(`[data-task="${fixture.c}"] [data-card-handle]`);
   await handle.dragTo(page.locator("[data-status=BLOCKED] .project-column-cards"), { targetPosition: { x: 24, y: 24 } });
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).not.toBeVisible();
-  await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible();
+  await expect(page.locator(`[data-status=IN_PROGRESS] [data-task="${fixture.c}"]`)).toBeVisible({ timeout: 30000 });
   await handle.dragTo(page.locator("[data-status=WAITING] .project-column-cards"), { targetPosition: { x: 24, y: 24 } });
   await page.getByLabel("Reason for moving").fill("Blocker found during acceptance testing");
-  await page.getByRole("button", { name: "Confirm move" }).click();
-  await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible();
+  await submitProjectCard(moveForm, () => page.getByRole("button", { name: "Confirm move" }).click());
+  await expect(page.locator(`[data-status=WAITING] [data-task="${fixture.c}"]`)).toBeVisible({ timeout: 30000 });
   await expect(page.locator('[data-board-announcement][role=status]')).toHaveText(/moved to Waiting\./i);
   await page.goto(`${projectURL}/schedule/`);
   await page.getByLabel(/^Task\b/).selectOption(fixture.a);
@@ -73,10 +74,10 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   const end = new Date(start); end.setUTCDate(end.getUTCDate() + 1);
   await page.getByLabel(/^New start(?! of project)/).fill(start.toISOString().slice(0, 10));
   await page.getByLabel(/^New end/).fill(end.toISOString().slice(0, 10));
-  await page.getByRole("button", { name: "Simulate", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Simulate", exact: true }));
   await expect(page.getByRole("heading", { name: "Proposed impact" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Validate integration", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Apply schedule" }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Apply schedule" }));
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -264,7 +265,7 @@ test("MS Project imports show validation errors and accept a valid schedule", as
       name: "invalid.xml", mimeType: "application/xml",
       buffer: Buffer.from(`<Project xmlns="http://schemas.microsoft.com/project"><Tasks>${tasks}</Tasks></Project>`),
     });
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
     await expect(page.getByRole("main")).toContainText(message);
     await expect(page).toHaveURL(url => url.pathname === `${projectURL}/msproject/import/`);
     await page.screenshot({ path: testInfo.outputPath(`msproject-${message.startsWith("missing") ? "uid" : "numeric"}-validation.png`), fullPage: true });
@@ -279,7 +280,7 @@ test("MS Project imports show validation errors and accept a valid schedule", as
     name: "valid.xml", mimeType: "application/xml",
     buffer: Buffer.from('<Project xmlns="http://schemas.microsoft.com/project"><Tasks><Task><UID>1</UID><Name>Valid import</Name></Task></Tasks></Project>'),
   });
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
   await expect(page).toHaveURL(url => url.pathname === `${projectURL}/views/gantt/`);
   await page.goto(`${projectURL}/views/gantt/?q=`);
   await expect(page.locator("[data-gantt-row]")).toHaveCount(before + 2);

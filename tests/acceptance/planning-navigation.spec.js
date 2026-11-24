@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { login, openPreferences } = require("./helpers");
+const { login, reveal, setLanguage } = require("./helpers");
 
 for (const width of [1440, 390]) {
   test(`one planning list opens the consolidated plan at ${width}px`, async ({ page }) => {
@@ -15,14 +15,23 @@ for (const width of [1440, 390]) {
     expect(size[0]).toBeLessThanOrEqual(size[1] + 1);
     await page.screenshot({ path: `artifacts/tests/acceptance/planning-cycles-${width}.png`, fullPage: true });
     // Other cycles may list their plans first; this journey checks the consolidated plan.
-    const plan = page.locator('main').getByRole('link', { name: /consolidat|consolidad/i }).first();
+    const plan = page.locator('main').getByRole('link', { name: 'IT Plans 2026–2027', exact: true });
     await expect(plan).toBeVisible();
     await plan.click();
-    await expect(page.getByText("Consolidated plan: strategy and tactics share this document and its period.", { exact: false })).toBeVisible();
+    const description = page.getByText("Consolidated plan: strategy and tactics share this document and its period.");
+    await expect(await reveal(description)).toBeVisible();
     await expect(page.locator('[aria-label="Content of the plan"]')).toHaveCount(0);
-    if (width < 600) await page.locator("#planning-phase").selectOption("plan");
-    else await page.getByRole("navigation", { name: "Planning phases" }).getByRole("link", { name: "Plan", exact: true }).click();
-    await expect(page.locator('[aria-label="Content of the plan"] [aria-current="page"]')).toContainText("Strategy");
+    if (width < 600) {
+      await Promise.all([
+        page.waitForURL(url => url.searchParams.get("tab") === "plan", { waitUntil: "domcontentloaded" }),
+        page.locator("#planning-phase").selectOption("plan"),
+      ]);
+      await expect(page.locator("#planning-section")).toBeVisible();
+      await expect(page.locator("#planning-section option:checked")).toHaveText("Strategy");
+    } else {
+      await page.getByRole("navigation", { name: "Planning phases" }).getByRole("link", { name: "Plan", exact: true }).click();
+      await expect(page.locator('[aria-label="Content of the plan"] [aria-current="page"]')).toContainText("Strategy");
+    }
     expect((await page.goto("/manage/management/planning/")).status()).toBe(404);
     expect(errors).toEqual([]);
   });
@@ -32,13 +41,7 @@ for (const width of [1440, 390]) {
 test("planning navigation uses the English group and workspace labels", async ({ page }) => {
   await login(page, "bruno.governanca");
   await page.goto("/manage/management/strategy/");
-  async function language(code) {
-    await openPreferences(page);
-    await page.locator("#language-select").selectOption(code);
-    await page.locator(".language-selector button[type=submit]").click();
-    await expect(page.locator("html")).toHaveAttribute("lang", code);
-  }
-  await language("en");
+  await setLanguage(page, "en");
   await expect(page.getByRole("heading", {name: "IT planning", exact: true})).toBeVisible();
   await expect(page.locator(".sidebar-label", {hasText: "Governance"})).toBeVisible();
   await page.screenshot({path: "artifacts/tests/acceptance/planning-cycles-en.png", fullPage: true});

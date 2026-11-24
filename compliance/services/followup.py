@@ -1,7 +1,8 @@
 """One read projection for finding follow-up; business history is never rewritten."""
 
 from django.db import transaction
-from django.db.models import Case, CharField, Exists, F, OuterRef, Q, Subquery, Value, When
+from django.db.models import Case, CharField, Exists, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Coalesce
 
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
@@ -11,69 +12,92 @@ from compliance.models import (
     FindingResponse,
     FindingRetest,
     FindingSeverity,
+    ProgramControl,
     SCFControl,
 )
 from compliance.services.finding_retests import approved_finding_retests
 from core.holders import unassigned, unassigned_q
 
 
-def with_followup(queryset):
+def with_finding_links(queryset):
+    """Only the links needed to route a finding to its next action."""
+    return queryset.annotate(
+        followup_has_controls=Q(assessment__isnull=False)
+        | Exists(
+            ComplianceFinding.related_controls.through.objects.filter(compliancefinding_id=OuterRef("pk"))
+        ),
+        followup_has_risks=Exists(
+            ComplianceFinding.risks.through.objects.filter(compliancefinding_id=OuterRef("pk"))
+        ),
+    )
+
+
+def with_followup(queryset, *, select=True):
+    """Use aliases for consumers that only filter on the verification flags."""
     from compliance.services.confirmation import current_confirmations
 
+    # A current independent confirmation takes precedence over retests approved
+    # at or before it, for the same finding and control code across SCF releases.
+    newer_retest = approved_finding_retests().filter(
+        finding_id=OuterRef("finding_id"),
+        assessment__program_control__control__code=OuterRef(OuterRef("code")),
+        assessment__approved_at__gt=OuterRef("created_at"),
+    )
     direct = (
         current_confirmations()
-        .filter(finding_id=OuterRef(OuterRef("pk")), controls__code=OuterRef("code"))
+        .filter(~Exists(newer_retest), finding_id=OuterRef(OuterRef("pk")), controls__code=OuterRef("code"))
         .order_by("-created_at", "-pk")
     )
     target = {
         "finding_id": OuterRef(OuterRef("pk")),
         "assessment__program_control__control__code": OuterRef("code"),
     }
-    latest = approved_finding_retests().filter(**target).order_by("-assessment__approved_at", "-pk")
+    latest = (
+        approved_finding_retests()
+        .filter(**target)
+        .annotate(
+            verification_result=Case(
+                When(assessment__result="CONFORMS", result="PASS", then=Value("PASS")),
+                default=Value("FAIL"),
+                output_field=CharField(),
+            )
+        )
+        .order_by("-assessment__approved_at", "-pk")
+    )
     running = FindingRetest.objects.filter(
         **target,
         assessment__campaign__status="ACTIVE",
         assessment__state__in=["DRAFT", "IN_PROGRESS", "RETURNED", "SUBMITTED"],
     )
-    controls = (
-        SCFControl.objects.filter(
-            Q(pk=OuterRef("assessment__program_control__control_id")) | Q(linked_findings__pk=OuterRef("pk"))
+    assessed_control = (
+        ProgramControl.objects.filter(pk=OuterRef(OuterRef("assessment__program_control_id")))
+        .order_by()
+        .values("control_id")
+    )
+    linked_controls = (
+        ComplianceFinding.related_controls.through.objects.filter(
+            compliancefinding_id=OuterRef(OuterRef("pk"))
         )
-        .annotate(
-            confirmation_at=Subquery(direct.values("created_at")[:1]),
-            confirmation_result=Subquery(direct.values("result")[:1]),
-            retest_at=Subquery(latest.values("assessment__approved_at")[:1]),
-            latest_result=Subquery(latest.values("assessment__result")[:1]),
-            latest_retest=Subquery(latest.values("result")[:1]),
-            running=Exists(running),
-        )
-        .annotate(
-            effective_result=Case(
-                When(
-                    Q(confirmation_at__isnull=False)
-                    & (Q(retest_at__isnull=True) | Q(confirmation_at__gte=F("retest_at"))),
-                    then=F("confirmation_result"),
-                ),
-                When(latest_result="CONFORMS", latest_retest="PASS", then=Value("PASS")),
-                When(
-                    Q(latest_retest="FAIL") | Q(latest_result__in=["PARTIAL", "NONCONFORMING"]),
-                    then=Value("FAIL"),
-                ),
-                default=Value(""),
-                output_field=CharField(),
-            )
-        )
+        .order_by()
+        .values("scfcontrol_id")
+    )
+    controls = SCFControl.objects.filter(pk__in=assessed_control.union(linked_controls, all=True)).annotate(
+        effective_result=Coalesce(
+            Subquery(direct.values("result")[:1]),
+            Subquery(latest.values("verification_result")[:1]),
+            Value(""),
+            output_field=CharField(),
+        ),
+        running=Exists(running),
     )
     unverified = controls.filter(~Q(effective_result="PASS"))
-    return queryset.annotate(
-        followup_has_controls=Exists(controls),
+    queryset = with_finding_links(queryset)
+    project = queryset.annotate if select else queryset.alias
+    return project(
         followup_needs_reassessment=Exists(unverified.filter(running=False)),
         followup_reassessment_running=Exists(controls.filter(running=True)),
         followup_unverified=Exists(unverified),
         followup_failed=Exists(controls.filter(effective_result="FAIL")),
-        followup_has_risks=Exists(
-            ComplianceFinding.risks.through.objects.filter(compliancefinding_id=OuterRef("pk"))
-        ),
         followup_decided=Exists(
             FindingDisposition.objects.filter(finding_id=OuterRef("pk")).exclude(decision="PENDING")
         ),
@@ -98,7 +122,7 @@ def pending_followup_q():
 
 
 def finding_followup(finding):
-    if not hasattr(finding, "followup_has_controls"):
+    if not hasattr(finding, "followup_unverified"):
         finding = with_followup(
             ComplianceFinding.objects.select_related("owner_holder").filter(pk=finding.pk)
         ).get()
@@ -144,7 +168,7 @@ def reconcile_verification_tasks():
 
     lock_graph()
     findings = (
-        with_followup(ComplianceFinding.objects.exclude(program__status="ARCHIVED"))
+        with_followup(ComplianceFinding.objects.exclude(program__status="ARCHIVED"), select=False)
         .filter(
             ~unassigned_q("owner"),
             followup_has_controls=True,

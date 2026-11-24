@@ -83,7 +83,7 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.screenshot({path:test.info().outputPath('ppm-mobile.png'), fullPage:true});
   await page.locator('#ppm-tree a').filter({hasText:'Service modernization'}).first().click();
-  await page.getByRole('link', {name:'Open project', exact:true}).click();
+  await page.locator('[data-project-tabs]').getByRole('link', {name:'Overview', exact:true}).click();
   await expect(page).toHaveURL(new RegExp(`/manage/portfolio/projects/${fixture.projects[0]}/`));
   expect(errors).toEqual([]);
 });
@@ -95,8 +95,8 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   await page.context().addCookies([{name:'sessionid', value:fixture.session, url:process.env.ACCEPTANCE_BASE_URL}]);
   const root = '/manage/portfolio/portfolio-management/';
   await page.goto(`${root}project/${fixture.projects[0]}/?view=list`);
-  await expect(page.locator('.ppm-advanced')).not.toHaveAttribute('open');
-  await page.getByRole('link', {name:'New program', exact:true}).click();
+  await expect(page.locator('.ppm-filters')).toHaveCount(0);
+  await page.goto(`${root}program/create/?context=project:${fixture.projects[0]}`);
   await expect(page.locator('#id_manager')).toHaveValue(String(fixture.actor));
   await expect(page.locator('#id_planned_start')).toHaveValue(fixture.start);
   await expect(page.locator('#id_link_context')).toBeChecked();

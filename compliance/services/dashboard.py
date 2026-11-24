@@ -466,7 +466,7 @@ def _finding_pending_q():
 def pending_finding_followups(queryset):
     from compliance.services.followup import with_followup
 
-    return with_followup(queryset).filter(_finding_pending_q()).distinct()
+    return with_followup(queryset, select=False).filter(_finding_pending_q()).distinct()
 
 
 def with_finding_status(queryset, today=None):
@@ -480,7 +480,7 @@ def with_finding_status(queryset, today=None):
     )
     from compliance.services.followup import with_followup
 
-    return with_followup(queryset).annotate(
+    return with_followup(queryset, select=False).annotate(
         finding_status=Case(
             When(~_finding_pending_q(), then=Value(FindingStatus.CLOSED)),
             When(overdue, then=Value(FindingStatus.OVERDUE)),

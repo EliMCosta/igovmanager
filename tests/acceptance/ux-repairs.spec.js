@@ -1,5 +1,5 @@
 const { expect, test } = require('@playwright/test');
-const { login, setLanguage: language } = require('./helpers');
+const { login, setLanguage: language, submitAndWait } = require('./helpers');
 
 // The language choice is saved on bruno's profile; restore it so later specs keep English.
 test.afterEach(async ({ page }) => {
@@ -27,7 +27,7 @@ for (const code of ['en', 'pt-br', 'es']) {
       const errors = [];
       page.on('pageerror', error => errors.push(error.message));
       await login(page, 'bruno.governanca');
-      await Promise.all([page.waitForNavigation({ waitUntil: 'load' }), language(page, code)]);
+      await language(page, code);
       await page.goto('/manage/tasks/create/');
       const requirement = page.locator('details.form-section').filter({ has: page.locator('select[name=required_capability]') });
       await expect(requirement).not.toHaveAttribute('open', '');
@@ -80,8 +80,10 @@ for (const code of ['en', 'pt-br', 'es']) {
       await page.goto('/manage/tasks/');
       const search = page.locator('main input[name=q]');
       await search.fill('ux-keyboard-check');
-      await search.press('Enter');
-      await expect(page).toHaveURL(/q=ux-keyboard-check/);
+      await Promise.all([
+        page.waitForURL(url => url.searchParams.get('q') === 'ux-keyboard-check', {waitUntil:'domcontentloaded'}),
+        search.press('Enter'),
+      ]);
       expect(errors).toEqual([]);
     });
   }
@@ -118,7 +120,8 @@ test('monitoring keeps strategic context through its filter and back link', asyn
   await language(page, 'en');
   await page.goto('/manage/management/strategy/');
   // The consolidated plan is the one with approved monitoring periods; other cycles may be listed first.
-  await page.locator('main').getByRole('link', { name: /consolidat|consolidad/i }).first().click();
+  await page.locator('main').getByRole('link', { name: 'IT Plans 2026–2027', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Planning phases' }).locator('a[href*="tab=execution"]').click();
   const period = page.locator('main a[href*="/planning/monitoring/"]').first();
   await period.click();
   await expect(page).toHaveURL(/plan=/);
@@ -128,8 +131,11 @@ test('monitoring keeps strategic context through its filter and back link', asyn
   const unfiltered = page.url();
   await page.locator('input[name=mine]').click();
   expect(page.url()).toBe(unfiltered);
-  await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
-  await expect(page).toHaveURL(/plan=.*mine=1|mine=1.*plan=/);
+  await submitAndWait(page, page.getByRole('button', { name: 'Apply filters', exact: true }));
+  const original = new URL(unfiltered).searchParams;
+  await expect(page).toHaveURL(url => url.searchParams.get('mine') === '1'
+    && url.searchParams.get('plan') === original.get('plan')
+    && url.searchParams.get('revision') === original.get('revision'));
   await expect(page.locator('input[name=mine]')).toBeChecked();
   await page.getByRole('link', { name: 'Back to plan', exact: true }).click();
   await expect(page).toHaveURL(/\/management\/strategy\/plans\/.*tab=execution/);

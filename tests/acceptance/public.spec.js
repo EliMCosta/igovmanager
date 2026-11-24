@@ -59,7 +59,9 @@ test("Nginx caches public responses and bypasses authenticated cache", async ({
 });
 
 test("indicators are inaccessible on the public portal", async ({ page, request }) => {
-  await page.goto("/");
+  const response = await page.goto("/", { waitUntil: "domcontentloaded" });
+  expect(response.status()).toBe(200);
+  await expect(page.getByRole("heading", { name: "ICT governance portal", exact: true })).toBeVisible();
   await expect(page.locator('a[href^="/indicators/"]')).toHaveCount(0);
   for (const url of ["/indicators/", "/indicators/indicador-publicado/"]) {
     expect((await request.get(url)).status()).toBe(404);

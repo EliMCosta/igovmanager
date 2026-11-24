@@ -40,6 +40,7 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
   await page.locator('#id_description').fill(`Acquisition browser ${suffix}`);
   await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
   await expect(page).toHaveURL(url => url.pathname === "/manage/portfolio/acquisition-items/" && url.searchParams.get("contract") === contractId);
+  await page.getByRole('row').filter({ hasText: `Acquisition browser ${suffix}` }).locator('details > summary').filter({ hasText: 'Classification' }).click();
   await expect(page.getByText(`Original browser item ${suffix}`, { exact: false }).first()).toBeVisible();
   const versionUrl = await uploadAndPublish(`Replacement browser item ${suffix}`);
   await page.getByRole('link', { name: 'Reconcile classifications', exact: true }).click();

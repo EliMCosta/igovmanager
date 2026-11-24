@@ -1,4 +1,5 @@
 const {test, expect} = require('@playwright/test');
+const { login: signIn, submitAndWait } = require('./helpers');
 const OTPAuth = require('otpauth');
 const fs = require('node:fs');
 
@@ -7,14 +8,7 @@ test.skip(!fixturePath, 'Requires disposable security fixtures');
 const fixture = fixturePath ? JSON.parse(fs.readFileSync(fixturePath, 'utf8')) : {};
 
 async function login(page, name, password='SecurityBrowser!2026') {
-  await page.goto('/account/login/');
-  await page.locator('[name=username]').fill(`security.${name}`);
-  await page.locator('[name=password]').fill(password);
-  // Wait for the login POST so a following navigation cannot abort it.
-  await Promise.all([
-    page.waitForResponse(response => response.request().method() === 'POST' && new URL(response.url()).pathname === '/account/login/'),
-    page.getByRole('button', {name:'Sign in', exact:true}).click(),
-  ]);
+  await signIn(page, `security.${name}`, {password});
 }
 async function csrf(page) {
   return (await page.context().cookies()).find(cookie => cookie.name === 'csrftoken').value;
@@ -61,14 +55,17 @@ test('release review is independent and downloads contain verified bytes', async
   await login(page, 'operator');
   await page.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
   // Its creator is never offered the approval (approve_version refuses it too).
-  await expect(page.getByRole('button', {name:'Approve version'})).toHaveCount(0);
+  await expect(page.locator('form[action*="/approve-version/"]')).toHaveCount(0);
   const context = await browser.newContext({locale: "en-US", baseURL});
   const reviewer = await context.newPage();
   await login(reviewer, 'reviewer');
   await reviewer.goto(`/manage/management/releases/records/versions/${fixture.version}/`);
-  await reviewer.getByRole('button', {name:/Approve/}).first().click();
-  await expect(reviewer.getByRole('alert')).toContainText('Version approved.');
-  const download = reviewer.getByRole('link', {name:/Download/}).first();
+  await submitAndWait(reviewer, reviewer.getByRole('button', {name:'Approve version', exact:true}));
+  await expect(reviewer.getByRole('alert').filter({hasText:'Version approved.'})).toBeVisible();
+  const header = reviewer.locator('main .page-header');
+  const download = header.getByRole('link', {name:'Download artifact', exact:true});
+  if (!await download.isVisible()) await header.getByRole('button', {name:'More actions'}).click();
+  await expect(download).toBeVisible();
   const response = await reviewer.request.get(await download.getAttribute('href'));
   expect(response.status()).toBe(200);
   expect(await response.text()).toBe('Verified browser artifact');
@@ -104,7 +101,7 @@ test('CSV import commits through staging and worker confirmation', async ({page}
   await page.getByRole('button', {name:'Validate CSV'}).click();
   await expect(page.getByRole('button', {name:'Confirm import'})).toBeVisible({timeout:60000});
   await expect(page.getByRole('row').filter({hasText:number})).toBeVisible();
-  await page.getByRole('button', {name:'Confirm import'}).click();
+  await submitAndWait(page, page.getByRole('button', {name:'Confirm import'}));
   await expect.poll(async () => {
     await page.reload();
     return page.locator('#import-status-summary .content-heading').innerText();

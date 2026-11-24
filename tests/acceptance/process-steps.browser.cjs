@@ -2,6 +2,7 @@
 // steps editor (its diagram drawn from the saved steps), then published by its owner, who sees the version
 // in force under Versions.
 const { chromium, expect } = require('@playwright/test');
+const { submitAndWait } = require('./helpers.js');
 const AxeBuilder = require('@axe-core/playwright').default;
 const fs = require('fs');
 const data = JSON.parse(fs.readFileSync(0, 'utf8'));
@@ -42,7 +43,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await fill('id_outputs', 'Loan');
     await fill('id_next_review', data.review);
     await expect(await reveal(page.locator('#id_define_steps'))).toBeChecked();
-    await page.locator('form button[type=submit]').last().click();
+    await submitAndWait(page, page.locator('form button[type=submit]').last(), { timeout: 30000 });
 
     // The steps editor opens on the simplified edit's draft: one step, named after the process.
     await expect(page.locator('h1')).toHaveText('Steps of Equipment loan');
@@ -63,7 +64,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('#id_steps-8-name')).toBeVisible();
     await expect(page.locator('[name="steps-TOTAL_FORMS"]')).toHaveValue('9');
     await expect(page.locator('#steps-8-legend')).toContainText('Step 9');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }), { timeout: 30000 });
     await expect(page.locator('.ui-alert-success, [data-message]').first()).toContainText('Steps saved.');
     await expect(page.locator('#id_steps-2-predecessors')).toHaveValue('1');
     // The diagram of the saved steps, with its fork.
@@ -78,7 +79,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(model.getByRole('table')).toContainText('Reserve item');
     await check();
     const versions = page.locator('#versions');
-    await versions.getByRole('button', { name: 'Publish' }).click();
+    await submitAndWait(page, versions.getByRole('button', { name: 'Publish' }), { timeout: 30000 });
     await expect(page.locator('main')).toContainText('is in force.');
     await expect(versions.locator('dl')).toContainText('Published by the owner');
     await expect(versions.getByRole('button', { name: 'Publish' })).toHaveCount(0);

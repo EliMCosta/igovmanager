@@ -1,5 +1,5 @@
 const { expect, test } = require("@playwright/test");
-const { apiList, csrfToken, hrefTo, login, reveal } = require("./helpers");
+const { apiList, csrfToken, hrefTo, login, reveal, submitAndWait } = require("./helpers");
 
 const CONTRACTS = "/manage/portfolio/contracts/";
 
@@ -31,11 +31,11 @@ test("administrator grants and removes module access with a custom role", async 
     const permission = async label => reveal(page.getByLabel(label, { exact: true }));
     // A write permission without its read permission is refused.
     await (await permission("Contracts — Update")).check();
-    await page.getByRole("button", { name: "Save" }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Save" }));
     await expect(page.locator("[data-error-summary]")).toContainText("Writing permissions require explicit reading");
     await (await permission("Contracts — Update")).uncheck();
     await (await permission("Contracts — Read")).check();
-    await page.getByRole("button", { name: "Save" }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Save" }));
     await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
     const rolePage = page.url();
 
@@ -44,7 +44,8 @@ test("administrator grants and removes module access with a custom role", async 
     const userPage = page.url();
     await page.getByRole("link", { name: "Add assignment" }).click();
     await page.getByRole("combobox", { name: "Role" }).selectOption({ label: name });
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("combobox", { name: /Assignment scope/ }).selectOption("GLOBAL");
+    await submitAndWait(page, page.getByRole("button", { name: "Save" }));
     const assignment = page.getByRole("row").filter({ hasText: name });
     await expect(assignment).toContainText("Global");
     await expect(assignment).toContainText("Local");
@@ -56,12 +57,12 @@ test("administrator grants and removes module access with a custom role", async 
 
     // Disabling the role interrupts the grant on her open session; the assignment stays as history.
     await page.goto(rolePage);
-    await page.getByRole("button", { name: "Disable role" }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Disable role" }));
     await expect(page.getByRole("button", { name: "Disable role" })).toHaveCount(0);
     await expectContracts(gina, false);
     await page.goto(userPage);
     await expect(assignment).toContainText("Inactive");
-    await assignment.getByRole("button", { name: "Remove" }).click();
+    await submitAndWait(page, assignment.getByRole("button", { name: "Remove" }));
     await expect(assignment).toHaveCount(0);
   } finally {
     // An interrupted run leaves no assignment of the role and the role disabled; a lost session

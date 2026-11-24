@@ -35,7 +35,7 @@ test("a service account token reads the API until it is revoked or the account i
 
     async function issue(name) {
       await page.getByLabel(/^Name/).fill(name);
-      await page.getByRole("button", { name: "Issue token", exact: true }).click();
+      await submitAndWait(page, page.getByRole("button", { name: "Issue token", exact: true }));
       return copyIssuedKey(page);
     }
     const first = await issue("Inventory sync");
@@ -44,7 +44,7 @@ test("a service account token reads the API until it is revoked or the account i
     expect(reading.status(), await reading.text()).toBe(200);
     expect(await reading.json()).toHaveProperty("tasks");
 
-    await page.getByRole("row").filter({ hasText: "Inventory sync" }).getByRole("button", { name: "Revoke" }).click();
+    await submitAndWait(page, page.getByRole("row").filter({ hasText: "Inventory sync" }).getByRole("button", { name: "Revoke" }));
     await expect(page.getByText("Token revoked. It stopped working immediately.")).toBeVisible();
     const revoked = await callApi(first);
     expect(revoked.status()).toBe(401);
@@ -52,7 +52,7 @@ test("a service account token reads the API until it is revoked or the account i
 
     const second = await issue("Reporting");
     expect((await callApi(second)).status()).toBe(200);
-    await page.getByRole("button", { name: "Deactivate", exact: true }).click();
+    await submitAndWait(page, page.getByRole("button", { name: "Deactivate", exact: true }));
     await expect(page.getByText("Service account deactivated. Its tokens stop working immediately.")).toBeVisible();
     expect((await callApi(second)).status()).toBe(401);
     account = null;
@@ -61,7 +61,7 @@ test("a service account token reads the API until it is revoked or the account i
     if (account) {
       await page.goto(account);
       const deactivate = page.getByRole("button", { name: "Deactivate", exact: true });
-      if (await deactivate.count()) await deactivate.click();
+      if (await deactivate.count()) await submitAndWait(page, deactivate);
     }
     await client.dispose();
   }
@@ -90,7 +90,7 @@ test("a person's read-only MCP key works only while MCP access is on and until t
   async function mcpAccess(on) {
     await page.goto("/manage/settings/api-access/");
     if ((await switchedOn.isVisible()) !== on) {
-      await page.getByRole("button", { name: on ? "Turn on" : "Turn off", exact: true }).click();
+      await submitAndWait(page, page.getByRole("button", { name: on ? "Turn on" : "Turn off", exact: true }));
     }
     await expect(on ? switchedOn : page.getByText("Off: nobody can create keys and existing keys do not work.")).toBeVisible();
   }
@@ -102,7 +102,7 @@ test("a person's read-only MCP key works only while MCP access is on and until t
     await hugo.getByLabel(/^Name/).fill(keyName);
     await hugo.getByLabel(/^Expires in/).selectOption({ label: "7 days" });
     await expect(hugo.getByLabel("Allow changes")).not.toBeChecked();
-    await hugo.getByRole("button", { name: "Create key", exact: true }).click();
+    await submitAndWait(hugo, hugo.getByRole("button", { name: "Create key", exact: true }));
     const key = await copyIssuedKey(hugo);
     expect(key).toMatch(/^gtc_mcp_[0-9a-f]{12}_/);
 
@@ -122,14 +122,14 @@ test("a person's read-only MCP key works only while MCP access is on and until t
     expect((await rpc(key, "tools/list")).status()).toBe(200);
 
     await hugo.goto("/manage/my-access/mcp-keys/");
-    await hugo.getByRole("row").filter({ hasText: keyName }).getByRole("button", { name: "Revoke" }).click();
+    await submitAndWait(hugo, hugo.getByRole("row").filter({ hasText: keyName }).getByRole("button", { name: "Revoke" }));
     await expect(hugo.getByText("Key revoked. Agents using it lose access immediately.")).toBeVisible();
     expect((await rpc(key, "tools/list")).status()).toBe(401);
   } finally {
     // A run stopped early must not leave the key counting toward the person's five active keys.
     await hugo.goto("/manage/my-access/mcp-keys/");
     const leftover = hugo.getByRole("row").filter({ hasText: keyName }).getByRole("button", { name: "Revoke" });
-    if (await leftover.count()) await leftover.click();
+    if (await leftover.count()) await submitAndWait(hugo, leftover);
     await mcpAccess(wasOn);
     await client.dispose();
     await person.close();

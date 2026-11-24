@@ -1,5 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { endsWith, expectPage, hrefTo, login, PARTITIONED_SCOPE, PASSWORD } = require("./helpers");
+const { endsWith, expectPage, hrefTo, login, PARTITIONED_SCOPE, PASSWORD, submitAndWait } = require("./helpers");
 
 test("API discovery and resources use the same groups as the pages", async ({ page }) => {
   await login(page, "operator.local");
@@ -28,7 +28,7 @@ test("API discovery and resources use the same groups as the pages", async ({ pa
   }
 });
 
-test("restricted area follows the grouped hierarchy end to end", async ({ page }, testInfo) => {
+test("restricted area follows the grouped hierarchy end to end", async ({ page, browserName }, testInfo) => {
   test.setTimeout(90000);
   await page.goto("/");
   const menuToggle = page.getByRole("button", { name: "Open menu", exact: true });
@@ -79,11 +79,22 @@ test("restricted area follows the grouped hierarchy end to end", async ({ page }
   await page.goto("/manage/operation/exports/");
   const fileLink = page.locator(`main a[href^="/manage/operation/exports/"]${endsWith("href", "/download/")}`).first();
   await expect(fileLink).toBeVisible();
-  const downloadReady = page.waitForEvent("download");
+  const fileURL = new URL(await fileLink.getAttribute("href"), page.url()).href;
+  const downloadReady = page.waitForEvent("download").then(async download => {
+    expect(await download.failure()).toBeNull();
+    expect(download.suggestedFilename()).toBeTruthy();
+  });
+  // Linux WebKit can present a CSV attachment inline. Verify the response from the actual click.
+  const exported = browserName === "webkit" ? Promise.any([
+    downloadReady,
+    page.waitForResponse(response => response.url() === fileURL).then(async response => {
+      expect(response.status()).toBe(200);
+      expect(await response.headerValue("content-disposition")).toMatch(/attachment;.*filename="?[^";]+/i);
+      expect((await response.body()).length).toBeGreaterThan(0);
+    }),
+  ]) : downloadReady;
   await fileLink.click();
-  const download = await downloadReady;
-  expect(await download.failure()).toBeNull();
-  expect(download.suggestedFilename()).toBeTruthy();
+  await exported;
 
   const removed = await page.request.get("/management/", { maxRedirects: 0 });
   expect(removed.status()).toBe(404);
@@ -100,7 +111,7 @@ for (const language of ["en", "pt-br", "es"]) {
       // Set the anonymous cookie before login without changing account preferences.
       await page.locator("details").filter({ has: page.locator("#language-select") }).locator("summary").click();
       await page.locator("#language-select").selectOption(language);
-      await page.locator(".language-selector button[type=submit]").click();
+      await submitAndWait(page, page.locator(".language-selector button[type=submit]"));
       await expect(page.locator("html")).toHaveAttribute("lang", language);
       await expect(page).toHaveURL(/\/account\/login\/$/);
 

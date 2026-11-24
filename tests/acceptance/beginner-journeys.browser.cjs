@@ -215,6 +215,7 @@ const AxeBuilder = require('@axe-core/playwright').default;
     const fallback = await create('manager',{javaScriptEnabled:false});
     await fallback.goto(data.finding);
     await expect(fallback.locator('#id_risks_search')).not.toBeVisible();
+    await fallback.locator('#finding-link-risks > summary').click();
     await fallback.locator('#id_risks').selectOption([data.risks.first,data.risks.second]);
     await Promise.all([fallback.waitForNavigation(), fallback.locator(`form[action^="${data.linkRisks}"] button`).last().click()]);
     await expect(fallback.locator('#id_risks option:checked')).toHaveCount(2);

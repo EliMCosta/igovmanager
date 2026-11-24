@@ -424,8 +424,11 @@ test("integrated graphical batches save typed relationships and restore multisel
   const response = await page.request.get(`${baseURL}/api/v1/portfolio/projects/${fixture.project}/gantt/data/`);
   const state = await response.json();
   const task = state.tasks.find(task => task.title === "Target of several sources");
-  expect(state.dependencies.filter(dep => dep.successor === task.id && dep.dependency_type === "SS")).toHaveLength(2);
-  await expect(page.locator('.gantt-dependency-target[aria-label*="· SS ·"]')).toHaveCount(2);
+  const links = state.dependencies.filter(dep => dep.successor === task.id && dep.dependency_type === "SS");
+  expect(links).toHaveLength(2);
+  for (const link of links) {
+    await expect(page.locator(`.gantt-dependency-target[data-dependency="${link.id}"]`)).toHaveAccessibleName(/Start to start/);
+  }
 });
 
 test("rapid Ctrl-clicks do not open panels", async ({ page }) => {

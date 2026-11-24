@@ -32,7 +32,7 @@ test("budget manager funds an appropriation and a separate executor commits with
   await (await field("amount")).fill("25000");
   await (await field("reference")).fill(`SUP-${suffix}`);
   await (await field("reason")).fill("Credit supplemented for the cloud migration.");
-  await save();
+  await save("Record budget movement");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(`${code} · ${name}`);
   await expect(figure("Authorized")).toContainText("125,000.00");
 

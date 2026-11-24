@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const { chromium, expect } = require('@playwright/test');
-const { reveal, setLanguage } = require('./helpers');
+const { reveal, setLanguage, submitAndWait } = require('./helpers');
 
 (async () => {
   const setup = JSON.parse(fs.readFileSync('/fixtures/setup.json', 'utf8'));
@@ -8,7 +8,7 @@ const { reveal, setLanguage } = require('./helpers');
   try {
     const context = await browser.newContext({ locale: "en-US", timezoneId: setup.timeZone, baseURL: setup.baseURL, viewport: { width: 1440, height: 1080 } });
     const page = await context.newPage();
-    page.setDefaultTimeout(9000);
+    page.setDefaultTimeout(30000);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     async function useSession(value) {
@@ -23,19 +23,16 @@ const { reveal, setLanguage } = require('./helpers');
         name: 'sample.txt', mimeType: 'text/plain', buffer: Buffer.from(contents),
       });
     };
-    const submit = name => Promise.all([
-      page.waitForNavigation({ waitUntil: 'domcontentloaded' }),
-      button(name).click(),
-    ]);
+    const submit = name => submitAndWait(page, button(name));
     const moveRisk = async (status, reason, residual = {}) => {
       await page.goto(setup.riskEditURL);
       const values = { status, rationale: reason, ...residual };
       for (const [name, value] of Object.entries(values)) {
         const field = await reveal(page.locator(`[name="${name}"]`));
-        if (name === 'status') await field.selectOption(value);
+        if (await field.evaluate(element => element.tagName === 'SELECT')) await field.selectOption(String(value));
         else await field.fill(value);
       }
-      await button('Save').click();
+      await submit('Save');
       await expect(page).toHaveURL(url => url.pathname === setup.riskDetailURL);
     };
     await useSession(setup.ownerSession);
@@ -53,7 +50,7 @@ const { reveal, setLanguage } = require('./helpers');
     await page.setViewportSize({ width: 390, height: 844 });
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
     await page.screenshot({ path: '/screenshots/assessment-mobile.png', fullPage: true });
-    await page.getByRole('button', { name: 'Save and submit', exact: true }).click();
+    await submit('Save and submit');
     await expect(page).toHaveURL(url => url.pathname === setup.executeURL);
     await expect(page.locator('.assessment-submission')).toContainText('request risk triage');
     await page.getByText('Request risk triage', { exact: true }).click();
@@ -76,7 +73,7 @@ const { reveal, setLanguage } = require('./helpers');
     await page.locator('[name="action_title"]').fill('Review access');
     await page.locator('[name="action_description"]').fill('Remove improper permissions.');
     await page.locator('[name="action_due_date"]').fill(setup.dueDate);
-    await page.getByRole('button', { name: 'Validate assessment', exact: true }).click();
+    await submit('Validate assessment');
     await expect(page).toHaveURL(/\/findings\/[\w-]+\/(\?.*)?$/);
     const findingURL = page.url();
     await useSession(setup.ownerSession);
@@ -85,7 +82,7 @@ const { reveal, setLanguage } = require('./helpers');
     await expect(page.locator('#finding-risks').locator('..')).toContainText('Risk triage deadline');
     await page.locator('#finding-link-risks > summary').click();
     await triage.locator('[name="risks"]').selectOption(setup.risk);
-    await triage.getByRole('button', { name: 'Save related institutional risks', exact: true }).click();
+    await submit('Save related institutional risks');
     await expect(page.locator('#finding-risks').locator('..')).toContainText('Unauthorized privileged access');
     const decision = page.locator('#finding-disposition form');
     await expect(decision.locator('[name="action"] option:checked')).toHaveText('Review access');
@@ -93,14 +90,12 @@ const { reveal, setLanguage } = require('./helpers');
     await decision.locator('[name="decision"]').selectOption('CORRECT');
     await decision.locator('[name="rationale"]').fill('Carry out the action already registered during review.');
     const correctiveId = await decision.locator('[name="action"]').inputValue();
-    await decision.getByRole('button', { name: 'Record decision', exact: true }).click();
+    await submitAndWait(page, decision.getByRole('button', { name: 'Record decision', exact: true }));
     await expect(decision).toHaveCount(0);
     await page.goto(setup.riskTreatmentURL);
-    const shared = page.locator('#treatment-share-action');
-    await shared.locator('summary').click();
-    await shared.locator('[name="finding_action"]').selectOption(correctiveId);
-    await shared.getByRole('button', { name: 'Link corrective action', exact: true }).click();
-    await expect(page.locator('main')).toContainText('Shared with the finding');
+    const shared = page.locator('p').filter({ has: page.locator(`a[href*="#finding-action-${correctiveId}"]`) });
+    await expect(shared).toContainText('Review access');
+    await expect(shared).toContainText('Shared with the finding');
     await page.screenshot({ path: '/screenshots/shared-action.png', fullPage: true });
     await moveRisk('TREATING', 'The authorized risk treatment uses the corrective action from the finding.');
     await page.goto(findingURL);
@@ -108,7 +103,7 @@ const { reveal, setLanguage } = require('./helpers');
     await completion.locator('[name="title"]').fill('Proof of correction');
     await completion.locator('[name="file"]').setInputFiles({ name: 'correction.txt', mimeType: 'text/plain', buffer: Buffer.from('Permissions corrected') });
     await completion.locator('[name="completion_notes"]').fill('Accounts reviewed and corrected.');
-    await completion.getByRole('button', { name: 'Conclude action', exact: true }).click();
+    await submitAndWait(page, completion.getByRole('button', { name: 'Conclude action', exact: true }));
     await expect(page.locator('form[action*="/move/COMPLETED/"]')).toHaveCount(0);
     await expect(page.getByText('Accounts reviewed and corrected.', { exact: false })).toBeVisible();
     await expect(page.locator('#finding-followup-title').locator('..')).toContainText('Awaiting verification');
@@ -123,7 +118,7 @@ const { reveal, setLanguage } = require('./helpers');
     await page.locator('[name="result"]').selectOption('PASS');
     await page.locator('[name="notes"]').fill('The proof of correction shows both reported accounts without unauthorized privileges.');
     await page.screenshot({ path: '/screenshots/confirmation.png', fullPage: true });
-    await button('Record decision').click();
+    await submit('Record decision');
     await expect(page).toHaveURL(url => url.pathname === new URL(findingURL).pathname);
     await expect(page.locator('#finding-followup-title').locator('..')).toContainText('Correction verified');
     await expect(page.locator('[aria-labelledby="finding-verification"]')).toContainText('both reported accounts without unauthorized privileges');

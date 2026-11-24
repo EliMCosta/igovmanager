@@ -14,8 +14,11 @@
   appropriation.setAttribute("aria-describedby", [descriptions, balance.id].filter(Boolean).join(" "));
   const balanceLabel = document.querySelector("[data-direct-balance-label]").dataset.directBalanceLabel;
   function update() {
-    stage.textContent = type.value ? type.selectedOptions[0].textContent : stage.dataset.placeholder;
-    submit.textContent = submit.dataset[type.value.toLowerCase()] || submit.dataset.save;
+    const stageLabel = type.value ? type.selectedOptions[0].textContent : stage.dataset.placeholder;
+    if (stage.textContent !== stageLabel) stage.textContent = stageLabel;
+    // A change on blur may run between pointerdown and pointerup on the submit label.
+    const submitLabel = submit.dataset[type.value.toLowerCase()] || submit.dataset.save;
+    if (submit.textContent !== submitLabel) submit.textContent = submitLabel;
     const credit = appropriation.selectedOptions[0]?.dataset.availableCredit;
     const balanceText = credit ? `${balanceLabel} · ${credit}` : "";
     if (balance.textContent !== balanceText) balance.textContent = balanceText;
@@ -25,7 +28,8 @@
       window.govticLocale?.moneyInput(amount.value),
       appropriation.value && appropriation.selectedOptions[0].textContent.split(" · ")[0],
     ].filter(Boolean);
-    summary.textContent = parts.join(" · ");
+    const summaryText = parts.join(" · ");
+    if (summary.textContent !== summaryText) summary.textContent = summaryText;
     summary.hidden = parts.length < 2;
   }
   form.addEventListener("change", update);

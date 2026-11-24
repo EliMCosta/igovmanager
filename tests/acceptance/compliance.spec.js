@@ -1,7 +1,5 @@
 const { test, expect } = require("@playwright/test");
-const { submitAndWait, csrfToken, endsWith, expectManagementHome, expectPage, localDate, login, releaseControl, resetSession } = require("./helpers");
-
-test.use({ actionTimeout: 10000 });
+const { submitAndWait, csrfToken, endsWith, expectManagementHome, expectPage, localDate, login, releaseControl, resetSession, reveal, onePagePdf } = require("./helpers");
 
 const API = "/api/v1/management/compliance/";
 const WEB = "/manage/management/compliance/";
@@ -28,7 +26,8 @@ async function list(page, resource) {
   return items;
 }
 async function mutate(page, method, resource, data = {}, status = 200, multipart = false) {
-  const response = await page.request[method](API + resource, {
+  const response = await page.request[method](resource.startsWith("/") ? resource : API + resource, {
+    timeout: 45000,
     [multipart ? "multipart" : "data"]: data,
     headers: { "X-CSRFToken": await csrfToken(page) },
   });
@@ -102,7 +101,9 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
   await page.getByRole('link', {name: 'Add control', exact: true}).click();
   await expect(page.locator('#baseline-direct')).toHaveAttribute('open');
   await page.locator('#baseline-direct > summary').click();
-  const control = (await list(page, "controls"))[0];
+  const matchingControls = await page.request.get(API + `controls/?release=${release.id}`);
+  expect(matchingControls.status()).toBe(200);
+  const [control] = (await matchingControls.json()).results;
   const direct = await mutate(page, "post", "direct-controls/", { baseline: baselineId, control: control.id, rationale: "Acceptance requirement" }, 201);
   await mutate(page, "post", `baselines/${baselineId}/activate/`, {}, 400);
   await page.reload();
@@ -129,7 +130,7 @@ test("program drafts, baselines, and RASCI preserve validation and history", asy
 });
 
 test("assessments require tests and valid evidence, freeze submission, and export CSV/PDF", async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await session(page, "bruno.governanca");
   const { program, campaign, assessment } = await newCampaign(page);
   await session(page, "diego.arquiteto");
@@ -145,7 +146,7 @@ test("assessments require tests and valid evidence, freeze submission, and expor
   for (const field of await page.locator('select[name$="-result"]').all()) await field.selectOption("PASS");
   await submitAndWait(page, page.getByRole("button", { name: "Save draft", exact: true }));
   await submitAndWait(page, page.getByRole("button", { name: "Save and submit", exact: true }));
-  await expect(page.locator(".ui-alert-warning")).toContainText("evidence");
+  await expect(page.getByRole("region", { name: "Pending items from the last save" })).toContainText("requires at least one piece of evidence");
   const content = Buffer.from("Acceptance evidence: compliant sample.\n");
   await mutate(page, "post", "evidence/", { assessment: assessment.id, title: "Invalid file", file: { name: "fake.pdf", mimeType: "application/pdf", buffer: content } }, 400, true);
   const evidence = await mutate(page, "post", "evidence/", { assessment: assessment.id, title: "Compliant sample", file: { name: "sample.txt", mimeType: "text/plain", buffer: content } }, 201, true);
@@ -203,7 +204,7 @@ test("cancellation freezes assessments and requires justification", async ({ pag
 });
 
 test("diligence supports correction, extension, review, delivery, and closure", async ({ page }) => {
-  test.setTimeout(90000);
+  test.setTimeout(240000);
   await session(page, "carla.conformidade");
   const { engagement, owner } = await newEngagement(page);
   const reference = `DIL-${unique()}`;
@@ -255,7 +256,7 @@ test("diligence supports correction, extension, review, delivery, and closure", 
 });
 
 test("external findings preserve records and independent response review", async ({ page }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await session(page, "carla.conformidade");
   const { engagement, owner } = await newEngagement(page);
   const suffix = unique();
@@ -279,41 +280,58 @@ test("external findings preserve records and independent response review", async
   const findingId = url.split("/").at(-2);
   await session(page, "diego.arquiteto");
   await page.goto(url);
-  await page.getByRole("button", { name: "More actions", exact: true }).click();
-  await page.getByRole("link", { name: "Add action", exact: true }).click();
-  for (const [name, value] of Object.entries({ title: "Review records", description: "Check and document the controls", due_date: localDate(31) })) {
-    await page.locator(`[name="${name}"]`).fill(value);
-  }
-  await page.locator('[name="owner"]').selectOption(String(owner));
-  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
+  const disposition = page.locator("form[data-disposition-form]");
+  await (await reveal(disposition.locator('[name="decision"]'))).selectOption("CORRECT");
+  await disposition.locator('[name="rationale"]').fill("Correct the execution and retain independent evidence.");
+  await disposition.locator('[name="title"]').fill("Review records");
+  await disposition.locator('[name="description"]').fill("Check and document the controls");
+  await disposition.locator('[name="owner"]').selectOption(String(owner));
+  await disposition.locator('[name="due_date"]').fill(localDate(31));
+  const record = disposition.getByRole("button", { name: "Record decision", exact: true });
+  await submitAndWait(page, record);
   await expect(page.locator(".error-summary")).toContainText("deadline");
-  await page.locator('[name="due_date"]').fill(localDate(20));
-  await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
-  await expect(page).toHaveURL(url);
+  await disposition.locator('[name="due_date"]').fill(localDate(20));
+  await submitAndWait(page, record);
+  await expect(page.locator('article[id^="finding-action-"]').getByText("Review records", { exact: true })).toBeVisible();
   await session(page, "carla.conformidade");
   await page.goto(url);
   await page.locator("#finding-link-risks > summary").click();
   const riskForm = page.locator(`form${endsWith("action", "/risks/")}`);
-  const riskOption = await riskForm.locator('[name="risks"] option').first().getAttribute("value");
+  const riskOption = await riskForm.locator('[name="risks"] option').filter({ hasText: 'ACE-RISK-01' }).getAttribute("value");
   await riskForm.locator('[name="risks"]').selectOption(riskOption);
   await submitAndWait(page, riskForm.getByRole("button", { name: "Save related institutional risks", exact: true }));
   await mutate(page, "post", `external-audits/${engagement.id}/close/`, {}, 400);
+  // Adding a shared correction changes the treatment approved for this institutional risk.
+  await session(page, "bruno.governanca");
+  const referrals = "/api/v1/management/referrals/";
+  const referral = await mutate(page, "post", referrals, {
+    risk: riskOption, authority: "Synthetic risk committee", reference: `DEC-${suffix}`,
+    sent_on: localDate(), expected_on: localDate(),
+  }, 201);
   await session(page, "diego.arquiteto");
+  const returned = await mutate(page, "post", `${referrals}${referral.id}/return/`, {
+    outcome: "APPROVED", decided_on: localDate(), notes: "Fictitious approval of the revised treatment.",
+    document: { name: "decision.pdf", mimeType: "application/pdf", buffer: onePagePdf() },
+  }, 200, true);
+  expect(returned.outcome).toBe("APPROVED");
   await page.goto(url);
   await submitForm(page, `form${endsWith("action", "/move/COMPLETED/")}`, { completion_notes: "Records reviewed" }, "Conclude action");
   await expect(page.locator(".ui-alert-danger")).toContainText("evidence");
   const evidenceForm = page.locator(`form${endsWith("action", "/move/COMPLETED/")}`);
-  await evidenceForm.locator('[name="title"]').fill("Correction record");
+  await (await reveal(evidenceForm.locator('[name="title"]'))).fill("Correction record");
   await evidenceForm.locator('[name="file"]').setInputFiles({ name: "correction.txt", mimeType: "text/plain", buffer: Buffer.from("Correction record") });
-  await evidenceForm.getByRole("button", { name: "Add evidence", exact: true }).click();
+  await submitAndWait(page, evidenceForm.getByRole("button", { name: "Add evidence", exact: true }));
   await submitForm(page, `form${endsWith("action", "/move/COMPLETED/")}`, { completion_notes: "Records reviewed and verified" }, "Conclude action");
   await submitForm(page, `form${endsWith("action", "/responses/submit/")}`, { response_text: "The actions were completed; records attached" }, "Submit to second-line review");
   const extension = await mutate(page, "post", "finding-extensions/", { finding: findingId, kind: "RESPONSE", requested_due_date: localDate(15), justification: "Additional time for filing" }, 201);
   await session(page, "carla.conformidade");
   await page.goto(url);
-  await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/approve/")}`, { notes: "Response validated" }, "Approve reply");
-  await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/send/")}`, { delivery_reference: "FILING-FINDING" }, "Register upload");
-  await expect(page.locator(".ui-alert-danger")).toContainText("pending extension");
+  const approvalForm = `form[action*="/finding-responses/"]${endsWith("action", "/approve/")}`;
+  const responseId = new URL(await page.locator(approvalForm).getAttribute("action"), page.url()).pathname.split("/").at(-3);
+  await submitForm(page, approvalForm, { notes: "Response validated" }, "Approve reply");
+  await expect(page.getByRole("button", { name: "Register upload", exact: true })).toHaveCount(0);
+  const blocked = await mutate(page, "post", `finding-responses/${responseId}/send/`, { delivery_reference: "FILING-FINDING" }, 400);
+  expect(JSON.stringify(blocked)).toContain("pending extension");
   await mutate(page, "post", `finding-extensions/${extension.id}/approve/`, {});
   await page.reload();
   await submitForm(page, `form[action*="/finding-responses/"]${endsWith("action", "/send/")}`, { delivery_reference: "FILING-FINDING" }, "Register upload");

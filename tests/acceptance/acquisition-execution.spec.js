@@ -2,11 +2,12 @@ const fs = require('node:fs');
 const { test, expect } = require('@playwright/test');
 const AxeBuilder = require('@axe-core/playwright').default;
 const { acquisitionScenario } = require('./acquisition-catalogs.browser.cjs');
-const { submitAndWait } = require('./helpers');
+const { hrefTo, submitAndWait } = require('./helpers');
 
 test('need, planning, explicit supply, receipts, acceptance and reversal', async ({ page }, testInfo) => {
   test.skip(!process.env.ACQUISITION_EXECUTION_FIXTURE, 'Requires isolated execution seed and worker.');
-  test.setTimeout(180000);
+  // The full purchasing lifecycle includes eight accessibility scans across widths and themes.
+  test.setTimeout(480000);
   const fixture = JSON.parse(fs.readFileSync(process.env.ACQUISITION_FIXTURE, 'utf8'));
   await page.context().addCookies([{name:'sessionid',value:fixture.session,url:process.env.ACCEPTANCE_BASE_URL}]);
   await page.emulateMedia({reducedMotion: 'reduce'});
@@ -31,13 +32,16 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
     if (kind === 'action') await expect(page.locator('#id_maximum_quantity')).toHaveValue('12.000000');
     await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
     const row=page.getByRole('row').filter({hasText:description});
-    const href=await row.getByRole('link',{name:'Details and history'}).getAttribute('href');
+    const href=await row.getByRole('link',{name:`View item ${description}`,exact:true}).getAttribute('href');
     return new URL(href, page.url()).pathname.split('/').filter(Boolean).at(-1);
   }
   const needItem=await create('need',fixture.need,`Execution need ${suffix}`);
   const planned=await create('action',fixture.action,`Execution plan ${suffix}`,needItem);
-  const supplied=await create('contract',fixture.contract,`Execution supply ${suffix}`,planned);
+  const supplyDescription = `Execution supply ${suffix}`;
+  const supplied=await create('contract',fixture.contract,supplyDescription,planned);
   const detail=`/manage/portfolio/acquisition-items/${supplied}/`;
+  const viewSupply = page.getByRole('link', {name: `View item ${supplyDescription}`, exact: true})
+    .and(page.locator(`a${hrefTo(detail)}`));
   async function common(reason) {
     await page.locator('#id_effective_on').fill('2026-01-10');
     await page.locator('#id_reason').fill(reason);
@@ -48,7 +52,8 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await page.locator('#id_instrument').selectOption(fixture.instrument);
   await common('No shared ceiling stipulated');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
-  await page.getByRole('link',{name:'Formalize / revise supply conditions'}).click();
+  const nextAction = page.locator('.workflow-next-action');
+  await nextAction.getByRole('link',{name:'Formalize / revise supply conditions',exact:true}).click();
   await page.locator('#id_unit').fill('unit');
   await page.locator('#id_minimum_state').selectOption('NONE');
   await page.locator('#id_maximum_state').selectOption('DEFINED');
@@ -59,7 +64,7 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   await page.locator('#id_instrument').selectOption(fixture.instrument);
   await common('Signed maximum-only supply');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
-  await page.getByRole('link',{name:'Record provisional receipt'}).click();
+  await nextAction.getByRole('link',{name:'Record provisional receipt',exact:true}).click();
   await page.locator('#id_quantity').fill('11');
   await page.locator('#id_amount').fill('90');
   await expect(page.locator('#id_currency')).toHaveValue('BRL');
@@ -95,25 +100,25 @@ test('need, planning, explicit supply, receipts, acceptance and reversal', async
   }
   await page.context().addCookies([{name:'sessionid',value:fixture.acceptor_session,url:process.env.ACCEPTANCE_BASE_URL}]);
   await page.goto(detail);
-  await page.getByRole('link',{name:'Record acceptance',exact:true}).click();
+  await nextAction.getByRole('link',{name:'Record acceptance',exact:true}).click();
   await page.locator('#id_evidence').fill('Acceptance term 001');
   await common('Conforming delivery');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
   await expect(page.getByRole('region', {name:'History'}).getByRole('cell', {name:/Definitive acceptance · 9/})).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('definitive-acceptance-320.png'),fullPage:true});
   await page.goto('/manage/portfolio/acquisition-items/?view=accepted');
-  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toBeVisible();
-  await page.goto(detail);
+  await expect(viewSupply).toBeVisible();
+  await viewSupply.click();
   await page.getByRole('link',{name:'Reverse',exact:true}).click();
   await common('Correct the recorded receipt');
   await submitAndWait(page, page.getByRole('button',{name:'Save',exact:true}));
   await expect(page.getByRole('region', {name:'History'}).getByText('Reversed',{exact:false}).first()).toBeVisible();
   await page.screenshot({path:testInfo.outputPath('reversal-320.png'),fullPage:true});
   await page.goto('/manage/portfolio/acquisition-items/?view=consumed');
-  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toHaveCount(0);
+  await expect(viewSupply).toHaveCount(0);
   await page.goto('/manage/portfolio/acquisition-items/?view=accepted');
-  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toHaveCount(0);
+  await expect(viewSupply).toHaveCount(0);
   await page.goto('/manage/portfolio/acquisition-items/?view=contracted');
-  await expect(page.getByRole('main').locator(`a[href="${detail}"], a[href^="${detail}?"]`)).toBeVisible();
+  await expect(viewSupply).toBeVisible();
   expect(errors).toEqual([]);
 });

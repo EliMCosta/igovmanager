@@ -16,7 +16,7 @@ test("risk acceptance requires rationale and validity and records the assessment
   await (await field("unit")).selectOption({ label: TIC });
   await (await field("owner")).selectOption({ label: "Bruno Governanca (bruno.governanca)" });
   for (const name of ["probability", "impact", "residual_probability", "residual_impact"]) {
-    await (await field(name)).fill("2");
+    await (await field(name)).selectOption("2");
   }
   await (await field("response")).selectOption("ACCEPT");
   await submitAndWait(page, page.getByRole("button", { name: "Save", exact: true }));
@@ -97,6 +97,7 @@ test("imports reject invalid files, import CSV, and export through the worker", 
 });
 
 test("three personas correct, return, and approve compliance assessments", async ({ page }) => {
+  test.setTimeout(240000);
   page.on("dialog", dialog => dialog.accept());
   await login(page, "bruno.governanca");
   const seeds = await apiList(page, "/api/v1/management/compliance/assessments/");
@@ -120,8 +121,8 @@ test("three personas correct, return, and approve compliance assessments", async
   await login(page, "diego.arquiteto");
   const url = `/manage/management/compliance/assessments/${assessment.id}/`;
 
-  async function execute(notes) {
-    await page.getByRole("link", { name: "Perform assessment", exact: true }).click();
+  async function execute(notes, { resubmitting = false } = {}) {
+    await submitAndWait(page, page.getByRole("link", { name: "Perform assessment", exact: true }));
     await page.locator('#id_result').selectOption("NONCONFORMING");
     await page.locator('[name="actual_maturity"][value="1"]').check();
     await page.locator('#id_justification').fill(notes);
@@ -134,7 +135,14 @@ test("three personas correct, return, and approve compliance assessments", async
     const risk = await page.locator('[name="risks"] option').first().getAttribute("value");
     expect(risk).toBeTruthy();
     await page.locator('[name="risks"]').selectOption(risk);
-    await submitAndWait(page, page.getByRole("button", { name: "Save and submit", exact: true }));
+    const submit = page.getByRole("button", { name: "Save and submit", exact: true });
+    if (resubmitting) {
+      await submit.press("Enter");
+      const confirmation = page.getByRole("dialog", { name: "Review changes before resubmitting" });
+      await submitAndWait(page, confirmation.getByRole("button", { name: "Confirm resubmission", exact: true }));
+    } else {
+      await submitAndWait(page, submit);
+    }
     await expect(page.locator(".content-heading")).toContainText("Submitted");
     await expect(page.getByRole("button", { name: "Validate assessment", exact: true })).toHaveCount(0);
   }
@@ -144,19 +152,19 @@ test("three personas correct, return, and approve compliance assessments", async
   await login(page, "carla.conformidade");
   await page.goto(url);
   const returnForm = page.locator(`form${endsWith("action", "/return/")}`);
-  await returnForm.locator('[name="notes"]').fill("Clarify the extent of the analyzed sample.");
-  await returnForm.getByRole("button", { name: "Return", exact: true }).click();
+  await (await reveal(returnForm.getByLabel("Reason for return"))).fill("Clarify the extent of the analyzed sample.");
+  await submitAndWait(page, returnForm.getByRole("button", { name: "Return", exact: true }));
   await expect(page.locator(".content-heading")).toContainText("Returned");
   await resetSession(page);
   await login(page, "diego.arquiteto");
   await page.goto(url);
-  await execute("The sample contains ten records; two show execution failures.");
+  await execute("The sample contains ten records; two show execution failures.", { resubmitting: true });
   await resetSession(page);
   await login(page, "carla.conformidade");
   await page.goto(url);
   const approveForm = page.locator(`form${endsWith("action", "/approve/")}`);
   await approveForm.locator('[name="notes"]').fill("Conclusion confirmed by the second line.");
-  await approveForm.getByRole("button", { name: "Validate assessment", exact: true }).click();
+  await submitAndWait(page, approveForm.getByRole("button", { name: "Validate assessment", exact: true }));
   await expect(page.locator(".content-heading")).toContainText("Approved");
   await expect(page.getByRole("heading", { name: "Conformity finding", exact: true })).toBeVisible();
 });

@@ -156,7 +156,7 @@ else:
             "history": list(
                 risk.assessments.values("status", "rationale", "residual_probability", "residual_impact")
             ),
-            "mitigations": list(risk.treatment_actions.values("task__status")),
+            "mitigations": list(risk.treatment_actions.values("task__status", "finding_action__status")),
         },
         "planning_authorized": bool(pdca.require_risk(risk)),
         "source_history_preserved": source,
@@ -188,7 +188,10 @@ else:
         ),
     }
     assert risk.status == "CLOSED" and risk.residual_score == 6
-    assert all(row["task__status"] == "DONE" for row in result["risk"]["mitigations"])
+    # The risk shares the two finding actions as well as its standalone mitigation task.
+    assert sorted(
+        (row["task__status"] or row["finding_action__status"]) for row in result["risk"]["mitigations"]
+    ) == ["COMPLETED", "COMPLETED", "DONE"]
     assert result["new_revision"][0]["state"] == "APPROVED"
     assert result["baseline"][0]["state"] == "ACTIVE"
     # The partial result stays; the correction is confirmed once without a new assessment.
