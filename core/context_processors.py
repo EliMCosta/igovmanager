@@ -8,6 +8,7 @@ from django.utils.translation import gettext
 from compliance.permissions import can_access_compliance
 
 from .access_control import LEGACY_ACTIONS
+from .local_accounts import can_change_local_password
 from .models import CONFIGURATION_CAPABILITIES, AccessRole, CapabilityCode, Notification, Role, RoleAssignment
 from .navigation import (
     command_palette_actions,
@@ -32,6 +33,7 @@ def navigation_context(request):
             "capabilities": [],
             "global_capabilities": [],
             "can_administer_access": False,
+            "can_change_password": False,
             "show_settings_navigation": False,
             "management_navigation": management_navigation_state(request),
             "show_compliance_navigation": False,
@@ -176,6 +178,7 @@ def navigation_context(request):
         "can_manage_sod": access_configuration["sod"],
         "can_manage_users": access_configuration["users"],
         "can_view_access_catalog": access_configuration["catalog"],
+        "can_change_password": can_change_local_password(request.user, request=request),
         "show_settings_navigation": show_settings_navigation,
         "settings_first_navigation": settings_first,
         "management_navigation": management_navigation,

@@ -79425,3 +79425,124 @@ msgstr "Seleccione una preferencia de entrega de correo electrónico válida."
 
 msgid "Discussion"
 msgstr "Discusión"
+
+msgid "Local account"
+msgstr "Cuenta local"
+
+msgid "Must change password"
+msgstr "Debe cambiar la contraseña"
+
+msgid "Requires setting a new personal password on the next sign-in."
+msgstr "Requiere establecer una nueva contraseña personal en el próximo inicio de sesión."
+
+msgid "Password change is required."
+msgstr "Es obligatorio cambiar la contraseña."
+
+msgid "At least 14 characters; avoid common, all-numeric, or username/email-similar passwords."
+msgstr "Al menos 14 caracteres; evite contraseñas comunes, solo numéricas o similares al usuario o correo electrónico."
+
+msgid "Current password"
+msgstr "Contraseña actual"
+
+msgid "New password"
+msgstr "Nueva contraseña"
+
+msgid "Confirm new password"
+msgstr "Confirmar nueva contraseña"
+
+msgid "The new password must be different from the current password."
+msgstr "La nueva contraseña debe ser diferente de la contraseña actual."
+
+msgid "Password changes are only available for local accounts."
+msgstr "El cambio de contraseña solo está disponible para cuentas locales."
+
+msgid "Password updated."
+msgstr "Contraseña actualizada."
+
+msgid "Change password · ICT governance"
+msgstr "Cambiar contraseña · Gobernanza de TIC"
+
+msgid "Set your personal password"
+msgstr "Establezca su contraseña personal"
+
+msgid "Access will remain restricted until you replace the initial password assigned to your account."
+msgstr "El acceso permanecerá restringido hasta que reemplace la contraseña inicial asignada a su cuenta."
+
+msgid "First access for local account"
+msgstr "Primer acceso de cuenta local"
+
+msgid "Change password"
+msgstr "Cambiar contraseña"
+
+msgid "Choose a new personal password to continue."
+msgstr "Elija una nueva contraseña personal para continuar."
+
+msgid "Update password and continue"
+msgstr "Actualizar contraseña y continuar"
+
+msgid "Update the password used to sign in to your local account. Required fields are marked with an asterisk (*)."
+msgstr "Actualice la contraseña utilizada para iniciar sesión en su cuenta local. Los campos obligatorios están marcados con un asterisco (*)."
+
+msgid "Update password"
+msgstr "Actualizar contraseña"
+
+msgid "Use your organizational or local credentials to continue."
+msgstr "Utilice sus credenciales organizacionales o locales para continuar."
+
+msgid "Local reference (directory or reference only)"
+msgstr "Referencia local (solo directorio o referencia)"
+
+msgid "Local account (signs in with local password)"
+msgstr "Cuenta local (inicia sesión con contraseña local)"
+
+msgid "Organizational/LDAP identifier for directory or reference records, or the login name for a local account."
+msgstr "Identificador organizacional/LDAP para registros de directorio o referencia, o el nombre de usuario de una cuenta local."
+
+msgid "Account type"
+msgstr "Tipo de cuenta"
+
+msgid "Local references identify people without a local password. Local accounts can sign in directly and must change their initial password at first sign-in."
+msgstr "Las referencias locales identifican personas sin contraseña local. Las cuentas locales pueden iniciar sesión directamente y deben cambiar su contraseña inicial en el primer acceso."
+
+msgid "Initial password"
+msgstr "Contraseña inicial"
+
+msgid "Confirm initial password"
+msgstr "Confirmar contraseña inicial"
+
+msgid "Re-enter the initial password. The user will be asked to choose a new password on first sign-in."
+msgstr "Vuelva a introducir la contraseña inicial. El usuario deberá elegir una nueva contraseña en el primer inicio de sesión."
+
+msgid "Select a valid account type."
+msgstr "Seleccione un tipo de cuenta válido."
+
+msgid "A user with this username already exists."
+msgstr "Ya existe un usuario con este nombre de usuario."
+
+msgid "Enter an initial password for the local account."
+msgstr "Introduzca una contraseña inicial para la cuenta local."
+
+msgid "Confirm the initial password."
+msgstr "Confirme la contraseña inicial."
+
+msgid "The two password fields didn’t match."
+msgstr "Los dos campos de contraseña no coinciden."
+
+msgid "Select Local account to set a local password."
+msgstr "Seleccione Cuenta local para establecer una contraseña local."
+
+msgid "Local user created. They will be asked to change their password on first sign-in."
+msgstr "Usuario local creado. Se le pedirá que cambie su contraseña en el primer inicio de sesión."
+
+msgid "Password status"
+msgstr "Estado de la contraseña"
+
+msgid "Change required on next sign-in"
+msgstr "Cambio obligatorio en el próximo inicio de sesión"
+
+msgid "This local account must set a new personal password on its next sign-in."
+msgstr "Esta cuenta local deberá establecer una nueva contraseña personal en su próximo inicio de sesión."
+
+msgctxt "audit action"
+msgid "Password changed"
+msgstr "Contraseña cambiada"

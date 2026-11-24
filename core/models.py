@@ -996,6 +996,7 @@ class RoleAssignment(TimeStampedUUIDModel):
 
 class UserIdentitySource(models.TextChoices):
     REFERENCE = "REFERENCE", gettext_lazy("Local reference")
+    LOCAL = "LOCAL", gettext_lazy("Local account")
     LDAP = "LDAP", gettext_lazy("LDAP directory")
 
 
@@ -1050,6 +1051,11 @@ class UserIdentity(TimeStampedUUIDModel):
         help_text=gettext_lazy(
             "Hidden from people pickers and requests; for integrations, seed and contingency accounts."
         ),
+    )
+    must_change_password = models.BooleanField(
+        default=False,
+        verbose_name=gettext_lazy("Must change password"),
+        help_text=gettext_lazy("Requires setting a new personal password on the next sign-in."),
     )
 
     class Meta:

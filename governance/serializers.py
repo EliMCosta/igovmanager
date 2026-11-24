@@ -12,6 +12,7 @@ from rest_framework import exceptions, serializers
 
 from compliance.models import ProgramControl, SCFRiskCatalogEntry, SCFThreatCatalogEntry
 from core.holder_api import HolderSerializerMixin, VisibilitySerializerMixin, set_value
+from core.local_accounts import clean_account_username
 from core.models import (
     CONFIGURATION_CAPABILITIES,
     AccessRole,
@@ -1670,6 +1671,9 @@ class ResponsibleSerializer(serializers.ModelSerializer):
     def get_display_name(self, obj) -> str:
         return obj.get_full_name() or obj.username
 
+    def validate_username(self, value):
+        return clean_account_username(value, instance=self.instance)
+
     def create(self, validated_data):
         user = self.Meta.model(**validated_data)
         user.set_unusable_password()
@@ -1686,7 +1690,7 @@ class ResponsibleSerializer(serializers.ModelSerializer):
                 )
         for key, value in validated_data.items():
             setattr(instance, key, value)
-        instance.save()
+        instance.save(update_fields=validated_data.keys())
         return instance
 
 

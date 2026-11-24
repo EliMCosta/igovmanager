@@ -19,8 +19,9 @@ from django.utils.translation import gettext
 from django.utils.translation.trans_real import parse_accept_lang_header
 
 from .audit import audit_access_key, audit_actor_id, audit_request_id, audit_source
+from .local_accounts import PASSWORD_CHANGE_NEXT_SESSION_KEY, requires_password_change
 from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, enrollment_authorizations, is_totp_verified, requires_totp
-from .models import TotpCredential
+from .models import MCP_PATH, TotpCredential
 from .unit_scope import analysis_request, bind_management_unit_scope, scope_url
 
 
@@ -337,6 +338,74 @@ class TotpEnforcementMiddleware:
         return ""
 
 
+class PasswordChangeEnforcementMiddleware:
+    """Gate accounts flagged with must_change_password until they set a personal password."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        if requires_password_change(request.user, request=request):
+            if self._allowed_path(request):
+                return self.get_response(request)
+            return self._blocked_response(request)
+
+        response = self.get_response(request)
+        if requires_password_change(request.user, request=request) and not self._allowed_path(request):
+            return self._blocked_response(request, target=response.headers.get("Location"))
+        return response
+
+    @staticmethod
+    def _allowed_path(request: HttpRequest) -> bool:
+        return request.path in {
+            reverse("session-status"),
+            reverse("csrf-token"),
+            reverse("health"),
+            reverse("health-live"),
+            reverse("health-ready"),
+            reverse("set-language"),
+            reverse("javascript-catalog"),
+            reverse("logout"),
+            reverse("admin:logout"),
+            reverse("totp-setup"),
+            reverse("totp-setup-qr"),
+            reverse("password-change"),
+            reverse("organization-logo"),
+        }
+
+    def _blocked_response(
+        self,
+        request: HttpRequest,
+        *,
+        target: str | None = None,
+    ) -> HttpResponse:
+        if request.path.startswith("/api/") or request.path == MCP_PATH:
+            return JsonResponse(
+                {"detail": gettext("Password change is required.")},
+                status=403,
+            )
+        password_change_url = reverse("password-change")
+        if next_url := self._safe_target(request, target):
+            if urlsplit(next_url).path != password_change_url:
+                request.session.setdefault(PASSWORD_CHANGE_NEXT_SESSION_KEY, next_url)
+        if request.headers.get("HX-Request"):
+            response = HttpResponse(status=204)
+            response["HX-Redirect"] = password_change_url
+            return response
+        return redirect("password-change")
+
+    @staticmethod
+    def _safe_target(request: HttpRequest, target: str | None) -> str:
+        candidate = target or (request.get_full_path() if request.method in {"GET", "HEAD"} else "")
+        if candidate and url_has_allowed_host_and_scheme(
+            candidate,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        ):
+            return candidate
+        return ""
+
+
 # form-action stays last: the MCP OAuth consent page appends the client's redirect origin to it.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; script-src 'self'; "
@@ -432,14 +501,21 @@ class OrganizationLocaleMiddleware:
         preference = ""
         request.display_preference = {}
         if request.user.is_authenticated:
-            # The same row holds the display choices the management shell renders before first paint.
+            # The same row holds the display choices and identity flags used downstream in this request.
             identity = (
                 UserIdentity.objects.filter(user=request.user)
-                .values("preferred_language", "theme", "density")
+                .values("preferred_language", "theme", "density", "source", "must_change_password")
                 .first()
                 or {}
             )
             preference = identity.pop("preferred_language", "")
+            source = identity.pop("source", "")
+            must_change_password = bool(identity.pop("must_change_password", False))
+            request._identity_security = {
+                "user_id": request.user.pk,
+                "source": source,
+                "must_change_password": must_change_password,
+            }
             request.display_preference = identity
         request.locale_preference = preference or request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME, "")
         candidates = [preference, request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME, "")]

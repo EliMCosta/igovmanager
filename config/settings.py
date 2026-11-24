@@ -102,6 +102,7 @@ MIDDLEWARE = [
     "core.middleware.RequestContextMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "core.middleware.TotpEnforcementMiddleware",
+    "core.middleware.PasswordChangeEnforcementMiddleware",
     "core.middleware.ModuleAvailabilityMiddleware",
     "governance.middleware.GRCJourneyMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

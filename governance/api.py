@@ -52,7 +52,12 @@ from core.permissions import (
     scope_queryset,
 )
 from core.review import record_transition, reviewer_queryset
-from core.sod import assignment_conflicts, users_with_activation_conflict, users_with_conflict
+from core.sod import (
+    assignment_conflicts,
+    lock_access_changes,
+    users_with_activation_conflict,
+    users_with_conflict,
+)
 from governance.bpms_models import ProcessIncident, ProcessInstance, listed
 from governance.models import (
     ChangeAssessment,
@@ -4390,6 +4395,15 @@ class ResponsibleViewSet(viewsets.ModelViewSet):
     permission_classes = [UserManagementPermission]
 
     @transaction.atomic
+    def create(self, request, *args, **kwargs):
+        lock_access_changes()
+        return super().create(request, *args, **kwargs)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        lock_access_changes()
+        return super().update(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         item = serializer.save()
         AuditEvent.append(
@@ -4399,7 +4413,6 @@ class ResponsibleViewSet(viewsets.ModelViewSet):
             actor=self.request.user,
         )
 
-    @transaction.atomic
     def perform_update(self, serializer):
         if serializer.instance.is_superuser:
             raise PermissionDenied(gettext("The contingency administrative account cannot be changed here."))

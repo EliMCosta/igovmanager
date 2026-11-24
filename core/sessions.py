@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from .local_accounts import requires_password_change
 from .mfa import is_totp_verified, requires_totp
 
 STARTED = "_session_started_at"
@@ -138,6 +139,7 @@ def session_status(request):
         not request.user.is_authenticated
         or getattr(request, "access_token", None) is not None
         or (requires_totp(request.user) and not is_totp_verified(request, request.user))
+        or requires_password_change(request.user, request=request)
     ):
         response = JsonResponse({"detail": "Session expired. Sign in again."}, status=401)
         response["X-Session-Expired"] = "1"
@@ -152,6 +154,7 @@ def session_context(request):
         not request.user.is_authenticated
         or not hasattr(request, "session_lifetime")
         or (requires_totp(request.user) and not is_totp_verified(request, request.user))
+        or requires_password_change(request.user, request=request)
     ):
         return {}
     return {

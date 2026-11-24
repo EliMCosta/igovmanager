@@ -7,6 +7,11 @@
     <h1>{% translate "My access" %}</h1>
     <p class="page-header-description">{% translate "The roles you hold, where each applies and where it comes from. To change them, contact your unit administrator." %}</p>
   </div>
+  {% if can_change_password %}
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% url 'password-change' %}">{% include "_action_icon.html" with name="edit" label=_("Change password") %}</a>
+  </div>
+  {% endif %}
 </header>
 <section class="panel">
   {% include "management/_role_assignments_table.html" %}

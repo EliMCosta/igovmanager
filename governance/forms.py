@@ -11,7 +11,8 @@ from zoneinfo import available_timezones
 
 from django import forms
 from django.contrib.auth import get_user_model
-from django.core.exceptions import NON_FIELD_ERRORS
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.db.models import Q
 from django.forms.models import ModelChoiceIterator
 from django.template.loader import render_to_string
@@ -21,10 +22,11 @@ from django.utils.formats import date_format, number_format
 from django.utils.html import format_html
 from django.utils.text import slugify
 from django.utils.translation import get_language, gettext, gettext_lazy
+from django.views.decorators.debug import sensitive_variables
 
 from compliance.models import ProgramControl, SCFControl
 from core.fields import MoneyFormField
-from core.forms import label_blank_choice, picker_label
+from core.forms import PASSWORD_POLICY_HELP_TEXT, label_blank_choice, picker_label
 from core.holder_forms import (
     VISIBILITY_FIELDS,
     VISIBILITY_SECTION,
@@ -33,6 +35,7 @@ from core.holder_forms import (
     clean_visibility,
     holderize,
 )
+from core.local_accounts import clean_account_username
 from core.localization import (
     format_date,
     format_money,
@@ -59,6 +62,7 @@ from core.models import (
     RoleAssignment,
     SegregationRule,
     UserIdentity,
+    UserIdentitySource,
 )
 from core.people import people
 from core.permissions import authorized_queryset, missing_read_capabilities, missing_read_message
@@ -1375,17 +1379,80 @@ class OrganizationUnitForm(StyledModelForm):
 
 
 class ResponsibleForm(StyledModelForm):
+    ACCOUNT_TYPE_CHOICES = (
+        (
+            UserIdentitySource.REFERENCE,
+            gettext_lazy("Local reference (directory or reference only)"),
+        ),
+        (
+            UserIdentitySource.LOCAL,
+            gettext_lazy("Local account (signs in with local password)"),
+        ),
+    )
+
+    field_presentation = {
+        "password": {"required_when": "account_type=LOCAL"},
+        "password_confirm": {"required_when": "account_type=LOCAL"},
+    }
+    field_order = [
+        "account_type",
+        "username",
+        "first_name",
+        "last_name",
+        "email",
+        "password",
+        "password_confirm",
+        "is_active",
+        "registration",
+        "technical_account",
+    ]
+
+    class Media:
+        js = ("js/user-form.js",)
+
     class Meta:
         model = get_user_model()
         fields = ["username", "first_name", "last_name", "email", "is_active"]
         help_texts = {
             "username": (
                 gettext_lazy(
-                    "Use the organizational identifier/LDAP. The reference record does not receive local password."
+                    "Organizational/LDAP identifier for directory or reference records, or the login name for a local account."
                 )
             )
         }
 
+    account_type = forms.ChoiceField(
+        label=gettext_lazy("Account type"),
+        choices=ACCOUNT_TYPE_CHOICES,
+        initial=UserIdentitySource.REFERENCE,
+        required=False,
+        help_text=gettext_lazy(
+            "Local references identify people without a local password. Local accounts can sign in directly and must change their initial password at first sign-in."
+        ),
+        widget=forms.Select(attrs={"class": "ui-select", "data-account-type": ""}),
+    )
+    password = forms.CharField(
+        label=gettext_lazy("Initial password"),
+        required=False,
+        strip=False,
+        help_text=PASSWORD_POLICY_HELP_TEXT,
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"class": "ui-input", "autocomplete": "new-password"},
+        ),
+    )
+    password_confirm = forms.CharField(
+        label=gettext_lazy("Confirm initial password"),
+        required=False,
+        strip=False,
+        help_text=gettext_lazy(
+            "Re-enter the initial password. The user will be asked to choose a new password on first sign-in."
+        ),
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"class": "ui-input", "autocomplete": "new-password"},
+        ),
+    )
     registration = forms.CharField(
         label=gettext_lazy("Registration number"),
         max_length=32,
@@ -1400,13 +1467,25 @@ class ResponsibleForm(StyledModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if self.instance.pk:
+            for name in ("account_type", "password", "password_confirm"):
+                self.fields.pop(name, None)
         identity = getattr(self.instance, "identity_metadata", None) if self.instance.pk else None
         if identity:
             self.fields["registration"].initial = identity.registration
             self.fields["technical_account"].initial = identity.technical_account
-        if identity and identity.source == "LDAP":
+        if identity and identity.source == UserIdentitySource.LDAP:
             for name in ("username", "first_name", "last_name", "email"):
                 self.fields[name].disabled = True
+
+    def clean_account_type(self):
+        value = self.cleaned_data.get("account_type") or UserIdentitySource.REFERENCE
+        if value not in {UserIdentitySource.REFERENCE, UserIdentitySource.LOCAL}:
+            raise forms.ValidationError(gettext("Select a valid account type."))
+        return value
+
+    def clean_username(self):
+        return clean_account_username(self.cleaned_data["username"], instance=self.instance)
 
     def clean_registration(self):
         registration = self.cleaned_data["registration"].strip()
@@ -1415,20 +1494,66 @@ class ResponsibleForm(StyledModelForm):
             raise forms.ValidationError(gettext("Another user already has this registration number."))
         return registration
 
+    @sensitive_variables()
+    def clean(self):
+        cleaned_data = super().clean()
+        if self.instance.pk:
+            return cleaned_data
+        account_type = cleaned_data.get("account_type") or UserIdentitySource.REFERENCE
+        password = cleaned_data.get("password") or ""
+        password_confirm = cleaned_data.get("password_confirm") or ""
+        if account_type == UserIdentitySource.LOCAL:
+            if not password:
+                self.add_error("password", gettext("Enter an initial password for the local account."))
+            if not password_confirm:
+                self.add_error("password_confirm", gettext("Confirm the initial password."))
+            if password and password_confirm:
+                if password != password_confirm:
+                    self.add_error("password_confirm", gettext("The two password fields didn’t match."))
+                else:
+                    candidate = get_user_model()(
+                        username=cleaned_data.get("username", ""),
+                        first_name=cleaned_data.get("first_name", ""),
+                        last_name=cleaned_data.get("last_name", ""),
+                        email=cleaned_data.get("email", ""),
+                    )
+                    try:
+                        validate_password(password, user=candidate)
+                    except ValidationError as exc:
+                        self.add_error("password", exc)
+        elif password or password_confirm:
+            self.add_error(
+                "password",
+                gettext("Select Local account to set a local password."),
+            )
+        return cleaned_data
+
     def save(self, commit=True):
+        creating = not self.instance.pk
+        account_type = (
+            self.cleaned_data.get("account_type") or UserIdentitySource.REFERENCE
+            if creating
+            else None
+        )
         user = super().save(commit=False)
-        if not user.pk:
-            user.set_unusable_password()
+        if creating:
+            if account_type == UserIdentitySource.LOCAL:
+                user.set_password(self.cleaned_data["password"])
+            else:
+                user.set_unusable_password()
         if commit:
-            user.save()
+            user.save(update_fields=None if creating else self.Meta.fields)
             identity, _created = UserIdentity.objects.get_or_create(user=user)
-            changed = [
-                name
-                for name in ("registration", "technical_account")
-                if getattr(identity, name) != self.cleaned_data[name]
-            ]
+            updates = {
+                "registration": self.cleaned_data["registration"],
+                "technical_account": self.cleaned_data["technical_account"],
+            }
+            if creating and account_type == UserIdentitySource.LOCAL:
+                updates["source"] = UserIdentitySource.LOCAL
+                updates["must_change_password"] = True
+            changed = [name for name, value in updates.items() if getattr(identity, name) != value]
             for name in changed:
-                setattr(identity, name, self.cleaned_data[name])
+                setattr(identity, name, updates[name])
             if changed:
                 identity.save(update_fields=[*changed, "updated_at"])
         return user

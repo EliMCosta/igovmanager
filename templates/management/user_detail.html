@@ -23,6 +23,12 @@
           <dt>{% translate "Origin" %}</dt>
           <dd>{{ managed_user.identity_metadata.get_source_display|default:_("Local reference") }}</dd>
         </div>
+        {% if managed_user.identity_metadata.source == 'LOCAL' %}
+        <div>
+          <dt>{% translate "Password status" %}</dt>
+          <dd>{% if managed_user.identity_metadata.must_change_password %}{% translate "Change required on next sign-in" %}{% else %}{% translate "Configured" %}{% endif %}</dd>
+        </div>
+        {% endif %}
         <div>
           <dt>{% translate "Status" %}</dt>
           <dd>{{ managed_user.is_active|yesno:_("Active,Inactive") }}</dd>
@@ -50,6 +56,8 @@
       </dl>
       {% if managed_user.identity_metadata.source == 'LDAP' %}
       <p class="text-sm text-muted">{% translate "Name, identifier and email are synchronized and read-only. The deactivation done here is not reversed in the next login." %}</p>
+      {% elif managed_user.identity_metadata.source == 'LOCAL' and managed_user.identity_metadata.must_change_password %}
+      <p class="text-sm text-muted">{% translate "This local account must set a new personal password on its next sign-in." %}</p>
       {% endif %}
     </section>
   </div>

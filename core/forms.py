@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from django import forms
 from django.contrib.admin.forms import AdminAuthenticationForm
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext, gettext_lazy
+from django.views.decorators.debug import sensitive_variables
 
 from .auth_throttle import (
     check_authentication_throttle,
@@ -165,3 +166,35 @@ class TotpSetupForm(forms.Form):
         if self.matched_counter is None:
             raise ValidationError(gettext("Invalid TOTP code. Check the device clock."))
         return value
+
+
+PASSWORD_POLICY_HELP_TEXT = gettext_lazy(
+    "At least 14 characters; avoid common, all-numeric, or username/email-similar passwords."
+)
+
+
+class LocalPasswordChangeForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["old_password"].label = gettext_lazy("Current password")
+        self.fields["new_password1"].label = gettext_lazy("New password")
+        self.fields["new_password1"].help_text = PASSWORD_POLICY_HELP_TEXT
+        self.fields["new_password2"].label = gettext_lazy("Confirm new password")
+        for field in self.fields.values():
+            field.widget.render_value = False
+            field.widget.attrs.setdefault("class", "ui-input")
+
+    @sensitive_variables()
+    def clean(self):
+        cleaned_data = super().clean()
+        old_password = cleaned_data.get("old_password")
+        new_password = cleaned_data.get("new_password2")
+        if old_password and new_password and old_password == new_password:
+            self.add_error(
+                "new_password2",
+                ValidationError(
+                    gettext("The new password must be different from the current password."),
+                    code="password_unchanged",
+                ),
+            )
+        return cleaned_data

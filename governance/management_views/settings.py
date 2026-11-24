@@ -17,6 +17,7 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
 from core.email_transport import EmailDeliveryError, send_test_email
@@ -29,6 +30,7 @@ from core.list_filters import (
     list_filter_context,
     search_filter,
 )
+from core.local_accounts import PasswordExceptionReporterFilter
 from core.models import (
     EMAIL_API_DEFAULT_ENDPOINTS,
     AccessRole,
@@ -45,6 +47,7 @@ from core.models import (
     Position,
     RoleAssignment,
     SegregationRule,
+    UserIdentity,
     UserIdentitySource,
 )
 from core.module_access import MODULES, availability_for_request
@@ -54,6 +57,7 @@ from core.permissions import (
     is_access_administrator,
 )
 from core.positions import delete_position, save_position
+from core.sod import lock_access_changes
 from governance.forms import (
     AccessRoleForm,
     EmailServiceConfigurationForm,
@@ -863,13 +867,20 @@ def user_detail(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
+@sensitive_post_parameters("password", "password_confirm")
 @global_capabilities_required(CapabilityCode.SETTINGS_USERS_MANAGE)
+@transaction.atomic
 def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
+    if request.method == "POST":
+        request.exception_reporter_filter = PasswordExceptionReporterFilter()
     _require_config_action(
         request,
         CapabilityCode.SETTINGS_USERS_MANAGE,
         "update" if pk else "create",
     )
+    if request.method == "POST":
+        # Serialize username validation with other management creates and renames.
+        lock_access_changes()
     responsible = get_object_or_404(get_user_model(), pk=pk) if pk else None
     if responsible and responsible.is_superuser:
         raise PermissionDenied(gettext("The contingency administrative account cannot be changed here."))
@@ -880,18 +891,22 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
             CapabilityCode.SETTINGS_USERS_MANAGE,
             "update" if responsible else "create",
         )
+        creating = responsible is None
         try:
             with transaction.atomic():
-                form.save()
+                saved_user = form.save()
+                identity, _created = UserIdentity.objects.get_or_create(user=saved_user)
                 AuditEvent.append(
                     action="settings.user.saved",
                     object_type="auth.user",
-                    object_id=str(form.instance.pk),
+                    object_id=str(saved_user.pk),
                     actor=request.user,
                     after={
-                        "username": form.instance.username,
-                        "active": form.instance.is_active,
+                        "username": saved_user.username,
+                        "active": saved_user.is_active,
                         "technical_account": form.cleaned_data["technical_account"],
+                        "identity_source": identity.source,
+                        "password_change_required": identity.must_change_password,
                     },
                 )
         except ValidationError as exc:
@@ -914,8 +929,16 @@ def responsible_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 )
             form.add_error(None, error)
         else:
-            messages.success(request, gettext("Responsible saved and available in the selection fields."))
-            return redirect("management:user-detail", pk=form.instance.pk)
+            if creating and identity.source == UserIdentitySource.LOCAL:
+                messages.success(
+                    request,
+                    gettext(
+                        "Local user created. They will be asked to change their password on first sign-in."
+                    ),
+                )
+            else:
+                messages.success(request, gettext("Responsible saved and available in the selection fields."))
+            return redirect("management:user-detail", pk=saved_user.pk)
     return render(
         request,
         "management/form.html",

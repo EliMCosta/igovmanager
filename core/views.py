@@ -5,6 +5,7 @@ import qrcode
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -17,12 +18,18 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext
 from django.views.decorators.cache import cache_control, never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from qrcode.image.svg import SvgPathFillImage
 
 from .auth_throttle import clear_authentication_throttle
 from .encryption import decrypt, encrypt
-from .forms import TotpAuthenticationForm, TotpSetupForm
+from .forms import LocalPasswordChangeForm, TotpAuthenticationForm, TotpSetupForm
+from .local_accounts import (
+    PASSWORD_CHANGE_NEXT_SESSION_KEY,
+    PasswordExceptionReporterFilter,
+    can_change_local_password,
+)
 from .mfa import (
     MFA_ENROLLMENT_NEXT_SESSION_KEY,
     MFA_ENROLLMENT_SECRET_SESSION_KEY,
@@ -80,6 +87,59 @@ def _totp_enrollment_success_url(request: HttpRequest) -> str:
     ):
         return target
     return resolve_url(settings.LOGIN_REDIRECT_URL)
+
+
+def _password_change_success_url(request: HttpRequest) -> str:
+    target = request.session.pop(PASSWORD_CHANGE_NEXT_SESSION_KEY, "")
+    if target and url_has_allowed_host_and_scheme(
+        target,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return target
+    return resolve_url(settings.LOGIN_REDIRECT_URL)
+
+
+@sensitive_post_parameters("old_password", "new_password1", "new_password2")
+@login_required
+@never_cache
+@require_http_methods(["GET", "POST"])
+def password_change(request: HttpRequest) -> HttpResponse:
+    submitting = request.method == "POST"
+    if submitting:
+        request.exception_reporter_filter = PasswordExceptionReporterFilter()
+    with transaction.atomic():
+        user = lock_user(request.user.pk) if submitting else request.user
+        if not can_change_local_password(user):
+            raise PermissionDenied(gettext("Password changes are only available for local accounts."))
+        identity = getattr(user, "identity_metadata", None)
+        forced = bool(identity and identity.must_change_password)
+        form = LocalPasswordChangeForm(user=user, data=request.POST if submitting else None)
+        if submitting and form.is_valid():
+            form.save()
+            if forced:
+                identity.must_change_password = False
+                identity.save(update_fields=["must_change_password", "updated_at"])
+            AuditEvent.append(
+                action="settings.user.password_changed",
+                object_type="auth.user",
+                object_id=str(user.pk),
+                actor=user,
+                source="WEB",
+                request_id=getattr(request, "request_id", None),
+                metadata={"username": user.get_username(), "forced": forced},
+            )
+            request.user = user
+            if isinstance(getattr(request, "_identity_security", None), dict):
+                request._identity_security["must_change_password"] = False
+            update_session_auth_hash(request, user)
+            messages.success(request, gettext("Password updated."))
+            if forced:
+                return redirect(_password_change_success_url(request))
+            return redirect("management:my-access")
+
+    template = "registration/password_change.html" if forced else "management/password_change.html"
+    return render(request, template, {"form": form, "forced": forced})
 
 
 @login_required

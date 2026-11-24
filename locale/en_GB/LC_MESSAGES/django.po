@@ -523,3 +523,124 @@ msgstr "Multiple GLPI mappings match the normalised external identifier {value0}
 
 msgid "Multiple operational records match the normalized external identifier {value0}."
 msgstr "Multiple operational records match the normalised external identifier {value0}."
+
+msgid "Local account"
+msgstr "Local account"
+
+msgid "Must change password"
+msgstr "Must change password"
+
+msgid "Requires setting a new personal password on the next sign-in."
+msgstr "Requires setting a new personal password on the next sign-in."
+
+msgid "Password change is required."
+msgstr "Password change is required."
+
+msgid "At least 14 characters; avoid common, all-numeric, or username/email-similar passwords."
+msgstr "At least 14 characters; avoid common, all-numeric, or username/email-similar passwords."
+
+msgid "Current password"
+msgstr "Current password"
+
+msgid "New password"
+msgstr "New password"
+
+msgid "Confirm new password"
+msgstr "Confirm new password"
+
+msgid "The new password must be different from the current password."
+msgstr "The new password must be different from the current password."
+
+msgid "Password changes are only available for local accounts."
+msgstr "Password changes are only available for local accounts."
+
+msgid "Password updated."
+msgstr "Password updated."
+
+msgid "Change password · ICT governance"
+msgstr "Change password · ICT governance"
+
+msgid "Set your personal password"
+msgstr "Set your personal password"
+
+msgid "Access will remain restricted until you replace the initial password assigned to your account."
+msgstr "Access will remain restricted until you replace the initial password assigned to your account."
+
+msgid "First access for local account"
+msgstr "First access for local account"
+
+msgid "Change password"
+msgstr "Change password"
+
+msgid "Choose a new personal password to continue."
+msgstr "Choose a new personal password to continue."
+
+msgid "Update password and continue"
+msgstr "Update password and continue"
+
+msgid "Update the password used to sign in to your local account. Required fields are marked with an asterisk (*)."
+msgstr "Update the password used to sign in to your local account. Required fields are marked with an asterisk (*)."
+
+msgid "Update password"
+msgstr "Update password"
+
+msgid "Use your organizational or local credentials to continue."
+msgstr "Use your organisational or local credentials to continue."
+
+msgid "Local reference (directory or reference only)"
+msgstr "Local reference (directory or reference only)"
+
+msgid "Local account (signs in with local password)"
+msgstr "Local account (signs in with local password)"
+
+msgid "Organizational/LDAP identifier for directory or reference records, or the login name for a local account."
+msgstr "Organisational/LDAP identifier for directory or reference records, or the login name for a local account."
+
+msgid "Account type"
+msgstr "Account type"
+
+msgid "Local references identify people without a local password. Local accounts can sign in directly and must change their initial password at first sign-in."
+msgstr "Local references identify people without a local password. Local accounts can sign in directly and must change their initial password at first sign-in."
+
+msgid "Initial password"
+msgstr "Initial password"
+
+msgid "Confirm initial password"
+msgstr "Confirm initial password"
+
+msgid "Re-enter the initial password. The user will be asked to choose a new password on first sign-in."
+msgstr "Re-enter the initial password. The user will be asked to choose a new password on first sign-in."
+
+msgid "Select a valid account type."
+msgstr "Select a valid account type."
+
+msgid "A user with this username already exists."
+msgstr "A user with this username already exists."
+
+msgid "Enter an initial password for the local account."
+msgstr "Enter an initial password for the local account."
+
+msgid "Confirm the initial password."
+msgstr "Confirm the initial password."
+
+msgid "The two password fields didn’t match."
+msgstr "The two password fields didn’t match."
+
+msgid "Select Local account to set a local password."
+msgstr "Select Local account to set a local password."
+
+msgid "Local user created. They will be asked to change their password on first sign-in."
+msgstr "Local user created. They will be asked to change their password on first sign-in."
+
+msgid "Password status"
+msgstr "Password status"
+
+msgid "Change required on next sign-in"
+msgstr "Change required on next sign-in"
+
+msgid "This local account must set a new personal password on its next sign-in."
+msgstr "This local account must set a new personal password on its next sign-in."
+
+msgctxt "audit action"
+msgid "Password changed"
+msgstr "Password changed"
