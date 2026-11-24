@@ -85,6 +85,8 @@ def _code_literals():
 
 @pytest.mark.django_db
 def test_compared_status_literals_are_known_choice_values():
+    from work.project_services import EXECUTION_EVENT_TYPES
+
     values, enum_values = _known_values()
     stale = sorted(
         f"{where} {field} == {value!r}"
@@ -93,6 +95,12 @@ def test_compared_status_literals_are_known_choice_values():
         and ENUMISH.match(value)
         and value not in values[field]
         and value not in enum_values
+        # The Gantt and work views compare TaskActivity's separate event vocabulary.
+        and not (
+            field == "event_type"
+            and where.startswith(("work/project_services.py:", "work/views.py:"))
+            and value in EXECUTION_EVENT_TYPES
+        )
         and (field, value) not in NOT_CHOICES
         and not (field == "action" and value.startswith("WORKFLOW_"))  # AuditEvent workflow actions
     )

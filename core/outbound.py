@@ -52,11 +52,29 @@ def normalized_origin(value):
     return f"https://{host}" + (f":{port}" if port != 443 else "")
 
 
-def resolve_destination(url, *, allowed, private):
+def _is_forbidden_address(address) -> bool:
+    effective = getattr(address, "ipv4_mapped", None) or address
+    return bool(
+        address.is_multicast
+        or effective.is_multicast
+        or address.is_unspecified
+        or effective.is_unspecified
+        or address.is_link_local
+        or effective.is_link_local
+        or (address.is_reserved and not address.is_loopback)
+        or (effective.is_reserved and not effective.is_loopback)
+        or getattr(address, "scope_id", None)
+        or any(address in network for network in TRANSITION_NETWORKS)
+    )
+
+
+def resolve_https_destination(url, *, allowed=(), private=(), require_allowlist=True):
     origin = normalized_origin(url)
-    private = {normalized_origin(value) for value in private}
-    if origin not in {normalized_origin(value) for value in allowed} | private:
-        raise ValidationError("HTTPS destination is not approved.")
+    private_origins = {normalized_origin(value) for value in private}
+    allowed_origins = {normalized_origin(value) for value in allowed}
+    if require_allowlist or allowed_origins:
+        if origin not in allowed_origins | private_origins:
+            raise ValidationError("HTTPS destination is not approved.")
     parsed = urlsplit(url)
     try:
         answers = socket.getaddrinfo(parsed.hostname, parsed.port or 443, type=socket.SOCK_STREAM)
@@ -67,22 +85,32 @@ def resolve_destination(url, *, allowed, private):
         raise ValidationError("Approved HTTPS destination has no address.")
     for address in addresses:
         effective = getattr(address, "ipv4_mapped", None) or address
-        forbidden = (
-            address.is_multicast
-            or effective.is_multicast
-            or address.is_unspecified
-            or effective.is_unspecified
-            or address.is_link_local
-            or effective.is_link_local
-            or (address.is_reserved and not address.is_loopback)
-            or (effective.is_reserved and not effective.is_loopback)
-            or getattr(address, "scope_id", None)
-            or any(address in network for network in TRANSITION_NETWORKS)
-        )
         public = effective.is_global and not effective.is_multicast
-        private_allowed = origin in private and (effective.is_private or effective.is_loopback)
-        if forbidden or not (public or private_allowed):
+        private_allowed = origin in private_origins and (effective.is_private or effective.is_loopback)
+        if _is_forbidden_address(address) or not (public or private_allowed):
             raise ValidationError("HTTPS destination resolved to an unauthorized network.")
+    return str(addresses[0])
+
+
+def resolve_destination(url, *, allowed, private):
+    return resolve_https_destination(url, allowed=allowed, private=private, require_allowlist=True)
+
+
+def resolve_smtp_host(host: str, port: int, *, allow_loopback: bool = False) -> str:
+    """Resolve an SMTP relay host and block link-local, multicast, unspecified and unauthorized loopback IPs."""
+    try:
+        answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        addresses = list(dict.fromkeys(ipaddress.ip_address(answer[4][0]) for answer in answers))
+    except (OSError, ValueError) as exc:
+        raise ValidationError("Cannot resolve SMTP host.") from exc
+    if not addresses:
+        raise ValidationError("SMTP host resolved to no address.")
+    for address in addresses:
+        effective = getattr(address, "ipv4_mapped", None) or address
+        if _is_forbidden_address(address):
+            raise ValidationError("SMTP host resolved to an unauthorized network.")
+        if (address.is_loopback or effective.is_loopback) and not allow_loopback:
+            raise ValidationError("SMTP host resolved to a loopback address.")
     return str(addresses[0])
 
 

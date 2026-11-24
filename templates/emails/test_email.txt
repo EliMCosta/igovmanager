@@ -1,0 +1,13 @@
+{% autoescape off %}{% load i18n %}{{ title }}
+
+{% translate "Your transactional e-mail service is properly configured and delivering notifications." %}
+
+{% translate "Transport" %}: {{ transport_label }}
+{% translate "Sender" %}: {{ from_email }}
+{% if actor_label %}{% translate "Requested by" %}: {{ actor_label }}
+{% endif %}{% translate "Sent at" %}: {{ sent_at }}
+{% if settings_url %}
+{{ settings_url }}
+{% endif %}
+{{ footer_reason }}
+{% endautoescape %}

@@ -4317,6 +4317,20 @@ urlpatterns = [
         list_destination=True,
     ),
     nav_path(
+        "settings/email/",
+        settings.email_settings,
+        name="email-settings",
+        item="settings-email",
+        list_destination=True,
+    ),
+    nav_path(
+        "settings/email/test/",
+        settings.email_settings_test,
+        name="email-settings-test",
+        item="settings-email",
+        label=gettext_lazy("Test e-mail"),
+    ),
+    nav_path(
         "settings/integrations/glpi/create/",
         integrations.integration_edit,
         name="integration-create",

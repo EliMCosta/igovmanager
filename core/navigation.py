@@ -442,6 +442,9 @@ ITEMS = {
     "integrations": NavigationItem(
         "integrations", gettext_lazy("Integrations"), "management:integration-list", "settings"
     ),
+    "settings-email": NavigationItem(
+        "settings-email", gettext_lazy("E-mail service"), "management:email-settings", "settings"
+    ),
     "reference-values": NavigationItem(
         "reference-values", gettext_lazy("Auxiliary lists"), "management:reference-value-list", "settings"
     ),
@@ -943,6 +946,7 @@ HELP_ANCHORS = {
     "settings-units": "#administration",
     "reference-values": "#administration",
     "settings-calendar": "#administration",
+    "settings-email": "#administration",
     "integrations": "#glpi",
 }
 

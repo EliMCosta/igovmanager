@@ -79288,3 +79288,595 @@ msgstr "Múltiplos mapeamentos do GLPI correspondem ao identificador externo nor
 
 msgid "Multiple operational records match the normalized external identifier {value0}."
 msgstr "Múltiplos registros operacionais correspondem ao identificador externo normalizado {value0}."
+
+msgid "API endpoint URL"
+msgstr "URL do endpoint da API"
+
+msgid "API key / secret"
+msgstr "Chave / segredo da API"
+
+msgid "API key header name"
+msgstr "Nome do cabeçalho da chave da API"
+
+msgid "API username"
+msgstr "Usuário da API"
+
+msgid "Active delivery status"
+msgstr "Situação atual da entrega"
+
+msgid "Address shown in the From header of outgoing notifications."
+msgstr "Endereço exibido no cabeçalho De das notificações enviadas."
+
+msgid "Advance reminder before a task reaches its due date or deadline."
+msgstr "Lembrete antecipado antes de uma tarefa atingir o vencimento ou prazo limite."
+
+msgid "All events"
+msgstr "Todos os eventos"
+
+msgid "All notifications remain available inside the platform, and no outgoing e-mails or daily digests will be sent until a transport is enabled."
+msgstr "Todas as notificações continuam disponíveis na plataforma, e nenhum e-mail ou resumo diário será enviado até que um transporte seja habilitado."
+
+msgid "Applies to all events in each area unless customized below."
+msgstr "Aplica-se a todos os eventos de cada área, salvo personalização abaixo."
+
+msgid "Assessments, findings and diligences assigned"
+msgstr "Avaliações, achados e diligências atribuídos"
+
+msgid "Authentication method"
+msgstr "Método de autenticação"
+
+msgid "Bearer token (Authorization: Bearer)"
+msgstr "Token Bearer (Authorization: Bearer)"
+
+msgid "Brevo"
+msgstr "Brevo"
+
+msgid "Check this if the SMTP server does not require authentication."
+msgstr "Marque esta opção se o servidor SMTP não exigir autenticação."
+
+msgid "Choose between {min} and {max} days before the due date."
+msgstr "Escolha entre {min} e {max} dias antes da data de vencimento."
+
+msgid "Choose how many days before a task's due date or deadline you want to receive the approaching-due-date notification."
+msgstr "Escolha com quantos dias de antecedência deseja receber a notificação de prazo próximo da tarefa."
+
+msgid "Clear stored SMTP password"
+msgstr "Limpar senha SMTP armazenada"
+
+msgid "Comments on followed items"
+msgstr "Comentários em itens acompanhados"
+
+msgid "Compliance deadlines and expiring exceptions"
+msgstr "Prazos de conformidade e exceções próximas do vencimento"
+
+msgid "Compliance due dates, overdue assessments, escalations and expiring exceptions."
+msgstr "Datas de vencimento de conformidade, avaliações atrasadas, escalonamentos e exceções prestes a expirar."
+
+msgid "Compliance reviews, approvals and exceptions"
+msgstr "Revisões, aprovações e exceções de conformidade"
+
+msgid "Configure how iGovManager delivers transactional notification e-mails using SMTP or a REST API provider."
+msgstr "Configure como o iGovManager entrega e-mails transacionais de notificação por SMTP ou provedor de API REST."
+
+msgid "Configure transactional e-mail delivery via SMTP or REST API."
+msgstr "Configure a entrega de e-mails transacionais via SMTP ou API REST."
+
+msgid "Contract assignments, monitoring records, receipts and supplier evaluations."
+msgstr "Designações de contratos, registros de fiscalização, recebimentos e avaliações de fornecedores."
+
+msgid "Contract assignments, receipts and reviews"
+msgstr "Designações, recebimentos e revisões de contratos"
+
+msgid "Contract renewal and expiration alerts"
+msgstr "Alertas de renovação e vencimento de contratos"
+
+msgid "Contract renewal windows and expiration alerts."
+msgstr "Janelas de renovação contratual e alertas de vencimento."
+
+msgid "Control characters and line breaks are not allowed."
+msgstr "Caracteres de controle e quebras de linha não são permitidos."
+
+msgid "Could not reach the e-mail API: %(error)s"
+msgstr "Não foi possível contatar a API de e-mail: %(error)s"
+
+msgid "Custom API key header"
+msgstr "Cabeçalho personalizado de chave de API"
+
+msgid "Days before due date"
+msgstr "Dias antes do vencimento"
+
+msgid "Default e-mail delivery by area"
+msgstr "Entrega padrão por e-mail por área"
+
+msgid "Delivery mode and sender"
+msgstr "Modo de entrega e remetente"
+
+msgid "Delivery transport"
+msgstr "Transporte de entrega"
+
+msgid "Disabled (in-app only)"
+msgstr "Desabilitado (somente na plataforma)"
+
+msgid "Documents, publications, changes and continuity"
+msgstr "Documentos, publicações, mudanças e continuidade"
+
+msgid "E-mail delivery disabled"
+msgstr "Entrega por e-mail desabilitada"
+
+msgid "E-mail delivery is disabled by the administrator."
+msgstr "A entrega por e-mail está desabilitada pelo administrador."
+
+msgid "E-mail delivery is disabled. Enable SMTP, REST API or server environment to test."
+msgstr "A entrega por e-mail está desabilitada. Habilite SMTP, API REST ou ambiente do servidor para testar."
+
+msgid "E-mail service"
+msgstr "Serviço de e-mail"
+
+msgid "E-mail service configuration"
+msgstr "Configuração do serviço de e-mail"
+
+msgid "E-mail service configuration saved."
+msgstr "Configuração do serviço de e-mail salva."
+
+msgid "E-mail service configurations"
+msgstr "Configurações do serviço de e-mail"
+
+msgid "Effective sender"
+msgstr "Remetente efetivo"
+
+msgid "Enter a hostname or IP address without scheme or path."
+msgstr "Informe um nome de host ou endereço IP sem esquema ou caminho."
+
+msgid "Enter a sender e-mail address."
+msgstr "Informe um endereço de e-mail remetente."
+
+msgid "Enter a valid HTTP header name."
+msgstr "Informe um nome de cabeçalho HTTP válido."
+
+msgid "Enter a valid JSON object."
+msgstr "Informe um objeto JSON válido."
+
+msgid "Enter a valid domain name."
+msgstr "Informe um nome de domínio válido."
+
+msgid "Enter a valid recipient e-mail address to send a test message."
+msgstr "Informe um endereço de e-mail de destino válido para enviar a mensagem de teste."
+
+msgid "Enter the API bearer token."
+msgstr "Informe o token Bearer da API."
+
+msgid "Enter the API key value."
+msgstr "Informe o valor da chave da API."
+
+msgid "Enter the API password or secret."
+msgstr "Informe a senha ou segredo da API."
+
+msgid "Enter the API username."
+msgstr "Informe o usuário da API."
+
+msgid "Enter the HTTPS API endpoint URL."
+msgstr "Informe a URL HTTPS do endpoint da API."
+
+msgid "Enter the Mailgun sending domain."
+msgstr "Informe o domínio de envio do Mailgun."
+
+msgid "Enter the SMTP host."
+msgstr "Informe o servidor SMTP."
+
+msgid "Enter the provider API key."
+msgstr "Informe a chave de API do provedor."
+
+msgid "Every notification stays in the platform. Choose default e-mail delivery per area and customize individual event types."
+msgstr "Toda notificação permanece na plataforma. Escolha a entrega padrão por área e personalize cada tipo de evento."
+
+msgid "Extra HTTP headers"
+msgstr "Cabeçalhos HTTP adicionais"
+
+msgid "Extra HTTP headers (JSON)"
+msgstr "Cabeçalhos HTTP adicionais (JSON)"
+
+msgid "Extra headers must be a JSON object."
+msgstr "Os cabeçalhos adicionais devem ser um objeto JSON."
+
+msgid "Fine-tune by event type"
+msgstr "Personalizar por tipo de evento"
+
+msgid "GLPI synchronization issues, exports and background job alerts."
+msgstr "Problemas de sincronização com GLPI, exportações e alertas de tarefas em segundo plano."
+
+msgid "Generic HTTPS JSON API"
+msgstr "API REST JSON HTTPS genérica"
+
+msgid "Generic HTTPS JSON payload contract"
+msgstr "Contrato do payload JSON HTTPS genérico"
+
+msgid "Guiding documents, publications, changes, continuity plans and indicators."
+msgstr "Documentos direcionadores, publicações, mudanças, planos de continuidade e indicadores."
+
+msgid "HTTP Basic authentication"
+msgstr "Autenticação HTTP Basic"
+
+msgid "HTTPS endpoint used to send messages. Preset providers fill this automatically unless customized."
+msgstr "Endpoint HTTPS usado para enviar mensagens. Provedores predefinidos preenchem este campo automaticamente, salvo personalização."
+
+msgid "Header values must be single-line strings."
+msgstr "Os valores dos cabeçalhos devem ser textos em uma única linha."
+
+msgid "Header “{name}” is invalid or reserved."
+msgstr "O cabeçalho “{name}” é inválido ou reservado."
+
+msgid "Hostname or IP address of the institutional SMTP relay."
+msgstr "Nome de host ou endereço IP do servidor SMTP institucional."
+
+msgid "How many days before a task's due date or deadline to send the advance reminder (1 to 30)."
+msgstr "Quantos dias antes do vencimento ou prazo limite da tarefa enviar o lembrete antecipado (1 a 30)."
+
+msgid "Integrations, exports and system jobs"
+msgstr "Integrações, exportações e fila do sistema"
+
+msgid "Invalid TLS CA bundle configuration for the e-mail API."
+msgstr "Configuração inválida de pacote CA TLS para a API de e-mail."
+
+msgid "Last test"
+msgstr "Último teste"
+
+msgid "Last test error"
+msgstr "Erro do último teste"
+
+msgid "Last test failed"
+msgstr "Último teste falhou"
+
+msgid "Last test succeeded"
+msgstr "Último teste bem-sucedido"
+
+msgid "Last tested at"
+msgstr "Último teste em"
+
+msgid "Mailgun"
+msgstr "Mailgun"
+
+msgid "Manage e-mail notification preferences"
+msgstr "Gerenciar preferências de notificação por e-mail"
+
+msgid "Maximum time to wait for the mail server or API (1 to 60 seconds)."
+msgstr "Tempo máximo de espera pelo servidor de e-mail ou API (1 a 60 segundos)."
+
+msgid "Mentions in comments"
+msgstr "Menções em comentários"
+
+msgid "New comments on tasks or records you follow."
+msgstr "Novos comentários em tarefas ou registros que você acompanha."
+
+msgid "New task assigned or reassigned"
+msgstr "Nova tarefa atribuída ou reatribuída"
+
+msgid "None (unencrypted)"
+msgstr "Nenhuma (sem criptografia)"
+
+msgid "Not tested yet"
+msgstr "Ainda não testado"
+
+msgid "Notification event preference"
+msgstr "Preferência de evento de notificação"
+
+msgid "Notification event preferences"
+msgstr "Preferências de eventos de notificação"
+
+msgid "Open e-mail service settings"
+msgstr "Abrir configurações do serviço de e-mail"
+
+msgid "Open item"
+msgstr "Abrir item"
+
+msgid "Optional JSON object of additional non-secret HTTP headers for generic APIs."
+msgstr "Objeto JSON opcional de cabeçalhos HTTP adicionais não secretos para APIs genéricas."
+
+msgid "Optional JSON object of extra non-secret headers for generic APIs, e.g. {\"X-Tenant\": \"gov\"}."
+msgstr "Objeto JSON opcional de cabeçalhos adicionais não secretos para APIs genéricas, ex.: {\"X-Tenant\": \"gov\"}."
+
+msgid "Optional address that receives replies to notifications."
+msgstr "Endereço opcional que recebe respostas às notificações."
+
+msgid "Optional display name shown alongside the sender address."
+msgstr "Nome de exibição opcional mostrado junto ao endereço remetente."
+
+msgid "Outgoing e-mail delivery is currently disabled by the administrator. Your preferences are saved and will apply as soon as e-mail delivery is enabled."
+msgstr "O envio de e-mails está temporariamente desabilitado pelo administrador. Suas preferências ficam salvas e passarão a valer assim que o envio for habilitado."
+
+msgid "Override the area default for specific events—for example, get immediate e-mails for new tasks and @mentions while bundling status changes into a daily digest."
+msgstr "Substitua o padrão da área para eventos específicos — por exemplo, receba e-mails imediatos para novas tarefas e @menções enquanto agrupa mudanças de situação em um resumo diário."
+
+msgid "Planning deadlines and urgency alerts"
+msgstr "Prazos de planejamento e alertas de urgência"
+
+msgid "Planning reviews, demands and links"
+msgstr "Revisões, demandas e vínculos de planejamento"
+
+msgid "Postmark"
+msgstr "Postmark"
+
+msgid "Project change requests, releases, version approvals and automated process steps."
+msgstr "Solicitações de mudança de projetos, implantações, aprovações de versão e etapas automatizadas de processos."
+
+msgid "Project changes, releases and process steps"
+msgstr "Mudanças de projetos, implantações e etapas de processos"
+
+msgid "REST API"
+msgstr "API REST"
+
+msgid "REST API endpoints must use HTTPS and are DNS-pinned to block unauthorized private or loopback networks."
+msgstr "Os endpoints da API REST devem usar HTTPS e passam por fixação de DNS para bloquear redes privadas ou locais não autorizadas."
+
+msgid "REST API provider"
+msgstr "Provedor de API REST"
+
+msgid "REST API settings"
+msgstr "Configurações da API REST"
+
+msgid "Recipient e-mail address"
+msgstr "E-mail do destinatário"
+
+msgid "Reply-to e-mail address"
+msgstr "E-mail de resposta (Reply-To)"
+
+msgid "Required for Mailgun (e.g. mg.example.gov.br)."
+msgstr "Obrigatório para Mailgun (ex.: mg.exemplo.gov.br)."
+
+msgid "Resend"
+msgstr "Resend"
+
+msgid "Retype this secret when changing the API provider, endpoint or authentication policy."
+msgstr "Digite novamente este segredo ao alterar o provedor, o endpoint ou a política de autenticação da API."
+
+msgid "Retype this secret when changing the SMTP server or security policy."
+msgstr "Digite novamente este segredo ao alterar o servidor SMTP ou a política de segurança."
+
+msgid "Risk referrals, treatment returns, acceptances and scheduled risk reviews."
+msgstr "Encaminhamentos de riscos, devoluções de tratamento, aceites e revisões programadas de riscos."
+
+msgid "Risks, treatments and risk reviews"
+msgstr "Riscos, tratamentos e revisões de riscos"
+
+msgid "SMTP encryption"
+msgstr "Criptografia SMTP"
+
+msgid "SMTP host"
+msgstr "Servidor SMTP"
+
+msgid "SMTP host must point to an external mail relay, not localhost, in production."
+msgstr "Em produção, o servidor SMTP deve apontar para um relay externo, não para localhost."
+
+msgid "SMTP password"
+msgstr "Senha SMTP"
+
+msgid "SMTP port"
+msgstr "Porta SMTP"
+
+msgid "SMTP port must be between 1 and 65535."
+msgstr "A porta SMTP deve estar entre 1 e 65535."
+
+msgid "SMTP server"
+msgstr "Servidor SMTP"
+
+msgid "SMTP server settings"
+msgstr "Configurações do servidor SMTP"
+
+msgid "SMTP username"
+msgstr "Usuário SMTP"
+
+msgid "SSL/TLS"
+msgstr "SSL/TLS"
+
+msgid "STARTTLS (recommended)"
+msgstr "STARTTLS (recomendado)"
+
+msgid "Select a valid REST API provider."
+msgstr "Selecione um provedor de API REST válido."
+
+msgid "Select a valid authentication method."
+msgstr "Selecione um método de autenticação válido."
+
+msgid "Send a test e-mail using the currently saved configuration."
+msgstr "Envie um e-mail de teste usando a configuração salva atualmente."
+
+msgid "Send test e-mail"
+msgstr "Enviar e-mail de teste"
+
+msgid "SendGrid"
+msgstr "SendGrid"
+
+msgid "Sender"
+msgstr "Remetente"
+
+msgid "Sender display name"
+msgstr "Nome de exibição do remetente"
+
+msgid "Sender e-mail address"
+msgstr "E-mail do remetente"
+
+msgid "Sending domain"
+msgstr "Domínio de envio"
+
+msgid "Server environment (default)"
+msgstr "Ambiente do servidor (padrão)"
+
+msgid "Server environment fallback"
+msgstr "Padrão do ambiente do servidor"
+
+msgid "Specify at most 20 extra headers."
+msgstr "Informe no máximo 20 cabeçalhos adicionais."
+
+msgid "Stored SMTP passwords are encrypted at rest and never displayed again. Changing the host, port or encryption requires re-entering the password."
+msgstr "As senhas SMTP salvas são criptografadas em repouso e nunca são exibidas novamente. Alterar o servidor, a porta ou a criptografia exige digitar a senha novamente."
+
+msgid "Submissions for review, approvals, returns, extensions and exception decisions."
+msgstr "Envios para revisão, aprovações, devoluções, prorrogações e decisões sobre exceções."
+
+msgid "Summary of notifications queued for your daily digest."
+msgstr "Resumo das notificações reunidas para o seu resumo diário."
+
+msgid "Task approaching due date"
+msgstr "Tarefa próxima do vencimento"
+
+msgid "Task deadline advance reminder"
+msgstr "Lembrete antecipado de prazo de tarefa"
+
+msgid "Task due today or overdue"
+msgstr "Tarefa vence hoje ou está atrasada"
+
+msgid "Task due tomorrow"
+msgstr "Tarefa vence amanhã"
+
+msgid "Task due-date reminder (days before)"
+msgstr "Lembrete de vencimento de tarefa (dias antes)"
+
+msgid "Task status changed"
+msgstr "Situação da tarefa alterada"
+
+msgid "Test e-mail"
+msgstr "E-mail de teste"
+
+msgid "Test e-mail failed: %(error)s"
+msgstr "Falha no e-mail de teste: %(error)s"
+
+msgid "Test e-mail sent to %(recipient)s."
+msgstr "E-mail de teste enviado para %(recipient)s."
+
+msgid "The HTTPS origin of this e-mail API is not in the approved list."
+msgstr "A origem HTTPS desta API de e-mail não está na lista aprovada."
+
+msgid "The SMTP server did not confirm sending the message."
+msgstr "O servidor SMTP não confirmou o envio da mensagem."
+
+msgid "The e-mail API response exceeded the maximum allowed size."
+msgstr "A resposta da API de e-mail excedeu o tamanho máximo permitido."
+
+msgid "The e-mail API returned HTTP %(status)s."
+msgstr "A API de e-mail retornou HTTP %(status)s."
+
+msgid "The e-mail API returned HTTP %(status)s: %(detail)s"
+msgstr "A API de e-mail retornou HTTP %(status)s: %(detail)s"
+
+msgid "The e-mail API returned an invalid Content-Length header."
+msgstr "A API de e-mail retornou um cabeçalho Content-Length inválido."
+
+msgid "The e-mail REST API endpoint is not configured."
+msgstr "O endpoint da API REST de e-mail não está configurado."
+
+msgid "The e-mail service configuration must be global and unique."
+msgstr "A configuração do serviço de e-mail deve ser global e única."
+
+msgid "This test message was sent from the e-mail service settings of %(organization_name)s."
+msgstr "Esta mensagem de teste foi enviada pelas configurações do serviço de e-mail de %(organization_name)s."
+
+msgid "Timeout (seconds)"
+msgstr "Tempo limite (segundos)"
+
+msgid "Timeout must be between 1 and 60 seconds."
+msgstr "O tempo limite deve estar entre 1 e 60 segundos."
+
+msgid "Transactional e-mail test succeeded"
+msgstr "Teste de e-mail transacional concluído com sucesso"
+
+msgid "Transport"
+msgstr "Transporte"
+
+msgid "Unencrypted SMTP cannot be used with a password in production."
+msgstr "SMTP sem criptografia não pode ser usado com senha em produção."
+
+msgid "Unsupported REST API e-mail provider."
+msgstr "Provedor de API REST de e-mail não suportado."
+
+msgid "Unsupported e-mail transport configuration."
+msgstr "Configuração de transporte de e-mail não suportada."
+
+msgid "Unsupported notification categories: %(items)s."
+msgstr "Categorias de notificação inválidas: %(items)s."
+
+msgid "Unsupported notification event types: %(items)s."
+msgstr "Tipos de evento de notificação inválidos: %(items)s."
+
+msgid "Upcoming planning reviews, monitoring deadlines and urgency alerts."
+msgstr "Revisões de planejamento próximas, prazos de monitoramento e alertas de urgência."
+
+msgid "User notification settings"
+msgstr "Configurações de notificação do usuário"
+
+msgid "Verify your saved configuration by delivering a test message to an inbox you control."
+msgstr "Valide a configuração salva enviando uma mensagem de teste para uma caixa de entrada sob seu controle."
+
+msgid "When a task is due today or becomes overdue."
+msgstr "Quando uma tarefa vence hoje ou fica atrasada."
+
+msgid "When a task or process delivery is created for you or reassigned to you."
+msgstr "Quando uma tarefa ou entrega de processo é criada ou reatribuída para você."
+
+msgid "When a task you follow or manage is blocked, completed, returned, cancelled or reopened."
+msgstr "Quando uma tarefa que você acompanha ou gerencia é bloqueada, concluída, devolvida, cancelada ou reaberta."
+
+msgid "When assessments, findings, actions, diligences or planned controls are assigned to you."
+msgstr "Quando avaliações, achados, providências, diligências ou controles planejados são atribuídos a você."
+
+msgid "When someone mentions you in a comment on a task, risk, contract, decision or finding."
+msgstr "Quando alguém menciona você em um comentário em tarefa, risco, contrato, decisão ou achado."
+
+msgid "Work plan decisions, demands, realignments and project links."
+msgstr "Decisões de planos de trabalho, demandas, realinhamentos e vínculos com projetos."
+
+msgid "Your account does not have an e-mail address registered yet. Notifications will remain in the platform until an e-mail address is configured on your profile."
+msgstr "Sua conta ainda não possui um endereço de e-mail cadastrado. As notificações permanecerão na plataforma até que um e-mail seja configurado no seu perfil."
+
+msgid "Your transactional e-mail service is properly configured and delivering notifications."
+msgstr "Seu serviço de e-mail transacional está configurado corretamente e entregando notificações."
+
+msgid "[%(organization_name)s] Test e-mail"
+msgstr "[%(organization_name)s] E-mail de teste"
+
+msgid "iGovManager sends an HTTPS POST request with Content-Type: application/json and an Idempotency-Key header:"
+msgstr "O iGovManager envia uma requisição HTTPS POST com Content-Type: application/json e cabeçalho Idempotency-Key:"
+
+msgid "Open in %(org)s"
+msgstr "Abrir em %(org)s"
+
+msgid "Between %(min)s and %(max)s days (default: 3)."
+msgstr "Entre %(min)s e %(max)s dias (padrão: 3)."
+
+msgid "Follow area default (%(default)s)"
+msgstr "Seguir padrão da área (%(default)s)"
+
+msgid "Uses the server environment configuration (backend: %(backend)s, default sender: %(sender)s). Leave sender fields blank to inherit the environment default."
+msgstr "Usa a configuração do ambiente do servidor (backend: %(backend)s, remetente padrão: %(sender)s). Deixe os campos de remetente em branco para herdar o padrão do ambiente."
+
+msgid "Approved origins (EMAIL_API_ALLOWED_ORIGINS): %(origins)s."
+msgstr "Origens aprovadas (EMAIL_API_ALLOWED_ORIGINS): %(origins)s."
+
+msgid "Task due in {days} day"
+msgid_plural "Task due in {days} days"
+msgstr[0] "Tarefa vence em {days} dia"
+msgstr[1] "Tarefa vence em {days} dias"
+
+msgid "You have %(count)s notification today"
+msgid_plural "You have %(count)s notifications today"
+msgstr[0] "Você tem %(count)s notificação hoje"
+msgstr[1] "Você tem %(count)s notificações hoje"
+
+msgid "%(count)s customized"
+msgid_plural "%(count)s customized"
+msgstr[0] "%(count)s personalizado"
+msgstr[1] "%(count)s personalizados"
+
+msgctxt "audit action"
+msgid "Test e-mail sent"
+msgstr "E-mail de teste enviado"
+
+msgid "Confirm the endpoint when changing provider."
+msgstr "Confirme o endpoint ao alterar o provedor."
+
+msgid "The e-mail configuration changed. Reload the page and try again."
+msgstr "A configuração de e-mail foi alterada. Recarregue a página e tente novamente."
+
+msgid "Select a valid e-mail delivery preference."
+msgstr "Selecione uma preferência válida de entrega de e-mail."
+
+msgid "Discussion"
+msgstr "Discussão"

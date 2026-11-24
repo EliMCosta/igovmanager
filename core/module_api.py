@@ -155,6 +155,7 @@ API_MODULES = {
     "governance.operations_api.ExportViewSet": ("exports",),
     "governance.operations_api.InstitutionalPageViewSet": ("pages",),
     "governance.operations_api.NotificationViewSet": (),
+    "governance.operations_api.EmailServiceSettingsViewSet": (),
     "governance.operations_api.GlobalSearchViewSet": (),
     "governance.api.CapabilityViewSet": (),
     "governance.api.AccessRoleViewSet": (),

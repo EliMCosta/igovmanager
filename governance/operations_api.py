@@ -3,22 +3,39 @@
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.urls import reverse
+from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_field, extend_schema_view
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 from rest_framework.exceptions import PermissionDenied
 
 from core.api import navigation_read
+from core.email_transport import EmailDeliveryError, send_test_email
 from core.list_filters import apply_sort
 from core.models import (
+    DEFAULT_TASK_DUE_SOON_DAYS,
+    MAX_TASK_DUE_SOON_DAYS,
+    MIN_TASK_DUE_SOON_DAYS,
+    NOTIFICATION_EVENT_METADATA,
     AuditEvent,
     BackgroundJob,
+    CapabilityCode,
+    EmailDelivery,
+    EmailServiceConfiguration,
+    EmailTransport,
     JobStatus,
     Notification,
     NotificationCategory,
+    NotificationEventPreference,
+    NotificationEventType,
+    NotificationPreference,
     NotificationSeverity,
+    NotificationUserSettings,
+    event_delivery_by_category,
 )
+from core.permissions import has_action_capability
 from governance.management_views.operations import (
     AUDIT_SORT_FIELDS,
     _can_view_job,
@@ -404,6 +421,7 @@ class NotificationSerializer(serializers.ModelSerializer):
     message = serializers.CharField(source="display_message", read_only=True)
     severity_label = serializers.CharField(source="get_severity_display", read_only=True)
     category_label = serializers.CharField(source="get_category_display", read_only=True)
+    event_type_label = serializers.CharField(source="get_event_type_display", read_only=True)
 
     class Meta:
         model = Notification
@@ -415,6 +433,8 @@ class NotificationSerializer(serializers.ModelSerializer):
             "severity_label",
             "category",
             "category_label",
+            "event_type",
+            "event_type_label",
             "link",
             "read_at",
             "created_at",
@@ -423,6 +443,111 @@ class NotificationSerializer(serializers.ModelSerializer):
 
 class NotificationsReadSerializer(serializers.Serializer):
     marked_read = serializers.IntegerField()
+
+
+class CategoryPreferenceSerializer(serializers.Serializer):
+    category = serializers.ChoiceField(choices=NotificationCategory.choices)
+    label = serializers.CharField(read_only=True)
+    delivery = serializers.ChoiceField(choices=EmailDelivery.choices)
+
+
+class EventPreferenceSerializer(serializers.Serializer):
+    event_type = serializers.ChoiceField(choices=NotificationEventType.choices)
+    category = serializers.ChoiceField(choices=NotificationCategory.choices, read_only=True, allow_null=True)
+    label = serializers.CharField(read_only=True)
+    description = serializers.CharField(read_only=True)
+    delivery = serializers.CharField()
+    effective_delivery = serializers.ChoiceField(
+        choices=EmailDelivery.choices, read_only=True, allow_null=True
+    )
+    effective_delivery_by_category = serializers.DictField(
+        child=serializers.ChoiceField(choices=EmailDelivery.choices), read_only=True
+    )
+
+
+class NotificationPreferencesSerializer(serializers.Serializer):
+    task_due_soon_days = serializers.IntegerField(
+        min_value=MIN_TASK_DUE_SOON_DAYS, max_value=MAX_TASK_DUE_SOON_DAYS
+    )
+    email_service_enabled = serializers.BooleanField(read_only=True)
+    categories = CategoryPreferenceSerializer(many=True, read_only=True)
+    events = EventPreferenceSerializer(many=True, read_only=True)
+
+
+class NotificationPreferencesUpdateSerializer(serializers.Serializer):
+    task_due_soon_days = serializers.IntegerField(
+        min_value=MIN_TASK_DUE_SOON_DAYS, max_value=MAX_TASK_DUE_SOON_DAYS, required=False
+    )
+    categories = serializers.DictField(
+        child=serializers.ChoiceField(choices=EmailDelivery.choices),
+        required=False,
+    )
+    events = serializers.DictField(
+        child=serializers.ChoiceField(choices=[*EmailDelivery.values, "INHERIT", ""]),
+        required=False,
+    )
+
+    def validate_categories(self, value):
+        invalid = set(value) - set(NotificationCategory.values)
+        if invalid:
+            raise serializers.ValidationError(
+                gettext("Unsupported notification categories: %(items)s.")
+                % {"items": ", ".join(sorted(invalid))}
+            )
+        return value
+
+    def validate_events(self, value):
+        invalid = set(value) - set(NotificationEventType.values)
+        if invalid:
+            raise serializers.ValidationError(
+                gettext("Unsupported notification event types: %(items)s.")
+                % {"items": ", ".join(sorted(invalid))}
+            )
+        return value
+
+
+def _serialize_user_notification_preferences(user) -> dict:
+    stored_categories = dict(
+        NotificationPreference.objects.filter(user=user).values_list("category", "delivery")
+    )
+    stored_events = dict(
+        NotificationEventPreference.objects.filter(user=user).values_list("event_type", "delivery")
+    )
+    user_settings = NotificationUserSettings.objects.filter(user=user).first()
+    due_soon_days = user_settings.task_due_soon_days if user_settings else DEFAULT_TASK_DUE_SOON_DAYS
+    config = EmailServiceConfiguration.load()
+
+    categories = [
+        {
+            "category": value,
+            "label": str(label),
+            "delivery": stored_categories.get(value, EmailDelivery.IMMEDIATE),
+        }
+        for value, label in NotificationCategory.choices
+    ]
+    events = []
+    for event_value, event_label in NotificationEventType.choices:
+        group_category, description = NOTIFICATION_EVENT_METADATA[event_value]
+        override = stored_events.get(event_value, "")
+        by_category = event_delivery_by_category(event_value, stored_categories, override)
+        distinct = set(by_category.values())
+        events.append(
+            {
+                "event_type": event_value,
+                "category": group_category,
+                "label": str(event_label),
+                "description": str(description),
+                "delivery": override or "INHERIT",
+                "effective_delivery": distinct.pop() if len(distinct) == 1 else None,
+                "effective_delivery_by_category": by_category,
+            }
+        )
+    return {
+        "task_due_soon_days": due_soon_days,
+        "email_service_enabled": config.transport != EmailTransport.DISABLED,
+        "categories": categories,
+        "events": events,
+    }
 
 
 @extend_schema_view(
@@ -437,11 +562,12 @@ class NotificationsReadSerializer(serializers.Serializer):
                 description="ACTION also lists unread warnings that ask to act on a record",
             ),
             OpenApiParameter("category", str, enum=NotificationCategory.values),
+            OpenApiParameter("event_type", str, enum=NotificationEventType.values),
         ]
     )
 )
 class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
-    """The person's own notifications, with the page's filters and its mark-as-read actions."""
+    """The person's own notifications, with the page's filters, mark-as-read actions and e-mail preferences."""
 
     serializer_class = NotificationSerializer
     permission_classes = [permissions.IsAuthenticated]
@@ -464,6 +590,206 @@ class NotificationViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
     @decorators.action(detail=False, methods=["post"], url_path="read-all")
     def read_all(self, request):
         return response.Response({"marked_read": mark_all_notifications_read(request.user)})
+
+    @extend_schema(
+        methods=["get"],
+        responses=NotificationPreferencesSerializer,
+    )
+    @extend_schema(
+        methods=["put", "patch"],
+        request=NotificationPreferencesUpdateSerializer,
+        responses=NotificationPreferencesSerializer,
+    )
+    @decorators.action(detail=False, methods=["get", "put", "patch"], url_path="preferences")
+    def preferences(self, request):
+        if request.method in {"PUT", "PATCH"}:
+            serializer = NotificationPreferencesUpdateSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            data = serializer.validated_data
+            with transaction.atomic():
+                if "task_due_soon_days" in data:
+                    NotificationUserSettings.objects.update_or_create(
+                        user=request.user,
+                        defaults={"task_due_soon_days": data["task_due_soon_days"]},
+                    )
+                for category, delivery in data.get("categories", {}).items():
+                    NotificationPreference.objects.update_or_create(
+                        user=request.user,
+                        category=category,
+                        defaults={"delivery": delivery},
+                    )
+                for event_type, delivery in data.get("events", {}).items():
+                    if delivery in {"", "INHERIT"}:
+                        NotificationEventPreference.objects.filter(
+                            user=request.user, event_type=event_type
+                        ).delete()
+                    else:
+                        NotificationEventPreference.objects.update_or_create(
+                            user=request.user,
+                            event_type=event_type,
+                            defaults={"delivery": delivery},
+                        )
+        return response.Response(_serialize_user_notification_preferences(request.user))
+
+
+class EmailServiceSettingsSerializer(serializers.ModelSerializer):
+    transport_label = serializers.CharField(source="get_transport_display", read_only=True)
+    effective_from_email = serializers.CharField(read_only=True)
+    effective_api_endpoint = serializers.CharField(read_only=True)
+    has_smtp_password = serializers.SerializerMethodField()
+    has_api_secret = serializers.SerializerMethodField()
+    smtp_password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    api_secret = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    clear_smtp_password = serializers.BooleanField(write_only=True, required=False, default=False)
+
+    class Meta:
+        model = EmailServiceConfiguration
+        fields = [
+            "transport",
+            "transport_label",
+            "from_email",
+            "from_name",
+            "reply_to_email",
+            "effective_from_email",
+            "timeout_seconds",
+            "smtp_host",
+            "smtp_port",
+            "smtp_security",
+            "smtp_username",
+            "smtp_password",
+            "clear_smtp_password",
+            "has_smtp_password",
+            "api_provider",
+            "api_endpoint",
+            "effective_api_endpoint",
+            "api_domain",
+            "api_auth_type",
+            "api_auth_header",
+            "api_username",
+            "api_secret",
+            "has_api_secret",
+            "api_extra_headers",
+            "last_tested_at",
+            "last_test_ok",
+            "last_test_error",
+            "updated_at",
+        ]
+        read_only_fields = [
+            "last_tested_at",
+            "last_test_ok",
+            "last_test_error",
+            "updated_at",
+        ]
+
+    def get_has_smtp_password(self, obj) -> bool:
+        return bool(not obj._state.adding and obj.smtp_password)
+
+    def get_has_api_secret(self, obj) -> bool:
+        return bool(not obj._state.adding and obj.api_secret)
+
+    def validate(self, attrs):
+        self.instance.prepare_update(attrs)
+        return attrs
+
+
+class EmailServiceTestSerializer(serializers.Serializer):
+    recipient_email = serializers.EmailField()
+
+
+class EmailServiceTestResultSerializer(serializers.Serializer):
+    sent = serializers.IntegerField()
+    recipient_email = serializers.EmailField()
+    provider_message_id = serializers.CharField(allow_blank=True)
+
+
+class EmailServiceSettingsViewSet(viewsets.ViewSet):
+    """Singleton transactional e-mail configuration for global integration administrators."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = EmailServiceSettingsSerializer
+
+    def _require_read(self, user):
+        if not (
+            has_action_capability(user, CapabilityCode.SETTINGS_INTEGRATIONS_VIEW, "read", unit_id="")
+            or has_action_capability(user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "read", unit_id="")
+        ):
+            raise PermissionDenied
+
+    def _require_update(self, user):
+        if not has_action_capability(user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "update", unit_id=""):
+            raise PermissionDenied
+
+    def _require_execute(self, user):
+        if not has_action_capability(
+            user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "execute", unit_id=""
+        ):
+            raise PermissionDenied
+
+    @extend_schema(responses=EmailServiceSettingsSerializer)
+    def list(self, request, *args, **kwargs):
+        self._require_read(request.user)
+        config = EmailServiceConfiguration.load()
+        return response.Response(EmailServiceSettingsSerializer(config).data)
+
+    @extend_schema(request=EmailServiceSettingsSerializer, responses=EmailServiceSettingsSerializer)
+    def create(self, request, *args, **kwargs):
+        self._require_update(request.user)
+        return self._save(request, partial=True)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("id", OpenApiTypes.INT, OpenApiParameter.PATH)],
+        responses=EmailServiceSettingsSerializer,
+    )
+    def retrieve(self, request, pk=None, *args, **kwargs):
+        self._require_read(request.user)
+        config = EmailServiceConfiguration.load()
+        return response.Response(EmailServiceSettingsSerializer(config).data)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("id", OpenApiTypes.INT, OpenApiParameter.PATH)],
+        request=EmailServiceSettingsSerializer,
+        responses=EmailServiceSettingsSerializer,
+    )
+    def update(self, request, pk=None, *args, **kwargs):
+        self._require_update(request.user)
+        return self._save(request, partial=False)
+
+    @extend_schema(
+        parameters=[OpenApiParameter("id", OpenApiTypes.INT, OpenApiParameter.PATH)],
+        request=EmailServiceSettingsSerializer,
+        responses=EmailServiceSettingsSerializer,
+    )
+    def partial_update(self, request, pk=None, *args, **kwargs):
+        self._require_update(request.user)
+        return self._save(request, partial=True)
+
+    @transaction.atomic
+    def _save(self, request, *, partial: bool):
+        config = EmailServiceConfiguration.load(for_update=True)
+        serializer = EmailServiceSettingsSerializer(config, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        instance = serializer.save(updated_by=request.user)
+        return response.Response(EmailServiceSettingsSerializer(instance).data)
+
+    @extend_schema(request=EmailServiceTestSerializer, responses=EmailServiceTestResultSerializer)
+    @decorators.action(detail=False, methods=["post"], url_path="test")
+    def test(self, request):
+        self._require_execute(request.user)
+        serializer = EmailServiceTestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        recipient_email = serializer.validated_data["recipient_email"]
+        try:
+            result = send_test_email(recipient_email=recipient_email, actor=request.user)
+        except (EmailDeliveryError, DjangoValidationError, OSError) as exc:
+            detail = exc.messages if isinstance(exc, DjangoValidationError) else [str(exc)]
+            raise serializers.ValidationError({"detail": detail}) from exc
+        return response.Response(
+            {
+                "sent": result.sent,
+                "recipient_email": recipient_email,
+                "provider_message_id": result.provider_message_id,
+            }
+        )
 
 
 class SearchResultSerializer(serializers.Serializer):

@@ -1,0 +1,10 @@
+{% autoescape off %}{% load i18n %}{{ title }}
+
+{{ message }}
+{% if link %}
+{{ link }}
+{% endif %}
+{{ footer_reason }}
+{% if preferences_url %}{% translate "Manage e-mail notification preferences" %}: {{ preferences_url }}{% endif %}
+{% if notifications_url %}{{ notifications_url }}{% endif %}
+{% endautoescape %}

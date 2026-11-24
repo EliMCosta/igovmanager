@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, urlsplit, urlunsplit
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import (
     F,
     Q,
@@ -22,12 +23,22 @@ from compliance.permissions import can_access_compliance
 from compliance.services.dashboard import build_compliance_dashboard
 from core.list_filters import choice_filter, filter_field, filter_options, list_filter_context, search_filter
 from core.models import (
+    DEFAULT_TASK_DUE_SOON_DAYS,
+    MAX_TASK_DUE_SOON_DAYS,
+    MIN_TASK_DUE_SOON_DAYS,
+    NOTIFICATION_EVENT_METADATA,
     CapabilityCode,
     EmailDelivery,
+    EmailServiceConfiguration,
+    EmailTransport,
     Notification,
     NotificationCategory,
+    NotificationEventPreference,
+    NotificationEventType,
     NotificationPreference,
     NotificationSeverity,
+    NotificationUserSettings,
+    event_delivery_by_category,
 )
 from core.module_access import current_availability
 from core.navigation import SECTIONS, settings_first_navigation
@@ -232,15 +243,18 @@ def _notification_drawer_context(user) -> dict:
 def filter_notifications(user, params) -> tuple:
     """The user's own notifications as their page lists them; invalid filter values are dropped.
 
-    The page and the API share it; returns the queryset, query, reading state, severity and category.
+    The page and the API share it; returns queryset, query, reading state, severity, category and event_type.
     """
     notifications = Notification.objects.filter(recipient=user)
     query = params.get("q", "").strip()
     read_state = params.get("read", "").strip()
     severity = params.get("severity", "").strip()
     category = params.get("category", "").strip()
+    event_type = params.get("event_type", "").strip()
     if category not in {"", *NotificationCategory.values}:
         category = ""
+    if event_type not in {"", *NotificationEventType.values}:
+        event_type = ""
     if read_state not in {"", "unread", "read"}:
         read_state = ""
     if severity not in {"", *NotificationSeverity.values}:
@@ -271,7 +285,15 @@ def filter_notifications(user, params) -> tuple:
     notifications = filter_field(
         notifications, params, "category", "category", default=category, allowed=NotificationCategory.values
     )
-    return notifications, query, read_state, severity, category
+    notifications = filter_field(
+        notifications,
+        params,
+        "event_type",
+        "event_type",
+        default=event_type,
+        allowed=NotificationEventType.values,
+    )
+    return notifications, query, read_state, severity, category, event_type
 
 
 def mark_notification_read(notification) -> None:
@@ -294,7 +316,9 @@ def notification_list(request: HttpRequest) -> HttpResponse:
         return render(
             request, "management/_notification_drawer.html", _notification_drawer_context(request.user)
         )
-    notifications, query, read_state, severity, category = filter_notifications(request.user, request.GET)
+    notifications, query, read_state, severity, category, event_type = filter_notifications(
+        request.user, request.GET
+    )
     page = _page(request, notifications)
     filters = list_filter_context(
         clear_url=reverse("management:notification-list"),
@@ -323,12 +347,20 @@ def notification_list(request: HttpRequest) -> HttpResponse:
                 NotificationCategory.choices,
                 empty_label=gettext("All categories"),
             ),
+            choice_filter(
+                "event_type",
+                gettext("Event type"),
+                event_type,
+                NotificationEventType.choices,
+                empty_label=gettext("All events"),
+            ),
         ],
         active_labels=[
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             {"unread": gettext("unread"), "read": gettext("read")}.get(read_state),
             dict(NotificationSeverity.choices).get(severity),
             dict(NotificationCategory.choices).get(category),
+            dict(NotificationEventType.choices).get(event_type),
         ],
     )
     return render(
@@ -338,23 +370,114 @@ def notification_list(request: HttpRequest) -> HttpResponse:
     )
 
 
+def _notification_preference_groups(stored_categories: dict[str, str], stored_events: dict[str, str]):
+    delivery_labels = dict(EmailDelivery.choices)
+    groups = []
+    for category_value, category_label in [*NotificationCategory.choices, (None, gettext("Discussion"))]:
+        category_delivery = stored_categories.get(category_value, EmailDelivery.IMMEDIATE)
+        events = []
+        for event_value, event_label in NotificationEventType.choices:
+            meta_category, description = NOTIFICATION_EVENT_METADATA[event_value]
+            if meta_category != category_value:
+                continue
+            override = stored_events.get(event_value, "")
+            inherited = event_delivery_by_category(event_value, stored_categories)
+            default_label = (
+                ", ".join(
+                    f"{NotificationCategory(area).label}: {delivery_labels[value]}"
+                    for area, value in inherited.items()
+                )
+                if meta_category is None
+                else delivery_labels[category_delivery]
+            )
+            events.append(
+                {
+                    "value": event_value,
+                    "field_name": f"event:{event_value}",
+                    "label": event_label,
+                    "description": description,
+                    "delivery": override,
+                    "default_label": default_label,
+                    "customized": bool(override),
+                }
+            )
+        groups.append(
+            {
+                "category": category_value,
+                "label": category_label,
+                "delivery": category_delivery,
+                "delivery_label": delivery_labels.get(category_delivery, category_delivery),
+                "events": events,
+                "customized_count": sum(1 for item in events if item["customized"]),
+            }
+        )
+    return groups
+
+
 @login_required
 def notification_settings(request: HttpRequest) -> HttpResponse:
-    """How each kind of notification reaches the user's inbox: each one, a daily digest, or not at all."""
+    """How each domain and event type reaches the user's inbox: immediate, daily digest, or in-app only."""
     stored = dict(
         NotificationPreference.objects.filter(user=request.user).values_list("category", "delivery")
     )
+    stored_events = dict(
+        NotificationEventPreference.objects.filter(user=request.user).values_list("event_type", "delivery")
+    )
+    user_settings = NotificationUserSettings.objects.filter(user=request.user).first()
+    due_soon_days = user_settings.task_due_soon_days if user_settings else DEFAULT_TASK_DUE_SOON_DAYS
+    due_soon_error = ""
+
     if request.method == "POST":
-        for category in NotificationCategory.values:
-            delivery = request.POST.get(category, EmailDelivery.IMMEDIATE)
-            if delivery not in EmailDelivery.values:
-                delivery = EmailDelivery.IMMEDIATE
-            if stored.get(category, EmailDelivery.IMMEDIATE) != delivery:
-                NotificationPreference.objects.update_or_create(
-                    user=request.user, category=category, defaults={"delivery": delivery}
-                )
-        messages.success(request, gettext("Notification settings saved."))
-        return redirect("management:notification-settings")
+        if "task_due_soon_days" in request.POST:
+            raw_days = request.POST.get("task_due_soon_days", "").strip()
+            try:
+                parsed_days = int(raw_days)
+                if not MIN_TASK_DUE_SOON_DAYS <= parsed_days <= MAX_TASK_DUE_SOON_DAYS:
+                    raise ValueError
+            except ValueError:
+                due_soon_error = gettext(
+                    "Choose between {min} and {max} days before the due date."
+                ).format(min=MIN_TASK_DUE_SOON_DAYS, max=MAX_TASK_DUE_SOON_DAYS)
+            else:
+                due_soon_days = parsed_days
+        categories = {key: request.POST[key] for key in NotificationCategory.values if key in request.POST}
+        events = {
+            key: request.POST[f"event:{key}"]
+            for key in NotificationEventType.values
+            if f"event:{key}" in request.POST
+        }
+        invalid_delivery = any(value not in EmailDelivery.values for value in categories.values()) or any(
+            value not in {*EmailDelivery.values, "", "INHERIT"} for value in events.values()
+        )
+        if not due_soon_error and not invalid_delivery:
+            with transaction.atomic():
+                if "task_due_soon_days" in request.POST and (
+                    user_settings or due_soon_days != DEFAULT_TASK_DUE_SOON_DAYS
+                ):
+                    NotificationUserSettings.objects.update_or_create(
+                        user=request.user, defaults={"task_due_soon_days": due_soon_days}
+                    )
+                for category, delivery in categories.items():
+                    if stored.get(category, EmailDelivery.IMMEDIATE) != delivery:
+                        NotificationPreference.objects.update_or_create(
+                            user=request.user, category=category, defaults={"delivery": delivery}
+                        )
+                for event_type, delivery in events.items():
+                    if delivery in {"", "INHERIT"}:
+                        NotificationEventPreference.objects.filter(
+                            user=request.user, event_type=event_type
+                        ).delete()
+                    elif stored_events.get(event_type) != delivery:
+                        NotificationEventPreference.objects.update_or_create(
+                            user=request.user, event_type=event_type, defaults={"delivery": delivery}
+                        )
+            messages.success(request, gettext("Notification settings saved."))
+            return redirect("management:notification-settings")
+        if invalid_delivery:
+            messages.error(request, gettext("Select a valid e-mail delivery preference."))
+
+    email_config = EmailServiceConfiguration.load()
+    groups = _notification_preference_groups(stored, stored_events)
     return render(
         request,
         "management/notification_settings.html",
@@ -363,8 +486,16 @@ def notification_settings(request: HttpRequest) -> HttpResponse:
                 (value, label, stored.get(value, EmailDelivery.IMMEDIATE))
                 for value, label in NotificationCategory.choices
             ],
+            "groups": groups,
             "deliveries": EmailDelivery.choices,
+            "due_soon_days": due_soon_days,
+            "due_soon_min": MIN_TASK_DUE_SOON_DAYS,
+            "due_soon_max": MAX_TASK_DUE_SOON_DAYS,
+            "due_soon_error": due_soon_error,
+            "user_has_email": bool(request.user.email),
+            "email_service_disabled": email_config.transport == EmailTransport.DISABLED,
         },
+        status=400 if request.method == "POST" else 200,
     )
 
 

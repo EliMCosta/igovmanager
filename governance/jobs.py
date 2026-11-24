@@ -2,19 +2,15 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
-from smtplib import SMTPRecipientsRefused
-from urllib.parse import urljoin
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
 from django.db import transaction
-from django.urls import reverse
 from django.utils.translation import gettext, ngettext
 
+from core.email_templates import render_digest_email, render_notification_email
+from core.email_transport import EmailDeliveryError, deliver_email
 from core.jobs import job_handler
-from core.localization import organization_locale, organization_settings, user_language
-from core.models import EmailState, Notification
+from core.models import EmailServiceConfiguration, EmailState, Notification
 from core.module_access import current_availability
 from governance.models import ExportRequest, GRCReport, ICTPlanRevision, ImportBatch
 from governance.services.contracts import schedule_renewal_alerts
@@ -111,38 +107,30 @@ def send_notification_email(payload: dict) -> dict:
         )
         notification.save(update_fields=["email_state", "email_error", "updated_at"])
         return {"skipped": True}
-    # Stored links are app paths; mail clients need the public origin. urljoin keeps absolute links.
-    link = urljoin(settings.GOVTIC_PUBLIC_URL, notification.link) if notification.link else ""
-    notifications_url = urljoin(settings.GOVTIC_PUBLIC_URL, reverse("management:notification-list"))
-    organization_name = organization_settings().organization_name or "iGovManager"
-    with organization_locale(language=user_language(notification.recipient)):
-        subject = gettext("[%(organization_name)s] %(title)s") % {
-            "organization_name": organization_name,
-            "title": notification.display_title,
-        }
-        footer = gettext("You received this message because of your role in %(organization_name)s.") % {
-            "organization_name": organization_name
-        }
-        body = f"{notification.display_message}\n\n{link}\n\n{footer}\n{notifications_url}"
+    email = render_notification_email(notification)
     try:
-        sent = send_mail(
-            subject,
-            body,
-            None,
-            [notification.recipient.email],
-            fail_silently=False,
-        )
-        if sent != 1:
-            raise RuntimeError(gettext("The e-mail server did not confirm sending the message."))
+        result = deliver_email(email)
+    except EmailDeliveryError as exc:
+        notification.email_state = EmailState.FAILED
+        notification.email_error = str(exc)[:8000]
+        notification.save(update_fields=["email_state", "email_error", "updated_at"])
+        if exc.permanent:
+            return {"failed": True, "permanent": True}
+        raise
     except Exception as exc:
         notification.email_state = EmailState.FAILED
         notification.email_error = str(exc)[:8000]
         notification.save(update_fields=["email_state", "email_error", "updated_at"])
         raise
+    if result.skipped:
+        notification.email_state = EmailState.SKIPPED
+        notification.email_error = result.reason[:8000]
+        notification.save(update_fields=["email_state", "email_error", "updated_at"])
+        return {"skipped": True}
     notification.email_state = EmailState.SENT
     notification.email_error = ""
     notification.save(update_fields=["email_state", "email_error", "updated_at"])
-    return {"sent": sent}
+    return {"sent": result.sent}
 
 
 @job_handler("notification.digest")
@@ -152,11 +140,10 @@ def send_notification_digests(payload: dict) -> dict:
     for notification in (
         Notification.objects.filter(email_state=EmailState.DIGEST)
         .select_related("recipient")
-        .order_by("created_at")
+        .order_by("created_at", "pk")
     ):
         pending[notification.recipient].append(notification)
-    organization_name = organization_settings().organization_name or "iGovManager"
-    notifications_url = urljoin(settings.GOVTIC_PUBLIC_URL, reverse("management:notification-list"))
+    active_config = EmailServiceConfiguration.load()
     sent = 0
     failures = []
     for recipient, items in pending.items():
@@ -169,34 +156,27 @@ def send_notification_digests(payload: dict) -> dict:
                 else gettext("User without e-mail address."),
             )
             continue
-        with organization_locale(language=user_language(recipient)):
-            subject = ngettext(
-                "[%(organization_name)s] %(count)s notification today",
-                "[%(organization_name)s] %(count)s notifications today",
-                len(items),
-            ) % {
-                "organization_name": organization_name,
-                "count": len(items),
-            }
-            footer = gettext("You receive this digest because of your notification settings.")
-            lines = [
-                f"- {item.display_title}\n  {urljoin(settings.GOVTIC_PUBLIC_URL, item.link) if item.link else ''}".rstrip()
-                for item in items
-            ]
+        email = render_digest_email(recipient, items)
         try:
-            send_mail(
-                subject, "\n".join(lines) + f"\n\n{footer}\n{notifications_url}", None, [recipient.email]
-            )
-        except SMTPRecipientsRefused as exc:
-            # The address itself is refused: retrying can't help, so the items stop waiting.
-            Notification.objects.filter(pk__in=ids).update(
-                email_state=EmailState.FAILED, email_error=str(exc)[:8000]
-            )
+            result = deliver_email(email, config=active_config)
+        except EmailDeliveryError as exc:
+            if exc.permanent:
+                Notification.objects.filter(pk__in=ids).update(
+                    email_state=EmailState.FAILED, email_error=str(exc)[:8000]
+                )
+                continue
+            Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])
+            failures.append(exc)
             continue
         except Exception as exc:
             # Kept for the digest: the job retry (or tomorrow's run) sends them; sent digests are not repeated.
             Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])
             failures.append(exc)
+            continue
+        if result.skipped:
+            Notification.objects.filter(pk__in=ids).update(
+                email_state=EmailState.SKIPPED, email_error=result.reason[:8000]
+            )
             continue
         Notification.objects.filter(pk__in=ids).update(email_state=EmailState.SENT, email_error="")
         sent += 1

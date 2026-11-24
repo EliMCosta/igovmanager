@@ -19,6 +19,7 @@ from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_http_methods, require_POST
 
+from core.email_transport import EmailDeliveryError, send_test_email
 from core.forms import person_label
 from core.list_filters import (
     apply_sort,
@@ -29,10 +30,13 @@ from core.list_filters import (
     search_filter,
 )
 from core.models import (
+    EMAIL_API_DEFAULT_ENDPOINTS,
     AccessRole,
     AssignmentSource,
     AuditEvent,
     CapabilityCode,
+    EmailServiceConfiguration,
+    EmailTransport,
     GovernanceSettings,
     JobPosition,
     JobPositionKind,
@@ -52,6 +56,8 @@ from core.permissions import (
 from core.positions import delete_position, save_position
 from governance.forms import (
     AccessRoleForm,
+    EmailServiceConfigurationForm,
+    EmailServiceTestForm,
     JobPositionForm,
     OrganizationUnitForm,
     PositionForm,
@@ -256,8 +262,92 @@ def settings_overview(request: HttpRequest) -> HttpResponse:
             ),
             # Integration configuration maintains release executors too: reach them here (XCUT-05).
             "can_configure_executors": can_configure_executors(request.user),
+            "email_service_label": EmailServiceConfiguration.load().summary_label,
         },
     )
+
+
+def _email_settings_context(request, config, form, test_form):
+    can_update = has_action_capability(
+        request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "update", unit_id=""
+    )
+    can_test = has_action_capability(
+        request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "execute", unit_id=""
+    )
+    allowed_origins = sorted(getattr(django_settings, "EMAIL_API_ALLOWED_ORIGINS", ()))
+    private_origins = sorted(getattr(django_settings, "EMAIL_API_ALLOWED_PRIVATE_ORIGINS", ()))
+    persisted = not config._state.adding
+    return {
+        "config": config,
+        "form": form,
+        "test_form": test_form,
+        "can_update": can_update,
+        "can_test": can_test,
+        "has_smtp_password": bool(persisted and config.smtp_password),
+        "has_api_secret": bool(persisted and config.api_secret),
+        "provider_endpoints": EMAIL_API_DEFAULT_ENDPOINTS,
+        "allowed_origins": allowed_origins,
+        "private_origins": private_origins,
+        "env_email_backend": django_settings.EMAIL_BACKEND,
+        "env_from_email": django_settings.DEFAULT_FROM_EMAIL,
+        "transport_disabled": config.transport == EmailTransport.DISABLED,
+    }
+
+
+@global_capabilities_required(
+    CapabilityCode.SETTINGS_INTEGRATIONS_VIEW,
+    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+)
+@require_http_methods(["GET", "POST"])
+@transaction.atomic
+def email_settings(request: HttpRequest) -> HttpResponse:
+    if request.method == "POST":
+        _require_config_action(request, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "update")
+    config = EmailServiceConfiguration.load(for_update=request.method == "POST")
+    form = EmailServiceConfigurationForm(request.POST or None, instance=config)
+    test_form = EmailServiceTestForm(initial={"recipient_email": request.user.email or ""})
+    if request.method == "POST" and form.is_valid():
+        instance = form.save(commit=False)
+        instance.updated_by = request.user
+        instance.save()
+        messages.success(request, gettext("E-mail service configuration saved."))
+        return redirect("management:email-settings")
+    if not has_action_capability(
+        request.user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "update", unit_id=""
+    ):
+        for field in form.fields.values():
+            field.disabled = True
+    return render(
+        request,
+        "management/email_settings.html",
+        _email_settings_context(request, config, form, test_form),
+    )
+
+
+@global_capabilities_required(CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE)
+@require_POST
+def email_settings_test(request: HttpRequest) -> HttpResponse:
+    _require_config_action(request, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "execute")
+    config = EmailServiceConfiguration.load()
+    test_form = EmailServiceTestForm(request.POST)
+    if not test_form.is_valid():
+        messages.error(request, gettext("Enter a valid recipient e-mail address to send a test message."))
+        return redirect("management:email-settings")
+    recipient_email = test_form.cleaned_data["recipient_email"]
+    try:
+        send_test_email(recipient_email=recipient_email, actor=request.user, config=config)
+    except (EmailDeliveryError, ValidationError, OSError) as exc:
+        detail = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+        messages.error(
+            request,
+            gettext("Test e-mail failed: %(error)s") % {"error": detail[:300]},
+        )
+    else:
+        messages.success(
+            request,
+            gettext("Test e-mail sent to %(recipient)s.") % {"recipient": recipient_email},
+        )
+    return redirect("management:email-settings")
 
 
 UNIT_SORT_FIELDS = {"code": "code", "name": "name", "parent": "parent__name", "status": "active"}

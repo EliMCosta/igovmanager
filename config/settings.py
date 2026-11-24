@@ -254,6 +254,20 @@ EMAIL_HOST_USER = os.getenv("SMTP_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("SMTP_USE_TLS", True)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "govtic@localhost")
+# Optional origin allowlist and custom CA bundle for admin-configured REST API e-mail delivery.
+EMAIL_API_ALLOWED_ORIGINS = {
+    origin.strip().rstrip("/")
+    for origin in os.getenv("EMAIL_API_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+}
+EMAIL_API_ALLOWED_PRIVATE_ORIGINS = {
+    origin.strip().rstrip("/")
+    for origin in os.getenv("EMAIL_API_ALLOWED_PRIVATE_ORIGINS", "").split(",")
+    if origin.strip()
+}
+EMAIL_API_CA_BUNDLE = os.getenv("EMAIL_API_CA_BUNDLE", "").strip()
+if EMAIL_API_CA_BUNDLE and not Path(EMAIL_API_CA_BUNDLE).is_file():
+    raise ImproperlyConfigured("EMAIL_API_CA_BUNDLE must name a readable CA bundle")
 # Canonical public origin used to turn notification paths into e-mail links.
 GOVTIC_PUBLIC_URL = os.getenv("GOVTIC_PUBLIC_URL", "")
 
@@ -383,6 +397,13 @@ SPECTACULAR_SETTINGS = {
         "JobStatusEnum": "core.models.JobStatus.choices",
         "ExportStatusEnum": "governance.transfer_models.ExportStatus.choices",
         "NotificationSeverityEnum": "core.models.NotificationSeverity.choices",
+        "NotificationCategoryEnum": "core.models.NotificationCategory.choices",
+        "NotificationEventTypeEnum": "core.models.NotificationEventType.choices",
+        "EmailTransportEnum": "core.models.EmailTransport.choices",
+        "EmailSmtpSecurityEnum": "core.models.EmailSmtpSecurity.choices",
+        "EmailApiProviderEnum": "core.models.EmailApiProvider.choices",
+        "EmailApiAuthTypeEnum": "core.models.EmailApiAuthType.choices",
+        "EmailDeliveryEnum": "core.models.EmailDelivery.choices",
         "SeverityEnum": "compliance.models.FindingSeverity.choices",
     },
 }

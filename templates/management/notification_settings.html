@@ -5,36 +5,125 @@
 <header class="page-header">
   <div class="page-header-main">
     <h1 id="notification-settings-heading">{% translate "Notification settings" %}</h1>
-    <p class="page-header-description">{% translate "Every notification stays in the platform. Choose how each kind also reaches your e-mail." %}</p>
+    <p class="page-header-description">{% translate "Every notification stays in the platform. Choose default e-mail delivery per area and customize individual event types." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:notification-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to notifications") %}</a>
   </div>
 </header>
-<form method="post" class="panel">{% csrf_token %}
-  <div data-scroll-region class="ui-table-scroll">
-  <table class="ui-table notification-settings-table" aria-labelledby="notification-settings-heading">
-    <thead>
-      <tr>
-        <th scope="col">{% translate "Notifications about" %}</th>
-        <th scope="col">{% translate "E-mail" %}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for value, label, current in rows %}
-      <tr>
-        <th scope="row">
-          <label for="delivery-{{ value }}">{{ label }}</label>
-        </th>
-        <td>
-          <select class="ui-select" id="delivery-{{ value }}" name="{{ value }}">{% for option, option_label in deliveries %}<option value="{{ option }}"{% if option == current %} selected{% endif %}>{{ option_label }}</option>{% endfor %}</select>
-        </td>
-      </tr>
+
+{% if email_service_disabled %}
+<div class="ui-alert ui-alert-warning mb-4" role="status">
+  {% translate "Outgoing e-mail delivery is currently disabled by the administrator. Your preferences are saved and will apply as soon as e-mail delivery is enabled." %}
+</div>
+{% endif %}
+{% if not user_has_email %}
+<div class="ui-alert ui-alert-warning mb-4" role="status">
+  {% translate "Your account does not have an e-mail address registered yet. Notifications will remain in the platform until an e-mail address is configured on your profile." %}
+</div>
+{% endif %}
+
+<form method="post" class="grid gap-4">{% csrf_token %}
+  <section class="panel" aria-labelledby="due-soon-heading">
+    <h2 class="text-base mb-1" id="due-soon-heading">{% translate "Task deadline advance reminder" %}</h2>
+    <p class="ui-hint mb-3">{% translate "Choose how many days before a task's due date or deadline you want to receive the approaching-due-date notification." %}</p>
+    <div class="notification-lead-row">
+      <label class="ui-label mb-0" for="id_task_due_soon_days">{% translate "Days before due date" %}</label>
+      <input
+        class="ui-input notification-lead-input"
+        type="number"
+        id="id_task_due_soon_days"
+        name="task_due_soon_days"
+        min="{{ due_soon_min }}"
+        max="{{ due_soon_max }}"
+        value="{{ due_soon_days }}"
+        required
+      >
+      <span class="ui-hint">{% blocktranslate with min=due_soon_min max=due_soon_max %}Between {{ min }} and {{ max }} days (default: 3).{% endblocktranslate %}</span>
+    </div>
+    {% if due_soon_error %}
+    <div class="ui-error block mt-2" role="alert">{{ due_soon_error }}</div>
+    {% endif %}
+  </section>
+
+  <section class="panel" aria-labelledby="category-defaults-heading">
+    <h2 class="text-base mb-1" id="category-defaults-heading">{% translate "Default e-mail delivery by area" %}</h2>
+    <p class="ui-hint mb-3">{% translate "Applies to all events in each area unless customized below." %}</p>
+    <div data-scroll-region class="ui-table-scroll">
+    <table class="ui-table notification-settings-table" aria-labelledby="category-defaults-heading">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "Notifications about" %}</th>
+          <th scope="col">{% translate "E-mail" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for value, label, current in rows %}
+        <tr>
+          <th scope="row">
+            <label for="delivery-{{ value }}">{{ label }}</label>
+          </th>
+          <td>
+            <select class="ui-select" id="delivery-{{ value }}" name="{{ value }}">{% for option, option_label in deliveries %}<option value="{{ option }}"{% if option == current %} selected{% endif %}>{{ option_label }}</option>{% endfor %}</select>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="event-overrides-heading">
+    <h2 class="text-base mb-1" id="event-overrides-heading">{% translate "Fine-tune by event type" %}</h2>
+    <p class="ui-hint mb-3">{% translate "Override the area default for specific events—for example, get immediate e-mails for new tasks and @mentions while bundling status changes into a daily digest." %}</p>
+    <div class="grid gap-3">
+      {% for group in groups %}
+      <details class="notification-event-group"{% if group.category == 'WORK' or group.customized_count %} open{% endif %}>
+        <summary class="notification-event-summary">
+          <span>{{ group.label }}</span>
+          <span class="notification-event-summary-meta">
+            {% if group.category %}<span class="ui-badge ui-tone-secondary">{{ group.delivery_label }}</span>{% endif %}
+            {% if group.customized_count %}
+            <span class="ui-badge ui-tone-info">{% blocktranslate count count=group.customized_count %}{{ count }} customized{% plural %}{{ count }} customized{% endblocktranslate %}</span>
+            {% endif %}
+          </span>
+        </summary>
+        <div class="notification-event-body">
+          <table class="ui-table notification-settings-table notification-event-table">
+            <thead>
+              <tr>
+                <th scope="col">{% translate "Event" %}</th>
+                <th scope="col">{% translate "E-mail" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for event in group.events %}
+              <tr>
+                <th scope="row">
+                  <label for="event-delivery-{{ event.value }}">{{ event.label }}</label>
+                  <p class="ui-hint notification-event-desc">{{ event.description }}</p>
+                </th>
+                <td>
+                  <select class="ui-select" id="event-delivery-{{ event.value }}" name="{{ event.field_name }}">
+                    <option value=""{% if not event.delivery %} selected{% endif %}>{% blocktranslate with default=event.default_label %}Follow area default ({{ default }}){% endblocktranslate %}</option>
+                    {% for option, option_label in deliveries %}
+                    <option value="{{ option }}"{% if option == event.delivery %} selected{% endif %}>{{ option_label }}</option>
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </details>
       {% endfor %}
-    </tbody>
-  </table>
+    </div>
+  </section>
+
+  <div>
+    <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>
   </div>
-  <button class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>
 </form>
 {% endblock %}
 {% block local_navigation %}{% endblock %}

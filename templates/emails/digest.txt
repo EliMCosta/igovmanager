@@ -1,0 +1,9 @@
+{% autoescape off %}{% load i18n %}{{ heading }}
+
+{% for item in items %}- {{ item.title }}{% if item.link %}
+  {{ item.link }}{% endif %}
+{% endfor %}
+{{ footer_reason }}
+{% if notifications_url %}{{ notifications_url }}{% endif %}
+{% if preferences_url %}{% translate "Manage e-mail notification preferences" %}: {{ preferences_url }}{% endif %}
+{% endautoescape %}

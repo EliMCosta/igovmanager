@@ -5624,6 +5624,19 @@ a.panel:focus-visible {
 .select-dependency-status { display: block; margin-top: .375rem; }
 .task-bulk-bar .task-bulk-count { flex-shrink: 1; min-width: 0; overflow-wrap: anywhere; }
 .task-bulk-bar :is(.ui-select, .ui-input, .select-picker) { min-width: 0; max-width: 100%; }
+.notification-lead-row { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.notification-lead-input { width: 5.5rem; max-width: 100%; }
+.notification-event-group { border: 1px solid var(--gov-border); border-radius: var(--gov-radius); padding: .75rem 1rem; }
+.notification-event-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; cursor: pointer; font-weight: var(--gov-font-semibold); list-style: none; }
+.notification-event-summary-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+.notification-event-body { margin-top: .75rem; }
+.notification-event-desc { margin: .25rem 0 0; font-weight: var(--gov-font-regular); max-width: 58ch; }
+.email-status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem 1.5rem; margin: .75rem 0 0; }
+.email-status-grid dt { font-size: var(--gov-text-xs); color: var(--gov-muted); font-weight: var(--gov-font-semibold); text-transform: uppercase; letter-spacing: var(--gov-tracking-wide); }
+.email-status-grid dd { margin: .25rem 0 0; font-weight: var(--gov-font-medium); overflow-wrap: anywhere; }
+.email-test-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .75rem; }
+.email-test-field { flex: 1 1 16rem; min-width: 0; }
+.email-payload-sample { margin: .5rem 0 0; padding: .75rem 1rem; border-radius: var(--gov-radius-sm); background: var(--gov-surface-soft); border: 1px solid var(--gov-border); overflow-x: auto; font-size: var(--gov-text-xs); }
 @media (max-width: 767.98px) {
   /* Each notification category keeps a full-width, labelled delivery choice on a phone. */
   .notification-settings-table, .notification-settings-table tbody { display: block; width: 100%; }

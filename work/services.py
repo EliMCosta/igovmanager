@@ -16,15 +16,18 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.formats import number_format
 from django.utils.text import format_lazy
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext, gettext_lazy, ngettext_lazy
 
 from compliance.services.evidence import inspect_evidence_file
 from core.forms import person_label
 from core.localization import freeze_text, localized_choice_label, localized_date, organization_settings
 from core.models import (
+    DEFAULT_TASK_DUE_SOON_DAYS,
     CapabilityCode,
     Notification,
+    NotificationEventType,
     NotificationSeverity,
+    NotificationUserSettings,
     RoleAssignment,
 )
 from core.permissions import action_capability_candidates, authorized_queryset, has_action_capability
@@ -142,6 +145,7 @@ def _notify(
     severity: str = NotificationSeverity.INFO,
     actor=None,
     about=None,
+    event_type: str | None = None,
 ) -> Notification | None:
     from core.review import notify as _review_support_notify
 
@@ -154,6 +158,7 @@ def _notify(
         severity=severity,
         actor=actor,
         about=about,
+        event_type=event_type,
     )
 
 
@@ -2416,37 +2421,64 @@ def _task_managers(task: Task) -> Iterable:
             yield assignment.user
 
 
-def _deadline_alert_titles():
-    return {
-        "D-3": gettext_lazy("Task time in three days"),
-        "DUE": gettext_lazy("Task deadline expires today"),
-        "D+1": gettext_lazy("Overdue task"),
-    }
+def _due_soon_title(days: int):
+    if days == 1:
+        return gettext_lazy("Task due tomorrow")
+    if days == 3:
+        return gettext_lazy("Task time in three days")
+    return format_lazy(
+        ngettext_lazy("Task due in {days} day", "Task due in {days} days", days),
+        days=days,
+    )
 
 
 def _emit_field_deadline_alerts(*, field: str, today) -> int:
     sent = 0
-    titles = _deadline_alert_titles()
+    user_lead_days = dict(
+        NotificationUserSettings.objects.values_list("user_id", "task_due_soon_days")
+    )
+    active_lead_days = set(user_lead_days.values()) | {DEFAULT_TASK_DUE_SOON_DAYS}
+    target_dates = {today + timedelta(days=days) for days in active_lead_days} | {
+        today,
+        today - timedelta(days=1),
+    }
     tasks = (
         Task.objects.filter(structure_type="ACTIVITY")
         .exclude(status__in=TERMINAL_TASK_STATUSES)
-        .filter(**{f"{field}__in": [today + timedelta(days=3), today, today - timedelta(days=1)]})
+        .filter(**{f"{field}__in": target_dates})
         .select_related("assignee", "project__manager")
     )
     for task in tasks:
         due = getattr(task, field)
         delta = (due - today).days
-        moment = "D-3" if delta == 3 else "DUE" if delta == 0 else "D+1"
         recipients = (
             [task.assignee]
             if task.assignee_id and can_view_task(task.assignee, task)
             else list(_task_managers(task))
         )
-        if moment == "D+1":
+        if delta == -1:
             recipients = list(recipients) + [
                 manager for manager in _task_managers(task) if manager not in recipients
             ]
         for recipient in recipients:
+            if delta > 0:
+                preferred_days = user_lead_days.get(recipient.pk, DEFAULT_TASK_DUE_SOON_DAYS)
+                if delta != preferred_days:
+                    continue
+                moment = f"D-{delta}"
+                title = _due_soon_title(delta)
+                severity = NotificationSeverity.WARNING
+                event_type = NotificationEventType.WORK_TASK_DUE_SOON
+            elif delta == 0:
+                moment = "DUE"
+                title = gettext_lazy("Task deadline expires today")
+                severity = NotificationSeverity.WARNING
+                event_type = NotificationEventType.WORK_TASK_OVERDUE
+            else:
+                moment = "D+1"
+                title = gettext_lazy("Overdue task")
+                severity = NotificationSeverity.CRITICAL
+                event_type = NotificationEventType.WORK_TASK_OVERDUE
             dedup_key = "work:{value_field}:{value0}:{value1}:{value2}:{value3}".format(
                 value_field=field,
                 value0=f"{task.pk}",
@@ -2458,10 +2490,11 @@ def _emit_field_deadline_alerts(*, field: str, today) -> int:
             notification = _notify(
                 recipient,
                 key=dedup_key,
-                title=titles[moment],
+                title=title,
                 message=task.title_text,
                 link=_task_link(task),
-                severity=(NotificationSeverity.WARNING if moment != "D+1" else NotificationSeverity.CRITICAL),
+                severity=severity,
+                event_type=event_type,
             )
             sent += int(notification is not None and not existed)
     return sent

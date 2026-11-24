@@ -129,6 +129,15 @@
           <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
         </div>
       </a>
+      <a class="settings-card" href="{% scope_link %}{% url 'management:email-settings' %}{% endscope_link %}">
+        <span class="settings-card-icon"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#bell"></use></svg></span>
+        <h3>{% translate "E-mail service" %}</h3>
+        <p>{% translate "Configure transactional e-mail delivery via SMTP or REST API." %}</p>
+        <div class="settings-card-footer">
+          <span><strong>{{ email_service_label }}</strong></span>
+          <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg>
+        </div>
+      </a>
       {% endif %}
       {% if can_configure_executors %}{% url 'management:release-workspace' 'executors' as executors_url %}{% module_link executors_url hide %}
       <a class="settings-card" href="{% scope_link %}{{ executors_url }}{% endscope_link %}">

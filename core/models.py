@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import uuid
 from datetime import timedelta
 from typing import Any
@@ -1688,37 +1689,199 @@ class EmailDelivery(models.TextChoices):
     OFF = "OFF", gettext_lazy("No e-mail (in-app only)")
 
 
-# Notification keys start with their domain; the first matching prefix sets the category.
-NOTIFICATION_CATEGORY_PREFIXES = (
-    ("work", NotificationCategory.WORK),
-    ("release", NotificationCategory.WORK),
-    ("bpm", NotificationCategory.WORK),
-    ("capacity", NotificationCategory.WORK),
-    ("planning", NotificationCategory.PLANNING),
-    ("compliance", NotificationCategory.COMPLIANCE),
-    ("procedure", NotificationCategory.COMPLIANCE),
-    ("external", NotificationCategory.COMPLIANCE),
-    ("finding", NotificationCategory.COMPLIANCE),
-    ("grc", NotificationCategory.COMPLIANCE),
-    ("scf", NotificationCategory.COMPLIANCE),
-    ("baseline", NotificationCategory.COMPLIANCE),
-    ("contract", NotificationCategory.CONTRACTS),
-    ("renewal", NotificationCategory.CONTRACTS),
-    ("supplier", NotificationCategory.CONTRACTS),
-    ("measurement", NotificationCategory.CONTRACTS),
-    ("glpi", NotificationCategory.SYSTEM),
-    ("export", NotificationCategory.SYSTEM),
-    ("dead", NotificationCategory.SYSTEM),
-    ("email", NotificationCategory.SYSTEM),
-)
+class NotificationEventType(models.TextChoices):
+    WORK_TASK_ASSIGNED = "WORK_TASK_ASSIGNED", gettext_lazy("New task assigned or reassigned")
+    WORK_TASK_DUE_SOON = "WORK_TASK_DUE_SOON", gettext_lazy("Task approaching due date")
+    WORK_TASK_OVERDUE = "WORK_TASK_OVERDUE", gettext_lazy("Task due today or overdue")
+    WORK_TASK_STATUS = "WORK_TASK_STATUS", gettext_lazy("Task status changed")
+    WORK_PROJECT_RELEASE = "WORK_PROJECT_RELEASE", gettext_lazy("Project changes, releases and process steps")
+    DISCUSSION_MENTION = "DISCUSSION_MENTION", gettext_lazy("Mentions in comments")
+    DISCUSSION_COMMENT = "DISCUSSION_COMMENT", gettext_lazy("Comments on followed items")
+    PLANNING_DEADLINE = "PLANNING_DEADLINE", gettext_lazy("Planning deadlines and urgency alerts")
+    PLANNING_WORKFLOW = "PLANNING_WORKFLOW", gettext_lazy("Planning reviews, demands and links")
+    COMPLIANCE_ASSIGNED = "COMPLIANCE_ASSIGNED", gettext_lazy("Assessments, findings and diligences assigned")
+    COMPLIANCE_DEADLINE = "COMPLIANCE_DEADLINE", gettext_lazy("Compliance deadlines and expiring exceptions")
+    COMPLIANCE_REVIEW = "COMPLIANCE_REVIEW", gettext_lazy("Compliance reviews, approvals and exceptions")
+    CONTRACT_RENEWAL = "CONTRACT_RENEWAL", gettext_lazy("Contract renewal and expiration alerts")
+    CONTRACT_WORKFLOW = "CONTRACT_WORKFLOW", gettext_lazy("Contract assignments, receipts and reviews")
+    GOVERNANCE_RISK = "GOVERNANCE_RISK", gettext_lazy("Risks, treatments and risk reviews")
+    GOVERNANCE_REVIEW = "GOVERNANCE_REVIEW", gettext_lazy("Documents, publications, changes and continuity")
+    SYSTEM_INTEGRATION = "SYSTEM_INTEGRATION", gettext_lazy("Integrations, exports and system jobs")
 
 
-def notification_category(key: str) -> str:
+NOTIFICATION_EVENT_METADATA: dict[str, tuple[str | None, Any]] = {
+    NotificationEventType.WORK_TASK_ASSIGNED: (
+        NotificationCategory.WORK,
+        gettext_lazy("When a task or process delivery is created for you or reassigned to you."),
+    ),
+    NotificationEventType.WORK_TASK_DUE_SOON: (
+        NotificationCategory.WORK,
+        gettext_lazy("Advance reminder before a task reaches its due date or deadline."),
+    ),
+    NotificationEventType.WORK_TASK_OVERDUE: (
+        NotificationCategory.WORK,
+        gettext_lazy("When a task is due today or becomes overdue."),
+    ),
+    NotificationEventType.WORK_TASK_STATUS: (
+        NotificationCategory.WORK,
+        gettext_lazy(
+            "When a task you follow or manage is blocked, completed, returned, cancelled or reopened."
+        ),
+    ),
+    NotificationEventType.WORK_PROJECT_RELEASE: (
+        NotificationCategory.WORK,
+        gettext_lazy("Project change requests, releases, version approvals and automated process steps."),
+    ),
+    NotificationEventType.DISCUSSION_MENTION: (
+        None,
+        gettext_lazy(
+            "When someone mentions you in a comment on a task, risk, contract, decision or finding."
+        ),
+    ),
+    NotificationEventType.DISCUSSION_COMMENT: (
+        None,
+        gettext_lazy("New comments on tasks or records you follow."),
+    ),
+    NotificationEventType.PLANNING_DEADLINE: (
+        NotificationCategory.PLANNING,
+        gettext_lazy("Upcoming planning reviews, monitoring deadlines and urgency alerts."),
+    ),
+    NotificationEventType.PLANNING_WORKFLOW: (
+        NotificationCategory.PLANNING,
+        gettext_lazy("Work plan decisions, demands, realignments and project links."),
+    ),
+    NotificationEventType.COMPLIANCE_ASSIGNED: (
+        NotificationCategory.COMPLIANCE,
+        gettext_lazy(
+            "When assessments, findings, actions, diligences or planned controls are assigned to you."
+        ),
+    ),
+    NotificationEventType.COMPLIANCE_DEADLINE: (
+        NotificationCategory.COMPLIANCE,
+        gettext_lazy("Compliance due dates, overdue assessments, escalations and expiring exceptions."),
+    ),
+    NotificationEventType.COMPLIANCE_REVIEW: (
+        NotificationCategory.COMPLIANCE,
+        gettext_lazy("Submissions for review, approvals, returns, extensions and exception decisions."),
+    ),
+    NotificationEventType.CONTRACT_RENEWAL: (
+        NotificationCategory.CONTRACTS,
+        gettext_lazy("Contract renewal windows and expiration alerts."),
+    ),
+    NotificationEventType.CONTRACT_WORKFLOW: (
+        NotificationCategory.CONTRACTS,
+        gettext_lazy("Contract assignments, monitoring records, receipts and supplier evaluations."),
+    ),
+    NotificationEventType.GOVERNANCE_RISK: (
+        NotificationCategory.GOVERNANCE,
+        gettext_lazy("Risk referrals, treatment returns, acceptances and scheduled risk reviews."),
+    ),
+    NotificationEventType.GOVERNANCE_REVIEW: (
+        NotificationCategory.GOVERNANCE,
+        gettext_lazy("Guiding documents, publications, changes, continuity plans and indicators."),
+    ),
+    NotificationEventType.SYSTEM_INTEGRATION: (
+        NotificationCategory.SYSTEM,
+        gettext_lazy("GLPI synchronization issues, exports and background job alerts."),
+    ),
+}
+
+
+DISCUSSION_CATEGORIES = {
+    "work": NotificationCategory.WORK,
+    "risk": NotificationCategory.GOVERNANCE,
+    "decision": NotificationCategory.GOVERNANCE,
+    "finding": NotificationCategory.COMPLIANCE,
+    "contract": NotificationCategory.CONTRACTS,
+}
+
+
+def notification_category(key: str, event_type=None) -> str:
+    event_type = event_type or notification_event_type(key)
+    category, _ = NOTIFICATION_EVENT_METADATA[event_type]
+    return category or DISCUSSION_CATEGORIES.get(
+        key.lower().partition(":")[0], NotificationCategory.GOVERNANCE
+    )
+
+
+def event_delivery_by_category(event_type, defaults, override=""):
+    category, _ = NOTIFICATION_EVENT_METADATA[event_type]
+    categories = [category] if category else dict.fromkeys(DISCUSSION_CATEGORIES.values())
+    return {category: override or defaults.get(category, EmailDelivery.IMMEDIATE) for category in categories}
+
+
+def notification_event_type(key: str) -> str:
     lowered = (key or "").lower()
-    for prefix, category in NOTIFICATION_CATEGORY_PREFIXES:
-        if lowered.startswith(prefix):
-            return category
-    return NotificationCategory.GOVERNANCE
+    if ":comment:" in lowered:
+        if ":mention:" in lowered:
+            return NotificationEventType.DISCUSSION_MENTION
+        return NotificationEventType.DISCUSSION_COMMENT
+    if lowered.startswith(("work:due_date:", "work:deadline:")):
+        if ":d-" in lowered:
+            return NotificationEventType.WORK_TASK_DUE_SOON
+        return NotificationEventType.WORK_TASK_OVERDUE
+    if lowered.startswith("work:task:"):
+        if ":assigned:" in lowered:
+            return NotificationEventType.WORK_TASK_ASSIGNED
+        return NotificationEventType.WORK_TASK_STATUS
+    if lowered.startswith("work-reconcile:"):
+        return NotificationEventType.WORK_TASK_STATUS
+    if lowered.startswith("bpm-referral:"):
+        return NotificationEventType.WORK_TASK_ASSIGNED
+    if lowered.startswith(("work", "release", "version-", "bpm", "capacity")):
+        return NotificationEventType.WORK_PROJECT_RELEASE
+    if lowered.startswith("planning"):
+        if lowered.partition(":")[0] in {
+            "planning-campaign-due",
+            "planning-campaign-closing",
+            "planning-action-overdue",
+            "planning-milestone-overdue",
+            "planning-period-due",
+            "planning-period-overdue",
+            "planning-review-due",
+            "planning-urgency-request",
+            "planning-urgency-request-expired",
+            "planning-urgency-expired",
+        }:
+            return NotificationEventType.PLANNING_DEADLINE
+        return NotificationEventType.PLANNING_WORKFLOW
+    if lowered.startswith(
+        (
+            "compliance",
+            "procedure",
+            "external",
+            "finding",
+            "grc",
+            "scf",
+            "baseline",
+            "triage-risk",
+            "verify-correction",
+        )
+    ):
+        if any(token in lowered for token in ("assigned", "reassigned", "baseline-planned")):
+            return NotificationEventType.COMPLIANCE_ASSIGNED
+        if any(
+            token in lowered
+            for token in (
+                "-due",
+                "overdue",
+                "expir",
+                "escalation",
+                "finding-response:",
+                "finding-action:",
+            )
+        ):
+            return NotificationEventType.COMPLIANCE_DEADLINE
+        return NotificationEventType.COMPLIANCE_REVIEW
+    if lowered.startswith(("renewal", "contract-renewal")):
+        return NotificationEventType.CONTRACT_RENEWAL
+    if lowered.startswith(("contract", "supplier", "measurement", "acquisition")):
+        return NotificationEventType.CONTRACT_WORKFLOW
+    if lowered.startswith(("glpi", "export", "dead", "email")):
+        return NotificationEventType.SYSTEM_INTEGRATION
+    if lowered.startswith(("risk-", "governance:risk:")):
+        return NotificationEventType.GOVERNANCE_RISK
+    return NotificationEventType.GOVERNANCE_REVIEW
 
 
 class NotificationPreference(TimeStampedUUIDModel):
@@ -1749,6 +1912,88 @@ class NotificationPreference(TimeStampedUUIDModel):
         return f"{self.user} · {self.category}: {self.delivery}"
 
 
+class NotificationEventPreference(TimeStampedUUIDModel):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notification_event_preferences",
+        verbose_name=gettext_lazy("User"),
+    )
+    event_type = models.CharField(
+        max_length=32,
+        choices=NotificationEventType.choices,
+        verbose_name=gettext_lazy("Event type"),
+    )
+    delivery = models.CharField(
+        max_length=12,
+        choices=EmailDelivery.choices,
+        default=EmailDelivery.IMMEDIATE,
+        verbose_name=gettext_lazy("E-mail delivery"),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("Notification event preference")
+        verbose_name_plural = gettext_lazy("Notification event preferences")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "event_type"], name="uniq_notification_event_preference"
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} · {self.event_type}: {self.delivery}"
+
+
+DEFAULT_TASK_DUE_SOON_DAYS = 3
+MIN_TASK_DUE_SOON_DAYS = 1
+MAX_TASK_DUE_SOON_DAYS = 30
+
+
+class NotificationUserSettings(TimeStampedUUIDModel):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="notification_user_settings",
+        verbose_name=gettext_lazy("User"),
+    )
+    task_due_soon_days = models.PositiveSmallIntegerField(
+        default=DEFAULT_TASK_DUE_SOON_DAYS,
+        verbose_name=gettext_lazy("Task due-date reminder (days before)"),
+        help_text=gettext_lazy(
+            "How many days before a task's due date or deadline to send the advance reminder (1 to 30)."
+        ),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("User notification settings")
+        verbose_name_plural = gettext_lazy("User notification settings")
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(
+                    task_due_soon_days__gte=MIN_TASK_DUE_SOON_DAYS,
+                    task_due_soon_days__lte=MAX_TASK_DUE_SOON_DAYS,
+                ),
+                name="notification_due_soon_days_range",
+            )
+        ]
+
+    def clean(self) -> None:
+        if (
+            self.task_due_soon_days is None
+            or not MIN_TASK_DUE_SOON_DAYS <= int(self.task_due_soon_days) <= MAX_TASK_DUE_SOON_DAYS
+        ):
+            raise ValidationError(
+                {
+                    "task_due_soon_days": gettext(
+                        "Choose between {min} and {max} days before the due date."
+                    ).format(min=MIN_TASK_DUE_SOON_DAYS, max=MAX_TASK_DUE_SOON_DAYS)
+                }
+            )
+
+    def __str__(self) -> str:
+        return f"{self.user} · D-{self.task_due_soon_days}"
+
+
 class Notification(TimeStampedUUIDModel):
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -1769,6 +2014,14 @@ class Notification(TimeStampedUUIDModel):
         choices=NotificationCategory.choices,
         default=NotificationCategory.GOVERNANCE,
         verbose_name=gettext_lazy("Category"),
+    )
+    event_type = models.CharField(
+        max_length=32,
+        choices=NotificationEventType.choices,
+        blank=True,
+        default="",
+        db_index=True,
+        verbose_name=gettext_lazy("Event type"),
     )
     link = models.CharField(max_length=500, blank=True, verbose_name=gettext_lazy("Link"))
     dedup_key = models.CharField(max_length=255, unique=True, verbose_name=gettext_lazy("Dedup key"))
@@ -1793,6 +2046,8 @@ class Notification(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         from core.localization import freeze_text, organization_locale, user_language
 
+        if not self.event_type and self.dedup_key:
+            self.event_type = notification_event_type(self.dedup_key)
         if self._state.adding:
             with organization_locale(language=user_language(self.recipient)):
                 self.i18n = {
@@ -2150,3 +2405,477 @@ class GovernanceSettings(ImmutableIdentityModel):
         db_table = "governance_governancesettings"
         verbose_name = gettext_lazy("Organization settings")
         verbose_name_plural = gettext_lazy("Organization settings")
+
+
+class EmailTransport(models.TextChoices):
+    ENVIRONMENT = "ENVIRONMENT", gettext_lazy("Server environment (default)")
+    SMTP = "SMTP", gettext_lazy("SMTP server")
+    REST_API = "REST_API", gettext_lazy("REST API")
+    DISABLED = "DISABLED", gettext_lazy("Disabled (in-app only)")
+
+
+class EmailSmtpSecurity(models.TextChoices):
+    STARTTLS = "STARTTLS", gettext_lazy("STARTTLS (recommended)")
+    SSL = "SSL", gettext_lazy("SSL/TLS")
+    NONE = "NONE", gettext_lazy("None (unencrypted)")
+
+
+class EmailApiProvider(models.TextChoices):
+    RESEND = "RESEND", gettext_lazy("Resend")
+    SENDGRID = "SENDGRID", gettext_lazy("SendGrid")
+    BREVO = "BREVO", gettext_lazy("Brevo")
+    MAILGUN = "MAILGUN", gettext_lazy("Mailgun")
+    POSTMARK = "POSTMARK", gettext_lazy("Postmark")
+    GENERIC = "GENERIC", gettext_lazy("Generic HTTPS JSON API")
+
+
+class EmailApiAuthType(models.TextChoices):
+    BEARER = "BEARER", gettext_lazy("Bearer token (Authorization: Bearer)")
+    HEADER = "HEADER", gettext_lazy("Custom API key header")
+    BASIC = "BASIC", gettext_lazy("HTTP Basic authentication")
+    NONE = "NONE", gettext_lazy("None")
+
+
+EMAIL_API_DEFAULT_ENDPOINTS: dict[str, str] = {
+    EmailApiProvider.RESEND: "https://api.resend.com/emails",
+    EmailApiProvider.SENDGRID: "https://api.sendgrid.com/v3/mail/send",
+    EmailApiProvider.BREVO: "https://api.brevo.com/v3/smtp/email",
+    EmailApiProvider.MAILGUN: "https://api.mailgun.net/v3/{domain}/messages",
+    EmailApiProvider.POSTMARK: "https://api.postmarkapp.com/email",
+    EmailApiProvider.GENERIC: "",
+}
+
+_HEADER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,79}$")
+_DOMAIN_NAME_RE = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+_FORBIDDEN_CUSTOM_HEADERS = frozenset(
+    {
+        "host",
+        "authorization",
+        "content-length",
+        "transfer-encoding",
+        "connection",
+        "cookie",
+        "content-type",
+        "accept-encoding",
+    }
+)
+_FORBIDDEN_AUTH_HEADERS = frozenset(
+    {"host", "content-length", "transfer-encoding", "connection", "cookie"}
+)
+
+
+class EmailServiceConfiguration(ImmutableIdentityModel):
+    singleton = models.PositiveSmallIntegerField(
+        primary_key=True, default=1, editable=False, verbose_name=gettext_lazy("Singleton")
+    )
+    transport = models.CharField(
+        max_length=16,
+        choices=EmailTransport.choices,
+        default=EmailTransport.ENVIRONMENT,
+        verbose_name=gettext_lazy("Delivery transport"),
+    )
+    from_email = models.EmailField(
+        blank=True,
+        verbose_name=gettext_lazy("Sender e-mail address"),
+        help_text=gettext_lazy("Address shown in the From header of outgoing notifications."),
+    )
+    from_name = models.CharField(
+        max_length=120,
+        blank=True,
+        verbose_name=gettext_lazy("Sender display name"),
+        help_text=gettext_lazy("Optional display name shown alongside the sender address."),
+    )
+    reply_to_email = models.EmailField(
+        blank=True,
+        verbose_name=gettext_lazy("Reply-to e-mail address"),
+        help_text=gettext_lazy("Optional address that receives replies to notifications."),
+    )
+    timeout_seconds = models.PositiveSmallIntegerField(
+        default=10,
+        verbose_name=gettext_lazy("Timeout (seconds)"),
+        help_text=gettext_lazy("Maximum time to wait for the mail server or API (1 to 60 seconds)."),
+    )
+    # SMTP settings
+    smtp_host = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name=gettext_lazy("SMTP host"),
+        help_text=gettext_lazy("Hostname or IP address of the institutional SMTP relay."),
+    )
+    smtp_port = models.PositiveIntegerField(
+        default=587,
+        verbose_name=gettext_lazy("SMTP port"),
+    )
+    smtp_security = models.CharField(
+        max_length=12,
+        choices=EmailSmtpSecurity.choices,
+        default=EmailSmtpSecurity.STARTTLS,
+        verbose_name=gettext_lazy("SMTP encryption"),
+    )
+    smtp_username = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name=gettext_lazy("SMTP username"),
+    )
+    smtp_password = EncryptedTextField(
+        blank=True,
+        verbose_name=gettext_lazy("SMTP password"),
+    )
+    # REST API settings
+    api_provider = models.CharField(
+        max_length=16,
+        choices=EmailApiProvider.choices,
+        default=EmailApiProvider.RESEND,
+        blank=True,
+        verbose_name=gettext_lazy("REST API provider"),
+    )
+    api_endpoint = models.URLField(
+        max_length=500,
+        blank=True,
+        verbose_name=gettext_lazy("API endpoint URL"),
+        help_text=gettext_lazy(
+            "HTTPS endpoint used to send messages. Preset providers fill this automatically unless customized."
+        ),
+    )
+    api_domain = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name=gettext_lazy("Sending domain"),
+        help_text=gettext_lazy("Required for Mailgun (e.g. mg.example.gov.br)."),
+    )
+    api_auth_type = models.CharField(
+        max_length=12,
+        choices=EmailApiAuthType.choices,
+        default=EmailApiAuthType.BEARER,
+        blank=True,
+        verbose_name=gettext_lazy("Authentication method"),
+    )
+    api_auth_header = models.CharField(
+        max_length=80,
+        blank=True,
+        default="X-API-Key",
+        verbose_name=gettext_lazy("API key header name"),
+    )
+    api_username = models.CharField(
+        max_length=255,
+        blank=True,
+        verbose_name=gettext_lazy("API username"),
+    )
+    api_secret = EncryptedTextField(
+        blank=True,
+        verbose_name=gettext_lazy("API key / secret"),
+    )
+    api_extra_headers = models.JSONField(
+        default=dict,
+        blank=True,
+        verbose_name=gettext_lazy("Extra HTTP headers"),
+        help_text=gettext_lazy("Optional JSON object of additional non-secret HTTP headers for generic APIs."),
+    )
+    # Last verification status
+    last_tested_at = models.DateTimeField(
+        null=True, blank=True, verbose_name=gettext_lazy("Last tested at")
+    )
+    last_test_ok = models.BooleanField(
+        null=True, blank=True, verbose_name=gettext_lazy("Last test succeeded")
+    )
+    last_test_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last test error"))
+    updated_at = models.DateTimeField(auto_now=True, verbose_name=gettext_lazy("Updated at"))
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=gettext_lazy("Updated by"),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("E-mail service configuration")
+        verbose_name_plural = gettext_lazy("E-mail service configurations")
+        constraints = [
+            models.CheckConstraint(condition=Q(singleton=1), name="email_service_configuration_singleton")
+        ]
+
+    def __str__(self) -> str:
+        if self.transport == EmailTransport.REST_API and self.api_provider:
+            return f"{self.get_transport_display()} · {self.get_api_provider_display()}"
+        return str(self.get_transport_display())
+
+    @classmethod
+    def load(cls, *, for_update=False) -> EmailServiceConfiguration:
+        rows = cls.objects.all()
+        if for_update:
+            # Serialize first creation as well as edits, in audit-before-row lock order.
+            AuditEvent.lock_trail()
+            rows = rows.select_for_update()
+        return rows.filter(singleton=1).first() or cls(singleton=1)
+
+    @staticmethod
+    def default_endpoint(provider, domain):
+        if provider == EmailApiProvider.MAILGUN and not domain:
+            return ""
+        return EMAIL_API_DEFAULT_ENDPOINTS.get(provider, "").format(domain=domain)
+
+    def prepare_update(self, values):
+        """Resolve explicit inputs before ModelForm or DRF assigns them to this instance."""
+        self._submitted_secrets = {
+            field: values[field] for field in ("smtp_password", "api_secret") if values.get(field)
+        }
+        provider = values.get("api_provider", self.api_provider)
+        domain = values.get("api_domain", self.api_domain)
+        self._confirmed_endpoint = values.get("api_endpoint")
+        if provider != self.api_provider and "api_endpoint" not in values and self.api_endpoint:
+            if self.api_endpoint != self.default_endpoint(self.api_provider, self.api_domain):
+                raise ValidationError(
+                    {"api_endpoint": gettext("Confirm the endpoint when changing provider.")}
+                )
+            values["api_endpoint"] = ""
+        if values.get("api_endpoint") == self.default_endpoint(provider, domain):
+            values["api_endpoint"] = ""
+        if values.pop("clear_smtp_password", False):
+            values["smtp_password"] = ""
+        elif not values.get("smtp_password"):
+            values["smtp_password"] = self.smtp_password
+        if (
+            provider == EmailApiProvider.GENERIC
+            and values.get("api_auth_type", self.api_auth_type) == EmailApiAuthType.NONE
+        ):
+            values["api_secret"] = ""
+        elif not values.get("api_secret"):
+            values["api_secret"] = self.api_secret
+        self.validate_secret_changes(self, values)
+
+    def validate_secret_changes(self, previous, values):
+        policies = (
+            (
+                "smtp_password",
+                ("smtp_host", "smtp_port", "smtp_security", "smtp_username"),
+                gettext("Retype this secret when changing the SMTP server or security policy."),
+            ),
+            (
+                "api_secret",
+                (
+                    "api_provider",
+                    "api_endpoint",
+                    "api_domain",
+                    "api_auth_type",
+                    "api_auth_header",
+                    "api_username",
+                ),
+                gettext(
+                    "Retype this secret when changing the API provider, endpoint or authentication policy."
+                ),
+            ),
+        )
+        for secret, destination, message in policies:
+            retained = values.get(secret, getattr(self, secret))
+            if (
+                retained
+                and retained == getattr(previous, secret)
+                and retained != getattr(self, "_submitted_secrets", {}).get(secret)
+            ):
+                if any(
+                    values.get(field, getattr(self, field)) != getattr(previous, field)
+                    for field in destination
+                ):
+                    raise ValidationError({secret: message})
+
+    @property
+    def effective_from_email(self) -> str:
+        return (self.from_email or "").strip() or settings.DEFAULT_FROM_EMAIL
+
+    @property
+    def effective_api_endpoint(self) -> str:
+        endpoint = (self.api_endpoint or "").strip()
+        if endpoint:
+            return endpoint
+        return self.default_endpoint(self.api_provider, self.api_domain)
+
+    @property
+    def summary_label(self) -> str:
+        if self.transport == EmailTransport.REST_API and self.api_provider:
+            return f"{self.get_transport_display()} · {self.get_api_provider_display()}"
+        return str(self.get_transport_display())
+
+    def clean(self) -> None:
+        from core.outbound import normalized_origin
+
+        errors: dict[str, list[str] | str] = {}
+        if self.singleton != 1:
+            raise ValidationError(gettext("The e-mail service configuration must be global and unique."))
+
+        for field_name in (
+            "from_email",
+            "from_name",
+            "reply_to_email",
+            "smtp_host",
+            "smtp_username",
+            "api_endpoint",
+            "api_domain",
+            "api_auth_header",
+            "api_username",
+        ):
+            value = getattr(self, field_name, "") or ""
+            if any(ch in value for ch in ("\r", "\n", "\x00")):
+                errors[field_name] = gettext("Control characters and line breaks are not allowed.")
+
+        if not self.timeout_seconds or not 1 <= int(self.timeout_seconds) <= 60:
+            errors["timeout_seconds"] = gettext("Timeout must be between 1 and 60 seconds.")
+
+        self.smtp_host = (self.smtp_host or "").strip()
+        self.api_domain = (self.api_domain or "").strip()
+        self.api_endpoint = (self.api_endpoint or "").strip()
+        self.api_auth_header = (self.api_auth_header or "").strip()
+
+        if self.transport == EmailTransport.SMTP:
+            if not self.from_email:
+                errors["from_email"] = gettext("Enter a sender e-mail address.")
+            if not self.smtp_host:
+                errors["smtp_host"] = gettext("Enter the SMTP host.")
+            elif any(ch.isspace() for ch in self.smtp_host) or "://" in self.smtp_host or "/" in self.smtp_host:
+                errors["smtp_host"] = gettext("Enter a hostname or IP address without scheme or path.")
+            elif not settings.DEBUG and self.smtp_host.lower() in {"localhost", "127.0.0.1", "::1"}:
+                errors["smtp_host"] = gettext(
+                    "SMTP host must point to an external mail relay, not localhost, in production."
+                )
+            if not self.smtp_port or not 1 <= int(self.smtp_port) <= 65535:
+                errors["smtp_port"] = gettext("SMTP port must be between 1 and 65535.")
+            if (
+                not settings.DEBUG
+                and self.smtp_security == EmailSmtpSecurity.NONE
+                and self.smtp_password
+            ):
+                errors["smtp_security"] = gettext(
+                    "Unencrypted SMTP cannot be used with a password in production."
+                )
+
+        elif self.transport == EmailTransport.REST_API:
+            if not self.from_email:
+                errors["from_email"] = gettext("Enter a sender e-mail address.")
+            if self.api_provider not in EmailApiProvider.values:
+                errors["api_provider"] = gettext("Select a valid REST API provider.")
+            else:
+                if self.api_provider == EmailApiProvider.MAILGUN and not self.api_endpoint:
+                    if not self.api_domain:
+                        errors["api_domain"] = gettext("Enter the Mailgun sending domain.")
+                    elif not _DOMAIN_NAME_RE.fullmatch(self.api_domain) or ".." in self.api_domain:
+                        errors["api_domain"] = gettext("Enter a valid domain name.")
+
+                if self.api_domain and (
+                    not _DOMAIN_NAME_RE.fullmatch(self.api_domain) or ".." in self.api_domain
+                ):
+                    errors["api_domain"] = gettext("Enter a valid domain name.")
+
+                endpoint = self.effective_api_endpoint
+                if not endpoint:
+                    errors["api_endpoint"] = gettext("Enter the HTTPS API endpoint URL.")
+                else:
+                    try:
+                        origin = normalized_origin(endpoint)
+                    except ValidationError as exc:
+                        errors["api_endpoint"] = "; ".join(exc.messages)
+                    else:
+                        allowed_cfg = getattr(settings, "EMAIL_API_ALLOWED_ORIGINS", set())
+                        private_cfg = getattr(settings, "EMAIL_API_ALLOWED_PRIVATE_ORIGINS", set())
+                        if allowed_cfg:
+                            approved = {normalized_origin(v) for v in allowed_cfg | private_cfg}
+                            if origin not in approved:
+                                errors["api_endpoint"] = gettext(
+                                    "The HTTPS origin of this e-mail API is not in the approved list."
+                                )
+
+                if self.api_provider == EmailApiProvider.GENERIC:
+                    if self.api_auth_type not in EmailApiAuthType.values:
+                        errors["api_auth_type"] = gettext("Select a valid authentication method.")
+                    elif self.api_auth_type == EmailApiAuthType.BEARER and not self.api_secret:
+                        errors["api_secret"] = gettext("Enter the API bearer token.")
+                    elif self.api_auth_type == EmailApiAuthType.HEADER:
+                        if (
+                            not self.api_auth_header
+                            or not _HEADER_NAME_RE.fullmatch(self.api_auth_header)
+                            or self.api_auth_header.lower() in _FORBIDDEN_AUTH_HEADERS
+                        ):
+                            errors["api_auth_header"] = gettext("Enter a valid HTTP header name.")
+                        if not self.api_secret:
+                            errors["api_secret"] = gettext("Enter the API key value.")
+                    elif self.api_auth_type == EmailApiAuthType.BASIC:
+                        if not self.api_username:
+                            errors["api_username"] = gettext("Enter the API username.")
+                        if not self.api_secret:
+                            errors["api_secret"] = gettext("Enter the API password or secret.")
+                else:
+                    if not self.api_secret:
+                        errors["api_secret"] = gettext("Enter the provider API key.")
+
+                if self.api_extra_headers is None:
+                    self.api_extra_headers = {}
+                if not isinstance(self.api_extra_headers, dict):
+                    errors["api_extra_headers"] = gettext("Extra headers must be a JSON object.")
+                elif len(self.api_extra_headers) > 20:
+                    errors["api_extra_headers"] = gettext("Specify at most 20 extra headers.")
+                else:
+                    for header_name, header_val in self.api_extra_headers.items():
+                        if (
+                            not isinstance(header_name, str)
+                            or not _HEADER_NAME_RE.fullmatch(header_name)
+                            or header_name.lower() in _FORBIDDEN_CUSTOM_HEADERS
+                        ):
+                            errors["api_extra_headers"] = gettext(
+                                "Header “{name}” is invalid or reserved."
+                            ).format(name=header_name)
+                            break
+                        if not isinstance(header_val, str) or any(
+                            ch in header_val for ch in ("\r", "\n", "\x00")
+                        ):
+                            errors["api_extra_headers"] = gettext(
+                                "Header values must be single-line strings."
+                            )
+                            break
+
+        if errors:
+            raise ValidationError(errors)
+
+    @transaction.atomic
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        self.singleton = 1
+        previous = self.load(for_update=True)
+        if self.updated_at != previous.updated_at:
+            raise ValidationError(gettext("The e-mail configuration changed. Reload the page and try again."))
+        fields = kwargs.get("update_fields")
+        if fields is not None:
+            # Validate the configuration that will actually reach the database.
+            for field in self._meta.concrete_fields:
+                if field.name not in fields:
+                    setattr(self, field.attname, getattr(previous, field.attname))
+            self._submitted_secrets = {
+                key: value for key, value in getattr(self, "_submitted_secrets", {}).items() if key in fields
+            }
+        if (
+            self.api_provider != previous.api_provider
+            and previous.api_endpoint
+            and self.api_endpoint == previous.api_endpoint
+        ):
+            if previous.api_endpoint == self.default_endpoint(previous.api_provider, previous.api_domain):
+                self.api_endpoint = ""
+                if fields is not None:
+                    fields = {*fields, "api_endpoint"}
+            elif getattr(self, "_confirmed_endpoint", None) != self.api_endpoint:
+                raise ValidationError(
+                    {"api_endpoint": gettext("Confirm the endpoint when changing provider.")}
+                )
+        self._confirmed_endpoint = None
+        self.full_clean()
+        self.validate_secret_changes(previous, {})
+        self._submitted_secrets = {}
+        diagnostics = ("last_tested_at", "last_test_ok", "last_test_error")
+        changed = any(
+            getattr(self, field.attname) != getattr(previous, field.attname)
+            for field in self._meta.concrete_fields
+            if field.name not in (*diagnostics, "updated_at", "updated_by")
+        )
+        for field in diagnostics:
+            value = self._meta.get_field(field).get_default() if changed else getattr(previous, field)
+            setattr(self, field, value)
+        if fields is not None:
+            kwargs["update_fields"] = {*fields, *diagnostics, "updated_at"}
+        super().save(*args, **kwargs)

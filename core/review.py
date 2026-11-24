@@ -14,12 +14,16 @@ from core.models import (
     AuditEvent,
     BackgroundJob,
     EmailDelivery,
+    EmailServiceConfiguration,
     EmailState,
+    EmailTransport,
     Notification,
+    NotificationEventPreference,
     NotificationPreference,
     NotificationSeverity,
     Role,
     notification_category,
+    notification_event_type,
 )
 from core.people import people
 from core.permissions import action_capability_candidates, has_action_capability
@@ -102,6 +106,24 @@ def require_assigned_reviewer(
         raise ValidationError(gettext("Only the designated reviewer can decide this item."))
 
 
+def resolve_email_delivery(user, *, category: str, event_type: str) -> str:
+    """Resolve effective e-mail delivery: per-event override -> category default -> IMMEDIATE."""
+    if event_type:
+        event_delivery = (
+            NotificationEventPreference.objects.filter(user=user, event_type=event_type)
+            .values_list("delivery", flat=True)
+            .first()
+        )
+        if event_delivery:
+            return event_delivery
+    return (
+        NotificationPreference.objects.filter(user=user, category=category)
+        .values_list("delivery", flat=True)
+        .first()
+        or EmailDelivery.IMMEDIATE
+    )
+
+
 def notify(
     recipient,
     *,
@@ -112,6 +134,7 @@ def notify(
     severity: str = NotificationSeverity.INFO,
     actor=None,
     about=None,
+    event_type: str | None = None,
 ):
     """Notify ``recipient`` once per ``key``.
 
@@ -123,13 +146,19 @@ def notify(
         return None
     if actor is not None and recipient.pk == actor.pk:
         return None
-    category = notification_category(key)
-    delivery = (
-        NotificationPreference.objects.filter(user=recipient, category=category)
-        .values_list("delivery", flat=True)
-        .first()
-        or EmailDelivery.IMMEDIATE
+    resolved_event_type = event_type or notification_event_type(key)
+    category = notification_category(key, resolved_event_type)
+    delivery = resolve_email_delivery(recipient, category=category, event_type=resolved_event_type)
+    transport_disabled = (
+        EmailServiceConfiguration.objects.filter(singleton=1, transport=EmailTransport.DISABLED).exists()
     )
+    if transport_disabled:
+        email_state = EmailState.SKIPPED
+    else:
+        email_state = {
+            EmailDelivery.DIGEST: EmailState.DIGEST,
+            EmailDelivery.OFF: EmailState.SKIPPED,
+        }.get(delivery, EmailState.PENDING)
     notification, created = Notification.objects.get_or_create(
         dedup_key=key,
         defaults={
@@ -142,14 +171,12 @@ def notify(
             else severity,
             "about": request_subject(about) if about is not None else "",
             "category": category,
+            "event_type": resolved_event_type,
             # The recipient chose how this kind of notification reaches their inbox.
-            "email_state": {
-                EmailDelivery.DIGEST: EmailState.DIGEST,
-                EmailDelivery.OFF: EmailState.SKIPPED,
-            }.get(delivery, EmailState.PENDING),
+            "email_state": email_state,
         },
     )
-    if created and delivery == EmailDelivery.IMMEDIATE:
+    if created and not transport_disabled and delivery == EmailDelivery.IMMEDIATE:
         BackgroundJob.enqueue(
             "notification.email",
             {"notification_id": str(notification.pk)},

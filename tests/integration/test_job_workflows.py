@@ -396,7 +396,7 @@ def test_email_without_confirmed_delivery_is_failed_and_can_be_retried(user_fact
         recipient=recipient, dedup_key="email-delivery", title="Notice", message="Message"
     )
     send = Mock(side_effect=[0, 1])
-    monkeypatch.setattr(jobs, "send_mail", send)
+    monkeypatch.setattr("django.core.mail.backends.locmem.EmailBackend.send_messages", send)
     payload = {"notification_id": str(notification.pk)}
     with pytest.raises(RuntimeError, match="did not confirm"):
         jobs.send_notification_email(payload)
@@ -491,7 +491,7 @@ def test_email_queued_before_user_deactivation_is_skipped(user_factory, monkeypa
     recipient.is_active = False
     recipient.save(update_fields=["is_active"])
     send = Mock()
-    monkeypatch.setattr(jobs, "send_mail", send)
+    monkeypatch.setattr("django.core.mail.backends.locmem.EmailBackend.send_messages", send)
 
     assert jobs.send_notification_email({"notification_id": str(notification.pk)}) == {"skipped": True}
     notification.refresh_from_db()

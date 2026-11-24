@@ -1,0 +1,28 @@
+# Add to COMPOSE_FILE when the e-mail API uses a private certificate authority.
+x-email-ca-mount: &email_ca_mount
+  type: bind
+  source: ${EMAIL_API_CA_BUNDLE:?Set EMAIL_API_CA_BUNDLE to an absolute host PEM file path}
+  target: /etc/govtic/email-ca.pem
+  read_only: true
+  bind:
+    create_host_path: false
+    selinux: z
+
+services:
+  web:
+    environment:
+      EMAIL_API_CA_BUNDLE: /etc/govtic/email-ca.pem
+    volumes:
+      - *email_ca_mount
+
+  worker:
+    environment:
+      EMAIL_API_CA_BUNDLE: /etc/govtic/email-ca.pem
+    volumes:
+      - *email_ca_mount
+
+  maintenance:
+    environment:
+      EMAIL_API_CA_BUNDLE: /etc/govtic/email-ca.pem
+    volumes:
+      - *email_ca_mount

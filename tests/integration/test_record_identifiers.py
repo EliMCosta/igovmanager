@@ -22,6 +22,7 @@ def test_every_domain_record_has_an_automatic_unique_identifier(model):
         "core.authenticationthrottle",
         "core.moduleconfiguration",
         "core.governancesettings",
+        "core.emailserviceconfiguration",
     }:
         # Throttling keys are derived from the login context; settings are a singleton.
         assert not model._meta.pk.editable

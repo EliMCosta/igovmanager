@@ -49,6 +49,7 @@ from core.models import (
     Capability,
     CapabilityCategory,
     CapabilityCode,
+    EmailServiceConfiguration,
     JobPosition,
     JobPositionKind,
     OrganizationUnit,
@@ -4470,6 +4471,101 @@ class GLPIConnectionForm(StyledModelForm):
             "oauth_password": forms.PasswordInput(render_value=False),
             "webhook_secret": forms.PasswordInput(render_value=False),
         }
+
+
+class EmailServiceConfigurationForm(StyledModelForm):
+    clear_smtp_password = forms.BooleanField(
+        required=False,
+        label=gettext_lazy("Clear stored SMTP password"),
+        help_text=gettext_lazy("Check this if the SMTP server does not require authentication."),
+    )
+    api_extra_headers = forms.CharField(
+        required=False,
+        label=gettext_lazy("Extra HTTP headers (JSON)"),
+        help_text=gettext_lazy(
+            'Optional JSON object of extra non-secret headers for generic APIs, e.g. {"X-Tenant": "gov"}.'
+        ),
+        widget=forms.Textarea(attrs={"rows": 3, "placeholder": '{"X-Source": "igovmanager"}'}),
+    )
+
+    class Meta:
+        model = EmailServiceConfiguration
+        fields = [
+            "transport",
+            "from_email",
+            "from_name",
+            "reply_to_email",
+            "timeout_seconds",
+            "smtp_host",
+            "smtp_port",
+            "smtp_security",
+            "smtp_username",
+            "smtp_password",
+            "api_provider",
+            "api_endpoint",
+            "api_domain",
+            "api_auth_type",
+            "api_auth_header",
+            "api_username",
+            "api_secret",
+            "api_extra_headers",
+        ]
+        widgets = {
+            "smtp_password": forms.PasswordInput(render_value=False),
+            "api_secret": forms.PasswordInput(render_value=False),
+            "api_endpoint": forms.URLInput(attrs={"placeholder": "https://api.resend.com/emails"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        persisted = self.instance is not None and not self.instance._state.adding
+        if persisted and self.instance.smtp_password:
+            self.fields["smtp_password"].widget.attrs["placeholder"] = gettext(
+                "Already set up — Leave blank to keep"
+            )
+        if persisted and self.instance.api_secret:
+            self.fields["api_secret"].widget.attrs["placeholder"] = gettext(
+                "Already set up — Leave blank to keep"
+            )
+        if not self.is_bound:
+            headers = getattr(self.instance, "api_extra_headers", None) or {}
+            self.initial["api_extra_headers"] = json.dumps(headers, indent=2) if headers else ""
+        self.fields["transport"].widget.attrs["data-email-transport"] = ""
+        self.fields["api_provider"].widget.attrs["data-email-provider"] = ""
+        self.fields["api_auth_type"].widget.attrs["data-email-auth-type"] = ""
+        self.fields["api_endpoint"].widget.attrs["data-email-endpoint"] = ""
+        self.fields["api_domain"].widget.attrs["data-email-domain"] = ""
+
+    def clean_api_extra_headers(self):
+        raw = (self.cleaned_data.get("api_extra_headers") or "").strip()
+        if not raw:
+            return {}
+        try:
+            parsed = json.loads(raw)
+        except ValueError as exc:
+            raise forms.ValidationError(gettext("Enter a valid JSON object.")) from exc
+        if not isinstance(parsed, dict):
+            raise forms.ValidationError(gettext("Extra headers must be a JSON object."))
+        return parsed
+
+    def clean(self):
+        cleaned = super().clean()
+        if "configuration_revision" in self.data:
+            current = self.instance.updated_at.isoformat() if self.instance.updated_at else ""
+            if self.data["configuration_revision"] != current:
+                raise forms.ValidationError(
+                    gettext("The e-mail configuration changed. Reload the page and try again.")
+                )
+        self.instance.prepare_update(cleaned)
+        return cleaned
+
+
+class EmailServiceTestForm(forms.Form):
+    recipient_email = forms.EmailField(
+        label=gettext_lazy("Recipient e-mail address"),
+        help_text=gettext_lazy("Send a test e-mail using the currently saved configuration."),
+        widget=forms.EmailInput(attrs={"class": "ui-input", "placeholder": "name@example.org"}),
+    )
 
 
 class PlanningCycleForm(StyledModelForm):

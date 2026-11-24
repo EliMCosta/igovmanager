@@ -39,7 +39,7 @@ Edit it, never load it with shell `source`, and keep it out of version control. 
 | --- | --- |
 | `GOVTIC_IMAGE` | Digest from step 2. |
 | `CONTAINER_ENGINE`, `LOG_DRIVER` | `podman` or `docker`. With `docker`, also uncomment `LOG_DRIVER=json-file` (`deploy.operations` sets it automatically, but direct `docker compose` commands read `compose.yml`, whose `k8s-file` default is Podman-only). |
-| `COMPOSE_FILE` | `compose.yml` behind an institutional proxy. Append `:compose.tls.yml` when iGovManager Nginx terminates TLS, `:compose.glpi-ca.yml` when `GLPI_CA_BUNDLE` is set, and `:compose.s3-ca.yml` when `MEDIA_S3_CA_BUNDLE` is set. |
+| `COMPOSE_FILE` | `compose.yml` behind an institutional proxy. Append `:compose.tls.yml` when iGovManager Nginx terminates TLS, `:compose.glpi-ca.yml` when `GLPI_CA_BUNDLE` is set, `:compose.email-ca.yml` when `EMAIL_API_CA_BUNDLE` is set, and `:compose.s3-ca.yml` when `MEDIA_S3_CA_BUNDLE` is set. |
 | `GOVTIC_PUBLIC_URL`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | `https://NAME`, `NAME`, `https://NAME` (keep `DJANGO_SECURE_SSL_REDIRECT=true`). |
 | `DJANGO_SECRET_KEY`, `POSTGRES_PASSWORD`, `POSTGRES_RUNTIME_PASSWORD` | Distinct random values of at least 20 characters (`openssl rand -base64 48`), without placeholder words. |
 | `CREDENTIAL_ENCRYPTION_KEYS` | A Fernet key (`./.venv/bin/python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'`). Losing it makes stored MFA and integration credentials unreadable; keep it in recovery custody. |

@@ -27,6 +27,7 @@ ACTION_LABELS = {
     "AUTH_LOGOUT": pgettext_lazy("audit action", "Signed out"),
     "LOGOUT": pgettext_lazy("audit action", "Signed out"),
     "AUTH_LOGIN_FAILED": pgettext_lazy("audit action", "Sign-in failed"),
+    "EMAIL_SERVICE_TESTED": pgettext_lazy("audit action", "Test e-mail sent"),
     "COMMENT_ADDED": pgettext_lazy("audit action", "Comment added"),
     "ARTIFACT_INTEGRITY_FAILED": pgettext_lazy("audit action", "Integrity check failed"),
     "COMPLIANCE_CAMPAIGN_CLOSED_WITH_OPEN_ITEMS": pgettext_lazy("audit action", "Closed with open items"),

@@ -1,0 +1,180 @@
+{% extends "management/base.html" %}
+{% load i18n %}
+{% load static igovmanager %}
+{% block title %}{% translate "E-mail service" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Settings" %}</span>
+    <h1>{% translate "E-mail service" %}</h1>
+    <p class="page-header-description">{% translate "Configure how iGovManager delivers transactional notification e-mails using SMTP or a REST API provider." %}</p>
+  </div>
+  <div class="page-header-actions" data-action-overflow data-action-limit="3">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to settings") %}</a>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+<section class="panel mb-4" aria-labelledby="email-status-title">
+  <div class="panel-heading">
+    <h2 class="text-base mb-0" id="email-status-title">{% translate "Active delivery status" %}</h2>
+    {% if transport_disabled %}
+    <span class="ui-badge ui-tone-warning">{% translate "Disabled" %}</span>
+    {% elif config.last_test_ok %}
+    <span class="ui-badge ui-tone-success">{% translate "Verified" %}</span>
+    {% elif config.last_test_ok is False %}
+    <span class="ui-badge ui-tone-danger">{% translate "Last test failed" %}</span>
+    {% else %}
+    <span class="ui-badge ui-tone-secondary">{% translate "Not tested yet" %}</span>
+    {% endif %}
+  </div>
+  <dl class="email-status-grid">
+    <div>
+      <dt>{% translate "Transport" %}</dt>
+      <dd>{{ config.summary_label }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Effective sender" %}</dt>
+      <dd>{{ config.effective_from_email }}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Last test" %}</dt>
+      <dd>
+        {% if config.last_tested_at %}
+          {{ config.last_tested_at|date:"SHORT_DATETIME_FORMAT" }}
+        {% else %}
+          {% translate "Never" %}
+        {% endif %}
+      </dd>
+    </div>
+  </dl>
+  {% if config.last_test_error %}
+  <div class="ui-alert ui-alert-danger mt-3 mb-0" role="status">
+    <strong>{% translate "Last test error" %}:</strong> {{ config.last_test_error }}
+  </div>
+  {% endif %}
+</section>
+
+<div class="panel form-panel mb-4">
+  <form method="post" novalidate data-email-settings-form data-track-unsaved>
+    {% csrf_token %}
+    <input type="hidden" name="configuration_revision" value="{% if form.is_bound %}{{ form.data.configuration_revision }}{% else %}{{ config.updated_at.isoformat }}{% endif %}">
+    {% include "management/_form_errors.html" %}
+
+    <fieldset class="form-section">
+      <legend>{% translate "Delivery mode and sender" %}</legend>
+      <div class="form-grid">
+        {% include "management/_form_field.html" with field=form.transport %}
+        {% include "management/_form_field.html" with field=form.timeout_seconds %}
+        {% include "management/_form_field.html" with field=form.from_email %}
+        {% include "management/_form_field.html" with field=form.from_name %}
+        {% include "management/_form_field.html" with field=form.reply_to_email %}
+      </div>
+    </fieldset>
+
+    <section class="ui-alert ui-alert-info my-4" data-email-section="ENVIRONMENT">
+      <strong>{% translate "Server environment fallback" %}</strong>
+      <p class="mb-0 mt-1">
+        {% blocktranslate with backend=env_email_backend sender=env_from_email %}Uses the server environment configuration (backend: {{ backend }}, default sender: {{ sender }}). Leave sender fields blank to inherit the environment default.{% endblocktranslate %}
+      </p>
+    </section>
+
+    <section class="ui-alert ui-alert-warning my-4" data-email-section="DISABLED">
+      <strong>{% translate "E-mail delivery disabled" %}</strong>
+      <p class="mb-0 mt-1">{% translate "All notifications remain available inside the platform, and no outgoing e-mails or daily digests will be sent until a transport is enabled." %}</p>
+    </section>
+
+    <fieldset class="form-section mt-4" data-email-section="SMTP">
+      <legend>{% translate "SMTP server settings" %}</legend>
+      <div class="form-grid">
+        {% include "management/_form_field.html" with field=form.smtp_host %}
+        {% include "management/_form_field.html" with field=form.smtp_port %}
+        {% include "management/_form_field.html" with field=form.smtp_security %}
+        {% include "management/_form_field.html" with field=form.smtp_username %}
+        {% include "management/_form_field.html" with field=form.smtp_password %}
+        {% if has_smtp_password and can_update %}
+        {% include "management/_form_field.html" with field=form.clear_smtp_password %}
+        {% endif %}
+      </div>
+      <p class="ui-hint mt-2">{% translate "Stored SMTP passwords are encrypted at rest and never displayed again. Changing the host, port or encryption requires re-entering the password." %}</p>
+    </fieldset>
+
+    <fieldset class="form-section mt-4" data-email-section="REST_API">
+      <legend>{% translate "REST API settings" %}</legend>
+      <div class="form-grid">
+        {% include "management/_form_field.html" with field=form.api_provider %}
+        {% include "management/_form_field.html" with field=form.api_endpoint %}
+        <div data-email-provider-only="MAILGUN">
+          {% include "management/_form_field.html" with field=form.api_domain %}
+        </div>
+        <div data-email-provider-only="GENERIC">
+          {% include "management/_form_field.html" with field=form.api_auth_type %}
+        </div>
+        <div data-email-generic-auth="HEADER">
+          {% include "management/_form_field.html" with field=form.api_auth_header %}
+        </div>
+        <div data-email-generic-auth="BASIC">
+          {% include "management/_form_field.html" with field=form.api_username %}
+        </div>
+        <div data-email-secret-wrap>
+          {% include "management/_form_field.html" with field=form.api_secret %}
+        </div>
+      </div>
+      <div class="mt-3" data-email-provider-only="GENERIC">
+        {% include "management/_form_field.html" with field=form.api_extra_headers %}
+        <details class="mt-2">
+          <summary>{% translate "Generic HTTPS JSON payload contract" %}</summary>
+          <p class="ui-hint mt-2">{% translate "iGovManager sends an HTTPS POST request with Content-Type: application/json and an Idempotency-Key header:" %}</p>
+          <pre class="email-payload-sample"><code>{
+  "from": {"email": "notifications@example.gov.br", "name": "iGovManager"},
+  "to": [{"email": "user@example.gov.br", "name": "User Name"}],
+  "reply_to": "support@example.gov.br",
+  "subject": "[Organization] New assigned task",
+  "text": "Plain-text message body...",
+  "html": "&lt;html&gt;...&lt;/html&gt;",
+  "metadata": {
+    "kind": "notification",
+    "category": "WORK",
+    "event_type": "WORK_TASK_ASSIGNED",
+    "severity": "ACTION",
+    "notification_id": "..."
+  }
+}</code></pre>
+        </details>
+      </div>
+      <p class="ui-hint mt-2">
+        {% translate "REST API endpoints must use HTTPS and are DNS-pinned to block unauthorized private or loopback networks." %}
+        {% if allowed_origins %}
+        {% blocktranslate with origins=allowed_origins|join:", " %}Approved origins (EMAIL_API_ALLOWED_ORIGINS): {{ origins }}.{% endblocktranslate %}
+        {% endif %}
+      </p>
+    </fieldset>
+
+    <div class="flex flex-wrap gap-2 mt-4">
+      {% if can_update %}
+      <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save") %}</button>
+      {% endif %}
+      <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:settings-overview' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to settings") %}</a>
+    </div>
+  </form>
+</div>
+
+{% if can_test %}
+<section class="panel" aria-labelledby="email-test-title">
+  <h2 class="text-base mb-1" id="email-test-title">{% translate "Send test e-mail" %}</h2>
+  <p class="ui-hint mb-3">{% translate "Verify your saved configuration by delivering a test message to an inbox you control." %}</p>
+  <form method="post" action="{% scope_link %}{% url 'management:email-settings-test' %}{% endscope_link %}" class="email-test-form">
+    {% csrf_token %}
+    <div class="email-test-field">
+      <label class="ui-label" for="{{ test_form.recipient_email.id_for_label }}">{{ test_form.recipient_email.label }}</label>
+      {{ test_form.recipient_email }}
+    </div>
+    <button type="submit" class="ui-button ui-button-secondary"{% if transport_disabled %} disabled{% endif %}>{% include "_action_icon.html" with name="check" label=_("Send test e-mail") %}</button>
+  </form>
+</section>
+{% endif %}
+
+{{ provider_endpoints|json_script:"email-provider-endpoints" }}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/email-settings.js' %}"></script>{% endblock %}
+{% block local_navigation %}{% endblock %}

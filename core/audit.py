@@ -77,6 +77,8 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
             continue
         if field.name in {
             "password",
+            "smtp_password",
+            "api_secret",
             "app_token",
             "user_token",
             "client_secret",
@@ -97,6 +99,8 @@ def serialize_instance(instance: models.Model) -> dict[str, Any]:
 
 SENSITIVE_KEYS = {
     "password",
+    "smtp_password",
+    "api_secret",
     "api_key",
     "apikey",
     "app_token",

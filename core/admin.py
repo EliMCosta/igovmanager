@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.core.exceptions import PermissionDenied
+from django.shortcuts import redirect
 from django.utils.translation import gettext
 
 from core.models import (
@@ -8,8 +9,11 @@ from core.models import (
     BackgroundJob,
     Capability,
     CapabilityCode,
+    EmailServiceConfiguration,
     JobPosition,
     Notification,
+    NotificationEventPreference,
+    NotificationUserSettings,
     OrganizationUnit,
     Position,
     RoleAssignment,
@@ -255,6 +259,42 @@ class BackgroundJobAdmin(CapabilityAdminMixin, admin.ModelAdmin):
 @admin.register(Notification)
 class NotificationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
     configuration_capability = CapabilityCode.AUDIT_VIEW
-    list_display = ["recipient", "title", "severity", "email_state", "created_at", "read_at"]
-    list_filter = ["severity", "email_state"]
+    list_display = ["recipient", "title", "category", "event_type", "severity", "email_state", "created_at", "read_at"]
+    list_filter = ["severity", "category", "event_type", "email_state"]
     search_fields = ["recipient__username", "title", "dedup_key"]
+
+
+@admin.register(NotificationEventPreference)
+class NotificationEventPreferenceAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_USERS_MANAGE
+    list_display = ["user", "event_type", "delivery", "updated_at"]
+    list_filter = ["event_type", "delivery"]
+    search_fields = ["user__username", "user__email"]
+
+
+@admin.register(NotificationUserSettings)
+class NotificationUserSettingsAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_USERS_MANAGE
+    list_display = ["user", "task_due_soon_days", "updated_at"]
+    search_fields = ["user__username", "user__email"]
+
+
+@admin.register(EmailServiceConfiguration)
+class EmailServiceConfigurationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
+    configuration_capability = CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE
+    list_display = ["transport", "api_provider", "from_email", "last_test_ok", "last_tested_at", "updated_at"]
+    exclude = ["smtp_password", "api_secret"]
+    readonly_fields = ["last_tested_at", "last_test_ok", "last_test_error", "updated_at", "updated_by"]
+
+    # Route all edits through the same credential-aware form, including the first configuration.
+    def add_view(self, request, form_url="", extra_context=None):
+        return redirect("management:email-settings")
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        return redirect("management:email-settings")
+
+    def has_add_permission(self, request):
+        return not EmailServiceConfiguration.objects.exists() and super().has_add_permission(request)
+
+    def has_delete_permission(self, request, obj=None):
+        return False

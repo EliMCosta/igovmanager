@@ -77,7 +77,10 @@ Web/authentication consumes these settings; workers may also initialize the same
 | `SMTP_USER`, `SMTP_PASSWORD` | Empty | SMTP authentication; password is **secret**. |
 | `SMTP_USE_TLS` | `true` | SMTP StartTLS. |
 | `SMTP_TIMEOUT` | `10` seconds | Bounded delivery; production permits 1–60 seconds. |
-| `DEFAULT_FROM_EMAIL` | `govtic@localhost` | Sender address. |
+| `DEFAULT_FROM_EMAIL` | `govtic@localhost` | Sender address (used by server-environment transport or when no admin sender override is set). |
+| `EMAIL_API_ALLOWED_ORIGINS` | Empty | Optional comma-separated HTTPS origin allowlist for admin-configured transactional e-mail REST APIs. When empty, verified public HTTPS destinations are permitted (private/loopback IPs remain blocked). |
+| `EMAIL_API_ALLOWED_PRIVATE_ORIGINS` | Empty | Optional comma-separated HTTPS origins permitted to resolve to private or loopback networks for internal transactional e-mail REST APIs. |
+| `EMAIL_API_CA_BUNDLE` | Empty uses system trust | Optional PEM CA bundle for private transactional e-mail REST API endpoints. With Compose, set the absolute host file path and add `compose.email-ca.yml` to `COMPOSE_FILE` to mount it in web, worker and maintenance. |
 | `GOVTIC_PUBLIC_URL` | Empty keeps relative paths | Canonical public HTTPS origin prefixed to notification e-mail links; also used by the host monitor. Required by `production_check`. |
 | `JOB_POLL_SECONDS` | `1` | Worker poll interval, seconds. |
 | `JOB_LOCK_TIMEOUT_SECONDS` | `900` | Job lease/stale recovery and active worker health allowance, seconds. |
@@ -146,7 +149,7 @@ Exporter timeouts/queues and privacy filtering are implementation-controlled. Do
 | --- | --- | --- |
 | `GOVTIC_ENV_FILE` | Operations CLI: repository `.env`; monitor: `/etc/govtic/production.env` | Host protected dotenv file; set explicitly in production. CLI `--env-file` takes precedence. |
 | `COMPOSE_PROJECT_NAME` | Operations `govtic` | Shared project identity for deployment and recovery; drills use a distinct `-drill` project. |
-| `COMPOSE_FILE` | Operations `compose.yml` | Colon-separated base/overlay files, resolved by host operations; append `compose.tls.yml` when iGovManager Nginx owns TLS, `compose.glpi-ca.yml` for `GLPI_CA_BUNDLE`, `compose.s3-ca.yml` for `MEDIA_S3_CA_BUNDLE`, and `compose.drill.yml` in drill environments. |
+| `COMPOSE_FILE` | Operations `compose.yml` | Colon-separated base/overlay files, resolved by host operations; append `compose.tls.yml` when iGovManager Nginx owns TLS, `compose.glpi-ca.yml` for `GLPI_CA_BUNDLE`, `compose.email-ca.yml` for `EMAIL_API_CA_BUNDLE`, `compose.s3-ca.yml` for `MEDIA_S3_CA_BUNDLE`, and `compose.drill.yml` in drill environments. |
 | `CONTAINER_ENGINE` | `podman` when installed, else `docker` | Host operations drive `podman-compose` or `docker compose`. |
 | `LOG_DRIVER` | Compose `k8s-file`; operations use `json-file` with Docker | Container log driver; set `LOG_DRIVER=json-file` in the environment file when running `docker compose` commands directly. |
 | `GOVTIC_IMAGE` | Required immutable digest | Application image for web, worker, maintenance, and backup manifest identity. |
@@ -208,4 +211,4 @@ The [performance Compose](../../compose.performance.yml) has its own fixed datab
 | `PERF_PROXY_CPU`, `PERF_PROXY_MEMORY` | `0.1`, `128m` | Proxy allocation. |
 | `GOVTIC_PERFORMANCE` | Stack sets `disposable` | Explicit performance-settings guard; requires `POSTGRES_DB=govtic_performance`. |
 
-Source files are the final authority: [application settings](../../config/settings.py), [example configuration](../../.env.example), [production Compose](../../compose.yml), [TLS](../../compose.tls.yml), [GLPI CA](../../compose.glpi-ca.yml), [S3 CA](../../compose.s3-ca.yml), [acceptance Compose](../../compose.acceptance.yml), and [host operations](../../deploy/operations.py). Runtime files must not be committed.
+Source files are the final authority: [application settings](../../config/settings.py), [example configuration](../../.env.example), [production Compose](../../compose.yml), [TLS](../../compose.tls.yml), [GLPI CA](../../compose.glpi-ca.yml), [e-mail CA](../../compose.email-ca.yml), [S3 CA](../../compose.s3-ca.yml), [acceptance Compose](../../compose.acceptance.yml), and [host operations](../../deploy/operations.py). Runtime files must not be committed.

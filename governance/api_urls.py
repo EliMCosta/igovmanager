@@ -104,6 +104,7 @@ from governance.grc_api import (
 )
 from governance.operations_api import (
     AuditEventViewSet,
+    EmailServiceSettingsViewSet,
     ExportViewSet,
     GlobalSearchViewSet,
     InstitutionalPageViewSet,
@@ -344,6 +345,7 @@ router.register("settings/units/positions", PositionViewSet)
 router.register("settings/units", OrganizationUnitViewSet)
 router.register("settings/job-positions", JobPositionViewSet)
 router.register("settings/lists", ReferenceValueViewSet)
+router.register("settings/email", EmailServiceSettingsViewSet, basename="email-settings")
 router.register("management/topology/inventory", TopologyNodeViewSet)
 router.register("management/topology/matrix", TopologyMatrixViewSet, basename="topology-matrix")
 router.register("management/topology/relationships", TopologyEdgeViewSet)

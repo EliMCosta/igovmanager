@@ -67,6 +67,8 @@ class Command(BaseCommand):
             "RELEASE_ALLOWED_PRIVATE_ORIGINS",
             "BPMS_ALLOWED_ORIGINS",
             "BPMS_ALLOWED_PRIVATE_ORIGINS",
+            "EMAIL_API_ALLOWED_ORIGINS",
+            "EMAIL_API_ALLOWED_PRIVATE_ORIGINS",
         ):
             for entry in getattr(settings, setting_name, ()):
                 try:
@@ -76,6 +78,9 @@ class Command(BaseCommand):
                 else:
                     if normalized != entry and urlsplit(entry).path not in {"", "/"}:
                         errors.append(f"{setting_name} must contain HTTPS origins without paths: {entry}")
+        email_ca = getattr(settings, "EMAIL_API_CA_BUNDLE", "")
+        if email_ca and not Path(email_ca).is_file():
+            errors.append("EMAIL_API_CA_BUNDLE must name a readable CA bundle")
         try:
             validate_configuration()
         except Exception as exc:
@@ -129,6 +134,15 @@ class Command(BaseCommand):
                 executor = MigrationExecutor(connection)
                 if executor.migration_plan(executor.loader.graph.leaf_nodes()):
                     errors.append("Unapplied migrations")
+                else:
+                    from core.models import EmailServiceConfiguration, EmailTransport
+
+                    email_cfg = EmailServiceConfiguration.objects.filter(singleton=1).first()
+                    if email_cfg and email_cfg.transport in {EmailTransport.SMTP, EmailTransport.REST_API}:
+                        try:
+                            email_cfg.clean()
+                        except ValidationError as exc:
+                            errors.append(f"Invalid e-mail service configuration: {'; '.join(exc.messages)}")
             except Exception:
                 errors.append(
                     "Database preflight failed; check connectivity and schema using operator credentials"

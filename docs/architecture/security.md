@@ -30,7 +30,7 @@ Telemetry removes free-form payloads and sensitive fields; correlate request/tra
 
 ## External input and failure handling
 
-GLPI and release destinations use configured origin allowlists, URL/DNS validation, and explicit private-network exceptions. TLS verification and readable custom CA files are required where configured. Incoming signed callbacks validate exact request bytes and freshness; their protocols differ. Queue handlers must tolerate retries, and authorization belongs in services as well as HTTP views.
+GLPI, transactional e-mail REST APIs, and release destinations use URL/DNS validation with IP pinning, TLS verification, readable custom CA files where configured, and explicit private-network exceptions. Admin-configured SMTP and REST API e-mail credentials are stored with `EncryptedTextField`, redacted in audit events, and require re-entry when the destination host or endpoint changes. Incoming signed callbacks validate exact request bytes and freshness; their protocols differ. Queue handlers must tolerate retries, and authorization belongs in services as well as HTTP views.
 
 Production startup checks configuration, database privileges, pending migrations, storage access, and telemetry requirements. Failed restore/upgrade leaves maintenance active instead of reopening partially replaced state. See [recovery](../operations/backup-recovery.md) and [production checks](../../core/management/commands/production_check.py).
 
