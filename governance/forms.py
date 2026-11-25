@@ -4416,6 +4416,15 @@ class SupplierEvaluationForm(StyledModelForm):
                             "You cannot manage evaluations in the unit of this contract ({value0})."
                         ).format(value0=contract.unit),
                     )
+            elif (
+                is_existing
+                and cleaned.get("unit") is not None
+                and cleaned["unit"].pk != self.instance.unit_id
+            ):
+                self.add_error(
+                    "unit",
+                    gettext("The unit of a contract evaluation cannot be changed."),
+                )
         for name in ("supplier", "unit"):
             if not cleaned.get(name) and name not in self.errors:
                 self.add_error(name, self.fields[name].error_messages["required"])

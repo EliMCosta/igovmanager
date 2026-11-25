@@ -591,3 +591,95 @@ def test_report_facets_round_half_up_and_export_download_revocation_and_alerts_a
     form = FinancialEntryForm(instance=FinancialEntry(contract=c_obl), user=manager)
     assert review_approved in form.fields["performance_review"].queryset
     assert list(indicators_missing_review_measurement(c_obl, date(2026, 1, 1), date(2026, 1, 31), user=manager)) == []
+
+
+def test_financial_entry_api_denies_restricted_review_on_post_and_preserves_on_put(
+    client, measured_contract, user_factory
+):
+    """P0-2 parity: Financial operator without indicator read cannot link a review with invisible measurements on POST,
+    but can PUT other fields on an already-linked entry while preserving the existing performance_review."""
+    actor, contract, current, _ = measured_contract
+    review = ContractPerformanceReview.objects.create(
+        contract=contract,
+        prepared_by=actor,
+        summary="Measured monitoring",
+        gross_amount=Decimal("500"),
+        recommendation="ACCEPT",
+        **month_period(current.period_start),
+    )
+    review.measurements.add(current)
+    ContractPerformanceReview.objects.filter(pk=review.pk).update(
+        state=MeasurementState.APPROVED, approved_by=actor
+    )
+    review.refresh_from_db()
+
+    # Financial operator has financial execution + contract read, but NO indicator read capability.
+    fin_role = _make_role(
+        "FIN_EXEC_NO_IND",
+        [
+            "contracts.records.read",
+            "governance.financial-execution.read",
+            "governance.financial-execution.create",
+            "governance.financial-execution.update",
+        ],
+    )
+    fin_user = user_factory(role=None)
+    RoleAssignment.objects.create(user=fin_user, role=fin_role, unit=contract.unit)
+
+    # FinancialEntryForm omits the review with invisible measurement on create
+    create_form = FinancialEntryForm(instance=FinancialEntry(contract=contract), user=fin_user)
+    assert review not in create_form.fields["performance_review"].queryset
+
+    # API POST rejects linking the invisible review
+    client.force_login(fin_user)
+    financial_entry(contract, "COMMITMENT", "1000", "NE-FIN-PARITY")
+    r_post = client.post(
+        "/api/v1/portfolio/contracts/financial-entries/",
+        {
+            "contract": str(contract.pk),
+            "entry_type": "SETTLEMENT",
+            "reference": "NL-RESTRICTED",
+            "occurred_on": TODAY.isoformat(),
+            "fiscal_year": TODAY.year,
+            "amount": "500.00",
+            "accrual_period": current.period_end.replace(day=1).isoformat(),
+            "performance_review": str(review.pk),
+            "budget_exception_reason": "Test fixture",
+        },
+        content_type="application/json",
+    )
+    assert r_post.status_code == 400
+    assert "performance_review" in r_post.json()["error"]["detail"]
+
+    # An already-linked entry preserves its performance_review on PUT so other fields stay editable
+    linked = FinancialEntry.objects.create(
+        contract=contract,
+        entry_type="SETTLEMENT",
+        reference="NL-LINKED",
+        occurred_on=TODAY,
+        fiscal_year=TODAY.year,
+        amount=Decimal("500.00"),
+        accrual_period=current.period_end.replace(day=1),
+        performance_review=review,
+        budget_exception_reason="Test fixture",
+    )
+    r_put = client.put(
+        f"/api/v1/portfolio/contracts/financial-entries/{linked.pk}/",
+        {
+            "contract": str(contract.pk),
+            "entry_type": "SETTLEMENT",
+            "reference": "NL-LINKED-UPD",
+            "occurred_on": TODAY.isoformat(),
+            "fiscal_year": TODAY.year,
+            "amount": "500.00",
+            "accrual_period": current.period_end.replace(day=1).isoformat(),
+            "performance_review": str(review.pk),
+            "budget_exception_reason": "Test fixture",
+            "notes": "Updated notes on linked settlement",
+        },
+        content_type="application/json",
+    )
+    assert r_put.status_code == 200, r_put.content
+    linked.refresh_from_db()
+    assert linked.notes == "Updated notes on linked settlement"
+    assert linked.performance_review_id == review.pk

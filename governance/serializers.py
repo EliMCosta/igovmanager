@@ -1325,7 +1325,7 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
 
         roles = _required_action_capabilities(self.context["view"], self.context["request"])
         contracts = authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)
-        visible_unit_ids = {str(uid) for uid in contracts.values_list("unit_id", flat=True)}
+        visible_unit_ids = {str(uid) for uid in contracts.values_list("unit_id", flat=True).distinct()}
         reviews = visible_contract_reviews(
             ContractPerformanceReview.objects.filter(
                 contract__in=contracts, state=MeasurementState.APPROVED
@@ -1333,6 +1333,10 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
             user,
             visible_unit_ids,
         )
+        if self.instance is not None and getattr(self.instance, "performance_review_id", None):
+            reviews = (
+                reviews | ContractPerformanceReview.objects.filter(pk=self.instance.performance_review_id)
+            ).distinct()
         return {"contract": contracts, "performance_review": reviews}
 
     def create(self, validated_data):
@@ -2684,6 +2688,16 @@ class SupplierEvaluationSerializer(ValidatedModelSerializer):
             raise exceptions.PermissionDenied(gettext("The contract is out of your scope."))
         contract = attrs.get("contract", getattr(self.instance, "contract", None))
         changed = self.instance is None or getattr(contract, "pk", None) != self.instance.contract_id
+        if (
+            self.instance is not None
+            and self.instance.contract_id
+            and not changed
+            and "unit" in attrs
+            and getattr(attrs["unit"], "pk", None) != self.instance.unit_id
+        ):
+            raise serializers.ValidationError(
+                {"unit": gettext("The unit of a contract evaluation cannot be changed.")}
+            )
         if contract is not None and changed:
             # A contract the caller cannot read stays a 403 that says nothing about it (not even its unit).
             if (

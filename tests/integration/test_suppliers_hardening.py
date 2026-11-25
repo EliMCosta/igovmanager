@@ -411,6 +411,67 @@ def test_legacy_unit_mismatched_evaluation_editable_and_locked_contract_hides_un
     assert evaluation.unit_id == unit.pk
 
 
+def test_contract_linked_evaluation_cannot_drift_unit_via_api_or_form(client, unit, user_factory):
+    """Contract-linked evaluation unit cannot be changed via API PATCH/PUT or direct SupplierEvaluationForm."""
+    other_unit = OrganizationUnit.objects.create(code="DRIFT-U2", name="Drift Unit 2")
+    evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=evaluator, role_id=Role.GOVERNANCE_MANAGER, unit=other_unit)
+    supplier = Supplier.objects.create(legal_name="Drift Corp")
+    contract = Contract.objects.create(number="DR-1", year=2026, object="Drift", supplier=supplier, unit=unit)
+    evaluation = _make_evaluation(unit, evaluator, supplier, contract=contract)
+
+    client.force_login(evaluator)
+    patch_resp = client.patch(
+        f"/api/v1/management/suppliers/assessments/{evaluation.pk}/",
+        {"unit": str(other_unit.pk)},
+        content_type="application/json",
+    )
+    assert patch_resp.status_code == 400
+    assert "unit" in patch_resp.json()["error"]["detail"]
+
+    put_resp = client.put(
+        f"/api/v1/management/suppliers/assessments/{evaluation.pk}/",
+        {
+            "supplier": str(supplier.pk),
+            "contract": str(contract.pk),
+            "unit": str(other_unit.pk),
+            "evaluator": evaluator.pk,
+            "period_start": "2026-01-01",
+            "period_end": "2026-06-30",
+            "quality_score": 4,
+            "timeliness_score": 4,
+            "support_score": 4,
+            "compliance_score": 4,
+            "findings": "Attempted unit drift",
+        },
+        content_type="application/json",
+    )
+    assert put_resp.status_code == 400
+    assert "unit" in put_resp.json()["error"]["detail"]
+
+    form = SupplierEvaluationForm(
+        {
+            "supplier": str(supplier.pk),
+            "contract": str(contract.pk),
+            "unit": str(other_unit.pk),
+            "evaluator": str(evaluator.pk),
+            "period_start": "2026-01-01",
+            "period_end": "2026-06-30",
+            "quality_score": 4,
+            "timeliness_score": 4,
+            "support_score": 4,
+            "compliance_score": 4,
+            "findings": "Direct form unit drift",
+        },
+        instance=evaluation,
+    )
+    assert not form.is_valid()
+    assert "unit" in form.errors
+
+    evaluation.refresh_from_db()
+    assert evaluation.unit_id == unit.pk
+
+
 def test_edit_assigned_evaluation_when_supplier_has_no_contract_in_unit(client, unit, user_factory):
     """P1 #9: Evaluator can still edit assigned evaluation even if supplier has no contracts in unit."""
     evaluator = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
