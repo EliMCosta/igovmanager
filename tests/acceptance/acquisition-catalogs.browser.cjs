@@ -24,15 +24,33 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
     return page.url();
   }
   await page.goto('/manage/portfolio/acquisition-catalogs/profiles/new/');
-  await (await reveal(page.locator('#id_name'))).fill(`Browser profile ${suffix}`);
-  await (await reveal(page.locator('#id_encoding'))).selectOption('utf-8-sig');
-  await (await reveal(page.locator('#id_code'))).fill('code');
-  await (await reveal(page.locator('#id_description'))).fill('description');
-  await (await reveal(page.locator('#id_nature_default'))).selectOption('GOODS');
-  await (await reveal(page.locator('#id_level_1_label'))).fill('Group');
-  await (await reveal(page.locator('#id_level_1_code'))).fill('level_1_code');
-  await (await reveal(page.locator('#id_level_1_name'))).fill('level_1_name');
-  await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
+  await expect(page.locator('[data-form-sections-nav]')).toHaveAttribute('data-enhanced', 'true');
+  const profileForm = page.locator('.form-panel form');
+  await (await reveal(profileForm.locator('#id_name'))).fill(`Browser profile ${suffix}`);
+  await profileForm.locator('#id_encoding').selectOption('utf-8-sig');
+  await profileForm.locator('#id_code').fill('code');
+  await profileForm.locator('#id_description').fill('description');
+  await (await reveal(profileForm.locator('#id_nature_default'))).selectOption('GOODS');
+  await (await reveal(profileForm.locator('#id_level_1_label'))).fill('Group');
+  await profileForm.locator('#id_level_1_code').fill('level_1_code');
+  await profileForm.locator('#id_level_1_name').fill('level_1_name');
+  await expect(page).toHaveURL(/#id_level_1_label_section$/);
+  const saveProfile = profileForm.getByRole('button', { name: 'Save', exact: true });
+  await saveProfile.scrollIntoViewIfNeeded();
+  // Wait for both the POST and the redirected list document instead of bare waitForNavigation,
+  // which can resolve early on same-document section-nav history.pushState events.
+  const [profileResponse] = await Promise.all([
+    page.waitForResponse(
+      response => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === '/manage/portfolio/acquisition-catalogs/profiles/new/',
+    ),
+    page.waitForURL(
+      url => url.pathname === '/manage/portfolio/acquisition-catalogs/',
+      { waitUntil: 'domcontentloaded' },
+    ),
+    saveProfile.click(),
+  ]);
+  expect(profileResponse.status()).toBe(302);
   await expect(page).toHaveURL(url => url.pathname === "/manage/portfolio/acquisition-catalogs/");
   await uploadAndPublish(`Original browser item ${suffix}`);
   await page.goto(`/manage/portfolio/acquisition-items/new/?contract=${contractId}&q=${encodeURIComponent(`Original browser item ${suffix}`)}`);
