@@ -1,10 +1,10 @@
 {% load i18n %}
 <article class="panel mb-4">
-  <h3 class="text-base">
+  <h4 class="text-base">
     <a href="{% scope_link %}{% url 'management:project-scrum-detail' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{{ sprint.title }}</a>
-  </h3>
+  </h4>
   <p>{{ sprint.get_state_display }} · {% blocktranslate with start=sprint.start_date|date:"SHORT_DATE_FORMAT" end=sprint.end_date|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</p>
   <p class="preline">{{ sprint.goal }}</p>
   {% if sprint.progress %}{% include "management/_project_sprint_progress.html" with progress=sprint.progress %}{% elif sprint.capacity_points != None %}<p>{% translate "Capacity" %} · {{ sprint.capacity_points }} {% translate "story points" %}</p>{% endif %}
-  {% if scrum_editable and sprint.state == 'PLANNED' %}<a href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% translate "Edit sprint" %}</a>{% endif %}
+  {% if scrum_editable and sprint.state == 'PLANNED' %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:project-scrum-edit' project.pk 'sprints' sprint.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit sprint") %}</a>{% endif %}
 </article>

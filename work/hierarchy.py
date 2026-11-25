@@ -57,7 +57,7 @@ def validate_hierarchy(task):
             raise ValidationError({"parent": gettext("The parent task must belong to the same project.")})
         if parent.structure_type == TaskStructure.MILESTONE or parent.source_managed:
             raise ValidationError(
-                {"parent": gettext("Marks and items of external origin cannot group items.")}
+                {"parent": gettext("Milestones and items of external origin cannot group items.")}
             )
         if parent.structure_type == TaskStructure.ACTIVITY and task.structure_type != TaskStructure.ACTIVITY:
             raise ValidationError({"parent": gettext("Tasks group only subtasks.")})
@@ -82,7 +82,7 @@ def validate_hierarchy(task):
         ):
             raise ValidationError(gettext("Tasks group only subtasks."))
         if task.structure_type == TaskStructure.MILESTONE and task.children.exists():
-            raise ValidationError(gettext("A mark cannot possess children."))
+            raise ValidationError(gettext("A milestone cannot have children."))
         if task.children.exclude(project_id=task.project_id).exists():
             raise ValidationError(gettext("Do not move a parent task to another project."))
     previous = Task.objects.filter(pk=task.pk).first() if not task._state.adding else None

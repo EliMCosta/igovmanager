@@ -41,6 +41,101 @@ def test_recalculation_without_changes_confirms_schedule_without_changing_tasks(
     assert result["version"] == editor_data(actor=actor, project=project)["version"]
 
 
+def test_editor_assignment_choices_follow_executor_unit(
+    project_setup, user_factory, client, unit, other_unit
+):
+    from django.urls import reverse
+
+    from core.models import AccessRole, Capability, RoleAssignment
+    from work.models import ProjectMember
+    from work.services import create_project
+
+    actor, original = project_setup
+    other_unit.parent = unit
+    other_unit.save()
+    project = create_project(
+        actor=actor,
+        code="CROSS-UNIT-GANTT",
+        title="Cross-unit project",
+        description="The team works in two units",
+        manager=actor,
+        unit=unit,
+        planned_start=original.planned_start,
+        planned_end=original.planned_end,
+    )
+    role = actor.role_assignments.get().role
+    lead_member = user_factory(role=role, unit=unit)
+    executor = user_factory(role=role, unit=other_unit)
+    for person, member_unit in ((lead_member, unit), (executor, other_unit)):
+        ProjectMember.objects.create(project=project, user=person, unit=member_unit, added_by=actor)
+    task = task_for(actor, project, "Work in the executor unit", unit=other_unit)
+    package = task_for(actor, project, "Executor package", structure_type="PACKAGE", unit=other_unit)
+    specialist = AccessRole.objects.create(code="GANTT_SPECIALIST", name="Specialist")
+    RoleAssignment.objects.create(user=actor, role=specialist)
+    RoleAssignment.objects.create(user=executor, role=specialist, unit=unit)
+    role_task = task_for(actor, project, "Specialist work", unit=other_unit, required_role=specialist)
+    permission = Capability.objects.get(code="portfolio.products.read")
+    reviewer = AccessRole.objects.create(code="GANTT_REVIEWER", name="Reviewer")
+    reviewer.capabilities.add(permission)
+    RoleAssignment.objects.create(user=actor, role=reviewer)
+    cap_task = task_for(actor, project, "Product work", unit=other_unit, required_capability=permission)
+
+    client.force_login(actor)
+    response = client.get(reverse("project-gantt-data", args=[project.pk]))
+    assert response.status_code == 200
+    data = response.json()
+    row = next(row for row in data["tasks"] if row["id"] == str(task.pk))
+    assert row["capabilities"]["assign"]
+    assert {user["id"] for user in data["users"]} == {actor.pk, lead_member.pk}
+    assert {user["id"] for user in data["users_by_unit"][row["unit"]]} == {actor.pk, executor.pk}
+
+    def owners(payload, item):
+        row = next(row for row in payload["tasks"] if row["id"] == str(item.pk))
+        return {user["id"] for user in payload["assignment_groups"][row["assignment_group"]]}
+
+    assert owners(data, package) == {actor.pk, lead_member.pk, executor.pk}
+    assert owners(data, role_task) == {actor.pk}  # The specialist role at a parent unit does not qualify.
+    assert owners(data, cap_task) == {actor.pk}
+
+    RoleAssignment.objects.create(user=executor, role=specialist, unit=other_unit)
+    RoleAssignment.objects.create(user=executor, role=reviewer, unit=unit)
+    data = client.get(reverse("project-gantt-data", args=[project.pk])).json()
+    assert owners(data, role_task) == {actor.pk, executor.pk}
+    assert owners(data, cap_task) == {actor.pk, executor.pk}  # Required read access reaches descendants.
+    expected = [(task, executor), (package, lead_member), (role_task, executor), (cap_task, executor)]
+    result = review(
+        actor,
+        project,
+        [{"type": "assign", "ref": str(item.pk), "assignee": owner.pk} for item, owner in expected],
+    )
+    assert not result["conflicts"]
+    apply_gantt(actor=actor, project=project, token=result["token"])
+    for item, owner in expected:
+        item.refresh_from_db()
+        assert item.assignee_id == owner.pk
+
+
+def test_editor_assignment_queries_stay_constant_across_units(project_setup, user_factory, unit, other_unit):
+    from work.models import ProjectMember
+
+    actor, project = project_setup
+    role = actor.role_assignments.get().role
+    for team_unit in (unit, other_unit):
+        member = user_factory(role=role, unit=team_unit)
+        ProjectMember.objects.create(project=project, user=member, unit=team_unit, added_by=actor)
+    task_for(actor, project, "First activity", unit=unit)
+    second = task_for(actor, project, "Second activity", unit=unit)
+    editor_data(actor=actor, project=project)  # Warm related objects on the shared project instance.
+    with CaptureQueriesContext(connection) as before:
+        original = editor_data(actor=actor, project=project)
+    Task.objects.filter(pk=second.pk).update(unit=other_unit)
+    with CaptureQueriesContext(connection) as after:
+        expanded = editor_data(actor=actor, project=project)
+    assert str(other_unit.pk) not in original["users_by_unit"]
+    assert member.pk in {user["id"] for user in expanded["users_by_unit"][str(other_unit.pk)]}
+    assert len(after) == len(before)
+
+
 @pytest.mark.parametrize("permission", ["create", "reassign"])
 def test_preview_rejects_missing_operation_permission(project_setup, permission):
     actor, project = project_setup
@@ -303,7 +398,7 @@ def test_milestones_holidays_and_status_requirements(project_setup):
     )
     assert bad["conflicts"]
     bad = review(actor, project, [{"type": "transition", "ref": str(milestone.pk), "action": "done"}])
-    assert any("accept criteria" in error for error in bad["conflicts"])
+    assert any("acceptance criteria" in error for error in bad["conflicts"])
     task = task_for(actor, project, "With checklist", start_date=day, due_date=day)
     add_checklist_item(actor=actor, task=task, title="Verify")
     bad = review(actor, project, [{"type": "transition", "ref": str(task.pk), "action": "done"}])

@@ -17,13 +17,14 @@
 .project-view-toolbar h2 { font-size: 1rem; margin: 0 0 .25rem; }
 .project-view-toolbar p { color: var(--gov-muted); font-size: .875rem; margin: 0; }
 .project-density { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; cursor: pointer; }
-.project-density input { accent-color: var(--gov-primary, var(--gov-success)); width: 1rem; height: 1rem; }
+.project-density input { accent-color: var(--gov-primary); width: 1rem; height: 1rem; }
 
 .project-board { display: flex; align-items: stretch; gap: .85rem; overflow-x: auto; padding: .15rem .15rem 1rem; scroll-snap-type: x proximity; scrollbar-color: var(--gov-border-strong) var(--gov-bg); }
 .project-column { display: flex; flex-direction: column; flex: 1 0 18rem; min-width: 0; max-width: 22rem; height: min(72vh, 48rem); min-height: 23rem; border: 1px solid transparent; background: var(--gov-bg); border-radius: var(--gov-radius); padding: 1rem .75rem; scroll-snap-align: start; transition: box-shadow .15s, background .15s; }
 .project-column-heading { display: flex; flex-shrink: 0; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .7rem; padding: .3rem .25rem; }
 .project-column-heading :is(h2, h3) { display: flex; gap: .55rem; align-items: center; font-size: var(--gov-text-sm); font-weight: var(--gov-font-semibold); color: var(--gov-ink); margin: 0; }
-.project-column-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; border-radius: var(--gov-radius-sm); background: var(--gov-bg-strong); color: var(--gov-ink-soft); font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); font-variant-numeric: tabular-nums; }
+/* Keep the visually hidden count label inside its scrollable column. */
+.project-column-count { position: relative; display: inline-flex; align-items: center; justify-content: center; min-width: 1.6rem; height: 1.6rem; border-radius: var(--gov-radius-sm); background: var(--gov-bg-strong); color: var(--gov-ink-soft); font-size: var(--gov-text-xs); font-weight: var(--gov-font-semibold); font-variant-numeric: tabular-nums; }
 .project-column-tools { display: inline-flex; flex-shrink: 0; align-items: center; gap: var(--gov-space-1); }
 .project-column-toggle { display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; padding: 0; border: 0; border-radius: var(--gov-radius-sm); background: transparent; color: var(--gov-ink-soft); transition: background-color var(--gov-dur-fast) var(--gov-ease); }
 .project-column-toggle:hover { background: var(--gov-bg-strong); }
@@ -59,7 +60,7 @@
 .project-card-context { white-space: nowrap; }
 .project-card-warning { display: flex; align-items: center; gap: .35rem; width: fit-content; padding: .25rem .45rem; background: var(--gov-warning-soft); color: var(--gov-warning); border-radius: var(--gov-radius-sm); font-size: .875rem; margin: 0 0 .75rem; }
 .project-card-warning[data-dependency-trigger] { border: 0; text-align: left; cursor: help; }
-.project-dependency-popover { position: fixed; inset: auto; margin: 0; width: 21rem; max-width: calc(100vw - 1rem); max-height: min(24rem, calc(100vh - 1rem)); overflow: auto; padding: .9rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); background: var(--gov-surface); color: var(--gov-ink); box-shadow: 0 8px 28px #24384d26; font-size: .875rem; overflow-wrap: anywhere; }
+.project-dependency-popover { position: fixed; inset: auto; margin: 0; width: 21rem; max-width: calc(100vw - 1rem); max-height: min(24rem, calc(100vh - 1rem)); overflow: auto; padding: .9rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); background: var(--gov-surface); color: var(--gov-ink); box-shadow: var(--gov-elevation-3); font-size: .875rem; overflow-wrap: anywhere; }
 .project-dependency-popover ul { margin: .65rem 0 0; padding-left: 1.1rem; }
 .project-dependency-popover li + li { margin-top: .65rem; }
 .project-dependency-popover li span { display: block; margin-top: .2rem; color: var(--gov-muted); font-size: .875rem; }
@@ -138,7 +139,8 @@
 .project-gantt-kind::before { content: ""; position: absolute; inset: 3px 0 0; }
 .project-gantt-kind-delivery::before { background: var(--gov-structure-matte); clip-path: polygon(0 0, 100% 0, 100% 100%, 75% 45%, 25% 45%, 0 100%); }
 .project-gantt-kind-work_package::before { border: solid var(--gov-structure-matte); border-width: 3px 2px 0; }
-:root[data-theme=dark] .project-gantt-kind { background: var(--gov-structure-edge); border-radius: 1px; }
+:root[data-theme=dark] .project-gantt-kind-delivery::before { background: var(--gov-structure-edge); }
+:root[data-theme=dark] .project-gantt-kind-work_package::before { border-color: var(--gov-structure-edge); }
 .project-gantt-row-copy small { display: block; font-size: var(--gov-text-xs); color: var(--gov-ink-soft); padding-left: 1rem; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .project-gantt-locate { border: 0; background: transparent; color: var(--gov-muted); font-size: var(--gov-text-sm); flex-shrink: 0; border-radius: var(--gov-radius-sm); padding: .15rem .2rem; }
 .project-gantt-row .project-hierarchy-toggle { flex-basis: 1.5rem; width: 1.5rem; height: 1.5rem; padding: 0; border-color: transparent; background: transparent; color: var(--gov-muted); line-height: 1; }
@@ -146,7 +148,7 @@
 .project-gantt-row.is-selected { background: var(--project-soft); box-shadow: inset 3px 0 var(--project-color); }
 #project-gantt { min-width: 0; --g-header-background: var(--gov-bg); --g-border-color: var(--gov-border); --g-row-border-color: var(--gov-border); --g-arrow-color: var(--gov-muted); --g-text-dark: var(--gov-ink); --g-weekend-highlight-color: var(--gov-bg); }
 #project-gantt .gantt-container { border-radius: 0; }
-#project-gantt .gantt .bar-wrapper { --g-bar-color: var(--project-color); --g-progress-color: color-mix(in srgb, var(--project-color) 78%, #142641); }
+#project-gantt .gantt .bar-wrapper { --g-bar-color: var(--project-color); --g-progress-color: color-mix(in srgb, var(--project-color) 78%, var(--gov-neutral-900)); }
 #project-gantt .gantt .bar-wrapper .bar { stroke: var(--project-color); stroke-width: 1.2; outline: none; }
 #project-gantt .gantt .bar-label { font-family: inherit; font-size: calc(13px * var(--gantt-text-scale, 1)); font-weight: 550; font-style: normal; fill: var(--gov-on-solid); }
 #project-gantt .gantt .bar-label.big:not(.project-delivery-label) { transform: translateX(var(--gantt-label-offset, 20px)); }
@@ -157,8 +159,10 @@
 #project-gantt .gantt .project-overdue .bar { stroke: var(--gov-danger); stroke-width: 2; }
 #project-gantt .gantt .project-critical .bar { stroke: var(--gov-warning-solid); stroke-width: 2; stroke-dasharray: 4 2; }
 .project-text-critical { color: var(--gov-warning); font-weight: 600; }
-#project-gantt .gantt .bar-wrapper.is-selected .bar, #project-gantt .gantt .bar-wrapper:focus .bar { stroke-width: 3; filter: drop-shadow(0 2px 3px #22364c22); }
-#project-gantt .gantt .bar-wrapper:focus { outline: none; }
+#project-gantt .gantt .bar-wrapper.is-selected .bar, #project-gantt .gantt .bar-wrapper:focus .bar { stroke-width: 3; filter: drop-shadow(0 2px 3px color-mix(in srgb, var(--gov-ink) 20%, transparent)); }
+#project-gantt .gantt .bar-wrapper:focus:not(:focus-visible) { outline: none; }
+#project-gantt .gantt .bar-wrapper:focus-visible { outline: 3px solid var(--gov-primary); outline-offset: 2px; }
+#project-gantt .gantt .bar-wrapper:focus-visible .bar { stroke: var(--gov-ink); stroke-width: 2.5; }
 .project-gantt-legend { padding: .8rem 1.2rem; border-top: 1px solid var(--gov-border); color: var(--gov-muted); font-size: .875rem; }
 .project-gantt-legend-body { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding-top: .5rem; }
 .project-gantt-legend > summary { cursor: pointer; width: fit-content; min-height: 1.5rem; }
@@ -173,22 +177,6 @@
 .project-timeline-empty h3 { font-size: 1rem; margin-top: .8rem; }
 .project-timeline-empty p { font-size: .875rem; }
 .project-unscheduled summary { font-size: .9rem; font-weight: 650; cursor: pointer; }
-
-@media (max-width: 767.98px) {
-  .project-summary { gap: .6rem 1rem; }
-  .project-summary small { flex-basis: 100%; margin-left: 0; }
-  .project-column { flex-basis: 17rem; }
-  .project-gantt-layout { grid-template-columns: var(--gantt-list-width, minmax(8rem, 40%)) minmax(0, 1fr); }
-  .project-gantt-layout:has(> .gantt-list-resizer) { grid-template-columns: var(--gantt-list-width, minmax(8rem, 40%)) 0 minmax(0, 1fr); }
-  .project-gantt-list-heading { padding: 0 .6rem; }
-  .project-gantt-list-heading > span:last-child { display: none; }
-  .project-gantt-row { padding-left: .5rem; padding-right: .3rem; }
-  .project-gantt-locate { font-size: .875rem; }
-  .project-gantt-locate > span { display: none; }
-  .project-timeline .project-view-toolbar { padding: .85rem; }
-  .project-timeline-controls { width: 100%; }
-  .project-timeline-controls label { margin-left: auto; }
-}
 
 /* Shared hierarchy controls keep table and timeline navigation consistent. */
 [data-hierarchy-row][hidden], [data-hierarchy-toggle][hidden] { display: none; }
@@ -243,7 +231,7 @@
 [data-gantt-editor-message] { font-size: .875rem; color: var(--gov-ink-soft); }
 .gantt-editor-title { font-size: .875rem; color: var(--gov-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .gantt-editor-dialog { width: min(54rem, 95vw); max-height: 90vh; overflow: auto; padding: 1.4rem; border: 1px solid var(--gov-border-strong); border-radius: var(--gov-radius); background: var(--gov-surface); color: var(--gov-ink); }
-.gantt-editor-dialog::backdrop { background: #10203066; }
+.gantt-editor-dialog::backdrop { background: rgb(16 20 27 / 45%); }
 .gantt-editor-dialog form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .gantt-editor-dialog form > p { grid-column: 1 / -1; }
 .gantt-editor-dialog .ui-button { margin: .2rem; }
@@ -252,14 +240,13 @@
 .gantt-is-editing #project-gantt { touch-action: pan-y; }
 .gantt-move-target { cursor: grab; }
 .gantt-resize-target { fill: transparent; cursor: ew-resize; }
-.gantt-link-target { fill: transparent; stroke: transparent; cursor: crosshair; }
+.gantt-link-target { fill: transparent; stroke: transparent; cursor: crosshair; pointer-events: all; }
 .bar-wrapper:hover .gantt-resize-target, .bar-wrapper.is-selected .gantt-resize-target { fill: color-mix(in srgb, var(--gov-primary) 20%, transparent); }
 .bar-wrapper:hover .gantt-link-target, .bar-wrapper.is-selected .gantt-link-target { fill: var(--gov-surface); stroke: var(--gov-primary); stroke-width: 2; }
 #project-gantt .gantt .gantt-dependency-target { stroke: transparent; stroke-width: 10; fill: none; cursor: pointer; pointer-events: stroke; }
 #project-gantt .gantt .gantt-dependency-target:focus { stroke: color-mix(in srgb, var(--gov-primary) 55%, transparent); outline: none; }
 .gantt-drag-preview { fill: color-mix(in srgb, var(--gov-primary) 25%, transparent); stroke: var(--gov-primary); stroke-width: 2; pointer-events: none; }
 .gantt-drag-preview.gantt-link-preview { fill: none; stroke-dasharray: 5 4; stroke-linecap: round; opacity: .6; }
-@media (max-width: 767.98px) { .gantt-editor-dialog form { grid-template-columns: 1fr; } }
 
 .gantt-typed-line { stroke: var(--gov-muted); stroke-width: 1.4; pointer-events: none; }
 .gantt-dependency-outline { stroke: var(--gov-surface); stroke-width: 4; pointer-events: none; }
@@ -271,7 +258,6 @@
 .gantt-is-editing .bar-wrapper.is-selected .bar { stroke: var(--gov-primary); stroke-width: 2; }
 .gantt-is-editing .bar-wrapper.is-active .bar { stroke: var(--gov-ink); stroke-width: 2.5; }
 .gantt-is-editing .bar-wrapper.is-link-destination .bar { stroke: var(--gov-primary); stroke-width: 2; }
-.gantt-link-target { pointer-events: all; }
 .gantt-is-editing .current-highlight { pointer-events: none; }
 
 /* Keep both work views within the space below the project controls. */
@@ -300,8 +286,8 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
   left: var(--project-workspace-left); top: var(--project-workspace-top);
   width: var(--project-workspace-width); height: var(--project-workspace-height);
   margin: 0 !important; padding: .75rem; border-radius: var(--gov-radius-sm);
-  background: var(--gov-bg, var(--gov-bg)); overflow: auto;
-  box-shadow: 0 12px 45px #14283d40;
+  background: var(--gov-bg); overflow: auto;
+  box-shadow: var(--gov-elevation-4);
 }
 [data-project-viewport] .project-view-toolbar { flex-wrap: wrap; }
 [data-project-viewport] .project-timeline-controls { flex-wrap: wrap; }
@@ -318,25 +304,19 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .project-task-dialog {
   width: min(68rem, calc(100vw - 2rem)); max-width: calc(100vw - 2rem);
   max-height: calc(100dvh - 2rem); padding: 0; border: 1px solid var(--gov-border-strong);
-  border-radius: var(--gov-radius); background: var(--gov-bg, var(--gov-bg)); overflow: auto;
+  border-radius: var(--gov-radius); background: var(--gov-bg); overflow: hidden;
 }
-.project-task-dialog::backdrop { background: #152b4666; }
-.project-task-dialog-header { position: sticky; top: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1rem; background: var(--gov-bg, var(--gov-bg)); border-bottom: 1px solid var(--gov-border-strong); }
+.project-task-dialog[open] { display: flex; flex-direction: column; }
+.project-task-dialog::backdrop { background: rgb(16 20 27 / 45%); }
+.project-task-dialog-header { flex-shrink: 0; display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: .75rem 1rem; background: var(--gov-bg); border-bottom: 1px solid var(--gov-border-strong); }
+.project-task-dialog-status { flex-shrink: 0; }
 .project-task-dialog-body, .project-task-dialog-status:not(:empty) { padding: 1rem; }
 .project-task-dialog .form-actions-sticky { position: static; }
 .project-task-dialog .content-heading h1 { font-size: 1.4rem; }
-.project-task-dialog-body { overflow-wrap: anywhere; }
+.project-task-dialog-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-wrap: anywhere; }
 .project-task-dialog .ui-button { flex-shrink: 0; overflow-wrap: normal; }
 .project-task-dialog form.flex { flex-wrap: wrap; }
 .project-task-dialog form.flex > :is(.ui-input, .ui-select) { flex: 1 1 12rem; min-width: 0; width: auto; }
-@media (max-width: 767.98px) {
-  .management-content:has([data-project-viewport]) .project-summary small { flex-basis: auto; }
-  .project-task-dialog { width: calc(100% - 1rem); max-width: none; max-height: calc(100dvh - 1rem); }
-  .project-task-dialog-header { flex-wrap: wrap; gap: .375rem .75rem; padding: .5rem .75rem; }
-  .project-task-dialog-header h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
-  .project-task-dialog-header [data-task-dialog-close] { min-height: 44px; max-width: 100%; white-space: normal; }
-  .project-task-dialog { scroll-padding-top: 7rem; }
-}
 
 /* Delivery summaries and work-package envelopes share the same SVG geometry in both modes. */
 #project-gantt .gantt :is(.project-delivery, .project-work-package) { --project-color: var(--gov-structure-matte); }
@@ -362,7 +342,7 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 #project-gantt .gantt :is(.project-delivery, .project-work-package) .bar { filter: none; }
 #project-gantt .gantt .project-deadline-marker { stroke: var(--gov-danger); stroke-width: 2; stroke-dasharray: 3 2; }
 #project-gantt .gantt .project-forecast .bar { fill: transparent; stroke: var(--project-color); stroke-dasharray: 4 3; }
-#project-gantt .gantt .project-package-shadow { fill: var(--gov-structure-matte); fill-opacity: .08; stroke: var(--gov-structure-matte); stroke-opacity: .25; stroke-width: 1; }
+#project-gantt .gantt .project-package-shadow { fill: var(--gov-structure-matte); fill-opacity: .08; stroke: var(--gov-structure-matte); stroke-opacity: .22; stroke-width: 1; }
 
 :where(.project-timeline)[data-project-viewport] { height: max(var(--project-gantt-min-height, 22rem), calc(100dvh - var(--project-viewport-top, 22rem) - 1.5rem)); }
 [data-project-viewport] .project-gantt-layout { min-height: 200px; }
@@ -376,14 +356,13 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .project-timeline .project-view-toolbar { background: var(--gov-surface); }
 .project-gantt-row:not(.is-selected):hover { background: var(--project-soft); }
 #project-gantt .gantt .project-status-cancelled .bar { stroke-dasharray: 4 3; }
-#project-gantt .gantt .grid-row:nth-child(even) { fill: color-mix(in srgb, var(--gov-bg) 55%, var(--gov-surface)); }
 @media print { .project-column, .project-card, .project-timeline { box-shadow: none; print-color-adjust: exact; } .project-column.is-collapsed > .project-column-cards { display: flex; } }
 
 /* Configurable columns share tracks without changing timeline row heights. */
 .gantt-columns-menu { position: relative; }
 .gantt-columns-menu summary { cursor: pointer; list-style: none; }
 .gantt-columns-menu summary::-webkit-details-marker { display: none; }
-.gantt-columns-options { position: fixed; z-index: 30; width: min(15rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; padding: .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); box-shadow: var(--gov-shadow-sm); }
+.gantt-columns-options { position: fixed; z-index: var(--gov-z-popover); width: min(15rem, calc(100vw - 1rem)); max-height: calc(100dvh - 1rem); overflow: auto; padding: .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); box-shadow: var(--gov-elevation-2); }
 .project-timeline .gantt-columns-options label { display: flex; align-items: center; gap: .5rem; margin: 0 0 .65rem; font-size: .875rem; }
 /* Rows share the list's tracks (subgrid), so every row reserves the widest hierarchy and locate controls. */
 .gantt-columns-list { display: grid; grid-template-columns: var(--gantt-columns-grid); align-content: start; min-width: 0; }
@@ -416,7 +395,6 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 #project-gantt { --gantt-weekend-color: color-mix(in srgb, var(--gov-bg-strong) 45%, var(--gov-surface)); }
 #project-gantt .gantt .grid-row:nth-child(even) { fill: var(--gov-surface); }
 #project-gantt .gantt-container .date-range-highlight { background: color-mix(in srgb, var(--project-color) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--project-color) 45%, transparent); border-radius: var(--gov-radius-sm); }
-#project-gantt .gantt .project-package-shadow { fill-opacity: .05; stroke: none; }
 #project-gantt .gantt .bar-label.big { paint-order: stroke; stroke: var(--gov-surface); stroke-width: 4px; stroke-linejoin: round; }
 .gantt-is-editing .project-timeline-controls { row-gap: .5rem; }
 .gantt-is-editing .gantt-editor-toolbar { order: 10; flex: 1 0 100%; gap: .4rem .5rem; margin-top: .1rem; padding: .4rem .5rem; border: 1px solid color-mix(in srgb, var(--gov-primary) 30%, transparent); border-inline-start: 3px solid var(--gov-primary); border-radius: var(--gov-radius-sm); background: var(--gov-surface); }
@@ -450,20 +428,6 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .task-board-view:not([data-project-view-mode="workspace"]) .project-board { flex: none; }
 .task-board-view:not([data-project-view-mode="workspace"]) .project-column:not(.is-collapsed) { height: auto; min-height: 70vh; }
 .task-board-view:not([data-project-view-mode="workspace"]) .project-column-cards { overflow: visible; }
-@media (max-width: 767.98px) {
-  /* One full-width column at a time, so cards are never cut at the edge. */
-  .project-board { scroll-snap-type: x mandatory; }
-  .project-column { flex: 0 0 100%; max-width: none; }
-  /* Item names keep a readable width; the chart scrolls on its own. */
-  .project-gantt-layout { grid-template-columns: var(--gantt-list-width, minmax(11rem, 55%)) minmax(0, 1fr); }
-  .project-gantt-layout:has(> .gantt-list-resizer) { grid-template-columns: var(--gantt-list-width, minmax(11rem, 55%)) 0 minmax(0, 1fr); }
-  .gantt-columns-name, .project-gantt-row-copy { min-width: 8rem; }
-  /* Below the toolbar and legend, keep several rows visible; the page scrolls past the chart. */
-  :where(.project-timeline)[data-project-viewport]:not([data-project-view-mode="workspace"]) { height: calc(var(--project-gantt-min-height, 22rem) + 40dvh); }
-  /* Toolbar controls wrap to the available width. */
-  .project-timeline-controls, .gantt-toolbar-overflow { display: contents; }
-  .project-timeline .project-view-toolbar > .project-timeline-controls { display: flex; flex-wrap: wrap; gap: .4rem; }
-}
 
 /* The schedule is the main working surface; keep its chrome compact and allow reflow. */
 .project-schedule-header .page-header-eyebrow { font-size: var(--gov-text-xs); margin-bottom: .125rem; }
@@ -477,7 +441,6 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .project-schedule-context-body { margin-block: .25rem .5rem; padding: .5rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); background: var(--gov-surface); }
 .project-schedule-context-body .journey-guide { margin-bottom: 0; }
 .project-timeline > .project-view-toolbar { padding-inline: .75rem; }
-.project-timeline .project-view-toolbar { background: var(--gov-surface); }
 .project-timeline .project-gantt-selection:empty { display: none; }
 .project-timeline .project-gantt-legend-body > p { flex-basis: 100%; margin: .25rem 0 0; }
 .project-timeline .project-gantt-legend-body > .gantt-dependency-list { flex-basis: 100%; }
@@ -492,12 +455,6 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
 .project-timeline .gantt-editor-toolbar [data-gantt-editor-message]:not(:empty) { flex-basis: 100%; font-size: var(--gov-text-sm); }
 .project-timeline [data-gantt-more] .ui-menu-item { white-space: normal; }
 .project-timeline .gantt-editor-readonly { margin: 0; padding: .375rem .8rem; border-top: 1px solid var(--gov-border); color: var(--gov-muted); font-size: var(--gov-text-xs); }
-@media (max-width: 767.98px) {
-  .project-timeline > .project-view-toolbar { padding-inline: .5rem; }
-  .project-timeline .project-timeline-controls { flex-basis: 100%; justify-content: flex-start; }
-  .project-timeline .gantt-scale-control { flex-wrap: nowrap; }
-  .project-timeline .gantt-toolbar-overflow { display: flex; margin-inline-start: 0; }
-}
 
 .gantt-navigation-controls { padding: .25rem .45rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); }
 .gantt-today-date { font-size: var(--gov-text-xs); color: var(--gov-muted); white-space: nowrap; }
@@ -517,7 +474,38 @@ html.project-view-expanded { overflow: hidden; scrollbar-gutter: auto; }
   opacity: 1;
 }
 .project-board-view .project-card-actions .project-card-parent { font-size: var(--gov-text-xs); color: var(--gov-muted); }
+
 @media (max-width: 767.98px) {
+  .project-summary { gap: .6rem 1rem; }
+  .project-summary small { flex-basis: 100%; margin-left: 0; }
+  .management-content:has([data-project-viewport]) .project-summary small { flex-basis: auto; }
+  /* One full-width column at a time, so cards are never cut at the edge. */
+  .project-board { scroll-snap-type: x mandatory; }
+  .project-column { flex: 0 0 100%; max-width: none; }
+  /* Item names keep a readable width; the chart scrolls on its own. */
+  .project-gantt-layout { grid-template-columns: var(--gantt-list-width, minmax(11rem, 55%)) minmax(0, 1fr); }
+  .project-gantt-layout:has(> .gantt-list-resizer) { grid-template-columns: var(--gantt-list-width, minmax(11rem, 55%)) 0 minmax(0, 1fr); }
+  .project-gantt-list-heading { padding: 0 .6rem; }
+  .project-gantt-list-heading > span:last-child { display: none; }
+  .project-gantt-row { padding-left: .5rem; padding-right: .3rem; }
+  .project-gantt-locate { font-size: .875rem; }
+  .project-gantt-locate > span { display: none; }
+  .gantt-columns-name, .project-gantt-row-copy { min-width: 8rem; }
+  /* Below the toolbar and legend, keep several rows visible; the page scrolls past the chart. */
+  :where(.project-timeline)[data-project-viewport]:not([data-project-view-mode="workspace"]) { height: calc(var(--project-gantt-min-height, 22rem) + 40dvh); }
+  .project-timeline .project-view-toolbar { padding: .85rem; }
+  .project-timeline > .project-view-toolbar { padding-inline: .5rem; }
+  /* Toolbar controls wrap to the available width. */
+  .project-timeline-controls { width: 100%; }
+  .project-timeline-controls label { margin-left: auto; }
+  .project-timeline .project-view-toolbar > .project-timeline-controls { display: flex; flex-wrap: wrap; gap: .4rem; flex-basis: 100%; justify-content: flex-start; }
+  .project-timeline .gantt-scale-control { flex-wrap: nowrap; }
+  .project-timeline .gantt-toolbar-overflow { display: flex; margin-inline-start: 0; }
   .project-timeline .gantt-navigation-controls { flex-basis: 100%; }
+  .gantt-editor-dialog form { grid-template-columns: 1fr; }
+  .project-task-dialog { width: calc(100% - 1rem); max-width: none; max-height: calc(100dvh - 1rem); scroll-padding-top: 7rem; }
+  .project-task-dialog-header { flex-wrap: wrap; gap: .375rem .75rem; padding: .5rem .75rem; }
+  .project-task-dialog-header h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+  .project-task-dialog-header [data-task-dialog-close] { min-height: 44px; max-width: 100%; white-space: normal; }
   .project-board-view .project-card-actions > summary { min-height: 2.75rem; }
 }

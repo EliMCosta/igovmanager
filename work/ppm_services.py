@@ -56,7 +56,19 @@ def visible(actor, kind):
 def resolve(actor, kind, pk):
     if kind not in MODELS:
         raise Http404(gettext("Type of non-existent record."))
-    return get_object_or_404(visible(actor, kind), pk=pk)
+    try:
+        return get_object_or_404(visible(actor, kind), pk=pk)
+    except (ValidationError, ValueError, TypeError) as exc:
+        raise Http404(gettext("Record not found.")) from exc
+
+
+def parent_memberships(subject):
+    kind = kind_of(subject)
+    if kind == "portfolio":
+        return ManagementMembership.objects.filter(portfolio=subject)
+    if kind == "program":
+        return ManagementMembership.objects.filter(program=subject, portfolio__isnull=True)
+    return ManagementMembership.objects.none()
 
 
 def can_manage(actor, obj, action="update"):
@@ -116,9 +128,14 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
         raise ValidationError(gettext("Invalid grouping field."))
     if instance and context is not None:
         raise ValidationError(gettext("The creation link can only be used in a new record."))
+    lock_graph()
+    previous_status = None
     if instance:
         instance = MODELS[kind].objects.select_for_update().get(pk=instance.pk)
         require_manage(actor, instance)
+        if instance.status in TERMINAL_PROJECT_STATUSES:
+            raise ValidationError(gettext("Closed groupings cannot be edited."))
+        previous_status = instance.status
         if "unit" in values and values["unit"] != instance.unit:
             raise ValidationError(gettext("The unit of the grouping is unchangeable."))
         if "code" in values and values["code"].strip().upper() != instance.code:
@@ -166,6 +183,8 @@ def save_group(*, actor, kind, values, instance=None, context=None, planning_pla
             {"manager": gettext("The person responsible must be active and have reading in this scope.")}
         )
     group = save_audited(actor, instance)
+    if previous_status is not None and group.status != previous_status:
+        record_transition(group, actor, group.status, metadata={"from": previous_status})
     if planning_plan is not None:
         if kind != "portfolio":
             raise ValidationError(gettext("Only portfolios can be associated with the IT tactical plan."))
@@ -184,15 +203,29 @@ def _has_open_children(group):
     rows = group.memberships.all()
     if kind_of(group) == "program":
         rows = rows.filter(project__isnull=False)
-    return rows.filter(
+    if rows.filter(
         Q(project__isnull=False) & ~Q(project__status__in=TERMINAL_PROJECT_STATUSES)
         | Q(project__isnull=True) & ~Q(program__status__in=TERMINAL_PROJECT_STATUSES)
-    ).exists()
+    ).exists():
+        return True
+    if kind_of(group) == "portfolio" and group.planning_plan_id:
+        from .models import PlanningActionProjectLink
+        from .planning import current_action_links
+
+        plan_links = PlanningActionProjectLink.objects.filter(
+            action__plan_revision__plan_id=group.planning_plan_id
+        )
+        if group.planning_plan.current_revision_id:
+            plan_links = current_action_links(plan_links)
+        if plan_links.exclude(project__status__in=TERMINAL_PROJECT_STATUSES).exists():
+            return True
+    return False
 
 
 @transaction.atomic
 def transition_group(*, actor, group, target_status, justification=""):
     kind = kind_of(group)
+    lock_graph()
     group = MODELS[kind].objects.select_for_update().get(pk=group.pk)
     require_manage(actor, group)
     if target_status not in PROJECT_TRANSITIONS.get(group.status, set()):
@@ -239,6 +272,7 @@ def validate_relation_membership(program, project):
 @transaction.atomic
 def associate(*, actor, parent, child):
     lock_graph()
+    parent = MODELS[kind_of(parent)].objects.select_for_update().get(pk=parent.pk)
     require_manage(actor, parent)
     if parent.status in TERMINAL_PROJECT_STATUSES:
         raise ValidationError(gettext("Closed groupings do not accept new members."))
@@ -255,7 +289,10 @@ def associate(*, actor, parent, child):
 @transaction.atomic
 def dissociate(*, actor, membership):
     lock_graph()
-    require_manage(actor, membership.parent)
+    parent = MODELS[kind_of(membership.parent)].objects.select_for_update().get(pk=membership.parent.pk)
+    require_manage(actor, parent)
+    if parent.status in TERMINAL_PROJECT_STATUSES:
+        raise ValidationError(gettext("Closed groupings cannot be modified."))
     if not visible(actor, kind_of(membership.child)).filter(pk=membership.child.pk).exists():
         raise PermissionDenied
     token = audit_actor_id.set(actor.pk)
@@ -346,14 +383,17 @@ def publish_report(*, actor, subject, comment, health, next_steps=""):
 
 def _report_metrics(actor, subject) -> dict:
     """The figures the manager saw when reporting, so later reports can be compared."""
+    from core.unit_scope import authorization_only
+
     from .ppm_queries import ManagementData
 
-    data = ManagementData(actor, defer_task_facts=True)
-    if subject.pk not in data.objects[kind_of(subject)]:
-        return {}
-    ids = data.project_ids(subject)
-    data.load_task_facts(ids)
-    row = data.row(subject, ids)
+    with authorization_only(actor):
+        data = ManagementData(actor, defer_task_facts=True)
+        if subject.pk not in data.objects[kind_of(subject)]:
+            return {}
+        ids = data.project_ids(subject)
+        data.load_task_facts(ids)
+        row = data.row(subject, ids, include_releases=False)
     metrics = row["metrics"]
     return {
         "captured_at": timezone.now().isoformat(),

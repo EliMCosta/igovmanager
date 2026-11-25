@@ -16,7 +16,7 @@ from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
 from core.module_access import require_modules
-from core.permissions import apply_active_unit_scope
+from core.permissions import apply_active_unit_scope, read_capability_snapshot
 
 from .gantt_services import capabilities
 from .models import TERMINAL_TASK_STATUSES, Task, TaskStatus, priority_rank
@@ -90,12 +90,13 @@ def task_columns(request, tasks):
     grouped = set(Task.objects.filter(parent_id__in=ids).values_list("parent_id", flat=True))
     projects = {task.project_id: task.project for task in cards if task.project_id}
     facts = WorkspaceFacts(projects.values(), task_ids=ids) if projects else None
-    for task in cards:
-        if task.project_id:
-            task.project = projects[task.project_id]
-        task_capabilities = capabilities(request.user, task, grouped, facts=facts)
-        task.transitions = task_capabilities["transitions"]
-        task.board_actions = [(a, ACTION_LABELS[a]) for a in task_capabilities["actions"]]
+    with read_capability_snapshot(request.user):
+        for task in cards:
+            if task.project_id:
+                task.project = projects[task.project_id]
+            task_capabilities = capabilities(request.user, task, grouped, facts=facts)
+            task.transitions = task_capabilities["transitions"]
+            task.board_actions = [(a, ACTION_LABELS[a]) for a in task_capabilities["actions"]]
     return columns
 
 

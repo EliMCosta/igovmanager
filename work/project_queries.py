@@ -20,14 +20,14 @@ from .permissions import can_view_task, task_queryset_for_user
 from .project_services import require_detail
 
 
-def _pending(dep):
+def _pending(dep, calendars=None):
     """An unmet dependency of open work: closed tasks and closed projects are never "blocked"."""
     from .project_services import dependency_ready
 
     return not (
         dep.successor.is_terminal
         or dep.successor.project.status in TERMINAL_PROJECT_STATUSES
-        or dependency_ready(dep)
+        or dependency_ready(dep, calendars=calendars)
     )
 
 
@@ -167,12 +167,13 @@ def _summary_rows(projects, actor, *, unit_scope=None):
         Task.objects.filter(project_id__in=projects).exclude(parent=None).values_list("parent_id", flat=True)
     )
     blocked_start, blocked_finish = set(), set()
+    calendars = {}
     for dep in (
         TaskDependency.objects.filter(successor_id__in=visible_ids)
         .select_related("predecessor", "successor__project")
         .prefetch_related("predecessor__activities", "successor__project__calendar_exceptions")
     ):
-        if _pending(dep):
+        if _pending(dep, calendars):
             (blocked_start if dep.dependency_type[1] == "S" else blocked_finish).add(dep.successor_id)
     children = defaultdict(list)
     for task in tasks:
@@ -255,11 +256,12 @@ def workspace_data(project, actor, *, unit_scope=None, include_capabilities=Fals
 
     blocked_start, blocked_finish = set(), set()
     pending_dependencies = {}
+    calendars = {}
     for dep in incoming:
-        if _pending(dep):
+        if _pending(dep, calendars):
             (blocked_start if dep.dependency_type[1] == "S" else blocked_finish).add(dep.successor_id)
             if dep.successor_id in visible_ids:
-                visible = can_view_task(actor, dep.predecessor)
+                visible = dep.predecessor_id in visible_ids or can_view_task(actor, dep.predecessor)
                 pending_dependencies.setdefault(dep.successor_id, []).append(
                     {
                         "title": dep.predecessor.title,
@@ -312,7 +314,7 @@ def workspace_data(project, actor, *, unit_scope=None, include_capabilities=Fals
     for dep in incoming:
         if dep.successor_id not in visible_ids:
             continue
-        if can_view_task(actor, dep.predecessor):
+        if dep.predecessor_id in visible_ids or can_view_task(actor, dep.predecessor):
             dependencies.append(
                 {
                     "id": str(dep.pk),
@@ -447,11 +449,12 @@ def hydrate_workspace_rows(project, actor, outline, selected):
     ]
     blocked_start, blocked_finish = set(), set()
     pending_dependencies = {}
+    calendars = {}
     for dep in incoming:
-        if _pending(dep):
+        if _pending(dep, calendars):
             (blocked_start if dep.dependency_type[1] == "S" else blocked_finish).add(dep.successor_id)
             if dep.successor_id in visible_ids:
-                visible = can_view_task(actor, dep.predecessor)
+                visible = dep.predecessor_id in visible_ids or can_view_task(actor, dep.predecessor)
                 pending_dependencies.setdefault(dep.successor_id, []).append(
                     {
                         "title": dep.predecessor.title,
@@ -486,7 +489,9 @@ def hydrate_workspace_rows(project, actor, outline, selected):
             facts=facts,
             include_capabilities=False,
         )
+        display_title = row["title"]
         row.update(summary)
+        row["title"] = display_title
         row["status_label"] = TaskStatus(row["status"]).label
         result.append(row)
     return result

@@ -47,13 +47,13 @@ test("consolidated management covers programs, portfolios, reports, links, and G
   await page.locator('#report_comment').fill('Deliveries under validation with the requesting area.');
   await page.locator('#report_health').selectOption('ATTENTION');
   await page.locator('#report_next_steps').fill('Accept the integration.');
-  await submitAndWait(page, page.getByRole('button', {name:'Publish information'}));
+  await submitAndWait(page, page.getByRole('button', {name:'Publish report'}));
   await expect(page.getByText('Next steps: Accept the integration.', {exact:true})).toBeVisible();
   await page.locator('#ppm-relation-kind').selectOption('DEPENDS');
   await page.locator('#ppm-target').selectOption(`project:${fixture.projects[1]}`);
   await page.locator('#ppm-justification').fill('The integration must be available.');
   await submitAndWait(page, page.getByRole('button', {name:'Add relation'}));
-  await expect(page.getByText(/Conflict of deadline/)).toBeVisible();
+  await expect(page.getByText(/Deadline conflict/)).toBeVisible();
   await associate(portfolio, `project:${fixture.projects[1]}`);
   await page.goto(portfolio);
   await page.getByRole('link', {name:'Gantt', exact:true}).click();
@@ -137,7 +137,7 @@ test("usability covers context, reviewable suggestions, confirmation, and saved 
   await page.locator('#report_comment').fill('Text kept after error');
   await page.locator('#report_next_steps').fill('Next step kept');
   await page.locator('#report_comment').evaluate(input => {input.form.noValidate = true;});
-  await submitAndWait(page, page.getByRole('button', {name:'Publish information'}));
+  await submitAndWait(page, page.getByRole('button', {name:'Publish report'}));
   await expect(page.locator('#report_comment')).toHaveValue('Text kept after error');
   await expect(page.locator('#report_next_steps')).toHaveValue('Next step kept');
   await expect(page.locator('#ppm-reports .error-summary')).toContainText('required');

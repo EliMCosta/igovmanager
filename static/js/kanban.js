@@ -8,17 +8,29 @@ window.GovKanban = (() => {
     container.insertBefore(card, next);
     if (from === to) return;
     for (const [column, delta] of [[from, -1], [to, 1]]) {
+      if (!column) continue;
       const count = column.querySelector(".project-column-count");
-      if (count) count.textContent = Number(count.textContent) + delta;
+      if (!count) continue;
+      const match = count.textContent.match(/^\s*(\d+)/);
+      if (!match) continue;
+      const nextCount = Math.max(0, Number(match[1]) + delta);
+      count.textContent = count.textContent.replace(/^\s*\d+/, String(nextCount));
+      const limitValue = column.dataset.wipLimit || count.dataset.wipLimit;
+      if (limitValue) {
+        const limit = Number(limitValue);
+        const over = Number.isFinite(limit) && nextCount > limit;
+        column.classList.toggle("is-over-wip", over);
+        count.classList.toggle("is-over-wip", over);
+      }
     }
   };
   // Scroll the board, and optionally a column, while a card is dragged near an edge.
   const edgeScroll = (board, event, cards = null) => {
     const bounds = board.getBoundingClientRect();
+    const cardBounds = cards ? cards.getBoundingClientRect() : null;
     if (event.clientX > bounds.right - 48) board.scrollLeft += 18;
     else if (event.clientX < bounds.left + 48) board.scrollLeft -= 18;
-    if (!cards) return;
-    const cardBounds = cards.getBoundingClientRect();
+    if (!cardBounds) return;
     if (event.clientY > cardBounds.bottom - 40) cards.scrollTop += 14;
     else if (event.clientY < cardBounds.top + 40) cards.scrollTop -= 14;
   };

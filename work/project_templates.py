@@ -137,6 +137,8 @@ def save_template(*, actor, template: ProjectTemplate, items=(), stakeholders=()
     """Save the template and replace its rows; nothing outside the template refers to them."""
     if not can_manage_templates(actor):
         raise PermissionDenied(gettext("You can't manage project templates."))
+    if not template._state.adding and template.pk:
+        ProjectTemplate.objects.select_for_update().filter(pk=template.pk).exists()
     template.full_clean()
     template.save()
     for rows in (template.items, template.stakeholders, template.risks):
@@ -222,13 +224,17 @@ def _validate_item(template, item):
         if template.approach == ProjectApproach.TRADITIONAL and kind != TaskStructure.PACKAGE:
             raise ValidationError(gettext("Project tasks and milestones must belong to a delivery."))
     elif parent.structure_type == TaskStructure.MILESTONE:
-        raise ValidationError(gettext("Marks and items of external origin cannot group items."))
+        raise ValidationError(gettext("Milestones and items of external origin cannot group items."))
     elif parent.structure_type == TaskStructure.ACTIVITY and kind != TaskStructure.ACTIVITY:
         raise ValidationError(gettext("Tasks group only subtasks."))
     elif kind == TaskStructure.PACKAGE and parent.parent_id:
         raise ValidationError(gettext("Work packages cannot contain other packages."))
     if item.required_role_id and item.required_capability_id:
         raise ValidationError(gettext("Select either a required role or a required permission."))
+    if item.required_role_id and not item.required_role.active:
+        raise ValidationError(gettext("The required role must be active."))
+    if item.task_template_id and not item.task_template.active:
+        raise ValidationError(gettext("This task template is inactive."))
     if kind == TaskStructure.ACTIVITY:
         if not item.working_duration:
             raise ValidationError(gettext("A task lasts at least one working day."))
@@ -241,41 +247,46 @@ def apply_template(*, actor, project, template: ProjectTemplate):
     """Seed a new project: WBS tasks, dependencies, charter, stakeholders, risks and costs.
 
     Tasks are scheduled automatically from the project's planned start."""
-    from .project_services import calculate_schedule, schedule_dependencies, schedule_tasks
+    from .project_services import calculate_schedule, deferred_rollup, schedule_dependencies, schedule_tasks
     from .scheduling import persist_calculation
     from .services import NOT_GIVEN, create_task
 
     tasks = {}
-    for item in template.items.select_related(
-        "task_template", "required_role", "required_capability"
-    ).order_by("position"):
-        package = item.structure_type == TaskStructure.PACKAGE
-        pooled = item.required_role_id or item.required_capability_id
-        try:
-            tasks[item.pk] = create_task(
-                actor=actor,
-                project=project,
-                title=item.title,
-                description=item.description or NOT_GIVEN,
-                acceptance_criteria=item.acceptance_criteria or NOT_GIVEN,
-                estimated_hours=NOT_GIVEN if item.estimated_hours is None else item.estimated_hours,
-                structure_type=item.structure_type,
-                parent=tasks.get(item.parent_id),
-                position=item.position,
-                assignee=None if pooled else project.manager,
-                required_role=item.required_role,
-                required_capability=item.required_capability,
-                scheduling_mode=None if package else SchedulingMode.AUTO,
-                working_duration=None if package else item.working_duration,
-                template=item.task_template,
-                enforce_required=False,
-            )
-        except PermissionDenied as exc:
-            raise ValidationError(gettext("You can't create the template's tasks in this project.")) from exc
-        except ValidationError as exc:
-            raise ValidationError(
-                gettext("Template item {code}: {error}").format(code=item.code, error=" ".join(exc.messages))
-            ) from exc
+    with deferred_rollup():
+        for item in template.items.select_related(
+            "task_template", "required_role", "required_capability"
+        ).order_by("position"):
+            package = item.structure_type == TaskStructure.PACKAGE
+            pooled = item.required_role_id or item.required_capability_id
+            try:
+                tasks[item.pk] = create_task(
+                    actor=actor,
+                    project=project,
+                    title=item.title,
+                    description=item.description or NOT_GIVEN,
+                    acceptance_criteria=item.acceptance_criteria or NOT_GIVEN,
+                    estimated_hours=NOT_GIVEN if item.estimated_hours is None else item.estimated_hours,
+                    structure_type=item.structure_type,
+                    parent=tasks.get(item.parent_id),
+                    position=item.position,
+                    assignee=None if pooled else project.manager,
+                    required_role=item.required_role,
+                    required_capability=item.required_capability,
+                    scheduling_mode=None if package else SchedulingMode.AUTO,
+                    working_duration=None if package else item.working_duration,
+                    template=item.task_template,
+                    enforce_required=False,
+                )
+            except PermissionDenied as exc:
+                raise ValidationError(
+                    gettext("You can't create the template's tasks in this project.")
+                ) from exc
+            except ValidationError as exc:
+                raise ValidationError(
+                    gettext("Template item {code}: {error}").format(
+                        code=item.code, error=" ".join(exc.messages)
+                    )
+                ) from exc
     for dep in ProjectTemplateDependency.objects.filter(successor__template=template):
         dependency = TaskDependency(
             predecessor=tasks[dep.predecessor_id],
@@ -347,9 +358,9 @@ def template_from_project(*, actor, project, name=None) -> ProjectTemplate:
             if task.structure_type != TaskStructure.ACTIVITY:
                 duration = 0
             elif task.working_duration:
-                duration = task.working_duration
+                duration = min(task.working_duration, 3650)
             elif task.start_date and task.due_date:
-                duration = max(1, calendar.duration(task.start_date, task.due_date))
+                duration = min(max(1, calendar.duration(task.start_date, task.due_date)), 3650)
             else:
                 duration = 1
             items.append(

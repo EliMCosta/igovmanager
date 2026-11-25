@@ -19,39 +19,39 @@
 
 
       <div class="filter-actions">
-        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% if selected_active %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
         {% include "management/_filter_apply.html" %}
       </div>
 </form>
 <section class="panel">
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="management-project-template-list-heading">
       <thead>
         <tr>
-          <th>{% translate "Name" %}</th>
-          <th>{% translate "Approach" %}</th>
-          <th>{% translate "Plan items" %}</th>
-          <th>{% translate "Projects" %}</th>
-          <th>{% translate "Status" %}</th>
-          <th class="ui-cell-actions"></th>
+          <th scope="col">{% translate "Name" %}</th>
+          <th scope="col">{% translate "Approach" %}</th>
+          <th scope="col">{% translate "Plan items" %}</th>
+          <th scope="col">{% translate "Projects" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col" class="ui-cell-actions"><span class="sr-only">{% translate "Actions" %}</span></th>
         </tr>
       </thead>
       <tbody>
         {% for template in page %}
         <tr>
-          <td>{{ template.name }}{% if template.description %}<div class="text-sm text-muted">{{ template.description|truncatechars:120 }}</div>{% endif %}</td>
-          <td>{{ template.get_approach_display }}</td>
-          <td>{{ template.item_count }}</td>
-          <td>{{ template.project_count }}</td>
-          <td>{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
-          <td class="ui-cell-actions">
+          <td data-label="{% translate 'Name' %}">{{ template.name }}{% if template.description %}<div class="text-sm text-muted">{{ template.description|truncatechars:120 }}</div>{% endif %}</td>
+          <td data-label="{% translate 'Approach' %}">{{ template.get_approach_display }}</td>
+          <td data-label="{% translate 'Plan items' %}">{{ template.item_count }}</td>
+          <td data-label="{% translate 'Projects' %}">{{ template.project_count }}</td>
+          <td data-label="{% translate 'Status' %}">{% if template.active %}<span class="ui-badge ui-tone-success">{% translate "Active" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Inactive" %}</span>{% endif %}</td>
+          <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
             {% module_link "management:project-template-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:project-template-edit' template.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ template.name }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=template.name %}</a>{% endmodule_link %}
           </td>
         </tr>
         {% empty %}
         <tr>
           <td colspan="6">
-            {% if selected_active %}{% include "management/_empty_state.html" with icon="filter" title=_("No project templates.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No project templates.") message=_("Create a template here, or open a project and save it as a template.") variant="compact" %}{% endif %}
+            {% if selected_active %}{% include "management/_empty_state.html" with icon="filter" title=_("No project templates.") filtered=True variant="compact" %}{% else %}{% url 'management:project-template-create' as template_create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No project templates.") message=_("Create a template here, or open a project and save it as a template.") action_url=template_create_url action_label=_("New template") variant="compact" %}{% endif %}
           </td>
         </tr>
         {% endfor %}

@@ -5,6 +5,8 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext, gettext_lazy
 
+from core.permissions import authorized_queryset
+
 from .forms import StyledFormMixin
 from .models import (
     ProjectCost,
@@ -16,7 +18,6 @@ from .project_services import (
     BASELINE_FIELDS,
     RESOURCE_FIELDS,
     RESOURCE_MODELS,
-    can_reference,
     project_is_baselined,
 )
 from .source_adapters import ProcessTokenAdapter
@@ -41,9 +42,7 @@ class ProjectRecordForm(StyledFormMixin, forms.ModelForm):
             if name in scopes:
                 field.queryset = scopes[name]
             if name == "institutional_risk":
-                field.queryset = field.queryset.filter(
-                    pk__in=[obj.pk for obj in field.queryset if can_reference(actor, obj)]
-                )
+                field.queryset = authorized_queryset(field.queryset, actor)
             if isinstance(field, forms.DateField):
                 field.widget = forms.DateInput(format="%Y-%m-%d", attrs={"type": "date", "class": "ui-input"})
             if isinstance(field.widget, forms.Textarea):
@@ -126,7 +125,7 @@ class ScheduleForm(StyledFormMixin, forms.Form):
         widget=forms.DateInput(attrs={"type": "date"}),
     )
     project_end = forms.DateField(
-        label=gettext_lazy("New project termination (optional)"),
+        label=gettext_lazy("New planned end (optional)"),
         required=False,
         widget=forms.DateInput(attrs={"type": "date"}),
     )

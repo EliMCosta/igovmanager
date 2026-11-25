@@ -230,6 +230,27 @@ def test_external_xml_with_an_unrelated_resource_code_keeps_unique_name_matching
     assert result["tasks"] == 2
 
 
+def test_unassigned_xml_tasks_fall_back_to_eligible_importer(project_setup, user_factory):
+    from core.models import AccessRole, Capability
+    from work.services import update_project
+
+    actor, project = project_setup
+    role = AccessRole.objects.create(code="MSP_LEAD_READ", name="Project lead with task read access")
+    role.capabilities.set(
+        Capability.objects.filter(code__in=["portfolio.projects.read", "management.tasks.read"])
+    )
+    lead = user_factory(role=role)
+    project = update_project(actor=actor, project=project, manager=lead)
+    content = _xml("<Task><UID>1</UID><Name>Unassigned task</Name></Task>")
+
+    result = import_project(actor=actor, project=project, content=content)
+
+    task = project.tasks.get(title="Unassigned task")
+    assert result["tasks"] == 2
+    assert task.assignee_id == actor.pk
+    assert task.parent.assignee_id == lead.pk
+
+
 def test_agile_import_marks_dirty_when_first_task_is_summary_or_manual_dateless(project_setup):
     from work.services import update_project
 

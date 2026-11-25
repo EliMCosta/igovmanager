@@ -5,7 +5,7 @@ from datetime import timedelta
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
-from .models import TERMINAL_TASK_STATUSES, Project, Task
+from .models import TERMINAL_TASK_STATUSES, CalendarException, Task
 from .permissions import task_queryset_for_user
 from .project_services import WorkCalendar
 
@@ -29,7 +29,7 @@ def resource_load(project, actor, *, weeks=8, today=None):
     people = (
         get_user_model().objects.filter(pk__in=allocations, is_active=True).order_by("first_name", "username")
     )
-    tasks = (
+    tasks = list(
         task_queryset_for_user(actor, Task.objects.all())
         .filter(
             assignee_id__in=allocations,
@@ -41,20 +41,20 @@ def resource_load(project, actor, *, weeks=8, today=None):
         .exclude(status__in=TERMINAL_TASK_STATUSES)
         .exclude(project__isnull=True)
         .select_related(None)
+        .prefetch_related(None)
         .only("assignee_id", "project_id", "start_date", "due_date", "estimated_hours", "percent_complete")
     )
-    calendars = {}
-
-    def calendar(project_id):
-        if project_id not in calendars:
-            calendars[project_id] = WorkCalendar(
-                Project.objects.prefetch_related("calendar_exceptions").get(pk=project_id)
-            )
-        return calendars[project_id]
+    project_ids = {project.pk, *(task.project_id for task in tasks)}
+    exceptions_by_project = {pk: {} for pk in project_ids}
+    for proj_id, exc_date, working in CalendarException.objects.filter(
+        project_id__in=project_ids
+    ).values_list("project_id", "date", "working"):
+        exceptions_by_project[proj_id][exc_date] = working
+    calendars = {pk: WorkCalendar(exceptions=exc) for pk, exc in exceptions_by_project.items()}
 
     load = {}  # (user, week start) -> [project hours, all hours]
     for task in tasks:
-        cal = calendar(task.project_id)
+        cal = calendars[task.project_id]
         begin = max(task.start_date, today)
         if begin > task.due_date:
             begin = cal.next_working(today)  # overdue work still has to happen from today on
@@ -68,15 +68,16 @@ def resource_load(project, actor, *, weeks=8, today=None):
             if task.estimated_hours
             else HOURS_PER_DAY * remaining
         )
-        day = begin
-        while day <= end:
-            if cal.working(day) and first <= day <= horizon:
+        day = max(begin, first)
+        stop = min(end, horizon)
+        while day <= stop:
+            if cal.working(day):
                 bucket = load.setdefault((task.assignee_id, day - timedelta(days=day.weekday())), [0.0, 0.0])
                 bucket[1] += per_day
                 if task.project_id == project.pk:
                     bucket[0] += per_day
             day += timedelta(days=1)
-    own = WorkCalendar(project)
+    own = calendars[project.pk]
     working_days = {start: own.duration(start, start + timedelta(days=6)) for start in starts}
     rows = []
     for person in people:

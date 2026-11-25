@@ -1,12 +1,13 @@
 {% extends "management/base.html" %}
 {% load i18n static igovmanager %}
 {% block title %}{% translate "Projects" %}{% endblock %}
+{% block head_extra %}{% if selected_view == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Portfolio" %}</span>
     <h1 id="management-project-list-heading">{% translate "Projects" %}</h1>
-    <p class="page-header-description">{% translate "Consolidated vision of execution, health and portfolio progress." %}</p>
+    <p class="page-header-description">{% translate "Consolidated view of execution, health and portfolio progress." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% if can_manage_project_templates %}{% module_link "management:project-template-list" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-template-list' %}{% endscope_link %}">{% translate "Project templates" %}</a>{% endmodule_link %}{% endif %}
@@ -47,7 +48,7 @@
         <label><input name="unassigned" type="checkbox"{% if filter_form.unassigned.value %} checked{% endif %}> {{ filter_form.unassigned.label }}</label>{{ filter_form.unassigned.errors }}</div>
     </div>{{ filter_form.non_field_errors }}
       <div class="filter-actions">
-        {% if advanced_filters or filter_form.q.value %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% if has_filters %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
 
       </div>
     </div>
@@ -80,10 +81,11 @@
       </div>
 
       <div class="filter-actions">
-
+        {% if has_filters %}<a class="filter-clear" href="{% scope_link %}{{ project_clear_url }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
       </div>
     </div>
   </details>
+  <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
 </form>
 {% endif %}
 
@@ -94,7 +96,7 @@
   </div>
   <p>{% translate "Expand items to inspect deliveries and milestones. Open a project to edit dates." %}</p>
   <div class="ppm-timeline">
-    <div id="ppm-tree" aria-label="{% translate 'Schedule items' %}">
+    <div id="ppm-tree" role="region" aria-label="{% translate 'Schedule items' %}">
     </div>
     <div id="ppm-gantt" data-ppm-state="{{ request.user.pk }}:{% url 'management:project-list' %}" role="region" aria-label="{% translate 'Consolidated Gantt' %}" tabindex="0">
     </div>
@@ -111,8 +113,8 @@
       <thead>
         <tr>
           {% sort_header "code" _("Project") %}{% sort_header "unit" _("Lead unit") %}{% sort_header "status" _("Status") %}
-          <th>{% translate "Health" %}</th>
-          <th>{% translate "Progress" %}</th>
+          <th scope="col">{% translate "Health" %}</th>
+          <th scope="col">{% translate "Progress" %}</th>
           {% sort_header "end" _("Planned end") "ui-cell-numeric" %}
         </tr>
       </thead>
@@ -121,7 +123,7 @@
 <tr>
   <td data-label="{% translate 'Project' %}">
     <div>
-      {% module_link "management:project-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}"><strong class="block">{{ project.code|record_code }}</strong>{{ project.title }}</a>{% endmodule_link %}<small class="block text-muted">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="block text-muted">{% translate "Project summary" %}</small>{% elif project.outcomes.dependency_conflict %}<small class="block">{% translate "Dependence pending" %}</small>{% endif %}
+      {% module_link "management:project-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:project-detail' project.pk %}{% endscope_link %}"><strong class="block">{{ project.code|record_code }}</strong>{{ project.title }}</a>{% endmodule_link %}<small class="block text-muted">{{ project.get_approach_display }}</small>{% if not project.detail_visible %}<small class="block text-muted">{% translate "Project summary" %}</small>{% elif project.outcomes.dependency_conflict %}<small class="block">{% translate "Pending dependency" %}</small>{% endif %}
     </div>
   </td>
   <td data-label="{% translate 'Lead unit' %}">
@@ -192,6 +194,5 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}{% if selected_view == 'gantt' %}
-<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">
   <script src="{% static 'vendor/frappe-gantt.umd.js' %}"></script><script src="{% static 'js/gantt-dependencies.js' %}"></script><script src="{% static 'js/ppm-gantt.js' %}"></script>{% endif %}{% endblock %}
 {% block local_navigation %}{% endblock %}

@@ -34,9 +34,9 @@ async function setup(page, overrides = {}, edit = true) {
     <select data-gantt-scale><option>Day</option><option selected>Week</option><option>Month</option></select><button data-gantt-start>Start</button><button data-gantt-today>Today</button><div data-gantt-zoom-controls hidden></div>
     <div data-gantt-editor-toolbar data-simulate-url="https://gantt.test/gantt/simulate/" data-apply-url="https://gantt.test/gantt/apply/" data-data-url="https://gantt.test/gantt/data/">
       <input type="hidden" name="csrfmiddlewaretoken" value="test"><button data-gantt-edit>Edit Gantt</button>
-      <div data-gantt-edit-actions hidden><button data-gantt-new>New task</button><button data-gantt-undo>Undo</button><button data-gantt-redo>Redo</button><button data-gantt-discard>Quit edit</button><button data-gantt-review>Review and apply</button><button data-gantt-help>Shortcuts</button></div><span data-gantt-editor-message role="status"></span>
+      <div data-gantt-edit-actions hidden><button data-gantt-new>New task</button><button data-gantt-undo>Undo</button><button data-gantt-redo>Redo</button><button data-gantt-discard>Exit edit mode</button><button data-gantt-review>Review and apply</button><button data-gantt-help>Shortcuts</button></div><span data-gantt-editor-message role="status"></span>
     </div>
-    <button class="ui-button ui-button-small ui-button-icon" data-gantt-expand data-project-expand aria-pressed="false" hidden title="Expand Gantt" aria-label="Expand Gantt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg><span class="sr-only" data-action-label>Expand Gantt</span></button><span data-gantt-expand-message data-project-expand-message role="status"></span>
+    <button class="ui-button ui-button-small ui-button-icon" data-gantt-expand data-project-expand aria-pressed="false" hidden title="Expand Gantt" aria-label="Expand Gantt"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/></svg><span class="sr-only" data-action-label>Expand Gantt</span></button><span class="sr-only" data-gantt-expand-message data-project-expand-message role="status"></span>
     </div></div>
     <div class="project-gantt-layout"><div class="project-gantt-list" data-gantt-list><div class="project-gantt-list-heading">Tasks</div>${tasks.map(task => `<div class="project-gantt-row" data-gantt-row="${task.id}" data-hierarchy-row="${task.id}" data-ancestors="${task.ancestors}"><button data-hierarchy-toggle="${task.id}" data-title="${task.title}" aria-expanded="true"><span>▾</span></button>${task.title}<button data-gantt-locate="${task.id}">Locate</button></div>`).join("")}</div><div id="project-gantt" tabindex="0"></div></div>
     <div data-gantt-selection></div>
@@ -92,6 +92,30 @@ test("editing respects execution, assignment, and cancellation permissions", asy
   await expect(page.getByRole("combobox", { name: "Change status", exact: true }).locator("option")).toHaveCount(1);
 });
 
+test("assignment uses the selected task's eligible owners and retains its current owner", async ({ page }) => {
+  const activity = { title: "Cross-unit task", type: "ACTIVITY", parent: null, unit: "executor",
+    start: "2026-09-09", end: "2026-09-11", status: "TODO", assignee: 3, assignee_name: "Current owner",
+    capabilities: { manage: true, assign: true }, dependencies: [] };
+  await setup(page, {
+    users: [{ id: 1, label: "Lead unit member" }],
+    users_by_unit: { executor: [{ id: 2, label: "Executor unit member" }, { id: 4, label: "Other executor" }] },
+    assignment_groups: [[{ id: 2, label: "Executor unit member" }]],
+    tasks: [{ ...activity, id: "first" }, { ...activity, id: "second", assignment_group: 0, required_role: "specialist" }],
+  });
+  await select(page, "first");
+  await page.keyboard.press("Enter");
+  const owner = page.getByRole("combobox", { name: "Owner", exact: true });
+  await expect(owner.locator("option")).toHaveText(["Task pool", "Executor unit member", "Other executor", "Current owner"]);
+  await page.keyboard.press("Escape");
+  await select(page, "second");
+  await page.keyboard.press("Enter");
+  await expect(owner.locator("option")).toHaveText(["Task pool", "Executor unit member", "Current owner"]);
+  await expect(owner).toHaveValue("3");
+  await owner.selectOption("2");
+  await page.getByRole("button", { name: "Add to draft", exact: true }).click();
+  await expect(page.locator("[data-gantt-selection]")).toContainText("Executor unit member");
+});
+
 test("expanded Gantt uses the viewport and preserves edits after restoration", async ({ page }) => {
   await setup(page);
   await page.locator(".project-timeline").evaluate(element => {
@@ -129,6 +153,7 @@ test("expanded Gantt uses the viewport and preserves edits after restoration", a
   await expect(page.locator("[data-gantt-expand]")).toBeFocused();
   await expect(page.locator("[data-gantt-scale]")).toHaveValue("Week");
   await expect(page.locator("[data-gantt-editor-message]")).toContainText("1 pending change");
+  await expect(page.locator("[data-gantt-expand-message]")).toContainText("The browser does not allow saving");
   expect((await container.boundingBox()).height).toBe(original.height);
   expect(Math.abs((await page.locator("[data-gantt-list]").boundingBox()).height - original.height)).toBeLessThan(2);
   await page.getByRole("button", { name: "Expand Gantt", exact: true }).click();
@@ -175,11 +200,16 @@ for (const scale of ["Day", "Week", "Month"]) {
 test("creation, edits, links, review, and network failure preserve the draft", async ({ page }) => {
   const errors = []; page.on("pageerror", error => errors.push(error.message));
   await setup(page);
+  await page.getByRole("button", { name: "Collapse all", exact: true }).click();
   await page.getByRole("button", { name: "New task", exact: true }).click();
   await page.getByLabel("Title", { exact: true }).fill("New graphical task");
+  await page.getByRole("combobox", { name: "Parent item", exact: true }).selectOption("package");
   await page.getByRole("button", { name: "Add to draft", exact: true }).click();
   await expect(page.locator("[data-gantt-selection]")).toContainText("New graphical task");
+  await expect(page.locator('[data-gantt-row="new:1"]')).toBeVisible();
+  await expect(page.locator('.bar-wrapper[data-id="new:1"]')).toBeFocused();
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveAccessibleName("Edit task");
   await page.getByLabel("Title", { exact: true }).fill("Revised name");
   await page.getByRole("button", { name: "Add to draft", exact: true }).click();
   await select(page, "first"); await page.keyboard.press("l"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
@@ -426,9 +456,13 @@ test("integrated graphical batches save typed relationships and restore multisel
   const task = state.tasks.find(task => task.title === "Target of several sources");
   const links = state.dependencies.filter(dep => dep.successor === task.id && dep.dependency_type === "SS");
   expect(links).toHaveLength(2);
-  for (const link of links) {
-    await expect(page.locator(`.gantt-dependency-target[data-dependency="${link.id}"]`)).toHaveAccessibleName(/Start to start/);
-  }
+  await expect(page.locator(".gantt-dependency-target")).toHaveCount(0);
+  await page.locator(".project-gantt-legend > summary").click();
+  const dependencyList = page.locator('[data-gantt-dependency-list="saved"]');
+  await dependencyList.locator("summary").click();
+  const textLinks = dependencyList.getByRole("listitem").filter({ hasText: /Target of several sources.*Start to start/ });
+  await expect(textLinks).toHaveCount(2);
+  await expect(textLinks.first()).toBeVisible();
 });
 
 test("rapid Ctrl-clicks do not open panels", async ({ page }) => {
@@ -466,16 +500,19 @@ for (const mode of ["view", "edit"]) {
     await expect(page.locator("[data-package-shadow]")).toHaveCount(1);
     for (const theme of ['light', 'dark']) {
       await page.locator('html').evaluate((element, value) => { element.dataset.theme = value; }, theme);
-      await expect(delivery.locator('.project-delivery-summary')).toHaveCSS('fill', 'rgb(36, 36, 36)');
+      const matte = theme === 'dark' ? 'rgb(100, 116, 139)' : 'rgb(36, 36, 36)';
+      await expect(delivery.locator('.project-delivery-summary')).toHaveCSS('fill', matte);
       const workPackage = page.locator('.bar-wrapper[data-id="package"]');
-      await expect(workPackage.locator('.project-package-summary')).toHaveCSS('stroke', 'rgb(36, 36, 36)');
-      await expect(shadow).toHaveCSS('fill', 'rgb(36, 36, 36)');
+      await expect(workPackage.locator('.project-package-summary')).toHaveCSS('stroke', matte);
+      await expect(shadow).toHaveCSS('fill', matte);
+      await page.keyboard.press("Tab");
       await workPackage.focus();
-      await expect(workPackage.locator('.project-package-summary')).toHaveCSS('stroke', 'rgb(36, 36, 36)');
+      await expect(workPackage).toBeFocused();
+      await expect(workPackage.locator('.project-package-summary')).toHaveCSS('stroke', matte);
       await expect(workPackage).toHaveCSS('outline-style', 'solid');
       if (theme === 'dark') {
         await expect(workPackage.locator('.project-package-outline')).toHaveCSS('display', 'block');
-        await expect(workPackage.locator('.project-package-outline')).toHaveCSS('stroke', 'rgb(179, 179, 179)');
+        await expect(workPackage.locator('.project-package-outline')).toHaveCSS('stroke', 'rgb(203, 213, 225)');
       }
       await page.screenshot({ path: test.info().outputPath(`gantt-groups-${mode}-${theme}.png`), fullPage: true });
     }

@@ -1,8 +1,8 @@
 {% load i18n %}
-<section class="project-timeline mb-4" data-project-viewport="{{ project.pk }}:gantt" data-gantt-columns-user="{{ request.user.pk }}" data-gantt-columns-project="{{ project.pk }}" aria-label="{% translate "Project timing" %}">
+<section class="project-timeline mb-4" data-project-viewport="{{ project.pk }}:gantt" data-gantt-columns-user="{{ request.user.pk }}" data-gantt-columns-project="{{ project.pk }}" aria-label="{% translate "Project schedule" %}">
   <div class="project-view-toolbar">
     <div class="project-gantt-heading">
-      <h2>{% translate "Timetable" %} <span class="ui-badge ui-tone-secondary" aria-hidden="true">{{ scheduled_rows|length }}</span></h2>
+      <h2>{% translate "Schedule" %} <span class="ui-badge ui-tone-secondary" aria-hidden="true">{{ scheduled_rows|length }}</span></h2>
       <p class="sr-only">{% blocktranslate count count=scheduled_rows|length %}{{ count }} scheduled item, including groups{% plural %}{{ count }} scheduled items, including groups{% endblocktranslate %}</p>
     </div>
     <div class="project-timeline-controls">
@@ -26,7 +26,7 @@
           <button type="button" class="ui-button-icon ui-button ui-button-small ui-button-secondary" data-gantt-redo disabled data-ui-tooltip title="{% translate "Redo" %}" aria-label="{% translate "Redo" %}">{% include "_action_icon.html" with name="redo" label=_("Redo") %}</button>
           </div>
           <div class="gantt-edit-submit">
-          <button type="button" class="ui-button ui-button-small ui-button-secondary" data-gantt-discard>{% include "_action_icon.html" with name="back" label=_("Quit edit") %}</button>
+          <button type="button" class="ui-button ui-button-small ui-button-secondary" data-gantt-discard>{% include "_action_icon.html" with name="back" label=_("Exit edit mode") %}</button>
           <button type="button" class="ui-button ui-button-small ui-button-primary" data-gantt-review disabled>{% include "_action_icon.html" with name="search" label=_("Review and apply") %}</button>
           </div>
         </div>
@@ -71,12 +71,12 @@
         {% include "management/_project_hierarchy_toggle.html" %}<span class="project-gantt-row-copy"><span class="project-gantt-row-title"><span role="img"
             class="project-status-dot"
             title="{{ row.status_label }}"
-            aria-label="{{ row.status_label }}"></span>{% if row.forecast %}<span title="{% translate "Forecast of a step its process has not reached: not a task yet." %}">{{ row.title }}</span>{% else %}{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"
+            aria-label="{{ row.status_label }}"></span>{% if row.forecast %}<span title="{% translate "Forecast of a step its process has not reached: not a task yet." %}">{{ row.title }}<span class="sr-only"> ({% translate "Forecast of a step its process has not reached: not a task yet." %})</span></span>{% else %}{% module_link row.url %}<a href="{% scope_link %}{{ row.url }}{% endscope_link %}"
             title="{{ row.title }}">{% if row.type == 'MILESTONE' %}◆ {% endif %}{% if row.process_step %}<span role="img" aria-label="{% translate "Process step" %}" title="{% translate "Process step" %}">⚙</span> {% endif %}{{ row.title }}</a>{% endmodule_link %}{% endif %}</span><small>{% if row.structure_role == "DELIVERY" or row.structure_role == "WORK_PACKAGE" %}<span class="project-gantt-kind project-gantt-kind-{{ row.structure_role|lower }}"
             aria-hidden="true"
-            title="{{ row.structure_label }}"></span>{% endif %}<span class="project-structure-label">{{ row.structure_label }}</span> · {% if row.overdue %}<span class="project-text-overdue">{% translate "Late ·" %} </span>{% endif %}{% if row.critical %}<span class="project-text-critical"
-            title="{% translate "No float: a delay here delays the project finish." %}">{% translate "Critical path" %} · </span>{% endif %}{{ row.assignee_name }}{% if row.schedule_warnings %} · <span class="project-text-overdue"
-            title="{{ row.schedule_warnings|join:'; ' }}">{% translate "Schedule warning" %}</span>{% endif %}</small></span>
+            title="{{ row.structure_label }}"></span>{% endif %}<span class="project-structure-label">{{ row.structure_label }}</span>{% if row.overdue %} · <span class="project-text-overdue">{% translate "Late" %}</span>{% endif %}{% if row.critical %} · <span class="project-text-critical"
+            title="{% translate "No float: a delay here delays the project finish." %}">{% translate "Critical path" %}<span class="sr-only"> ({% translate "No float: a delay here delays the project finish." %})</span></span>{% endif %}{% if row.assignee_name %} · {{ row.assignee_name }}{% endif %}{% if row.schedule_warnings %} · <span class="project-text-overdue"
+            title="{{ row.schedule_warnings|join:'; ' }}">{% translate "Schedule warning" %}<span class="sr-only">: {{ row.schedule_warnings|join:'; ' }}</span></span>{% endif %}</small></span>
         <button type="button" class="project-gantt-locate" data-gantt-locate="{{ row.id }}" title="{% blocktranslate with value0=row.title %}Locate in schedule: {{ value0 }}{% endblocktranslate %}" aria-label="{% blocktranslate with value0=row.title %}Locate in schedule: {{ value0 }}{% endblocktranslate %}">{{ row.progress }}% <span aria-hidden="true">→</span></button>
       </div>{% endfor %}
     </div>{% endif %}
@@ -90,7 +90,7 @@
   </div>
   {% endif %}
 </section>
-{% module_link "management:project-task-create" hide %}{{ gantt_editor_data|json_script:'project-gantt-editor-data' }}{% endmodule_link %}{{ gantt_data|json_script:'project-gantt-data' }}{{ calendar_data|json_script:'project-calendar-data' }}
+{% module_link "management:project-task-create" hide %}{{ gantt_editor_data|json_script:'project-gantt-editor-data' }}{% endmodule_link %}{{ dependencies|json_script:"project-gantt-dependencies-data" }}{{ gantt_data|json_script:'project-gantt-data' }}{{ calendar_data|json_script:'project-calendar-data' }}
 {% if unscheduled_rows %}
 <details class="panel mb-4 project-unscheduled" open>
   <summary>{% translate "Unscheduled" %} <span class="ui-badge ui-tone-secondary">{{ unscheduled_rows|length }}</span>

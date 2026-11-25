@@ -19,14 +19,20 @@
   }
   // Keep labels of bars that start before the visible edge readable while scrolling.
   function pinLabels(container) {
+    if (!container || !container.isConnected) return;
     const left = container.scrollLeft;
+    const updates = [];
     for (const label of container.querySelectorAll(".bar-wrapper .bar-label:not(.big), .project-delivery-label")) {
-      const bar = label.closest(".bar-wrapper").querySelector(".bar");
-      const x = Number(bar.getAttribute("x")), width = Number(bar.getAttribute("width")), labelWidth = label.getBBox().width;
+      const bar = label.closest(".bar-wrapper")?.querySelector(".bar");
+      if (!bar) continue;
+      const x = Number(bar.getAttribute("x")), width = Number(bar.getAttribute("width"));
+      let labelWidth;
+      try { labelWidth = label.getBBox().width; } catch { continue; }
       // Frappe anchors labels at their start; inner labels never leave their bar.
       const start = Math.max(x, left), preferred = label.classList.contains("project-delivery-label") ? start + 6 : start + (x + width - start - labelWidth) / 2;
-      label.setAttribute("x", Math.max(x + 6, Math.min(preferred, x + width - labelWidth - 6)));
+      updates.push([label, Math.max(x + 6, Math.min(preferred, x + width - labelWidth - 6))]);
     }
+    for (const [label, targetX] of updates) label.setAttribute("x", targetX);
   }
   function render(host, tasks) {
     const canvas = host.querySelector("svg.gantt");

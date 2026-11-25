@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from threading import Barrier
 
 import pytest
@@ -214,8 +215,18 @@ def test_api_and_html(scrum_setup, client):
     response = client.post(base + "scrum/backlog/", {"title": "Blocked"}, content_type="application/json")
     assert response.status_code == 400
     response = client.get(reverse("management:project-workspace", args=[project.pk, "backlog"]))
-    assert "for query only" in without_analysis_html(response.content.decode())
+    assert "read-only" in without_analysis_html(response.content.decode())
     assert "Create Delivery" not in without_analysis_html(response.content.decode())
+
+
+@pytest.mark.parametrize("operation", [["allocate"], {"action": "allocate"}])
+def test_scrum_actions_reject_non_string_operation(scrum_setup, client, operation):
+    actor, project = scrum_setup
+    client.force_login(actor)
+    url = reverse("project-detail", args=[project.pk]) + "scrum/actions/"
+    response = client.post(url, {"operation": operation}, content_type="application/json")
+    assert response.status_code == 400
+    assert "operation" in response.json()["error"]["detail"]
 
 
 @pytest.mark.postgres
@@ -430,7 +441,8 @@ def test_add_existing_delivery_and_reject_invalid_identity(scrum_setup):
         )
 
 
-def test_acceptance_guards_descendants_and_content(scrum_setup):
+@pytest.mark.parametrize("scrum_disabled", [False, True])
+def test_acceptance_guards_descendants_and_content(scrum_setup, scrum_disabled):
     from work.services import create_task
 
     actor, project = scrum_setup
@@ -443,12 +455,16 @@ def test_acceptance_guards_descendants_and_content(scrum_setup):
     assert item.state == "PENDING"
     update_task(actor=actor, task=item.delivery, description="Ready for acceptance")
     act(actor, project, "complete", item=item.pk)
+    if scrum_disabled:
+        project = update_project(actor=actor, project=project, scrum_enabled=False)
     with pytest.raises(ValidationError, match="Reopen"):
         transition_task(actor=actor, task=task, action="reopen", justification="New work")
     with pytest.raises(ValidationError, match="Reopen"):
         create_task(actor=actor, project=project, title="New work", assignee=actor, parent=item.delivery)
     with pytest.raises(ValidationError, match="Reopen"):
         update_task(actor=actor, task=item.delivery, title="Change after acceptance")
+    if scrum_disabled:
+        project = update_project(actor=actor, project=project, scrum_enabled=True)
     act(actor, project, "reopen", item=item.pk)
     new = create_task(actor=actor, project=project, title="New work", assignee=actor, parent=item.delivery)
     assert item.tasks.filter(pk=new.pk).exists()
@@ -593,13 +609,16 @@ def test_restricted_deliveries_hidden_across_scrum_views(scrum_setup, client, us
     assert item.state == "PENDING"
 
 
-def test_accepted_delivery_cannot_lose_descendants_to_another_project(scrum_setup):
+@pytest.mark.parametrize("scrum_disabled", [False, True])
+def test_accepted_delivery_cannot_lose_descendants_to_another_project(scrum_setup, scrum_disabled):
     from work.services import create_project
 
     actor, project = scrum_setup
     item = item_for(actor, project)
     child = task_for(actor, project, "Child package", structure_type="PACKAGE", parent=item.delivery)
     act(actor, project, "complete", item=item.pk)
+    if scrum_disabled:
+        project = update_project(actor=actor, project=project, scrum_enabled=False)
     other = create_project(
         actor=actor,
         code="OTHER",
@@ -614,6 +633,8 @@ def test_accepted_delivery_cannot_lose_descendants_to_another_project(scrum_setu
     child.refresh_from_db()
     assert child.parent_id == item.delivery_id
     assert child.project_id == project.pk
+    if scrum_disabled:
+        project = update_project(actor=actor, project=project, scrum_enabled=True)
     act(actor, project, "reopen", item=item.pk)
     child = update_task(actor=actor, task=child, project=other, parent=None)
     assert child.project_id == other.pk
@@ -661,6 +682,31 @@ def test_story_points_drive_burndown_and_velocity(scrum_setup):
     assert sprint_report(sprint, actor)["completed"] == 3  # from the closing snapshot
     assert velocity(project, actor)["average"] == 3
     assert scrum_data(project, actor)["average_velocity"] == 3
+
+
+def test_sprint_burndown_keeps_late_completion_off_the_planned_end_date(scrum_setup, monkeypatch):
+    actor, project = scrum_setup
+    today = timezone.localdate()
+    item = save_scrum(
+        actor=actor, project=project, kind="backlog", values={"title": "Late item", "story_points": 5}
+    )
+    sprint = sprint_for(
+        actor, project, start_date=today - timedelta(days=8), end_date=today - timedelta(days=2)
+    )
+    act(actor, project, "allocate", sprint=sprint.pk, item=item.pk)
+    with monkeypatch.context() as clock:
+        clock.setattr(timezone, "localdate", lambda *args, **kwargs: sprint.start_date)
+        act(actor, project, "start", sprint=sprint.pk)
+    act(actor, project, "complete", item=item.pk)
+
+    for state in ("ACTIVE", "CLOSED"):
+        if state == "CLOSED":
+            act(actor, project, "close", sprint=sprint.pk)
+        sprint.refresh_from_db()
+        report = sprint_report(sprint, actor)
+        assert sprint.state == state
+        assert report["completed"] == 5
+        assert report["burndown"][-1] == {"date": sprint.end_date, "ideal": 0, "remaining": 5}
 
 
 def test_start_is_disabled_while_another_sprint_runs_and_errors_stay_on_the_sprint(scrum_setup, client):

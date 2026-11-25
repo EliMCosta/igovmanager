@@ -600,7 +600,7 @@ def sort_header(context, key: str, label, css_class: str = ""):
     """Render a sortable `<th>`: toggles `sort=key`/`sort=-key`, drops `page`, keeps other params."""
     request = context.get("request")
     if request is None:
-        return format_html("<th>{}</th>", label)
+        return format_html('<th scope="col">{}</th>', label)
     current = request.GET.get("sort", "")
     if current == key:
         next_sort, direction = f"-{key}", "ascending"
@@ -614,12 +614,12 @@ def sort_header(context, key: str, label, css_class: str = ""):
         query.pop(stale, None)
     link = format_html('<a class="ui-sort-link" href="?{}">{}</a>', query.urlencode(), label)
     if css_class and direction:
-        return format_html('<th class="{}" aria-sort="{}">{}</th>', css_class, direction, link)
+        return format_html('<th scope="col" class="{}" aria-sort="{}">{}</th>', css_class, direction, link)
     if css_class:
-        return format_html('<th class="{}">{}</th>', css_class, link)
+        return format_html('<th scope="col" class="{}">{}</th>', css_class, link)
     if direction:
-        return format_html('<th aria-sort="{}">{}</th>', direction, link)
-    return format_html("<th>{}</th>", link)
+        return format_html('<th scope="col" aria-sort="{}">{}</th>', direction, link)
+    return format_html('<th scope="col">{}</th>', link)
 
 
 @register.simple_tag(takes_context=True)

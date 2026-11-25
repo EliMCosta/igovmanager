@@ -1,41 +1,42 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
-{% block title %}{% translate "Simulate schedule" %}{% endblock %}
+{% block title %}{% translate "Simulate schedule" %} · {{ project.code }}{% endblock %}
 {% block local_navigation %}{% endblock %}
 {% block content %}
-<header class="page-header">
-  <div class="page-header-main">
-    <h1>{% translate "Simulate schedule ·" %} {{ project.code|record_code }}</h1>
-    <p class="page-header-description">{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
-  </div>
-</header>
+{% include "management/_project_heading.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% include "management/_project_schedule_summary.html" %}
+{% include "management/_project_tabs.html" with tab="gantt" %}
 {% if error %}<div data-error-message class="ui-alert ui-alert-danger" role="alert">{{ error }}</div>{% endif %}
-<div class="panel mb-4">
+<section class="panel mb-4">
+  <div class="panel-heading">
+    <h2>{% translate "Simulate schedule" %}</h2>
+  </div>
+  <p class="text-muted mb-4">{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
   <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Simulate") %}</button></form>
-</div>
+</section>
 {% if simulation %}
 <section class="panel">
   <h2>{% translate "Proposed impact" %}</h2>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "Schedule item" %}</th>
-        <th>{% translate "Previous start" %}</th>
-        <th>{% translate "Previous termination" %}</th>
-        <th>{% translate "New start" %}</th>
-        <th>{% translate "New end" %}</th>
+        <th scope="col">{% translate "Schedule item" %}</th>
+        <th scope="col">{% translate "Previous start" %}</th>
+        <th scope="col">{% translate "Previous end" %}</th>
+        <th scope="col">{% translate "New start" %}</th>
+        <th scope="col">{% translate "New end" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for change in simulation.changes %}
       <tr>
-        <td>{{ change.title }}</td>
-        <td>{{ change.before_start|default:'—' }}</td>
-        <td>{{ change.before_end|default:'—' }}</td>
-        <td>{{ change.start }}</td>
-        <td>{{ change.end }}</td>
+        <td data-label="{% translate 'Schedule item' %}">{{ change.title }}</td>
+        <td data-label="{% translate 'Previous start' %}">{{ change.before_start|localized_date }}</td>
+        <td data-label="{% translate 'Previous end' %}">{{ change.before_end|localized_date }}</td>
+        <td data-label="{% translate 'New start' %}">{{ change.start|localized_date }}</td>
+        <td data-label="{% translate 'New end' %}">{{ change.end|localized_date }}</td>
       </tr>
       {% empty %}
       <tr>
@@ -46,7 +47,7 @@
   </table>
   </div>
 {% for id,dates in simulation.project_dates.items %}
-<p>{% translate "Proposed project period:" %} {{ dates.start }}–{{ dates.end }}</p>
+<p>{% translate "Proposed project period:" %} {{ dates.start|localized_date }}–{{ dates.end|localized_date }}</p>
 {% endfor %}
 {% if simulation.warnings %}
 <ul>
@@ -59,7 +60,7 @@
     {% for conflict in simulation.conflicts %}<li>{{ conflict }}</li>{% endfor %}
   </ul>
 </div>
-{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Apply schedule") %}</button></form>{% endif %}
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary" data-confirm="{% translate "Apply the simulated schedule changes to this project?" %}">{% include "_action_icon.html" with name="check" label=_("Apply schedule") %}</button></form>{% endif %}
 </section>
 {% endif %}
-{% module_link "management:project-workspace" hide %}<a class="ui-button-icon ui-button ui-button-secondary my-4" href="{% scope_link %}{% url 'management:project-workspace' project.pk project.default_work_view %}{% endscope_link %}" title="{% translate "Return to tasks" %}" aria-label="{% translate "Return to tasks" %}">{% include "_action_icon.html" with name="back" label=_("Return to tasks") %}</a>{% endmodule_link %}{% endblock %}
+{% module_link "management:project-workspace" hide %}<a class="ui-button ui-button-secondary my-4" href="{% scope_link %}{% url 'management:project-workspace' project.pk project.default_work_view %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Return to tasks") %}</a>{% endmodule_link %}{% endblock %}

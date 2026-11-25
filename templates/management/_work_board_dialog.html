@@ -1,7 +1,13 @@
-{% load i18n %}
+{% load i18n static %}
+{% static 'img/icons.svg' as icon_sprite %}
 <dialog class="ui-dialog" data-work-dialog data-dialog-persistent aria-labelledby="work-dialog-title">
   <form method="dialog">
-<div class="ui-dialog-header"><h2 class="text-base" id="work-dialog-title">{% translate "Justify move" %}</h2></div>
+<div class="ui-dialog-header">
+  <h2 class="text-base" id="work-dialog-title">{% translate "Justify move" %}</h2>
+  <button type="submit" class="ui-button ui-button-icon ui-button-quiet" value="cancel" formnovalidate aria-label="{% translate "Close" %}">
+    <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>
+  </button>
+</div>
 <div class="ui-dialog-body">
   <label for="work-dialog-reason">{% translate "Reason (required)" %}</label><textarea id="work-dialog-reason" class="ui-input" required autofocus></textarea></div>
 <div class="ui-dialog-footer">

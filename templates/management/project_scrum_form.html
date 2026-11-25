@@ -9,9 +9,9 @@
 {% if error %}
 <h2>{% translate "Unable to perform action" %}</h2>
 <p role="alert">{{ error }}</p>
-<a href="{% scope_link %}{{ return_url }}{% endscope_link %}">{% translate "Backlog" %}</a>
+<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ return_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Backlog") %}</a>
 {% else %}<h2>{% if tab == 'backlog' %}{% translate "Backlog item" %}{% else %}{% translate "Sprint" %}{% endif %}</h2>
-<form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}<button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="save" label=_("Save") %}</button> <a href="{% scope_link %}{% url 'management:project-workspace' project.pk tab %}{% endscope_link %}">{% translate "Back" %}</a></form>{% endif %}
+<form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}<div class="flex flex-wrap gap-2 mt-4"><button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="save" label=_("Save") %}</button><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-workspace' project.pk tab %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a></div></form>{% endif %}
 </section>
 {% endblock %}
 

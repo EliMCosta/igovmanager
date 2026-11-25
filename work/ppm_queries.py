@@ -62,6 +62,28 @@ def report_data(report):
     }
 
 
+def serialize_relation(relation):
+    source, target = graph_key(relation.source), graph_key(relation.target)
+    predecessor = relation.target
+    pending = relation.kind == "DEPENDS" and predecessor.status != "COMPLETED"
+    conflict = relation.kind == "DEPENDS" and predecessor.planned_end >= relation.source.planned_start
+    return {
+        "id": str(relation.pk),
+        "source": source,
+        "target": target,
+        "source_title": str(relation.source),
+        "target_title": str(predecessor),
+        "kind": relation.kind,
+        "label": relation.get_kind_display(),
+        "origin": gettext("Management"),
+        "origin_code": "MANAGEMENT",
+        "pending": pending,
+        "conflict": conflict,
+        "review": relation.kind == "DEPENDS" and predecessor.status == "CANCELLED",
+        "justification": relation.justification,
+    }
+
+
 def ratio(done, total):
     return round(done * 100 / total) if total else None
 
@@ -183,31 +205,22 @@ class ManagementData:
         self.loaded_dependency_ids = set()
         self.relations = []
         self.pending = defaultdict(int)
-        for relation in relation_rows():
-            source, target = graph_key(relation.source), graph_key(relation.target)
-            if source not in self.by_key or target not in self.by_key:
-                continue
-            predecessor = relation.target
-            pending = relation.kind == "DEPENDS" and predecessor.status != "COMPLETED"
-            conflict = relation.kind == "DEPENDS" and predecessor.planned_end >= relation.source.planned_start
-            self.pending[source] += int(pending)
-            self.relations.append(
-                {
-                    "id": str(relation.pk),
-                    "source": source,
-                    "target": target,
-                    "source_title": str(relation.source),
-                    "target_title": str(predecessor),
-                    "kind": relation.kind,
-                    "label": relation.get_kind_display(),
-                    "origin": gettext("Management"),
-                    "origin_code": "MANAGEMENT",
-                    "pending": pending,
-                    "conflict": conflict,
-                    "review": relation.kind == "DEPENDS" and predecessor.status == "CANCELLED",
-                    "justification": relation.justification,
-                }
+        visible_projects = self.objects["project"]
+        visible_programs = self.objects["program"]
+        if visible_projects or visible_programs:
+            relations_qs = (
+                relation_rows()
+                .filter(Q(source_project_id__in=visible_projects) | Q(source_program_id__in=visible_programs))
+                .filter(Q(target_project_id__in=visible_projects) | Q(target_program_id__in=visible_programs))
             )
+            for relation in relations_qs:
+                row = serialize_relation(relation)
+                if row["source"] not in self.by_key or row["target"] not in self.by_key:
+                    continue
+                self.pending[row["source"]] += int(row["pending"])
+                self.relations.append(row)
+        self._release_rows = {}
+        self._release_project_ids = set()
         self.operational = []
         if not defer_task_facts:
             self.load_task_facts(self.objects["project"])
@@ -330,7 +343,12 @@ class ManagementData:
     @cached_property
     def costs(self):
         """Estimated and actual cost per project, only where the actor sees the project in detail."""
-        visible_deliveries = task_queryset_for_user(self.actor)
+        if not self.detail_ids:
+            return {}
+        visible_deliveries = task_queryset_for_user(
+            self.actor,
+            Task.objects.filter(project_id__in=self.detail_ids, structure_type=TaskStructure.PACKAGE),
+        )
         rows = (
             ProjectCost.objects.filter(project_id__in=self.detail_ids)
             .filter(Q(delivery__isnull=True) | Q(delivery__in=visible_deliveries))
@@ -386,7 +404,21 @@ class ManagementData:
         result["progress"] = ratio(result["tasks_progress"], result["tasks_total"])
         return result
 
-    def row(self, obj, ids=None):
+    def load_releases(self, project_ids):
+        missing = set(project_ids) - self._release_project_ids
+        if not missing:
+            return
+        from .release_services import project_release_rows
+
+        for row in project_release_rows(self.actor, missing):
+            existing = self._release_rows.get(row["id"])
+            if existing is None:
+                self._release_rows[row["id"]] = row
+            else:
+                existing["project_ids"] = list(dict.fromkeys([*existing["project_ids"], *row["project_ids"]]))
+        self._release_project_ids.update(missing)
+
+    def row(self, obj, ids=None, *, include_releases=True):
         kind = kind_of(obj)
         ids = self.project_ids(obj) if ids is None else ids
         metrics = self.metrics(
@@ -395,12 +427,16 @@ class ManagementData:
         )
         start = min((self.objects["project"][pk].planned_start for pk in ids), default=None)
         end = max((self.objects["project"][pk].planned_end for pk in ids), default=None)
-        from .release_services import project_release_rows
-
-        if not hasattr(self, "_release_rows"):
-            self._release_rows = project_release_rows(self.actor, set(self.objects["project"]))
+        if include_releases:
+            self.load_releases(ids)
+            releases = sorted(
+                (row for row in self._release_rows.values() if ids.intersection(row["project_ids"])),
+                key=lambda row: row["start"],
+            )
+        else:
+            releases = []
         return {
-            "releases": [row for row in self._release_rows if ids.intersection(row["project_ids"])],
+            "releases": releases,
             "id": str(obj.pk),
             "key": graph_key(obj),
             "kind": kind,
@@ -602,7 +638,12 @@ class ManagementData:
 
     def detail_sections(self, ids):
         ids = set(ids) & self.detail_ids
-        visible_deliveries = task_queryset_for_user(self.actor)
+        if not ids:
+            return {"costs": [], "risks": []}
+        visible_deliveries = task_queryset_for_user(
+            self.actor,
+            Task.objects.filter(project_id__in=ids, structure_type=TaskStructure.PACKAGE),
+        )
         costs = [
             {
                 "project": str(row.project),
@@ -670,14 +711,18 @@ def dashboard_data(actor, params, subject=None):
     if has_project_filter:
         programs = [p for p in programs if data.program_projects[p.pk] & ids]
     group_page = Paginator(programs, PAGE_SIZE).get_page(params.get("groups"))
+    displayed_ids = set(page_ids)
+    for program in group_page:
+        displayed_ids |= data.program_projects[program.pk] & ids
+    data.load_releases(displayed_ids)
     rows, grouped = [], set()
     for program in group_page:
         children = data.program_projects[program.pk] & page_ids
-        grouped |= children
+        grouped.update(children)
         row = data.row(program, data.program_projects[program.pk] & ids)
         row["children"] = [data.row(data.objects["project"][pk]) for pk in ordered if pk in children]
         rows.append(row)
-    rows += [data.row(data.objects["project"][pk]) for pk in ordered if pk in page_ids - grouped]
+    rows += [data.row(data.objects["project"][pk]) for pk in page.object_list if pk not in grouped]
     keys = {row["key"] for row in rows} | {child["key"] for row in rows for child in row.get("children", [])}
     relations = [
         {**rel, "outside": rel["source"] not in keys or rel["target"] not in keys}

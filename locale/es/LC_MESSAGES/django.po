@@ -79546,3 +79546,226 @@ msgstr "Esta cuenta local deberá establecer una nueva contraseña personal en s
 msgctxt "audit action"
 msgid "Password changed"
 msgstr "Contraseña cambiada"
+
+msgid "%(hours)s h"
+msgstr "%(hours)s h"
+
+msgid "%(status)s · Blocks %(target)s"
+msgstr "%(status)s · Bloquea %(target)s"
+
+msgid "%(count)s option available."
+msgid_plural "%(count)s options available."
+msgstr[0] "%(count)s opción disponible."
+msgstr[1] "%(count)s opciones disponibles."
+
+msgid "Requires %(origin)s task + %(lag)s working day."
+msgid_plural "Requires %(origin)s task + %(lag)s working days."
+msgstr[0] "Requiere la tarea %(origin)s + %(lag)s día hábil."
+msgstr[1] "Requiere la tarea %(origin)s + %(lag)s días hábiles."
+
+msgid "A milestone cannot have children."
+msgstr "Un hito no puede tener elementos hijos."
+
+msgid "A task in your draft no longer exists in the project. Discard or undo the conflicting change."
+msgstr "Una tarea del borrador ya no existe en el proyecto. Descarte o deshaga el cambio en conflicto."
+
+msgid "Acceptance:"
+msgstr "Aceptación:"
+
+msgid "Actual:"
+msgstr "Realizado:"
+
+msgid "Add to sprint"
+msgstr "Añadir al sprint"
+
+msgid "Apply the simulated schedule changes to this project?"
+msgstr "¿Aplicar los cambios simulados del cronograma a este proyecto?"
+
+msgid "Approve and apply this change request to the project?"
+msgstr "¿Aprobar y aplicar esta solicitud de cambio al proyecto?"
+
+msgid "Archive this backlog item?"
+msgstr "¿Archivar este elemento del backlog?"
+
+msgid "Before %(title)s (%(column)s)"
+msgstr "Antes de %(title)s (%(column)s)"
+
+msgid "Cancel this sprint? Pending items will return to the backlog."
+msgstr "¿Cancelar este sprint? Los elementos pendientes volverán al backlog."
+
+msgid "Cancelled predecessor: review relationship"
+msgstr "Predecesor cancelado: revise la relación"
+
+msgid "Change request decided."
+msgstr "Solicitud de cambio decidida."
+
+msgid "Change requests"
+msgstr "Solicitudes de cambio"
+
+msgid "Change the person responsible for the project before removing them from the team."
+msgstr "Cambie al responsable del proyecto antes de quitarlo del equipo."
+
+msgid "Charter"
+msgstr "Acta de constitución"
+
+msgid "Close or unlink all open tasks before closing the project."
+msgstr "Cierre o desvincule todas las tareas abiertas antes de cerrar el proyecto."
+
+msgid "Close this sprint? Pending items will return to the backlog."
+msgstr "¿Cerrar este sprint? Los elementos pendientes volverán al backlog."
+
+msgid "Closed groupings cannot be edited."
+msgstr "Las agrupaciones cerradas no se pueden editar."
+
+msgid "Closed groupings cannot be modified."
+msgstr "Las agrupaciones cerradas no se pueden modificar."
+
+msgid "Collapse %(label)s"
+msgstr "Contraer %(label)s"
+
+msgid "Confirm action: %(action)s?"
+msgstr "¿Confirmar acción: %(action)s?"
+
+msgid "Confirm cancellation? This action cannot be undone."
+msgstr "¿Confirmar la cancelación? Esta acción no se puede deshacer."
+
+msgid "Consolidated view of execution, health and portfolio progress."
+msgstr "Visión consolidada de ejecución, salud y avance del portafolio."
+
+msgid "Current end"
+msgstr "Fin actual"
+
+msgid "Deadline conflict"
+msgstr "Conflicto de plazo"
+
+msgid "Dependency registered."
+msgstr "Dependencia registrada."
+
+msgid "Estimated:"
+msgstr "Estimado:"
+
+msgid "Exit edit mode"
+msgstr "Salir de la edición"
+
+msgid "Expand %(label)s"
+msgstr "Expandir %(label)s"
+
+msgid "Forecast period"
+msgstr "Período previsto"
+
+msgid "Invalid new calendar exception reference."
+msgstr "Referencia inválida para nueva excepción de calendario."
+
+msgid "Keep the endpoints of an external dependency; change only the lag."
+msgstr "Mantenga los extremos de una dependencia externa; cambie solo el desfase."
+
+msgid "Load more — %(label)s"
+msgstr "Cargar más — %(label)s"
+
+msgid "Manager role"
+msgstr "Rol del responsable"
+
+msgid "Milestones and items of external origin cannot group items."
+msgstr "Los hitos y elementos de origen externo no pueden agrupar elementos."
+
+msgid "New planned end (optional)"
+msgstr "Nuevo fin planificado (opcional)"
+
+msgid "No history events yet."
+msgstr "Aún no hay eventos en el historial."
+
+msgid "No items in this sprint."
+msgstr "No hay elementos en este sprint."
+
+msgid "No relation visible in this selection."
+msgstr "Ninguna relación visible en esta selección."
+
+msgid "Outside the current filter or page"
+msgstr "Fuera de la página o del filtro actual"
+
+msgid "Parent programs and portfolios"
+msgstr "Programas y portafolios superiores"
+
+msgid "Pending dependency"
+msgstr "Dependencia pendiente"
+
+msgid "Pending dependency: finish"
+msgstr "Dependencia pendiente: finalización"
+
+msgid "Pending dependency: start"
+msgstr "Dependencia pendiente: inicio"
+
+msgid "Pending dependency: start and finish"
+msgstr "Dependencia pendiente: inicio y finalización"
+
+msgid "Predecessor pending"
+msgstr "Predecesor pendiente"
+
+msgid "Previous end"
+msgstr "Fin anterior"
+
+msgid "Project charter and closure"
+msgstr "Acta de constitución y cierre"
+
+msgid "Project record removed."
+msgstr "Registro del proyecto eliminado."
+
+msgid "Project record updated."
+msgstr "Registro del proyecto actualizado."
+
+msgid "Projects: page %(page_num)s/%(page_total)s (%(project_count)s) · Programs: page %(group_num)s/%(group_total)s. Indicators cover the entire selection; the rows below display the current page."
+msgstr "Proyectos: página %(page_num)s/%(page_total)s (%(project_count)s) · Programas: página %(group_num)s/%(group_total)s. Los indicadores abarcan toda la selección; las filas siguientes muestran la página actual."
+
+msgid "Publish report"
+msgstr "Publicar informe"
+
+msgid "Record costs only when applicable. Values are linked directly to the delivery or to the selected work package."
+msgstr "Registre costos solo cuando corresponda. Los valores se vinculan directamente al entregable o al paquete de trabajo seleccionado."
+
+msgid "Record not found."
+msgstr "Registro no encontrado."
+
+msgid "Register the acceptance criteria for the milestone."
+msgstr "Registre los criterios de aceptación del hito."
+
+msgid "Register the project charter before changing its scope."
+msgstr "Registre el acta de constitución antes de cambiar el alcance."
+
+msgid "Reject this change request?"
+msgstr "¿Rechazar esta solicitud de cambio?"
+
+msgid "Remove allocated items from planned sprints before deactivating Scrum."
+msgstr "Quite los elementos asignados de los sprints planificados antes de desactivar Scrum."
+
+msgid "Remove this item from the sprint?"
+msgstr "¿Quitar este elemento del sprint?"
+
+msgid "Requires %(origin)s task."
+msgstr "Requiere la tarea %(origin)s."
+
+msgid "Restricted dependency."
+msgstr "Dependencia restringida."
+
+msgid "Schedule and delivery summary"
+msgstr "Resumen de cronograma y entregables"
+
+msgid "Scrum features disabled. Records are read-only."
+msgstr "Funciones Scrum desactivadas. Los registros son de solo lectura."
+
+msgid "Structure changed"
+msgstr "Estructura modificada"
+
+msgid "The task and its subtasks will be moved to “%(title)s”, leaving its current parent task. Moving it to another parent task removes the task and its subtasks from this delivery."
+msgstr "La tarea y sus subtareas se moverán a «%(title)s», dejando su tarea padre actual. Moverla a otra tarea padre quita la tarea y sus subtareas de este entregable."
+
+msgid "This dependency already exists."
+msgstr "Esta dependencia ya existe."
+
+msgid "View all — %(label)s"
+msgstr "Ver todo — %(label)s"
+
+msgid "You are not allowed to follow this record."
+msgstr "No tiene permiso para seguir este registro."
+
+msgid "You do not have access to the details of this task."
+msgstr "No tiene acceso a los detalles de esta tarea."

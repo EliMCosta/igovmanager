@@ -29,9 +29,9 @@
           <th scope="col">{% translate "Type" %}</th>
           <th scope="col">{% translate "Version identifier" %}</th>
           {% elif kind == "releases" %}{% translate "Registration" context "record" as record_label %}{% sort_header "code" record_label %}{% else %}
-          <th>{% translate "Registration" context "record" %}</th>
+          <th scope="col">{% translate "Registration" context "record" %}</th>
           {% endif %}{% if kind == "releases" %}{% sort_header "status" _("Status") %}{% else %}
-          <th>{% translate "Status" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
           {% endif %}
         </tr>
       </thead>
@@ -70,10 +70,10 @@
     <table class="ui-table ui-table-sticky" aria-labelledby="release-calendar-heading">
       <thead>
         <tr>
-          <th class="ui-cell-numeric">{% translate "Window" %}</th>
-          <th>{% translate "Stage" %}</th>
-          <th>{% translate "Destination" %}</th>
-          <th>{% translate "Status" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Window" %}</th>
+          <th scope="col">{% translate "Stage" %}</th>
+          <th scope="col">{% translate "Destination" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
         </tr>
       </thead>
       <tbody>

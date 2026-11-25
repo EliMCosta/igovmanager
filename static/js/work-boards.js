@@ -29,7 +29,12 @@
     root.querySelectorAll("[data-work-column]").forEach(column => {
       const isCollapsed = collapsed.has(column.dataset.workColumn);
       column.classList.toggle("is-collapsed", isCollapsed);
-      column.querySelector("[data-work-collapse]")?.setAttribute("aria-expanded", String(!isCollapsed));
+      const toggle = column.querySelector("[data-work-collapse]");
+      if (toggle) {
+        toggle.setAttribute("aria-expanded", String(!isCollapsed));
+        const label = isCollapsed ? toggle.dataset.labelExpand : toggle.dataset.labelCollapse;
+        if (label) toggle.setAttribute("aria-label", label);
+      }
     });
   };
   const setBusy = value => {
@@ -60,6 +65,7 @@
   }
   async function save(form, data, revert) {
     const card = form.closest("[data-work-card]");
+    const movedCardId = card?.dataset?.workCard || null;
     card?.setAttribute("aria-busy", "true");
     setBusy(true);
     announce(gettext("Saving move..."));
@@ -70,11 +76,23 @@
       if (response.redirected || !response.headers.get("Content-Type")?.includes("application/json")) {
         throw new Error(gettext("Unable to confirm the move. Refresh the board before trying again."));
       }
-      const result = await response.json();
+      const result = await response.json().catch(() => null);
+      if (!result || typeof result !== "object") {
+        throw new Error(gettext("Unable to confirm the move. Refresh the board before trying again."));
+      }
       if (response.ok || response.status === 409) {
         await refresh();
-        root.tabIndex = -1;
-        root.focus({ preventScroll: true });
+        const moved = movedCardId
+          ? [...root.querySelectorAll("[data-work-card]")].find(node => node.dataset.workCard === movedCardId)
+          : null;
+        const focusTarget = moved?.querySelector("a, summary, button") || moved;
+        if (focusTarget) {
+          if (!focusTarget.matches?.("a, summary, button") && !focusTarget.hasAttribute?.("tabindex")) focusTarget.tabIndex = -1;
+          focusTarget.focus({ preventScroll: true });
+        } else {
+          root.tabIndex = -1;
+          root.focus({ preventScroll: true });
+        }
       } else revert?.();
       announce(result.message || gettext("Could not move card."), !response.ok);
     } catch (error) {
@@ -105,13 +123,34 @@
   }
   async function justification() {
     const dialog = root.querySelector("[data-work-dialog]");
-    dialog.querySelector("textarea").value = "";
+    const textarea = dialog.querySelector("textarea");
+    const form = dialog.querySelector("form");
+    textarea.value = "";
+    textarea.setCustomValidity?.("");
     dialog.returnValue = "";
+    const onInput = () => textarea.setCustomValidity?.("");
+    const onSubmit = event => {
+      if (event.submitter?.value === "cancel") return;
+      if (!textarea.value.trim()) {
+        event.preventDefault();
+        textarea.setCustomValidity?.(gettext("Please state the justification."));
+        textarea.reportValidity?.();
+        textarea.focus();
+      }
+    };
+    textarea.addEventListener("input", onInput);
+    form?.addEventListener("submit", onSubmit);
     return new Promise(resolve => {
-      dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm" ? dialog.querySelector("textarea").value : null), { once: true });
+      dialog.addEventListener("close", () => {
+        textarea.removeEventListener("input", onInput);
+        form?.removeEventListener("submit", onSubmit);
+        const trimmed = textarea.value.trim();
+        resolve(dialog.returnValue === "confirm" && trimmed ? trimmed : null);
+      }, { once: true });
       dialog.showModal();
     });
   }
+  const insertAnchor = (container, reference) => reference || container.querySelector("[data-work-more], a.ui-button") || null;
   function initialize() {
     applyCollapsed();
     root.querySelectorAll("[data-work-form]").forEach(updateForm);
@@ -137,6 +176,7 @@
       }
       const link = event.target.closest("[data-work-more], [data-work-refresh]");
       if (!link) return;
+      if (link.matches?.("[data-work-more]") && (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)) return;
       event.preventDefault();
       if (busy) return;
       setBusy(true);
@@ -191,23 +231,25 @@
         }
         data.set(select.name, action);
         card.classList.remove("is-dragging");
-        moveCard(card, column.querySelector(".project-column-cards"), reference);
+        const cardsContainer = column.querySelector(".project-column-cards");
+        moveCard(card, cardsContainer, insertAnchor(cardsContainer, reference));
         if (form.elements.target_status ? option.dataset.reasonRequired === "true" : reasons.has(action)) {
           setBusy(true);
           const reason = await justification();
           setBusy(false);
-          if (reason === null) { revert(); return; }
+          if (reason === null) { revert(); announce(gettext("Move cancelled.")); return; }
           data.set("justification", reason);
         }
       } else {
         if (![...form.elements.destination.options].some(option => option.value === column.dataset.workColumn)) {
           announce(gettext("Reopen the delivery before transferring it to another sprint."), true); return;
         }
-        if (reference === card) return;
+        if (reference === card) { announce(gettext("Move cancelled.")); return; }
         data.set("destination", column.dataset.workColumn);
         data.set("before", reference ? reference.dataset.workCard : "");
         card.classList.remove("is-dragging");
-        moveCard(card, column.querySelector(".project-column-cards"), reference);
+        const cardsContainer = column.querySelector(".project-column-cards");
+        moveCard(card, cardsContainer, insertAnchor(cardsContainer, reference));
       }
       await save(form, data, revert);
     });

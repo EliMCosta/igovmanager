@@ -47,6 +47,7 @@
     window.htmx?.process?.(body);
     window.GovActionUI?.initialize(body);
     body.dispatchEvent(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: body } }));
+    body.scrollTop = 0;
     dialog.scrollTop = 0;
   }
   function closeOpenPopover(target) {
@@ -138,13 +139,26 @@
     });
     dialog.addEventListener("input", () => { dirty = true; });
     dialog.addEventListener("change", () => { dirty = true; });
+    let backdropDown = false;
+    const isOutsideDialog = event => {
+      const rect = dialog.getBoundingClientRect?.();
+      if (!rect) return true;
+      return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+    };
+    dialog.addEventListener("pointerdown", event => {
+      backdropDown = event.target === dialog && isOutsideDialog(event);
+    });
     dialog.addEventListener("click", event => {
       if (event.target === dialog) {
+        const isBackdrop = backdropDown && isOutsideDialog(event);
+        backdropDown = false;
+        if (!isBackdrop) { event.stopPropagation(); return; }
         // Backdrop click: dialog.js dismisses ui-dialog dialogs; keep the
         // unsaved-changes guard before letting the event reach it.
         if (busy || !mayLeave()) event.stopPropagation();
         return;
       }
+      backdropDown = false;
       const target = event.target.closest("a[href]");
       if (!target || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       if (target.getAttribute("href").startsWith("#")) {

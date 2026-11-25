@@ -271,7 +271,7 @@ def review_mutation(
 
 def persist_calculation(actor, project, calculation):
     from .adapters import set_planned_dates
-    from .project_services import deferred_rollup, record, rollup
+    from .project_services import defer_rollup, deferred_rollup, record
 
     if calculation is None:
         return
@@ -288,8 +288,10 @@ def persist_calculation(actor, project, calculation):
             task.full_clean()
             task.save()
             affected.add(task.project_id)
-    for item in Project.objects.filter(pk__in=affected):
-        rollup(item)
+        affected_projects = list(Project.objects.filter(pk__in=affected))
+        for item in affected_projects:
+            defer_rollup(item)
+    for item in affected_projects:
         item.schedule_needs_recalculation = False
         item.save(update_fields=["schedule_needs_recalculation"])
         record(

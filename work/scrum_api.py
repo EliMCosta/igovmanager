@@ -10,8 +10,15 @@ from core.module_access import require_modules
 
 from .models import BacklogItem, Sprint
 from .project_api import run
-from .project_services import require_detail
-from .scrum_services import require_delivery_access, save_scrum, scrum_action, scrum_data
+from .project_services import require_detail, require_manager
+from .scrum_services import (
+    BACKLOG_OWNER_OPERATIONS,
+    owns_product,
+    require_delivery_access,
+    save_scrum,
+    scrum_action,
+    scrum_data,
+)
 
 
 class BacklogSerializer(serializers.Serializer):
@@ -146,11 +153,15 @@ class ProjectScrumMixin:
         return self._save_scrum(request, "sprints", SprintSerializer, sprint_pk)
 
     def _save_scrum(self, request, kind, serializer_class, record_pk=None):
+        project = self.get_object()
+        require_detail(request.user, project)
+        if request.method != "GET" and not (
+            kind == "backlog" and record_pk is not None and owns_product(request.user, project)
+        ):
+            require_manager(request.user, project)
         if record_pk is not None:
             record_pk = serializers.UUIDField().run_validation(record_pk)
         if request.method == "GET":
-            project = self.get_object()
-            require_detail(request.user, project)
             if not project.scrum_visible:
                 raise Http404
             obj = get_object_or_404(
@@ -164,7 +175,7 @@ class ProjectScrumMixin:
         obj = run(
             save_scrum,
             actor=request.user,
-            project=self.get_object(),
+            project=project,
             kind=kind,
             values=payload.validated_data,
             pk=record_pk,
@@ -174,9 +185,17 @@ class ProjectScrumMixin:
     @extend_schema(request=ScrumActionSerializer, responses=ScrumDataSerializer)
     @action(detail=True, methods=["post"], url_path="scrum/actions")
     def scrum_actions(self, request, pk=None):
+        project = self.get_object()
+        require_detail(request.user, project)
+        operation = request.data.get("operation") if hasattr(request.data, "get") else None
+        if not (
+            isinstance(operation, str)
+            and operation in BACKLOG_OWNER_OPERATIONS
+            and owns_product(request.user, project)
+        ):
+            require_manager(request.user, project)
         payload = ScrumActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        project = self.get_object()
         if payload.validated_data["operation"] in {"link_task", "unlink_task"}:
             require_modules(request, "tasks")
         run(scrum_action, actor=request.user, project=project, **payload.validated_data)

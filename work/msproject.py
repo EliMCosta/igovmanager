@@ -17,9 +17,16 @@ from core.permissions import has_action_capability
 from work.models import SchedulingMode
 
 from .models import Task, TaskDependency, TaskStatus, TaskStructure
-from .permissions import task_queryset_for_user
+from .permissions import can_be_assigned, task_queryset_for_user
 from .project_queries import workspace_data
-from .project_services import WorkCalendar, lock_graph, record, require_detail, require_manager
+from .project_services import (
+    WorkCalendar,
+    deferred_rollup,
+    lock_graph,
+    record,
+    require_detail,
+    require_manager,
+)
 
 NAMESPACE = "http://schemas.microsoft.com/project"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
@@ -32,7 +39,10 @@ RESOURCE_CODE_PREFIX = "govtic:"
 
 
 def _hours(value):
-    return f"PT{value:f}H0M0S"
+    total_seconds = round(Decimal(value) * 3600)
+    hours, remainder = divmod(total_seconds, 3600)
+    minutes, seconds = divmod(remainder, 60)
+    return f"PT{hours}H{minutes}M{seconds}S"
 
 
 def export_project(*, actor, project) -> bytes:
@@ -288,80 +298,90 @@ def import_project(*, actor, project, content) -> dict:
                     )
                     % {"resource": row["resource"]}
                 )
-            assignee = next(iter(matches), actor)
+            assignee = next(iter(matches), None)
         row["assignee"] = assignee
+
+    candidates = [user for user in (project.manager, actor) if user.pk in members]
+    defaults = {}
+    for structure in TaskStructure:
+        task = Task(project=project, unit_id=project.unit_id, structure_type=structure)
+        defaults[structure] = next((user for user in candidates if can_be_assigned(user, task)), None)
+
     calendar = WorkCalendar(project)
     created, stack, root_delivery, warnings = {}, [], None, []
-    for index, row in enumerate(rows):
-        while stack and stack[-1][0] >= row["level"]:
-            stack.pop()
-        parent = stack[-1][1] if stack else None
-        has_children = index + 1 < len(rows) and rows[index + 1]["level"] > row["level"]
-        if row["summary"] or has_children:
-            # Deliveries and work packages are the only packages: deeper summaries group subtasks.
-            package = parent is None or (
-                parent.structure_type == TaskStructure.PACKAGE and parent.parent_id is None
-            )
-            structure = TaskStructure.PACKAGE if package else TaskStructure.ACTIVITY
-        else:
-            structure = TaskStructure.MILESTONE if row["milestone"] else TaskStructure.ACTIVITY
-        if (
-            parent is not None
-            and structure != TaskStructure.ACTIVITY
-            and parent.structure_type == TaskStructure.ACTIVITY
-        ):
-            # Milestones and packages can't sit under a task: attach them to its package.
-            while parent.structure_type == TaskStructure.ACTIVITY:
-                parent = parent.parent
-        if parent is None and structure != TaskStructure.PACKAGE and not project.is_agile:
-            if root_delivery is None:
-                root_delivery = create_task(
+    with deferred_rollup():
+        for index, row in enumerate(rows):
+            while stack and stack[-1][0] >= row["level"]:
+                stack.pop()
+            parent = stack[-1][1] if stack else None
+            has_children = index + 1 < len(rows) and rows[index + 1]["level"] > row["level"]
+            if row["summary"] or has_children:
+                # Deliveries and work packages are the only packages: deeper summaries group subtasks.
+                package = parent is None or (
+                    parent.structure_type == TaskStructure.PACKAGE and parent.parent_id is None
+                )
+                structure = TaskStructure.PACKAGE if package else TaskStructure.ACTIVITY
+            else:
+                structure = TaskStructure.MILESTONE if row["milestone"] else TaskStructure.ACTIVITY
+            if (
+                parent is not None
+                and structure != TaskStructure.ACTIVITY
+                and parent.structure_type == TaskStructure.ACTIVITY
+            ):
+                # Milestones and packages can't sit under a task: attach them to its package.
+                while parent.structure_type == TaskStructure.ACTIVITY:
+                    parent = parent.parent
+            if parent is None and structure != TaskStructure.PACKAGE and not project.is_agile:
+                if root_delivery is None:
+                    root_delivery = create_task(
+                        actor=actor,
+                        project=project,
+                        title=(title or gettext("Imported schedule"))[:240],
+                        structure_type=TaskStructure.PACKAGE,
+                        assignee=defaults[TaskStructure.PACKAGE],
+                        enforce_required=False,
+                    )
+                parent = root_delivery
+            values = {}
+            if structure != TaskStructure.PACKAGE and row["start"] and row["finish"]:
+                finish = row["start"] if structure == TaskStructure.MILESTONE else row["finish"]
+                values = {
+                    "start_date": row["start"],
+                    "due_date": finish,
+                    "scheduling_mode": "MANUAL" if row["manual"] else "AUTO",
+                    "working_duration": 0
+                    if structure == TaskStructure.MILESTONE
+                    else max(1, calendar.duration(row["start"], finish)),
+                    "earliest_start": row["constraint"],
+                }
+            try:
+                task = create_task(
                     actor=actor,
                     project=project,
-                    title=(title or gettext("Imported schedule"))[:240],
-                    structure_type=TaskStructure.PACKAGE,
-                    assignee=actor,
+                    title=row["name"],
+                    description=row["notes"],
+                    structure_type=structure,
+                    parent=parent,
+                    assignee=row["assignee"] or defaults[structure],
+                    position=index,
+                    deadline=row["deadline"] if structure != TaskStructure.PACKAGE else None,
+                    estimated_hours=row["work"].quantize(Decimal("0.01"))
+                    if row["work"]
+                    and structure == TaskStructure.ACTIVITY
+                    and not (row["summary"] or has_children)
+                    else None,
+                    enforce_required=False,
+                    **values,
                 )
-            parent = root_delivery
-        values = {}
-        if structure != TaskStructure.PACKAGE and row["start"] and row["finish"]:
-            finish = row["start"] if structure == TaskStructure.MILESTONE else row["finish"]
-            values = {
-                "start_date": row["start"],
-                "due_date": finish,
-                "scheduling_mode": "MANUAL" if row["manual"] else "AUTO",
-                "working_duration": 0
-                if structure == TaskStructure.MILESTONE
-                else max(1, calendar.duration(row["start"], finish)),
-                "earliest_start": row["constraint"],
-            }
-        try:
-            task = create_task(
-                actor=actor,
-                project=project,
-                title=row["name"],
-                description=row["notes"],
-                structure_type=structure,
-                parent=parent,
-                assignee=row["assignee"],
-                position=index,
-                deadline=row["deadline"] if structure != TaskStructure.PACKAGE else None,
-                estimated_hours=row["work"].quantize(Decimal("0.01"))
-                if row["work"]
-                and structure == TaskStructure.ACTIVITY
-                and not (row["summary"] or has_children)
-                else None,
-                **values,
-            )
-        except ValidationError as exc:
-            raise ValidationError(
-                gettext("Task %(task)s: %(error)s")
-                % {"task": row["name"][:80], "error": " ".join(exc.messages)}
-            ) from exc
-        created[row["uid"]] = task
-        stack.append((row["level"], task))
-        if row["percent"] and structure != TaskStructure.PACKAGE:
-            warnings.append(row["name"])
+            except ValidationError as exc:
+                raise ValidationError(
+                    gettext("Task %(task)s: %(error)s")
+                    % {"task": row["name"][:80], "error": " ".join(exc.messages)}
+                ) from exc
+            created[row["uid"]] = task
+            stack.append((row["level"], task))
+            if row["percent"] and structure != TaskStructure.PACKAGE:
+                warnings.append(row["name"])
     dependencies = 0
     constrained = {row["uid"] for row in rows if row["constraint"]}
     for row in rows:

@@ -11,6 +11,8 @@ test.beforeEach(async ({ page }) => {
   runtimeErrors.set(page, errors);
   page.on("pageerror", error => errors.push(error.message));
   await loadTranslations(page);
+  await page.route("**/kanban-fixture/", route => route.fulfill({ contentType: "text/html", body: "" }));
+  await page.goto("/kanban-fixture/");
   await page.setContent(`
     <section class="project-board-view" data-project-viewport="test:kanban">
     <div class="project-view-toolbar">
@@ -248,7 +250,7 @@ test("move the card instantly and refresh the board in place after success", asy
   await expect(page.locator("[data-project-board]")).toHaveAttribute("data-version", "2");
   await expect(page.locator("[data-status=IN_PROGRESS] [data-task=a]")).toHaveCount(1);
   expect(await page.evaluate(() => window.toasts)).toEqual([["Dependency warning", "info"]]);
-  expect(await page.evaluate(() => window.replaced)).toBe(destination);
+  expect(await page.evaluate(() => window.replaced)).toBe(new URL(destination, page.url()).href);
 });
 
 test("dependency popovers keep hover, focus and click behavior after repeated board refreshes", async ({ page }) => {

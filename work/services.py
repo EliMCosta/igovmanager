@@ -339,6 +339,7 @@ def create_project(
 
     if preview_token:
         raise ValidationError(gettext("Preview tokens apply to existing project edits."))
+    lock_graph()
     lock_catalog_links()
     if not has_action_capability(
         actor,
@@ -433,6 +434,7 @@ def baseline_dates_locked(project) -> bool:
 def update_project(*, actor, project: Project, **changes) -> Project:
     from .catalog_links import lock_catalog_links, replace_links, validate_memberships
 
+    lock_graph()
     lock_catalog_links()
     project = Project.objects.select_for_update().get(pk=project.pk)
     # A decided change request was authorized by decide_change (portfolio approvers included).
@@ -757,7 +759,7 @@ def transition_project(
                 project,
                 actor,
                 "CHANGE_DECIDED",
-                gettext_lazy("Request for a decided change."),
+                gettext_lazy("Change request decided."),
                 metadata={
                     "change": str(change.pk),
                     "state": change.state,
@@ -767,7 +769,7 @@ def transition_project(
             _notify(
                 change.created_by,
                 key=f"work:change:{change.pk}:decided",
-                title=gettext_lazy("Request for a decided change."),
+                title=gettext_lazy("Change request decided."),
                 message=format_lazy(
                     "{} · {} · {}: {}",
                     project.code,
@@ -1130,12 +1132,14 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     values_only = set(changes) == {"custom_values"}
     # A source may leave some fields (a process step's dates) to the project's manager.
     source_fields = set(changes) - {"custom_values", "preview_token"}
+    source_date_plan = False
     if task.source_managed and not values_only:
         # Nothing but a preview token (or nothing) is no edit a source leaves to anyone: still its fields.
         if not source_fields or not source_fields <= source_editable_fields(task):
             raise ValidationError(gettext("Fields of this task are controlled by the source module."))
         if not can_plan_source_dates(actor, task):
             raise PermissionDenied(gettext("Only the project manager plans the dates of a process step."))
+        source_date_plan = True
     self_owned = bool(
         task.project_id is None and task.created_by_id == actor.pk and task.assignee_id == actor.pk
     )
@@ -1147,7 +1151,11 @@ def update_task(*, actor, task: Task, **changes) -> Task:
         and source_fields <= backlog_fields
         and _can_refine_scrum_backlog_task(actor, task)
     )
-    if not (values_only and can_execute_task(actor, task)) and not backlog_refinement:
+    if (
+        not (values_only and can_execute_task(actor, task))
+        and not backlog_refinement
+        and not (source_date_plan and ("custom_values" not in changes or can_execute_task(actor, task)))
+    ):
         if not has_action_capability(
             actor,
             CapabilityCode.TASKS_MANAGE,

@@ -94,14 +94,42 @@
         const hierarchy = row.querySelectorAll(".project-hierarchy-toggle, .project-hierarchy-spacer");
         name.append(...hierarchy);
         name.append(copy, locate); row.prepend(name);
-        meta = { copy, locate, description: copy.querySelector("small")?.cloneNode(true), type: task.structure_label || copy.querySelector(".project-structure-label")?.textContent || "" };
+        const desc = copy.querySelector("small");
+        const kindIcon = desc?.querySelector(".project-gantt-kind")?.cloneNode(true) || null;
+        const critical = desc?.querySelector(".project-text-critical")?.cloneNode(true) || null;
+        if (critical) critical.textContent = critical.textContent.replace(/\s*·\s*$/, "").trim();
+        const warnings = desc ? [...desc.querySelectorAll(".project-text-overdue")].filter((node, idx) => !(task.overdue && idx === 0 && !node.title)).map(node => {
+          const cloned = node.cloneNode(true);
+          cloned.textContent = cloned.textContent.replace(/\s*·\s*$/, "").trim();
+          return cloned;
+        }) : [];
+        meta = { copy, locate, description: desc?.cloneNode(true), kindIcon, critical, warnings, type: task.structure_label || copy.querySelector(".project-structure-label")?.textContent || "" };
         metadata.set(row, meta);
       }
       row.querySelectorAll("[data-gantt-column-cell]").forEach(cell => cell.remove());
       const description = meta.copy.querySelector("small");
       if (description && meta.description) {
         if (!selected.has("type") && !selected.has("assignee")) description.replaceChildren(...[...meta.description.childNodes].map(child => child.cloneNode(true)));
-        else description.textContent = [!selected.has("type") && meta.type, task.overdue && gettext("Late"), root.classList.contains("gantt-is-editing") && task.status_label, !selected.has("assignee") && task.assignee_name].filter(Boolean).join(" · ");
+        else {
+          const parts = [];
+          if (!selected.has("type")) {
+            const typeNodes = [];
+            if (meta.kindIcon) typeNodes.push(meta.kindIcon.cloneNode(true));
+            if (meta.type) typeNodes.push(element("span", meta.type, "project-structure-label"));
+            if (typeNodes.length) parts.push(typeNodes);
+          }
+          if (task.overdue) parts.push([element("span", gettext("Late"), "project-text-overdue")]);
+          if (meta.critical) parts.push([meta.critical.cloneNode(true)]);
+          else if (task.critical) parts.push([element("span", gettext("Critical path"), "project-text-critical")]);
+          if (root.classList.contains("gantt-is-editing") && task.status_label) parts.push([document.createTextNode(task.status_label)]);
+          if (!selected.has("assignee") && task.assignee_name) parts.push([document.createTextNode(task.assignee_name)]);
+          for (const warning of meta.warnings) parts.push([warning.cloneNode(true)]);
+          description.replaceChildren();
+          parts.forEach((nodes, index) => {
+            if (index > 0) description.append(document.createTextNode(" · "));
+            description.append(...nodes);
+          });
+        }
       }
       for (const [id] of columns) {
         const value = id === "start" || id === "end" ? dateText(task[id]) : id === "deadline" ? dateText(task.deadline) : id === "duration" ? workingDays(task) : id === "float" ? task.total_float : id === "assignee" ? task.assignee_name : id === "status" ? task.status_label : id === "type" ? meta.type : `${task.progress}%`;
@@ -154,7 +182,9 @@
   function update() {
     for (const [id, input] of inputs) input.checked = selected.has(id);
     try { localStorage.setItem(storageKey, JSON.stringify(definitions.filter(([id]) => selected.has(id)).map(([id]) => id))); } catch { /* Optional preference storage. */ }
-    render(root.querySelector("[data-gantt-list]"), currentTasks);
+    const list = root.querySelector("[data-gantt-list]");
+    render(list, currentTasks);
+    window.GanttGroups?.syncRows(list, root.querySelector(".gantt-container"));
   }
   render(root.querySelector("[data-gantt-list]"), currentTasks);
   attachResizer(root.querySelector("[data-gantt-list]"));

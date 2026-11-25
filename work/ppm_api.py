@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
+from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import mixins, serializers, viewsets
 from rest_framework.decorators import action
@@ -9,20 +9,22 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 
-from core.permissions import has_action_capability
+from core.permissions import apply_active_unit_scope, has_action_capability
 
-from .models import ExecutiveReport, ManagementMembership, ManagementPortfolio, Program
+from .models import ExecutiveReport, ManagementPortfolio, Program
 from .permissions import can_view_ppm
-from .ppm_queries import ManagementData, dashboard_data
+from .ppm_queries import dashboard_data, serialize_relation
 from .ppm_services import (
     CAPABILITIES,
     add_relation,
     associate,
     dissociate,
     kind_of,
+    parent_memberships,
     publish_report,
     relation_rows,
     remove_relation,
+    require_manage,
     resolve,
     save_group,
     transition_group,
@@ -203,8 +205,14 @@ class ExecutiveMixin:
     )
     @action(detail=True, methods=["get", "post"], url_path="status-reports")
     def executive_reports(self, request, pk=None):
-        subject = resolve(request.user, kind_of(self.get_object()), pk)
+        subject = self.get_object()
+        if (
+            not isinstance(self, GroupViewSet)
+            and not visible(request.user, kind_of(subject)).filter(pk=subject.pk).exists()
+        ):
+            raise Http404
         if request.method == "POST":
+            require_manage(request.user, subject)
             serializer = ExecutiveReportSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             report = run(publish_report, actor=request.user, subject=subject, **serializer.validated_data)
@@ -232,27 +240,40 @@ class ManagementRelationsMixin:
     def management_relations(self, request, pk=None):
         subject = self.get_object()
         if request.method == "POST":
+            require_manage(request.user, subject)
             serializer = RelationSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             values = serializer.validated_data
             target = resolve(request.user, values.pop("target_kind"), values.pop("target_id"))
             relation = run(add_relation, actor=request.user, source=subject, target=target, **values)
             return Response({"id": str(relation.pk)}, status=201)
-        from .ppm_services import graph_key
-
-        key = graph_key(subject)
-        data = ManagementData(request.user, defer_task_facts=True)
-        return Response([row for row in data.relations if key in (row["source"], row["target"])])
+        field = kind_of(subject)
+        visible_projects = apply_active_unit_scope(visible(request.user, "project"), request.user).values(
+            "pk"
+        )
+        visible_programs = apply_active_unit_scope(visible(request.user, "program"), request.user).values(
+            "pk"
+        )
+        qs = (
+            relation_rows()
+            .filter(Q(**{f"source_{field}": subject}) | Q(**{f"target_{field}": subject}))
+            .filter(Q(source_project_id__in=visible_projects) | Q(source_program_id__in=visible_programs))
+            .filter(Q(target_project_id__in=visible_projects) | Q(target_program_id__in=visible_programs))
+        )
+        return Response([serialize_relation(relation) for relation in qs])
 
     @extend_schema(request=RecordIDSerializer, responses=None)
     @action(detail=True, methods=["post"], url_path="management-relationships/remove")
     def delete_management_relation(self, request, pk=None):
         subject = self.get_object()
+        require_manage(request.user, subject)
         serializer = RecordIDSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        relation = get_object_or_404(relation_rows(), pk=serializer.validated_data["id"])
-        if subject not in (relation.source, relation.target):
-            raise ValidationError(gettext("Relationship doesn't belong to the record."))
+        field = kind_of(subject)
+        relation = get_object_or_404(
+            relation_rows().filter(Q(**{f"source_{field}": subject}) | Q(**{f"target_{field}": subject})),
+            pk=serializer.validated_data["id"],
+        )
         run(remove_relation, actor=request.user, relation=relation)
         return Response(status=204)
 
@@ -274,6 +295,15 @@ class GroupViewSet(
             return self.serializer_class.Meta.model.objects.none()
         return visible(self.request.user, self.kind)
 
+    def update(self, request, *args, **kwargs):
+        instance = self.get_object()
+        require_manage(request.user, instance)
+        partial = kwargs.pop("partial", False)
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        self.perform_update(serializer)
+        return Response(serializer.data)
+
     def perform_create(self, serializer):
         serializer.instance = run(
             save_group, actor=self.request.user, kind=self.kind, values=serializer.validated_data
@@ -285,7 +315,7 @@ class GroupViewSet(
             actor=self.request.user,
             kind=self.kind,
             values=serializer.validated_data,
-            instance=self.get_object(),
+            instance=serializer.instance,
         )
 
     @extend_schema(
@@ -296,18 +326,33 @@ class GroupViewSet(
     def associations(self, request, pk=None):
         subject = self.get_object()
         if request.method == "POST":
+            require_manage(request.user, subject)
             serializer = AssociationSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             values = serializer.validated_data
             child = resolve(request.user, values["child_kind"], values["child_id"])
             link = run(associate, actor=request.user, parent=subject, child=child)
             return Response({"id": str(link.pk)}, status=201)
-        data = ManagementData(request.user, defer_task_facts=True)
+        visible_projects = apply_active_unit_scope(visible(request.user, "project"), request.user).values(
+            "pk"
+        )
+        if kind_of(subject) == "portfolio":
+            visible_programs = apply_active_unit_scope(visible(request.user, "program"), request.user).values(
+                "pk"
+            )
+            links = parent_memberships(subject).filter(
+                Q(project_id__in=visible_projects) | Q(program_id__in=visible_programs, project__isnull=True)
+            )
+        else:
+            links = parent_memberships(subject).filter(project_id__in=visible_projects)
         return Response(
             [
-                {"id": str(link.pk), "child_kind": kind_of(link.child), "child_id": str(link.child.pk)}
-                for link in data.memberships
-                if link.parent == subject
+                {
+                    "id": str(link.pk),
+                    "child_kind": "project" if link.project_id else "program",
+                    "child_id": str(link.project_id or link.program_id),
+                }
+                for link in links
             ]
         )
 
@@ -315,30 +360,26 @@ class GroupViewSet(
     @action(detail=True, methods=["post"], url_path="associations/remove")
     def remove_association(self, request, pk=None):
         subject = self.get_object()
+        require_manage(request.user, subject)
         serializer = RecordIDSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        link = get_object_or_404(ManagementMembership, pk=serializer.validated_data["id"])
-        if link.parent != subject:
-            raise ValidationError(gettext("Association doesn't belong to the record."))
+        link = get_object_or_404(parent_memberships(subject), pk=serializer.validated_data["id"])
         run(dissociate, actor=request.user, membership=link)
         return Response(status=204)
 
     @extend_schema(request=GroupTransitionSerializer)
     @action(detail=True, methods=["post"])
     def transition(self, request, pk=None):
-        from .project_services import lock_graph
-
+        group_obj = self.get_object()
+        require_manage(request.user, group_obj)
         serializer = GroupTransitionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        group_obj = self.get_object()
-        with transaction.atomic():
-            lock_graph()
-            group = run(
-                transition_group,
-                actor=request.user,
-                group=group_obj,
-                **serializer.validated_data,
-            )
+        group = run(
+            transition_group,
+            actor=request.user,
+            group=group_obj,
+            **serializer.validated_data,
+        )
         return Response(self.get_serializer(group).data)
 
 

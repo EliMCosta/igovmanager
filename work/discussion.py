@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -70,7 +70,12 @@ def can_follow(user, kind: str, record) -> bool:
     from compliance.lifecycle import archived, owning_program
 
     program = owning_program(record)
-    return user.is_authenticated and not archived(record) and not getattr(program, "is_archived", False)
+    return (
+        user.is_authenticated
+        and user.is_active
+        and not archived(record)
+        and not getattr(program, "is_archived", False)
+    )
 
 
 def can_comment(user, kind: str, record) -> bool:
@@ -78,8 +83,12 @@ def can_comment(user, kind: str, record) -> bool:
         return False
     # Whoever takes part in tasks of the record's unit may comment; readers and auditors only read.
     unit_id = record.program.unit_id if kind == DiscussedRecord.FINDING else record.unit_id
-    return has_action_capability(
-        user, CapabilityCode.TASKS_MANAGE, "create", unit_id="" if unit_id is None else str(unit_id)
+    if unit_id is not None:
+        return has_action_capability(user, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(unit_id))
+    if has_action_capability(user, CapabilityCode.TASKS_MANAGE, "create", unit_id=""):
+        return True
+    return getattr(record, "owner_id", None) == user.pk and has_action_capability(
+        user, CapabilityCode.TASKS_MANAGE, "create"
     )
 
 
@@ -90,6 +99,8 @@ def link(kind: str, record) -> str:
 @transaction.atomic
 def follow_record(*, actor, kind: str, record, enabled: bool = True) -> None:
     _ensure_record_mutable(record)
+    if not can_follow(actor, kind, record) or not readable(kind, actor).filter(pk=record.pk).exists():
+        raise PermissionDenied(gettext("You are not allowed to follow this record."))
     if enabled:
         RecordFollower.objects.get_or_create(kind=kind, record_id=record.pk, user=actor)
     else:
@@ -99,8 +110,11 @@ def follow_record(*, actor, kind: str, record, enabled: bool = True) -> None:
 @transaction.atomic
 def add_record_comment(*, actor, kind: str, record, body: str) -> RecordComment:
     _ensure_record_mutable(record)
-    if not can_comment(actor, kind, record):
+    if not can_comment(actor, kind, record) or not readable(kind, actor).filter(pk=record.pk).exists():
         raise PermissionDenied(gettext("You are not allowed to comment on this record."))
+    body = (body or "").strip()
+    if not body:
+        raise ValidationError(gettext("Write a comment."))
     comment = RecordComment(kind=kind, record_id=record.pk, author=actor, body=body)
     comment.save()
     follow_record(actor=actor, kind=kind, record=record)

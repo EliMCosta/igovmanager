@@ -60,15 +60,16 @@
 {% include "management/_project_task_workflow.html" %}
 {% if not form.schedule_preview %}{% include "management/_project_settings_form.html" %}{% endif %}
 {% endif %}
-{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-primary mb-4" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New task") %}</a>{% endmodule_link %}{% endif %}
+{% if can_create_task %}{% module_link "management:project-task-create" hide %}<a class="ui-button ui-button-secondary mb-4" href="{% scope_link %}{% url 'management:project-task-create' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New task") %}</a>{% endmodule_link %}{% endif %}
 <section class="panel">
   <div class="panel-heading"><h2>{% translate "Team" %}</h2></div>
   {% if can_assign_members %}{% module_link "management:project-member-add" hide %}
   <form method="post" action="{% scope_link %}{% url 'management:project-member-add' project.pk %}{% endscope_link %}" class="grid grid-cols-12 gap-2 mb-4">
     {% csrf_token %}
-    <div class="col-span-12 md:col-span-4">{{ member_form.user.label_tag }}{{ member_form.user }}</div>
-    <div class="col-span-12 md:col-span-4">{{ member_form.unit.label_tag }}{{ member_form.unit }}</div>
-    <div class="col-span-12 md:col-span-2">{{ member_form.allocation_percent.label_tag }}{{ member_form.allocation_percent }}</div>
+    {% if member_form.non_field_errors %}<div class="col-span-12">{{ member_form.non_field_errors }}</div>{% endif %}
+    <div class="col-span-12 md:col-span-4">{{ member_form.user.label_tag }}{{ member_form.user }}{{ member_form.user.errors }}</div>
+    <div class="col-span-12 md:col-span-4">{{ member_form.unit.label_tag }}{{ member_form.unit }}{{ member_form.unit.errors }}</div>
+    <div class="col-span-12 md:col-span-2">{{ member_form.allocation_percent.label_tag }}{{ member_form.allocation_percent }}{{ member_form.allocation_percent.errors }}</div>
     <div class="col-span-12 md:col-span-2 self-end">
       <button class="ui-button ui-button-secondary w-full" type="submit">{% include "_action_icon.html" with name="add" label=_("Add") %}</button>
     </div>
@@ -121,9 +122,9 @@
           {% if running_processes %}<p class="text-sm text-muted mb-4">{% blocktranslate with processes=running_processes %}These running processes will be cancelled with the project: {{ processes }}.{% endblocktranslate %} {% translate "Effects already applied by these processes are not undone." %}</p>{% endif %}
           {% if open_task_count or running_processes %}<label class="flex gap-2 text-sm mb-4"><input class="ui-choice" type="checkbox" name="cancel_open_tasks" value="1" checked> {% if open_task_count %}{% blocktranslate count count=open_task_count %}Also cancel the {{ count }} open task with this reason{% plural %}Also cancel the {{ count }} open tasks with this reason{% endblocktranslate %}{% else %}{% translate "Also cancel these processes with this reason" %}{% endif %}</label>{% endif %}
           {% if source_task_count %}
-          <p class="text-sm text-danger mb-4">{% blocktranslate count count=source_task_count %}{{ count }} open task is managed by another module and must be closed there first.{% plural %}{{ count }} open tasks are managed by other modules and must be closed there first.{% endblocktranslate %}</p>
+          <p class="text-sm text-danger mb-4" id="project-cancel-source-tasks">{% blocktranslate count count=source_task_count %}{{ count }} open task is managed by another module and must be closed there first.{% plural %}{{ count }} open tasks are managed by other modules and must be closed there first.{% endblocktranslate %}</p>
           {% endif %}
-          <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Do you confirm the cancellation of the project?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm cancellation") %}</button>
+          <button class="ui-button ui-button-danger" type="submit"{% if source_task_count %} disabled aria-describedby="project-cancel-source-tasks"{% endif %} data-confirm="{% translate "Do you confirm the cancellation of the project?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm cancellation") %}</button>
         </form>{% endmodule_link %}
       </details>
       {% endif %}

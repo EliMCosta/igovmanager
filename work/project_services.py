@@ -25,11 +25,10 @@ from django.utils.translation import gettext, gettext_lazy
 from core.localization import localized_choice_label
 from core.models import CapabilityCode, lock_task_graph
 from core.permissions import (
-    GOVERNANCE_READ_CAPABILITIES,
     action_capability_candidates,
-    globally_scoped,
+    authorized_queryset,
     has_action_capability,
-    permitted_unit_ids,
+    read_capability_snapshot,
 )
 
 from .models import (
@@ -191,7 +190,7 @@ def calculate_rollup(tasks):
             task.status = TaskStatus.IN_PROGRESS
         if previous == (task.start_date, task.due_date, task.status):
             return
-        task.closed_at = timezone.now() if task.is_terminal else None
+        task.closed_at = (task.closed_at or timezone.now()) if task.is_terminal else None
         changed.append(task)
 
     for task in children[None]:
@@ -631,7 +630,7 @@ def guard_transition(task, action, *, dependencies=None, grouped=None):
         and task.structure_type == TaskStructure.MILESTONE
         and not task.acceptance_criteria.strip()
     ):
-        raise ValidationError(gettext("Register the accept criteria for the milestone."))
+        raise ValidationError(gettext("Register the acceptance criteria for the milestone."))
 
 
 @transaction.atomic
@@ -660,7 +659,7 @@ def save_dependency(
         instance = TaskDependency.objects.select_for_update().get(pk=instance.pk)
         require_endpoint_manager((instance.predecessor, instance.successor))
         if not can_view_task(actor, instance.predecessor) or not can_view_task(actor, instance.successor):
-            raise PermissionDenied(gettext("Restricted dependence."))
+            raise PermissionDenied(gettext("Restricted dependency."))
         if not justification.strip():
             raise ValidationError(gettext("Give the reason for changing the dependency."))
     predecessor = Task.objects.select_for_update().get(pk=predecessor.pk)
@@ -718,7 +717,7 @@ def save_dependency(
             project,
             actor,
             "DEPENDENCY_CHANGED",
-            gettext_lazy("Dependence removed.") if remove else gettext_lazy("Registered dependence."),
+            gettext_lazy("Dependency removed.") if remove else gettext_lazy("Dependency registered."),
             {
                 "before": old,
                 "predecessor": str(predecessor.pk),
@@ -1153,14 +1152,40 @@ def apply_schedule(*, actor, project, token):
     from .adapters import set_planned_dates
     from .scheduling import normalize_task
 
+    calculated = {change["id"]: change for change in result["changes"]}
+    calendars = {}
     with deferred_rollup():
+        for item in projects:
+            defer_rollup(item)
         for key, edit in changes.items():
             task = Task.objects.get(pk=key)
-            set_planned_dates(task, edit["start"], edit["end"])
-            normalize_task(task, {"start_date": edit["start"], "due_date": edit["end"]})
+            if task.project_id not in calendars:
+                calendars[task.project_id] = WorkCalendar(task.project)
+            cal = calendars[task.project_id]
+            duration = (
+                0
+                if task.structure_type == TaskStructure.MILESTONE
+                else (
+                    cal.duration(edit["start"], edit["end"])
+                    or (1 if task.scheduling_mode == SchedulingMode.AUTO else None)
+                )
+            )
+            final = calculated.get(key)
+            final_start = date.fromisoformat(final["start"]) if final and final["start"] else edit["start"]
+            final_end = date.fromisoformat(final["end"]) if final and final["end"] else edit["end"]
+            set_planned_dates(task, final_start, final_end)
+            task.working_duration = duration
+            values = {"start_date": final_start, "due_date": final_end, "working_duration": duration}
+            if task.scheduling_mode == SchedulingMode.AUTO:
+                task.earliest_start = edit["start"]
+                values["earliest_start"] = edit["start"]
+            normalize_task(task, values)
+            task.updated_by = actor
             task.full_clean()
             task.save()
         for change in result["changes"]:  # a process step moved along is the project's too, as on the Gantt
+            if change["id"] in changes:
+                continue
             task = Task.objects.get(pk=change["id"])
             set_planned_dates(
                 task,
@@ -1178,7 +1203,6 @@ def apply_schedule(*, actor, project, token):
         )
     }
     for item in projects:
-        rollup(item)
         record(
             item,
             actor,
@@ -1255,16 +1279,14 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
         from .services import require_open_project
 
         require_open_project(task.project)
-        if not has_action_capability(
-            actor,
-            CapabilityCode.TASKS_MANAGE,
-            "update",
-            unit_id=str(task.unit_id or ""),
-        ) or (task.assignee_id != actor.pk and not can_manage_task(actor, task)):
+        if not can_manage_task(actor, task):
             raise PermissionDenied(gettext("You can't order this card."))
+    parent_ids = Task.objects.filter(project=task.project, parent__isnull=False).values("parent_id")
     siblings = list(
         Task.objects.select_for_update()
         .filter(project=task.project, status=task.status)
+        .exclude(structure_type=TaskStructure.PACKAGE)
+        .exclude(pk__in=parent_ids)
         .exclude(pk=task.pk)
         .order_by("board_position", "pk")
     )
@@ -1279,8 +1301,10 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
         siblings.append(task)
     now = timezone.now()
     for index, sibling in enumerate(siblings):
-        if sibling.board_position != index or sibling.pk == task.pk:
+        if sibling.pk == task.pk:
             Task.objects.filter(pk=sibling.pk).update(board_position=index, updated_at=now)
+        elif sibling.board_position != index:
+            Task.objects.filter(pk=sibling.pk).update(board_position=index)
     record(
         task.project,
         actor,
@@ -1364,13 +1388,7 @@ def resource_queryset(kind, project):
 
 
 def can_reference(actor, obj):
-    if not any(
-        has_action_capability(actor, capability, "read") for capability in GOVERNANCE_READ_CAPABILITIES
-    ):
-        return False
-    return globally_scoped(actor, capability=CapabilityCode.PROJECTS_MANAGE) or str(
-        obj.unit_id
-    ) in permitted_unit_ids(actor, capability=CapabilityCode.PROJECTS_MANAGE)
+    return authorized_queryset(type(obj).objects.filter(pk=obj.pk), actor).exists()
 
 
 @transaction.atomic
@@ -1464,7 +1482,7 @@ def save_resource(*, actor, project, kind, values, instance=None, justification=
         project,
         actor,
         "PROJECT_RECORD_SAVED",
-        gettext_lazy("Project log updated."),
+        gettext_lazy("Project record updated."),
         {
             "resource": kind,
             "id": str(obj.pk),
@@ -1490,7 +1508,7 @@ def project_is_baselined(project) -> bool:
 
 def can_decide_change(user, change) -> bool:
     """Someone other than the requester: a project manager, or a portfolio approver of its unit."""
-    if not user.is_authenticated or user.pk == change.created_by_id:
+    if not user.is_authenticated or not user.is_active or user.pk == change.created_by_id:
         return False
     return can_manage_project(user, change.project) or has_action_capability(
         user, CapabilityCode.PROJECTS_MANAGE, "approve", unit_id=str(change.project.unit_id or "")
@@ -1513,7 +1531,7 @@ def change_deciders(change):
     )
     candidates = (
         get_user_model()
-        .objects.filter(Q(pk__in=people) | Q(pk__in=approvers.values("pk")))
+        .objects.filter(Q(pk__in=people) | Q(pk__in=approvers.values("pk")), is_active=True)
         .exclude(pk=change.created_by_id)
     )
     delivery = change.cost.delivery if change.cost_id and change.cost.delivery_id else None
@@ -1566,11 +1584,12 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
                         **dates,
                     },
                 )
-            if change.proposed_scope:
+            if change.proposed_scope.strip():
                 charter = ProjectCharter.objects.select_for_update().filter(project=change.project).first()
                 if charter is None:
-                    raise ValidationError(gettext("List the opening term before changing its scope."))
+                    raise ValidationError(gettext("Register the project charter before changing its scope."))
                 charter.scope = change.proposed_scope
+                charter.full_clean()
                 charter.save()
             if dates:
                 with applying_schedule():
@@ -1589,7 +1608,7 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
         change.project,
         actor,
         "CHANGE_DECIDED",
-        gettext_lazy("Request for a decided change."),
+        gettext_lazy("Change request decided."),
         {"change": str(change.pk), "state": change.state, "justification": justification},
     )
 
@@ -1598,7 +1617,7 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
     _notify(
         change.created_by,
         key=f"work:change:{change.pk}:decided",
-        title=gettext_lazy("Request for a decided change."),
+        title=gettext_lazy("Change request decided."),
         message=format_lazy(
             "{} · {} · {}: {}",
             change.project.code,
@@ -1611,11 +1630,46 @@ def decide_change(*, actor, change, approve, justification, preview_token=None):
     return change
 
 
-def baseline_visible(actor, baseline):
+def _baseline_task_ids(baseline):
     ids = {row["id"] for row in baseline.snapshot["tasks"]}
     for dep in baseline.snapshot["dependencies"]:
         ids.update((dep["predecessor"], dep["successor"]))
-    return can_view_tasks(actor, Task.objects.filter(pk__in=ids))
+    return ids
+
+
+def baseline_visible(actor, baseline):
+    return can_view_tasks(actor, Task.objects.filter(pk__in=_baseline_task_ids(baseline)))
+
+
+def visible_baselines(actor, baselines):
+    baselines = list(baselines)
+    if not baselines:
+        return []
+    per_baseline = [_baseline_task_ids(item) for item in baselines]
+    all_ids = set().union(*per_baseline)
+    tasks_by_id = {
+        str(task.pk): task
+        for task in Task.objects.filter(pk__in=all_ids)
+        .select_related("project", "unit")
+        .prefetch_related("followers", "project__memberships")
+    }
+    visible_ids = set()
+    with read_capability_snapshot(actor):
+        managed = {}
+        for task_id, task in tasks_by_id.items():
+            if not task.source_managed:
+                if task.unit_id not in managed:
+                    managed[task.unit_id] = can_manage_task(actor, task)
+                if managed[task.unit_id]:
+                    visible_ids.add(task_id)
+                    continue
+            if can_view_task(actor, task):
+                visible_ids.add(task_id)
+    return [
+        baseline
+        for baseline, ids in zip(baselines, per_baseline, strict=True)
+        if all(task_id not in tasks_by_id or task_id in visible_ids for task_id in ids)
+    ]
 
 
 @transaction.atomic
@@ -1649,6 +1703,6 @@ def remove_resource(*, actor, project, kind, instance, justification, preview_to
         project,
         actor,
         "PROJECT_RECORD_REMOVED",
-        gettext_lazy("Log removed from project."),
+        gettext_lazy("Project record removed."),
         {"resource": kind, "before": before, "justification": justification},
     )

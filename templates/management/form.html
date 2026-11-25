@@ -19,6 +19,7 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+{% block before_form %}{% endblock %}
 {% include "management/_catalog_version_tabs.html" %}
 {% if heading_choice %}{# a choice the form below depends on: choosing reloads it #}
 <form method="get" class="flex flex-wrap items-end gap-2 mb-4">{% scope_fields %}

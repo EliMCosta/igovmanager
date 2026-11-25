@@ -17,7 +17,7 @@
       <tr>
         <th scope="row">{{ row.user.get_full_name|default:row.user.username }} <small class="text-muted">{{ row.allocation }}%</small>
         </th>
-      {% for cell in row.weeks %}<td{% if cell.overallocated %} class="is-overallocated"{% endif %} title="{% blocktranslate with allocated=cell.allocated_hours capacity=cell.capacity_hours %}Allocated {{ allocated }} h of {{ capacity }} h{% endblocktranslate %}">{{ cell.project_hours }} / {{ cell.total_hours }} h{% if cell.overallocated %} <span class="project-text-overdue">{% translate "Overallocated" %}</span>{% endif %}
+      {% for cell in row.weeks %}<td{% if cell.overallocated %} class="is-overallocated"{% endif %} title="{% blocktranslate with allocated=cell.allocated_hours capacity=cell.capacity_hours %}Allocated {{ allocated }} h of {{ capacity }} h{% endblocktranslate %}">{{ cell.project_hours }} / {{ cell.total_hours }} h<span class="sr-only"> ({% blocktranslate with allocated=cell.allocated_hours capacity=cell.capacity_hours %}Allocated {{ allocated }} h of {{ capacity }} h{% endblocktranslate %})</span>{% if cell.overallocated %} <span class="project-text-overdue">{% translate "Overallocated" %}</span>{% endif %}
       </td>
       {% endfor %}
     </tr>

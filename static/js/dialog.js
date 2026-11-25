@@ -18,9 +18,26 @@
     else dialog.removeAttribute("open");
   };
 
+  let backdropTarget = null;
+  const isOutsideDialog = (dialog, event) => {
+    const rect = dialog.getBoundingClientRect();
+    return (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    );
+  };
+
+  document.addEventListener("pointerdown", (event) => {
+    const dialog = event.target instanceof Element ? event.target.closest("dialog.ui-dialog") : null;
+    backdropTarget = dialog && event.target === dialog && isOutsideDialog(dialog, event) ? dialog : null;
+  }, true);
+
   document.addEventListener("click", (event) => {
     const opener = event.target.closest("[data-dialog-open]");
     if (opener) {
+      backdropTarget = null;
       if (opener.matches("a[href]") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
       const dialog = document.getElementById(opener.dataset.dialogOpen);
       if (!dialog) return;
@@ -31,13 +48,16 @@
     }
     const closer = event.target.closest("[data-dialog-close]");
     if (closer) {
+      backdropTarget = null;
       closeDialog(closer.closest("dialog"));
       return;
     }
-    // Backdrop click: a click directly on the <dialog> element (outside its
-    // content box) dismisses it.
+    // Backdrop click: require both pointerdown and click strictly outside the
+    // dialog's box so scrollbar interaction or dragged text selection never dismisses it.
     const dialog = event.target.closest("dialog.ui-dialog");
-    if (dialog && event.target === dialog && !dialog.hasAttribute("data-dialog-persistent")) {
+    const isBackdrop = dialog && event.target === dialog && backdropTarget === dialog && isOutsideDialog(dialog, event);
+    backdropTarget = null;
+    if (isBackdrop && !dialog.hasAttribute("data-dialog-persistent")) {
       closeDialog(dialog);
     }
   });

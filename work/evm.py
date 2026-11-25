@@ -61,12 +61,12 @@ def earned_value(project, actor, rows, *, status_date=None):
 
     budget = planned_value = earned = actual = Decimal(0)
     for package_id, cost in costs.items():
-        estimated, spent = cost["estimated"] or Decimal(0), cost["actual"] or Decimal(0)
-        budget += estimated
-        actual += spent
         package = by_id.get(package_id)
         if package is None:
             continue
+        estimated, spent = cost["estimated"] or Decimal(0), cost["actual"] or Decimal(0)
+        budget += estimated
+        actual += spent
         work = leaves(package) or [package]
         # Match leaf_done_share: missing and zero estimates weigh the average positive estimate.
         estimates = [row["estimated_hours"] for row in work if row.get("estimated_hours")]
@@ -78,6 +78,8 @@ def earned_value(project, actor, rows, *, status_date=None):
         ) / sum(weights)
         planned_value += estimated * Decimal(str(round(share, 6)))
         earned += estimated * Decimal(package["progress"]) / 100
+    if budget == 0:
+        return None
 
     CENT = Decimal("0.01")
 

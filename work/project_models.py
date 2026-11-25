@@ -175,6 +175,8 @@ class ProjectCost(TimeStampedUUIDModel):
     )
 
     def clean(self):
+        if not self.delivery_id:
+            return
         if (
             self.delivery.project_id != self.project_id
             or self.delivery.structure_type != TaskStructure.PACKAGE

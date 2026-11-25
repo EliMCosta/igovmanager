@@ -159,7 +159,28 @@ def link_execution(*, actor, action, target, kind, remove=False):
     return target
 
 
-def task_actions(task):
+def _release_change_tasks(task):
+    if not task.source_managed:
+        return None
+    from governance.services.execution_authority import source_identity
+
+    label, pk, _key = source_identity(task)
+    if label != "governance.release":
+        return None
+    from governance.release_models import ReleaseStage
+
+    changes = ReleaseStage.objects.filter(
+        release_id=pk, change__status__in=["ASSESSED", "APPROVED"]
+    ).values_list("change_id", flat=True)
+    return Task.objects.filter(
+        Q(source_snapshot__model_label="governance.changeassessment")
+        | Q(source_type="governance.changeassessment"),
+        source_managed=True,
+        source_object_id__in=[str(change) for change in changes],
+    ).exclude(status__in=TERMINAL_TASK_STATUSES)
+
+
+def _direct_task_actions(task):
     # Operational occurrences inherit the explicit service-operation commitment.
     from governance import models as governance_models
 
@@ -168,7 +189,6 @@ def task_actions(task):
             triage_task=task, triage_service__isnull=False
         ).values_list("triage_service_id", flat=True)
     )
-    inherited = Q(pk__in=[])
     if task.source_managed:
         from django.apps import apps
 
@@ -181,30 +201,27 @@ def task_actions(task):
             source_model = None
         if source_model and any(field.name == "service" for field in source_model._meta.fields):
             service_ids.update(source_model.objects.filter(pk=pk).values_list("service_id", flat=True))
-        if label == "governance.release":
-            # A release carrying out changes inherits their plan coverage: one link, not two (XCUT-02),
-            # but only once every live change (in decision or approved, with an open task) is linked.
-            from governance.release_models import ReleaseStage
-
-            changes = ReleaseStage.objects.filter(
-                release_id=pk, change__status__in=["ASSESSED", "APPROVED"]
-            ).values_list("change_id", flat=True)
-            tasks = Task.objects.filter(
-                Q(source_snapshot__model_label="governance.changeassessment")
-                | Q(source_type="governance.changeassessment"),
-                source_managed=True,
-                source_object_id__in=[str(change) for change in changes],
-            ).exclude(status__in=TERMINAL_TASK_STATUSES)
-            rows = set(tasks.values_list("source_object_id", "planning_action_links__kind"))
-            live = {change for change, _kind in rows}
-            if live and live == {change for change, kind in rows if kind == "EXECUTION"}:
-                inherited = Q(task_links__kind="EXECUTION", task_links__task__in=tasks)
     return PlanningAction.objects.filter(
-        inherited
-        | Q(task_links__task=task, task_links__kind="EXECUTION")
+        Q(task_links__task=task, task_links__kind="EXECUTION")
         | Q(routine_links__routine__occurrences__task=task)
         | Q(execution_mode="SUSTAIN", services__pk__in=service_ids, execution_unit_id=task.unit_id)
     ).distinct()
+
+
+def task_actions(task):
+    direct = _direct_task_actions(task)
+    # A release carrying out changes inherits their plan coverage: one link, not two (XCUT-02),
+    # but only once every live change (in decision or approved, with an open task) is linked.
+    change_tasks = _release_change_tasks(task)
+    if change_tasks is not None:
+        rows = set(change_tasks.values_list("source_object_id", "planning_action_links__kind"))
+        live = {change for change, _kind in rows}
+        if live and live == {change for change, kind in rows if kind == "EXECUTION"}:
+            return PlanningAction.objects.filter(
+                Q(pk__in=direct.values("pk"))
+                | Q(task_links__kind="EXECUTION", task_links__task__in=change_tasks)
+            ).distinct()
+    return direct
 
 
 def _start_gated(task):
@@ -254,12 +271,27 @@ def window_reason(action):
     return None
 
 
+def _require_actions_with_window_message(actions):
+    from governance.services.pdca import require_actions
+
+    try:
+        require_actions(actions)
+    except ValidationError as exc:
+        # Only window causes (after require_actions hides revised copies): say when it starts.
+        windows = {window_reason(action) for action in actions} - {None}
+        if windows and all(error.message in windows for error in exc.error_list):
+            raise
+        raise ValidationError(
+            _("Execution requires a current plan or urgent authorization. Contact the planning manager.")
+        ) from exc
+
+
 def require_task_start(task):
     """Mark the first authorized start; source callbacks call this before their mutation."""
     if not _start_gated(task):
         return
     actions = task_actions(task)
-    from governance.services.pdca import action_authorized
+    from governance.services.pdca import action_authorized, planning_enforced
     from governance.services.planning_solutions import check_execution_scope
 
     # Only an authorized action's scope gates: a draft revision's copy may still change it.
@@ -281,23 +313,48 @@ def require_task_start(task):
         raise ValidationError(
             _("Link this activity or its routine to an authorized plan action before starting.")
         )
+    change_tasks = _release_change_tasks(task)
+    direct_actions = _direct_task_actions(task) if change_tasks is not None else None
+    direct_authorized = bool(
+        direct_actions is not None
+        and any(action_authorized(action) for action in direct_actions.select_related("plan_revision__plan"))
+    )
+    if change_tasks is not None and not direct_authorized:
+        change_task_list = list(change_tasks)
+        if change_task_list:
+            live_changes = {change_task.source_object_id for change_task in change_task_list}
+            links_by_change = {}
+            for link in PlanningActionTaskLink.objects.filter(
+                task_id__in=[change_task.pk for change_task in change_task_list], kind="EXECUTION"
+            ).select_related("action__plan_revision__plan", "task"):
+                links_by_change.setdefault(link.task.source_object_id, []).append(link)
+            enforced = planning_enforced()
+            for change_id in live_changes:
+                links = links_by_change.get(change_id, [])
+                if not links:
+                    if enforced:
+                        raise ValidationError(
+                            _(
+                                "Link this activity or its routine to an authorized plan action before starting."
+                            )
+                        )
+                    continue
+                for link in links:
+                    if action_authorized(link.action):
+                        check_execution_scope(link, link.task)
+                change_actions = PlanningAction.objects.filter(
+                    pk__in={link.action_id for link in links}
+                ).distinct()
+                _require_actions_with_window_message(change_actions)
+            task.planning_started_at = timezone.now()
+            return
     if actions.exists():
-        from governance.services.pdca import require_actions
-
-        try:
-            require_actions(actions)
-        except ValidationError as exc:
-            # Only window causes (after require_actions hides revised copies): say when it starts.
-            windows = {window_reason(action) for action in actions} - {None}
-            if windows and all(error.message in windows for error in exc.error_list):
-                raise
-            raise ValidationError(
-                _("Execution requires a current plan or urgent authorization. Contact the planning manager.")
-            ) from exc
+        _require_actions_with_window_message(actions)
         task.planning_started_at = timezone.now()
 
 
 def execution_summary(actor, action, *, start=None, end=None):
+    from .models import with_schedule_rollups
     from .planning import project_references
 
     action = action_for_user(actor, action.pk)
@@ -306,7 +363,9 @@ def execution_summary(actor, action, *, start=None, end=None):
     kinds = dict(
         PlanningActionTaskLink.objects.filter(action=action, task__in=tasks).values_list("task_id", "kind")
     )
-    start, end = start or action.planned_start, end or min(timezone.localdate(), action.planned_end)
+    start = start or action.planned_start
+    end = end or min(timezone.localdate(), action.planned_end)
+    future_window = bool(start and end and end < start)
     return {
         "effort": consolidated_effort(actor, [action], start=start, end=end),
         "projects": [
@@ -317,7 +376,7 @@ def execution_summary(actor, action, *, start=None, end=None):
                 "status": p.status,
                 "progress_percent": p.progress_percent,
             }
-            for p in project_references(action, actor)
+            for p in with_schedule_rollups(project_references(action, actor))
         ],
         "tasks": [
             {
@@ -335,7 +394,11 @@ def execution_summary(actor, action, *, start=None, end=None):
                 "id": str(r.pk),
                 "title": r.title,
                 "state": r.state,
-                "occurrences": occurrence_summary(actor, r, start, end),
+                "occurrences": (
+                    {"expected": 0, "generated": 0, "completed": 0, "cancelled": 0, "overdue": 0}
+                    if future_window
+                    else occurrence_summary(actor, r, start, end)
+                ),
             }
             for r in routines
         ],
@@ -348,17 +411,22 @@ def has_nonproject_execution(action):
 
 def consolidated_effort(actor, actions, *, start=None, end=None):
     """Each visible task/time entry contributes once, even when actions share execution."""
-    from .models import TaskTimeEntry
-    from .permissions import can_view_project_detail
-    from .planning import project_references
+    from .catalog_links import module_enabled
+    from .models import PlanningActionProjectLink, TaskTimeEntry
+    from .permissions import project_queryset_for_user
 
-    action_ids, project_ids = [], set()
-    for action in actions:
-        action = action_for_user(actor, action.pk)
-        action_ids.append(action.pk)
-        project_ids.update(
-            p.pk for p in project_references(action, actor) if can_view_project_detail(actor, p)
+    action_ids = [action_for_user(actor, action.pk).pk for action in actions]
+    project_ids = (
+        set(
+            project_queryset_for_user(actor, detail=True)
+            .filter(
+                pk__in=PlanningActionProjectLink.objects.filter(action_id__in=action_ids).values("project_id")
+            )
+            .values_list("pk", flat=True)
         )
+        if action_ids and module_enabled("projects")
+        else set()
+    )
     activities = Task.objects.filter(
         Q(project_id__in=project_ids)
         | Q(planning_action_links__action_id__in=action_ids, planning_action_links__kind="EXECUTION")
@@ -366,14 +434,18 @@ def consolidated_effort(actor, actions, *, start=None, end=None):
         structure_type="ACTIVITY",
     )
     task_ids = task_queryset_for_user(actor, activities).values("pk").distinct()
-    entries = TaskTimeEntry.objects.filter(task_id__in=task_ids)
-    if start:
-        entries = entries.filter(spent_on__gte=start)
-    if end:
-        entries = entries.filter(spent_on__lte=end)
+    if start and end and end < start:
+        logged_hours = 0
+    else:
+        entries = TaskTimeEntry.objects.filter(task_id__in=task_ids)
+        if start:
+            entries = entries.filter(spent_on__gte=start)
+        if end:
+            entries = entries.filter(spent_on__lte=end)
+        logged_hours = entries.aggregate(total=Sum("hours"))["total"] or 0
     return {
         "task_count": task_ids.count(),
-        "logged_hours": entries.aggregate(total=Sum("hours"))["total"] or 0,
+        "logged_hours": logged_hours,
     }
 
 

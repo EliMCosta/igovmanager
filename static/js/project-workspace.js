@@ -1,5 +1,15 @@
 (() => {
   "use strict";
+  const sameOriginUrl = value => {
+    if (typeof value !== "string" || !value.trim()) return null;
+    try {
+      const parsed = new URL(value, window.location.origin);
+      if ((parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.origin === window.location.origin) {
+        return parsed.href;
+      }
+    } catch { /* Invalid URL */ }
+    return null;
+  };
   const dependencyPositions = new WeakMap();
   const initializeDependencyPopover = trigger => {
     const popup = document.getElementById(trigger.getAttribute("popovertarget"));
@@ -32,6 +42,8 @@
     trigger.addEventListener("click", event => { event.preventDefault(); show(); });
     popup.addEventListener("mouseenter", () => clearTimeout(closeTimer));
     popup.addEventListener("mouseleave", leave);
+    popup.addEventListener("focusin", () => clearTimeout(closeTimer));
+    popup.addEventListener("focusout", leave);
     popup.addEventListener("toggle", () => {
       if (popup.matches(":popover-open")) position();
     });
@@ -79,33 +91,47 @@
       try { sessionStorage.setItem(storageKey, JSON.stringify(capture())); }
       catch { if (message) message.textContent = gettext("The browser does not allow saving the preview in this session. It will not be restored after reloading."); }
     };
+    const setProp = (name, value) => {
+      if (viewport.style.getPropertyValue(name) !== value) viewport.style.setProperty(name, value);
+    };
     const updateBounds = () => {
-      const top = placeholder.hidden ? viewport.getBoundingClientRect().top + window.scrollY : placeholder.getBoundingClientRect().top + window.scrollY;
-      viewport.style.setProperty("--project-viewport-top", `${Math.ceil(top)}px`);
+      const top = (placeholder.hidden ? viewport : placeholder).getBoundingClientRect().top + window.scrollY;
       const layout = viewport.querySelector(".project-gantt-layout");
-      if (layout) {
-        const previousRowHeight = viewport.style.getPropertyValue("--gantt-row-height");
-        const geometry = window.GanttGroups.dimensions(viewport);
-        const surrounding = [...viewport.children].filter(child => child !== layout).reduce((height, child) => {
-          const style = getComputedStyle(child);
-          if (style.display === "none") return height;
-          return height + child.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
-        }, 0);
-        // Leave room for the date header and at least eight task rows in the normal view.
-        viewport.style.setProperty("--project-gantt-min-height", `${Math.ceil(surrounding + geometry.headerHeight + 8 * geometry.rowHeight + 14)}px`);
-        if (previousRowHeight && previousRowHeight !== `${geometry.rowHeight}px`) viewport.dispatchEvent(new Event("gantt-dimensions-change"));
-      }
+      const previousRowHeight = layout ? viewport.style.getPropertyValue("--gantt-row-height") : "";
+      const surrounding = layout ? [...viewport.children].filter(child => child !== layout).reduce((height, child) => {
+        const style = getComputedStyle(child);
+        if (style.display === "none") return height;
+        return height + child.getBoundingClientRect().height + (parseFloat(style.marginTop) || 0) + (parseFloat(style.marginBottom) || 0);
+      }, 0) : 0;
       const rect = workspace.getBoundingClientRect();
       const bar = document.querySelector(".management-main > .topbar");
+      const barBottom = bar?.getBoundingClientRect().bottom || 0;
+      const winW = window.innerWidth;
+      const winH = window.innerHeight;
+      setProp("--project-viewport-top", `${Math.ceil(top)}px`);
+      if (layout) {
+        const geometry = window.GanttGroups.dimensions(viewport);
+        // Leave room for the date header and at least eight task rows in the normal view.
+        setProp("--project-gantt-min-height", `${Math.ceil(surrounding + geometry.headerHeight + 8 * geometry.rowHeight + 14)}px`);
+        if (previousRowHeight && previousRowHeight !== `${geometry.rowHeight}px`) viewport.dispatchEvent(new Event("gantt-dimensions-change"));
+      }
       const left = Math.max(0, rect.left);
-      const right = Math.min(window.innerWidth, rect.right);
-      const upper = Math.max(0, Math.min(window.innerHeight, bar?.getBoundingClientRect().bottom || 0));
-      viewport.style.setProperty("--project-workspace-left", `${left}px`);
-      viewport.style.setProperty("--project-workspace-top", `${upper}px`);
-      viewport.style.setProperty("--project-workspace-width", `${Math.max(0, right - left)}px`);
-      viewport.style.setProperty("--project-workspace-height", `${window.innerHeight - upper}px`);
+      const right = Math.min(winW, rect.right);
+      const upper = Math.max(0, Math.min(winH, barBottom));
+      setProp("--project-workspace-left", `${left}px`);
+      setProp("--project-workspace-top", `${upper}px`);
+      setProp("--project-workspace-width", `${Math.max(0, right - left)}px`);
+      setProp("--project-workspace-height", `${winH - upper}px`);
     };
-    const setMode = next => {
+    let boundsFrame = 0;
+    const scheduleBounds = () => {
+      if (boundsFrame) return;
+      boundsFrame = requestAnimationFrame(() => {
+        boundsFrame = 0;
+        updateBounds();
+      });
+    };
+    const setMode = (next, shouldPersist = true) => {
       const scroll = scrollElements().map(element => [element, element.scrollLeft, element.scrollTop]);
       if (mode === "normal" && next !== "normal") {
         placeholder.style.height = `${viewport.getBoundingClientRect().height}px`;
@@ -135,20 +161,20 @@
       expand.setAttribute("aria-pressed", String(mode !== "normal"));
       updateBounds();
       scroll.forEach(([element, left, top]) => { element.scrollLeft = left; element.scrollTop = top; });
-      persist();
+      if (shouldPersist) persist();
     };
     expand.addEventListener("click", () => { setMode(mode === "normal" ? "workspace" : "normal"); expand.focus({ preventScroll: true }); });
-    const observer = new ResizeObserver(() => requestAnimationFrame(updateBounds));
+    const observer = new ResizeObserver(scheduleBounds);
     observer.observe(workspace);
     observer.observe(viewport.parentElement);
     viewport.querySelectorAll(".project-view-toolbar, .project-gantt-legend, .project-gantt-selection").forEach(element => observer.observe(element));
     const topbar = document.querySelector(".management-main > .topbar");
     if (topbar) observer.observe(topbar);
-    window.addEventListener("resize", updateBounds);
-    window.addEventListener("scroll", updateBounds, { passive: true });
+    window.addEventListener("resize", scheduleBounds);
+    window.addEventListener("scroll", scheduleBounds, { passive: true });
     window.addEventListener("pagehide", persist);
     viewport.addEventListener("project-view-save-request", persist);
-    setMode(["workspace", "fullscreen"].includes(saved?.mode) ? "workspace" : "normal");
+    setMode(["workspace", "fullscreen"].includes(saved?.mode) ? "workspace" : "normal", false);
     window.addEventListener("load", restore, { once: true });
     function restore() {
       if (!saved) return;
@@ -238,8 +264,9 @@
           bar.setAttribute("aria-pressed", String(bar.dataset.id === id));
         });
         list.querySelectorAll("[data-gantt-row]").forEach(row => row.classList.toggle("is-selected", row.dataset.ganttRow === id));
-        const link = document.createElement(task.url ? "a" : "span");
-        if (task.url) link.href = task.url;
+        const safeTaskUrl = sameOriginUrl(task.url);
+        const link = document.createElement(safeTaskUrl ? "a" : "span");
+        if (safeTaskUrl) link.href = safeTaskUrl;
         link.textContent = task.name;
         const status = document.createElement("span");
         status.className = `project-selection-status ${task.custom_class}`;
@@ -261,19 +288,37 @@
       const rowWindow = new window.GanttRowWindow(root, () => document.dispatchEvent(new Event("project-hierarchy-change")));
       pageRows = rowWindow.slice(tasks);
       const geometry = window.GanttGroups.dimensions(root);
-      const chart = new window.Gantt(host, pageRows.map(task => ({ ...task, dependencies: task.dependencies.filter(id => pageRows.some(row => row.id === id)) })), {
-        view_mode: "Week", language: window.govticLocale.language.split('-')[0], readonly: true,
-        ...geometry.options,
-        container_height: Math.min(480, geometry.headerHeight + tasks.length * geometry.rowHeight + 18),
-        infinite_padding: false, scroll_to: tasks.reduce((start, task) => task.start < start ? task.start : start, tasks[0].start),
-        today_button: false, auto_move_label: false,
-        is_weekend: day => workingExceptions.has(dateKey(day)) ? !workingExceptions.get(dateKey(day)) : [0, 6].includes(day.getDay()),
-        readonly_dates: true, readonly_progress: true, move_dependencies: false,
-        holidays: { "var(--gantt-weekend-color)": "weekend", "var(--gov-danger-soft)": exceptions.filter(item => !item.working).map(item => ({ date: item.date, name: escapeLabel(item.label) })) },
-        popup: false,
-      });
+      const editorSource = document.getElementById("project-gantt-editor-data");
+      const dependenciesSource = document.getElementById("project-gantt-dependencies-data");
+      let cachedDependencies = null;
+      try {
+        if (editorSource) cachedDependencies = JSON.parse(editorSource.textContent).dependencies || [];
+        else if (dependenciesSource) cachedDependencies = JSON.parse(dependenciesSource.textContent) || [];
+      } catch { cachedDependencies = null; }
+      const chartAbort = new AbortController();
+      root.ganttCleanup = () => chartAbort.abort();
+      const originalDocAdd = document.addEventListener;
+      document.addEventListener = function (type, listener, opts) {
+        const wrapped = typeof opts === "boolean" ? { capture: opts, signal: chartAbort.signal } : { ...(opts || {}), signal: chartAbort.signal };
+        return originalDocAdd.call(this, type, listener, wrapped);
+      };
+      let chart;
+      try {
+        chart = new window.Gantt(host, pageRows.map(task => ({ ...task, dependencies: task.dependencies.filter(id => pageRows.some(row => row.id === id)) })), {
+          view_mode: "Week", language: window.govticLocale.language.split('-')[0], readonly: true,
+          ...geometry.options,
+          container_height: Math.min(480, geometry.headerHeight + tasks.length * geometry.rowHeight + 18),
+          infinite_padding: false, scroll_to: tasks.reduce((start, task) => task.start < start ? task.start : start, tasks[0].start),
+          today_button: false, auto_move_label: false,
+          is_weekend: day => workingExceptions.has(dateKey(day)) ? !workingExceptions.get(dateKey(day)) : [0, 6].includes(day.getDay()),
+          readonly_dates: true, readonly_progress: true, move_dependencies: false,
+          holidays: { "var(--gantt-weekend-color)": "weekend", "var(--gov-danger-soft)": exceptions.filter(item => !item.working).map(item => ({ date: item.date, name: item.label })) },
+          popup: false,
+        });
+      } finally {
+        document.addEventListener = originalDocAdd;
+      }
       const decorateBars = () => {
-        const editorData = document.getElementById("project-gantt-editor-data");
         host.querySelectorAll(".bar-wrapper").forEach(wrapper => {
           const task = byId.get(wrapper.dataset.id);
           wrapper.classList.toggle("project-group", task.group);
@@ -301,7 +346,7 @@
           }
         });
         window.GanttGroups.render(host, pageRows.map(task => byId.get(task.id)));
-        if (editorData) window.GanttDependencies.render(chart, JSON.parse(editorData.textContent).dependencies, id => rawTasks.find(task => task.id === id)?.name || id);
+        if (cachedDependencies) window.GanttDependencies.render(chart, cachedDependencies, id => byId.get(id)?.name || id, false, { interactive: false });
         list.style.height = `${chart.$container.clientHeight}px`;
         // Both panes use the same header and row heights, including after zooming.
         window.GanttGroups.syncRows(list, chart.$container);
@@ -358,6 +403,9 @@
       updateList();
       decorateBars();
       document.addEventListener("project-hierarchy-change", () => {
+        const activeEl = document.activeElement;
+        const focusedToggleId = activeEl?.closest?.("[data-hierarchy-toggle]")?.dataset?.hierarchyToggle || null;
+        const focusedBarId = activeEl?.closest?.(".bar-wrapper")?.dataset?.id || null;
         const visibleIds = new Set(hierarchyRows.filter(row => !row.hidden).map(row => row.dataset.hierarchyRow));
         pageRows = rowWindow.slice(tasks.filter(task => visibleIds.has(task.id)));
         const pageIds = new Set(pageRows.map(task => task.id));
@@ -373,10 +421,17 @@
         chart.$container.scrollLeft = 0;
         chart.refresh(visibleTasks);
         updateList();
+        root.ganttColumns?.render(list, pageRows.map(task => byId.get(task.id)).filter(Boolean));
         rowWindow.changed = false;
         chart.$container.scrollLeft = left;
         list.scrollTop = chart.$container.scrollTop;
         decorateBars();
+        if (focusedToggleId) {
+          list.querySelector(`[data-hierarchy-toggle="${CSS.escape(focusedToggleId)}"]`)?.focus({ preventScroll: true });
+        } else if (focusedBarId) {
+          const bar = [...host.querySelectorAll(".bar-wrapper")].find(item => item.dataset.id === focusedBarId);
+          (bar || host)?.focus({ preventScroll: true });
+        }
       });
       host.addEventListener("click", event => {
         const bar = event.target.closest(".bar-wrapper");
@@ -446,10 +501,12 @@
   };
   const tones = { danger: "error", success: "success" };
   async function refreshBoard(url) {
-    const response = await fetch(url, { headers: { Accept: "text/html" } }).catch(() => null);
+    const safeUrl = sameOriginUrl(url);
+    if (!safeUrl) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
+    const response = await fetch(safeUrl, { headers: { Accept: "text/html" } }).catch(() => null);
     const doc = response?.ok && !response.redirected ? new DOMParser().parseFromString(await response.text(), "text/html") : null;
     const nextBoard = doc?.querySelector("[data-project-board]");
-    if (!nextBoard) { window.location.assign(url); return; }
+    if (!nextBoard) { window.location.assign(safeUrl); return; }
     const scroll = GovKanban.scrollState(board);
     window.GovActionUI?.dispose(board);
     board.replaceChildren(...nextBoard.childNodes);
@@ -471,7 +528,7 @@
       const tone = [...alert.classList].find(name => name.startsWith("ui-alert-") && name !== "ui-alert-dismissible")?.slice(9);
       window.govticToast?.(alert.textContent.trim(), tones[tone] || "info");
     });
-    history.replaceState(null, "", url);
+    history.replaceState(null, "", safeUrl);
   }
   const reasonDialog = document.querySelector("[data-move-dialog]");
   const updateAction = form => {
@@ -497,17 +554,30 @@
   };
   board.querySelectorAll(".project-card-form").forEach(initializeForm);
   const clearDropHints = () => board.querySelectorAll(".is-drag-over, .is-drop-before, .is-drop-after").forEach(element => element.classList.remove("is-drag-over", "is-drop-before", "is-drop-after"));
+  const reasonForm = reasonDialog?.querySelector("form");
+  const reasonTextarea = reasonDialog?.querySelector("textarea");
+  reasonTextarea?.addEventListener("input", () => reasonTextarea.setCustomValidity(""));
+  reasonForm?.addEventListener("submit", event => {
+    if (event.submitter?.value === "cancel") return;
+    if (!reasonTextarea.value.trim()) {
+      event.preventDefault();
+      reasonTextarea.setCustomValidity(gettext("Please state the justification for the action."));
+      reasonTextarea.reportValidity();
+      reasonTextarea.focus();
+    }
+  });
   const requestReason = form => {
     pendingForm = form;
     reasonDialog.returnValue = "";
-    reasonDialog.querySelector("textarea").value = "";
+    reasonTextarea.value = "";
+    reasonTextarea.setCustomValidity("");
     reasonDialog.querySelector("[data-move-description]").textContent = `${form.closest("[data-task]").querySelector("h4").textContent} · ${form.elements.target_status.selectedOptions[0].textContent}`;
     reasonDialog.showModal();
   };
   reasonDialog.addEventListener("close", () => {
     const form = pendingForm;
     pendingForm = null;
-    const reason = reasonDialog.querySelector("textarea").value.trim();
+    const reason = reasonTextarea.value.trim();
     if (form && reasonDialog.returnValue === "confirm" && reason) {
       form.elements.justification.value = reason;
       form.requestSubmit();
@@ -528,12 +598,18 @@
     if (form.elements.target_status.selectedOptions[0].dataset.reasonRequired === "true" && !form.elements.justification.value.trim()) {
       requestReason(form);
     } else {
+      const actionUrl = sameOriginUrl(form.getAttribute("action"));
+      if (!actionUrl) {
+        revertMove();
+        announce(gettext("Could not apply move."), true);
+        return;
+      }
       submitting = true;
       board.setAttribute("aria-busy", "true");
       form.closest(".project-card")?.setAttribute("aria-busy", "true");
       announce(gettext("Applying move..."));
       try {
-        const response = await fetch(form.getAttribute("action"), {
+        const response = await fetch(actionUrl, {
           method: "POST",
           body: new FormData(form),
           headers: { Accept: "application/json" },
@@ -541,12 +617,16 @@
         if (!response.headers.get("Content-Type")?.includes("application/json")) {
           throw new Error(gettext("Unable to confirm the move. Refresh the board and check your session before trying again."));
         }
-        const result = await response.json();
+        const result = await response.json().catch(() => null);
+        if (!result || typeof result !== "object") {
+          throw new Error(gettext("Invalid response. Refresh the board to check the move."));
+        }
         if (!response.ok) throw new Error(result.message || gettext("Could not apply move."));
-        if (typeof result.url !== "string" || !result.url) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
+        const nextUrl = sameOriginUrl(result.url);
+        if (!nextUrl) throw new Error(gettext("Invalid response. Refresh the board to check the move."));
         const task = form.closest("[data-task]").dataset.task;
         pendingMove = null;
-        await refreshBoard(result.url);
+        await refreshBoard(nextUrl);
         announce(result.message);
         const moved = board.querySelector(`[data-task="${CSS.escape(task)}"]`);
         (moved?.querySelector("summary") || moved?.querySelector("h4 a"))?.focus();
@@ -585,7 +665,9 @@
     column.setAttribute("aria-busy", "true");
     announce(gettext("Loading tasks..."));
     try {
-      const response = await fetch(link.href, { headers: { Accept: "text/html" } });
+      const moreUrl = sameOriginUrl(link.href);
+      if (!moreUrl) throw new Error(gettext("Unable to load tasks. Refresh the board and check your session."));
+      const response = await fetch(moreUrl, { headers: { Accept: "text/html" } });
       if (!response.ok || response.redirected) throw new Error(gettext("Unable to load tasks. Refresh the board and check your session."));
       const document = new DOMParser().parseFromString(await response.text(), "text/html");
       const nextBoard = document.querySelector("[data-project-board]");

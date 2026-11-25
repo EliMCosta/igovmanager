@@ -77,6 +77,7 @@ test("hybrid project covers Gantt, dependencies, Kanban, and schedule simulation
   await submitAndWait(page, page.getByRole("button", { name: "Simulate", exact: true }));
   await expect(page.getByRole("heading", { name: "Proposed impact" })).toBeVisible();
   await expect(page.getByRole("cell", { name: "Validate integration", exact: true })).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
   await submitAndWait(page, page.getByRole("button", { name: "Apply schedule" }));
   await expect(page.locator("#project-gantt svg.gantt")).toBeVisible();
   expect(errors).toEqual([]);
@@ -125,7 +126,7 @@ test("accessible scheduling, milestones, synchronized scrolling, and small scree
   for (const tab of ["kanban", "gantt"]) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${projectURL}/${tab}/`);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     if (tab === "kanban") {
       const card = page.locator(`[data-task="${fixture.c}"]`);
       await card.locator("summary").click();

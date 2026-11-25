@@ -77,6 +77,30 @@ def test_shared_projects_are_counted_once(ppm):
         associate(actor=actor, parent=program, child=second)
 
 
+def test_ungrouped_page_rows_include_projects_with_programs_on_other_pages(ppm):
+    from core.list_filters import PAGE_SIZE
+    from work.models import Program
+
+    actor, project, program, _, values, _ = ppm
+    Program.objects.bulk_create(
+        [
+            Program(**values, code=f"FIRST-{index:03d}", objective="Objective", created_by=actor)
+            for index in range(PAGE_SIZE)
+        ]
+    )
+    associate(actor=actor, parent=program, child=project)
+    _, _, page, groups, data = dashboard_data(actor, {})
+    assert page.object_list == [project.pk]
+    assert groups.paginator.num_pages == 2
+    assert data["summary"]["projects"] == 1
+    assert [row["id"] for row in data["rows"] if row["kind"] == "project"] == [str(project.pk)]
+
+    _, _, _, _, data = dashboard_data(actor, {"groups": 2})
+    [program_row] = data["rows"]
+    assert program_row["id"] == str(program.pk)
+    assert [row["id"] for row in program_row["children"]] == [str(project.pk)]
+
+
 def test_dependencies_cycles_membership_and_alerts(ppm):
     actor, project, program, portfolio, values, _ = ppm
     second = create_project(actor=actor, code="PPM-P2", **values)

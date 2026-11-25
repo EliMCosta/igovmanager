@@ -85,7 +85,7 @@
 <section class="panel mt-4">
   <div class="panel-heading">
     <h2>{{ group.title }} ({{ group.rows|length }})</h2>
-    {% if group.create or group.new_version %}<div class="flex gap-2">{% if group.new_version %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ group.new_version }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New version") %}</a>{% endif %}{% if group.create %}<a class="ui-button {% if group.next_step %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ group.create }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add") %}</a>{% endif %}</div>{% endif %}
+    {% if group.create or group.new_version %}<div class="flex flex-wrap gap-2">{% if group.new_version %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{{ group.new_version }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New version") %}</a>{% endif %}{% if group.create %}<a class="ui-button {% if group.next_step %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{{ group.create }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("Add") %}</a>{% endif %}</div>{% endif %}
   </div>
   {% for row in group.rows %}
   <p>
@@ -99,21 +99,21 @@
 {% if comparison_choices %}
 <section class="panel mt-4">
   <h2>{% translate "Compare versions" %}</h2>
-  <form method="get" class="flex gap-2">{% scope_fields %}<label class="sr-only" for="compare-version">{% translate "Previous version" %}</label><select id="compare-version" class="ui-select" name="other">{% for version in comparison_choices %}<option value="{{ version.pk }}"{% if compared.pk == version.pk %} selected{% endif %}>{{ version.label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate "Compare" %}</button></form>{% if compared %}
+  <form method="get" class="flex flex-wrap gap-2">{% scope_fields %}<label class="sr-only" for="compare-version">{% translate "Previous version" %}</label><select id="compare-version" class="ui-select" name="other">{% for version in comparison_choices %}<option value="{{ version.pk }}"{% if compared.pk == version.pk %} selected{% endif %}>{{ version.label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate "Compare" %}</button></form>{% if compared %}
   {# Contents can hold long unbroken values (links, file hashes): the table scrolls instead of the page. #}
   <div data-scroll-region class="ui-table-scroll mt-4">
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "Content" %}</th>
-        <th>{{ compared.label }}</th>
-        <th>{{ object.label }}</th>
+        <th scope="col">{% translate "Content" %}</th>
+        <th scope="col">{{ compared.label }}</th>
+        <th scope="col">{{ object.label }}</th>
       </tr>
     </thead>
     <tbody>
       {% for label,before,after in comparison %}
       <tr>
-        <th>{{ label }}</th>
+        <th scope="row">{{ label }}</th>
         <td>{{ before }}</td>
         <td>{{ after }}</td>
       </tr>
@@ -135,8 +135,8 @@
     <table class="ui-table ui-table-compact">
       <thead>
         <tr>
-          <th>{% translate "Item / version" %}</th>
-          <th>{% translate "Change" %}</th>
+          <th scope="col">{% translate "Item / version" %}</th>
+          <th scope="col">{% translate "Change" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -144,7 +144,7 @@
         <tr>
           <td data-label="{% translate "Item / version" %}">{{ node.label }}</td>
           <td data-label="{% translate "Change" %}">
-            {% if node.changed %}{{ node.previous|default:_("No confirmed version") }} {% translate "→ Proposed" %}{% else %}{% translate "Sustained" %}{% endif %}
+            {% if node.changed %}{{ node.previous|default:_("No confirmed version") }} {% translate "→ Proposed" %}{% else %}{% translate "Unchanged" %}{% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -168,7 +168,7 @@
   {% for execution in executions %}
   <article class="mt-3 mb-4">
     <strong>{{ execution.get_action_display }} · {{ execution.get_state_display }}</strong>
-    <p>{{ execution.dispatched_at|date:"SHORT_DATETIME_FORMAT" }} · {{ execution.error }}</p>
+    <p>{{ execution.dispatched_at|date:"SHORT_DATETIME_FORMAT" }}{% if execution.error %} · {{ execution.error }}{% endif %}</p>
     {% if execution.result.performed.by %}<p>{% translate "Performed by" %}: {{ execution.result.performed.by }}</p>{% endif %}
     {% for item in execution.display_items %}
     <p>{{ item.label }}: {{ item.status }} — {{ item.evidence }}</p>
@@ -183,7 +183,7 @@
   {% if acceptance_note %}<p class="ui-hint" id="stage-acceptance-owner">{{ acceptance_note }}</p>{% endif %}
   <div class="grid grid-cols-12 gap-4">
     {% for operation,label,notes in actions %}
-    {% if operation == "cancel" or operation == "replan" %}<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="next" label=label %}</summary>{% endif %}
+    {% if operation == "cancel" or operation == "replan" %}<details class="workflow-action col-span-12 md:col-span-6"><summary class="ui-button {% if operation == 'cancel' %}ui-button-destructive{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="next" label=label %}</summary>{% endif %}
     <form{% if operation == "approve-release" %} id="release-approval" tabindex="-1"{% endif %} class="min-w-0 {% if operation == 'confirm-result' %}col-span-12{% elif operation == 'cancel' or operation == 'replan' %}workflow-popover{% else %}col-span-12 md:col-span-6{% endif %}" method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk operation %}{% endscope_link %}">
       {% csrf_token %}
       {% if operation == 'confirm-result' %}
@@ -211,7 +211,7 @@
         </div>
       </div>
       {% endif %}
-      <button class="ui-button {% if operation == 'confirm-result' or operation == 'approve-release' and not next_action.pending %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and not readiness.ready %} disabled aria-describedby="stage-readiness"{% elif operation == "approve-release" and next_action.pending %} disabled aria-describedby="release-readiness"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
+      <button class="ui-button {% if operation == 'cancel' or operation == 'retire' or operation == 'rollback' or operation == 'deactivate' %}ui-button-danger{% elif operation == 'confirm-result' or operation == 'approve-release' and not next_action.pending %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and not readiness.ready %} disabled aria-describedby="stage-readiness"{% elif operation == "approve-release" and next_action.pending %} disabled aria-describedby="release-readiness"{% endif %}{% if operation == 'cancel' or operation == 'close' or operation == 'retire' or operation == 'rollback' or operation == 'deactivate' or operation == 'execute' %} data-confirm="{% blocktranslate with action=label %}Confirm action: {{ action }}?{% endblocktranslate %}"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
     </form>
     {% if operation == "cancel" or operation == "replan" %}</details>{% endif %}
     {% endfor %}
@@ -249,7 +249,7 @@
   <summary>{% translate "History" %} ({{ events|length }})</summary>
   {% for event in events %}
   <p{% if forloop.first %} class="mt-3"{% endif %}>
-    <time>{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }}</time> · {{ event.action_label }} · {% if event.actor %}{{ event.actor|person_label }}{% else %}{% translate "System" %}{% endif %}<br>{{ event.notes }}</p>
+    <time datetime="{{ event.created_at|date:'c' }}">{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }}</time> · {{ event.action_label }} · {% if event.actor %}{{ event.actor|person_label }}{% else %}{% translate "System" %}{% endif %}<br>{{ event.notes }}</p>
   {% endfor %}
 </details>
 {% endif %}

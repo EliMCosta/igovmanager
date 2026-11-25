@@ -26,8 +26,28 @@
   const storageKey = `gantt-view:${base.project}`;
   let active = false, busy = false, selected = null, selectedLink = null, linking = null, pointer = null;
   let selectedIds = new Set(), connection = null;
-  let history = [], future = [], tasks = [], dependencies = [], chart = null, reviewToken = null;
-  let host, list, scale, startButton, todayButton, dialog;
+  let history = [], future = [], tasks = [], dependencies = [], chart = null, chartAbort = null, reviewToken = null;
+  let host, list, scale, startButton, todayButton, dialog, panelOrigin = null;
+  const csrfToken = () => {
+    const input = toolbar.querySelector('[name="csrfmiddlewaretoken"]');
+    if (input?.value) return input.value;
+    const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : "";
+  };
+  function createChart(target, data, options) {
+    chartAbort?.abort();
+    chartAbort = new AbortController();
+    const originalAdd = document.addEventListener;
+    document.addEventListener = function (type, listener, opts) {
+      const wrapped = typeof opts === "boolean" ? { capture: opts, signal: chartAbort.signal } : { ...(opts || {}), signal: chartAbort.signal };
+      return originalAdd.call(this, type, listener, wrapped);
+    };
+    try {
+      return new window.Gantt(target, data, options);
+    } finally {
+      document.addEventListener = originalAdd;
+    }
+  }
   let visibleIds = new Set(JSON.parse(document.getElementById("project-gantt-data").textContent).map(row => row.id));
   const initialVisibleIds = new Set(visibleIds);
   let collapsed = new Set();
@@ -72,6 +92,9 @@
     return true;
   });
 
+  const assignmentUsers = task => base.assignment_groups?.[task?.assignment_group]
+    ?? base.users_by_unit?.[task?.unit] ?? base.users;
+
   function derive() {
     tasks = clone(base.tasks);
     indexTasks();
@@ -87,14 +110,23 @@
           acceptance_criteria: op.acceptance_criteria || "", custom_values: clone(op.custom_values || {}), template: op.template || null, source_managed: false };
         tasks.push(task); taskIndex.set(task.id, task); visibleIds.add(task.id);
       } else if (op.type === "update") {
+        if (!task) throw new Error(gettext("A task in your draft no longer exists in the project. Discard or undo the conflicting change."));
         task.title = op.title;
         if (op.custom_values) task.custom_values = clone(op.custom_values);
-      }
-      else if (op.type === "scheduling") Object.assign(task, op);
-      else if (op.type === "dates") { task.start = op.start; task.end = op.end; visibleIds.add(task.id); }
-      else if (op.type === "assign") { task.assignee = op.assignee; if (op.assignee === null) task.status = "TODO"; }
-      else if (op.type === "transition") task.status = op.target_status || targets[op.action];
-      else if (op.type === "dependency") {
+      } else if (op.type === "scheduling") {
+        if (!task) throw new Error(gettext("A task in your draft no longer exists in the project. Discard or undo the conflicting change."));
+        const { type, ref, ...fields } = op;
+        Object.assign(task, fields);
+      } else if (op.type === "dates") {
+        if (!task) throw new Error(gettext("A task in your draft no longer exists in the project. Discard or undo the conflicting change."));
+        task.start = op.start; task.end = op.end; visibleIds.add(task.id);
+      } else if (op.type === "assign") {
+        if (!task) throw new Error(gettext("A task in your draft no longer exists in the project. Discard or undo the conflicting change."));
+        task.assignee = op.assignee; if (op.assignee === null) task.status = "TODO";
+      } else if (op.type === "transition") {
+        if (!task) throw new Error(gettext("A task in your draft no longer exists in the project. Discard or undo the conflicting change."));
+        task.status = op.target_status || targets[op.action];
+      } else if (op.type === "dependency") {
         dependencies = dependencies.filter(dep => dep.id !== op.ref);
         dependencies.push({ id: op.ref, predecessor: op.predecessor, successor: op.successor, lag: op.lag, dependency_type: op.dependency_type || base.dependencies.find(dep => dep.id === op.ref)?.dependency_type || "FS" });
       } else if (op.type === "remove_dependency") dependencies = dependencies.filter(dep => dep.id !== op.ref);
@@ -131,7 +163,9 @@
     };
     tasks.filter(task => !current(task.parent)).forEach(roll);
     for (const task of tasks) {
-      task.assignee_name = base.users.find(user => String(user.id) === String(task.assignee))?.label || (task.assignee ? task.assignee_name : (task.required_role || task.required_capability ? gettext("Task pool") : gettext("Unassigned")));
+      const owner = assignmentUsers(task).find(user => String(user.id) === String(task.assignee));
+      if (owner) task.assignee_name = owner.label;
+      else if (!task.assignee) task.assignee_name = task.required_role || task.required_capability ? gettext("Task pool") : gettext("Unassigned");
       task.status_label = labels[task.status];
       task.structure_role = task.structure_role || (task.type === "PACKAGE" ? (task.parent ? "WORK_PACKAGE" : "DELIVERY") : task.type === "MILESTONE" ? "MILESTONE" : current(task.parent)?.type === "ACTIVITY" ? "SUBTASK" : "TASK");
       task.structure_label = { DELIVERY: gettext("Delivery / phase"), WORK_PACKAGE: gettext("Work package"), TASK: gettext("Task"), SUBTASK: gettext("Subtask"), MILESTONE: gettext("Milestone") }[task.structure_role];
@@ -177,7 +211,14 @@
     else if (!preserve) selectedIds = new Set(id ? [id] : []);
     selected = selectedIds.has(id) ? id : [...selectedIds].at(-1) || null; selectedLink = null;
     id = selected;
-    if (id && rowWindow.select(visibleTasks(), id)) { draw(); return; }
+    if (id && rowWindow.select(visibleTasks(), id)) {
+      draw();
+      if (focus) {
+        const bar = [...host.querySelectorAll(".bar-wrapper")].find(element => element.dataset.id === id);
+        (bar || host)?.focus({ preventScroll: true });
+      }
+      return;
+    }
     for (const element of root.querySelectorAll("[data-gantt-row], .bar-wrapper")) {
       const elementId = element.dataset.ganttRow || element.dataset.id;
       const match = selectedIds.has(elementId);
@@ -200,6 +241,26 @@
   let rowWindow;
 
   function draw() {
+    const activeEl = document.activeElement;
+    let focusTarget = null;
+    if (activeEl && root.contains(activeEl)) {
+      if (activeEl.closest(".bar-wrapper")) focusTarget = { kind: "bar", id: activeEl.closest(".bar-wrapper").dataset.id };
+      else if (activeEl.closest("[data-dependency]")) focusTarget = { kind: "dep", id: activeEl.closest("[data-dependency]").dataset.dependency };
+      else if (activeEl.classList.contains("project-hierarchy-toggle") && activeEl.closest("[data-gantt-row]")) focusTarget = { kind: "toggle", id: activeEl.closest("[data-gantt-row]").dataset.ganttRow };
+      else if (activeEl.classList.contains("project-gantt-locate") && activeEl.closest("[data-gantt-row]")) focusTarget = { kind: "locate", id: activeEl.closest("[data-gantt-row]").dataset.ganttRow };
+      else if (activeEl === host) focusTarget = { kind: "host" };
+      else if (activeEl === list) focusTarget = { kind: "list" };
+    }
+    const restoreFocus = () => {
+      if (!focusTarget) return;
+      let target = null;
+      if (focusTarget.kind === "bar") target = [...host.querySelectorAll(".bar-wrapper")].find(item => item.dataset.id === focusTarget.id);
+      else if (focusTarget.kind === "dep") target = [...host.querySelectorAll("[data-dependency]")].find(item => item.dataset.dependency === focusTarget.id);
+      else if (focusTarget.kind === "toggle") target = [...list.querySelectorAll("[data-gantt-row]")].find(item => item.dataset.ganttRow === focusTarget.id)?.querySelector(".project-hierarchy-toggle");
+      else if (focusTarget.kind === "locate") target = [...list.querySelectorAll("[data-gantt-row]")].find(item => item.dataset.ganttRow === focusTarget.id)?.querySelector(".project-gantt-locate");
+      else if (focusTarget.kind === "list") target = list;
+      (target || host)?.focus({ preventScroll: true });
+    };
     const previous = chart && !rowWindow.changed ? { left: chart.$container.scrollLeft, top: chart.$container.scrollTop } : null;
     rowWindow.changed = false;
     const allRows = visibleTasks();
@@ -240,16 +301,18 @@
       const locate = button(`${task.progress}% →`, () => { choose(task.id, true); chart?.set_scroll_position(task.start); });
       locate.className = "project-gantt-locate"; locate.setAttribute("aria-label", interpolate(gettext("Locate %(value0)s"), { value0: task.title }, true));
       row.append(copy, locate);
-      row.addEventListener("click", event => { if (!event.target.closest("button")) choose(task.id, false, event.ctrlKey); });
-      row.addEventListener("dblclick", event => { if (!event.ctrlKey && !connection) taskPanel(task.id); });
+      row.addEventListener("click", event => { if (!event.target.closest("button")) choose(task.id, false, event.ctrlKey || event.metaKey); });
+      row.addEventListener("dblclick", event => { if (!event.ctrlKey && !event.metaKey && !connection) taskPanel(task.id); });
       list.append(row);
     }
     root.ganttColumns?.render(list, rows);
+    chartAbort?.abort(); chartAbort = null;
     host.replaceChildren(); chart = null;
     if (!rows.length) {
       host.append(node("p", gettext("No item programmed in this selection. Use New task or select an item without programming."), { class: "p-3" }));
       list.style.height = "120px"; list.style.paddingBottom = "";
       if (selected) choose(selected, false, false, true);
+      restoreFocus();
       return;
     }
     const shown = new Set(rows.map(task => task.id));
@@ -260,7 +323,7 @@
       predecessors.get(dep.successor).push(dep.predecessor);
     }
     const geometry = window.GanttGroups.dimensions(root);
-    chart = new window.Gantt(host, rows.map(task => ({
+    chart = createChart(host, rows.map(task => ({
       id: task.id, name: escape(`${task.process_step ? `⚙ ${gettext("Process step")} · ` : ""}${task.title}`), start: task.start, end: task.end, progress: task.progress,
       dependencies: predecessors.get(task.id) || [],
       custom_class: `project-status-${task.status.toLowerCase()}`,
@@ -269,7 +332,7 @@
       container_height: Math.min(480, geometry.headerHeight + rows.length * geometry.rowHeight + 18),
       infinite_padding: false, scroll_to: rows.map(task => task.start).sort()[0], auto_move_label: false,
       move_dependencies: false, snap_at: "1d", popup: false, today_button: false,
-      is_weekend: day => !working(key(day)), holidays: { "var(--gantt-weekend-color)": "weekend", "var(--gov-danger-soft)": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: escape(day.label || gettext("Calendar exception")) })) },
+      is_weekend: day => !working(key(day)), holidays: { "var(--gantt-weekend-color)": "weekend", "var(--gov-danger-soft)": exceptions.filter(day => !day.working).map(day => ({ date: day.date, name: day.label || gettext("Calendar exception") })) },
     });
     root.ganttZoom?.apply(chart);
     for (const wrapper of host.querySelectorAll(".bar-wrapper")) {
@@ -297,7 +360,7 @@
       if (!isGroup(task)) for (const port of ["S", "F"]) wrapper.append(svg("circle", {
         cx: port === "S" ? x - 11 : x + (task.type === "MILESTONE" ? 14 : width) + 11,
         cy: y + height / 2, r: 6, "data-gesture": "link", "data-port": port, class: "gantt-link-target",
-        "aria-label": interpolate(gettext("%(point)s of %(task)s"), {point: port === "S" ? gettext("Start") : gettext("End"), task: task.title}, true), role: "button",
+        "aria-hidden": "true",
       }));
     }
     window.GanttGroups.render(host, rows);
@@ -306,16 +369,41 @@
     if (previous) { chart.$container.scrollLeft = previous.left; chart.$container.scrollTop = previous.top; }
     window.GanttGroups.syncRows(list, chart.$container);
     if (selected && current(selected)) { if (!selectedIds.size) selectedIds.add(selected); choose(selected, false, false, true); }
+    restoreFocus();
   }
 
-  function closePanel() { if (dialog) { window.GovActionUI.dispose(dialog); dialog.close(); dialog.remove(); dialog = null; host?.focus({ preventScroll: true }); } }
+  function cleanupPanel(target, restore = true) {
+    if (!target) return;
+    window.GovActionUI.dispose(target);
+    target.remove();
+    if (dialog === target) dialog = null;
+    if (restore) {
+      const origin = panelOrigin;
+      panelOrigin = null;
+      if (origin?.isConnected) origin.focus({ preventScroll: true });
+      else host?.focus({ preventScroll: true });
+    }
+  }
+  function closePanel(restore = true) {
+    if (!dialog) return;
+    const currentDialog = dialog;
+    currentDialog.dataset.restoreFocus = restore ? "1" : "0";
+    if (currentDialog.open) currentDialog.close();
+    else cleanupPanel(currentDialog, restore);
+  }
   function panel(title) {
-    closePanel();
-    dialog = node("dialog", null, { class: "gantt-editor-dialog", "aria-labelledby": "gantt-panel-title" });
-    dialog.append(node("h3", title, { id: "gantt-panel-title" }));
-    const content = node("div", null); dialog.append(content);
-    dialog.addEventListener("cancel", event => { event.preventDefault(); if (!busy) closePanel(); });
-    root.append(dialog); dialog.showModal();
+    if (!dialog || !dialog.contains(document.activeElement)) {
+      panelOrigin = document.activeElement;
+    }
+    closePanel(false);
+    const nextDialog = node("dialog", null, { class: "ui-dialog gantt-editor-dialog", "aria-labelledby": "gantt-panel-title" });
+    dialog = nextDialog;
+    nextDialog.append(node("h3", title, { id: "gantt-panel-title" }));
+    const content = node("div", null); nextDialog.append(content);
+    nextDialog.addEventListener("cancel", event => { event.preventDefault(); if (!busy) closePanel(); });
+    nextDialog.addEventListener("click", event => { if (busy && event.target === nextDialog) event.stopPropagation(); });
+    nextDialog.addEventListener("close", () => cleanupPanel(nextDialog, nextDialog.dataset.restoreFocus !== "0"));
+    root.append(nextDialog); nextDialog.showModal();
     return content;
   }
   function field(form, label, name, value = "", choices = null) {
@@ -330,24 +418,26 @@
   }
   async function taskPanel(id = null, initialDay = null) {
     if (busy) return;
+    let simulationNotice = "";
     if (id && operations().some(op => ["transition", "assign", "dependency", "remove_dependency"].includes(op.type))) {
-      busy = true;
+      busy = true; controls();
       try {
         const result = await request(toolbar.dataset.simulateUrl, {version: base.version, operations: operations()});
-        if (result.conflicts.length) { say(result.conflicts.join(" ")); }
+        if (result.conflicts.length) { simulationNotice = result.conflicts.join(" "); say(simulationNotice); }
         else {
           previewChanges = result.changes;
           previewTransitions = result.transitions || {};
           derive();
         }
-      } catch (error) { say(error.message); return; }
-      finally { busy = false; }
+      } catch (error) { simulationNotice = error.message; say(error.message); }
+      finally { busy = false; controls(); }
     }
     const task = id ? current(id) : null;
     if (!task && !base.can_create) { say(gettext("You are not allowed to create tasks in this project.")); return; }
     if (task) { selected = id; if (!selectedIds.has(id)) selectedIds = new Set([id]); }
     const content = panel(task ? gettext("Edit task") : gettext("New task"));
     const form = node("form", null, { "data-client-only": "true" }); content.append(form);
+    if (simulationNotice) form.append(node("p", simulationNotice, { role: "alert", class: "project-text-overdue" }));
     if (!task) {
       const unplanned = tasks.filter(item => !item.start || !item.end);
       if (unplanned.length) {
@@ -365,7 +455,12 @@
     const deadline = field(form, gettext("Deadline"), "deadline", task?.deadline || "");
     form.append(node("p", gettext("Automatic start edits set an earliest-start constraint; finish edits change working duration. Deadlines warn without fixing dates."), {class:"ui-hint"}));
     if (task) for (const input of [mode,duration,earliest,deadline]) input.disabled = !canDates(task) || task.source_managed;
-    const assignee = field(form, gettext("Owner"), "assignee", task ? task.assignee : base.actor, [{ id: "", label: gettext("Task pool") }, ...base.users]);
+    const eligibleUsers = assignmentUsers(task);
+    const userChoices = [{ id: "", label: gettext("Task pool") }, ...eligibleUsers];
+    if (task?.assignee != null && !eligibleUsers.some(user => String(user.id) === String(task.assignee))) {
+      userChoices.push({ id: task.assignee, label: task.assignee_name || String(task.assignee) });
+    }
+    const assignee = field(form, gettext("Owner"), "assignee", task ? (task.assignee ?? "") : base.actor, userChoices);
     const reason = field(form, gettext("Justification (when required)"), "justification"); reason.maxLength = 4000;
     let type, parent, role, capability, criteria, action, templateSelect;
     const templatesById = Object.fromEntries((base.task_templates || []).map(item => [item.id, item]));
@@ -373,7 +468,7 @@
       type = field(form, gettext("Type"), "structure_type", "ACTIVITY", [{ id: "ACTIVITY", label: gettext("Task") }, { id: "MILESTONE", label: gettext("Milestone") }]);
       // Only milestones may last zero working days (scheduling.normalize_task).
       type.addEventListener("change", () => { duration.min = type.value === "MILESTONE" ? 0 : 1; });
-      const parents = base.tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status));
+      const parents = tasks.filter(item => item.type !== "MILESTONE" && !item.source_managed && !["DONE", "CANCELLED"].includes(item.status));
       const deliveries = parents.filter(item => item.structure_role === "DELIVERY");
       parent = field(form, gettext("Parent item"), "parent", base.approach !== "SCRUM" && deliveries.length === 1 ? deliveries[0].id : "", [{ id: "", label: gettext("Select") }, ...parents.map(item => ({ id: item.id, label: item.title }))]);
       parent.required = base.approach !== "SCRUM";
@@ -447,11 +542,12 @@
       if (!task || (canDates(task) && (start.value !== task.start || end.value !== task.end))) {
         if (start.value > end.value) { error.textContent = gettext("Report ordered dates on business days."); return; }
       }
+      let createdRef = null;
       if (!task) {
         if (base.approach !== "SCRUM" && !assignee.value && !role.value && !capability.value) { error.textContent = gettext("Select an assignee or an assignment requirement."); return; }
         if (role.value && capability.value) { error.textContent = gettext("Select either a required role or a required permission."); return; }
-        selected = `new:${++nextRef}`; selectedIds = new Set([selected]);
-        batch.push({ type: "create", ref: selected, title: title.value, start: start.value, end: end.value,
+        createdRef = `new:${nextRef + 1}`;
+        batch.push({ type: "create", ref: createdRef, title: title.value, start: start.value, end: end.value,
           structure_type: type.value, parent: parent.value || null, assignee: assignee.value ? Number(assignee.value) : null,
           required_role: role.value || null, required_capability: capability.value || null, acceptance_criteria: criteria.value, ...(customFields.length ? {custom_values:customValues} : {}), ...(templateSelect?.value ? {template:templateSelect.value} : {}), scheduling_mode: mode.value, ...(duration.value === "" ? {} : {working_duration:Number(duration.value)}), ...(earliest.value ? {earliest_start:earliest.value} : {}), deadline:deadline.value || null });
       } else {
@@ -464,7 +560,23 @@
         if (action.value) batch.push({ type: "transition", ref: id, target_status: action.value, justification: reason.value });
         if (batch.some(op => (op.type === "assign" && op.assignee === null) || (op.type === "transition" && task.capabilities.transitions?.find(option => option.target_status === op.target_status)?.reason_required)) && !reason.value.trim()) { error.textContent = gettext("Please state the justification for the action."); return; }
       }
-      closePanel(); push(batch);
+      if (batch.length && operations().length + batch.length > 200) {
+        error.textContent = gettext("The draft has reached the limit of changes. Apply or undo changes before continuing.");
+        return;
+      }
+      if (createdRef) {
+        nextRef++;
+        for (let ancestor = current(parent.value); ancestor; ancestor = current(ancestor.parent)) {
+          collapsed.delete(ancestor.id);
+        }
+      }
+      closePanel(!createdRef);
+      if (push(batch) && createdRef) {
+        panelOrigin = null;
+        choose(createdRef);
+        const bar = host.querySelector(`.bar-wrapper[data-id="${createdRef}"]`);
+        (bar || host).focus();
+      }
     });
   }
 
@@ -488,6 +600,10 @@
       if (busy) return;
       if (dep && !(deleting && draftLink(dep.id)) && !reason.value.trim()) { error.textContent = gettext("Please state the justification."); return; }
       if (!deleting && (!successor.value || predecessor.value === successor.value)) { error.textContent = gettext("Select two different tasks."); return; }
+      if (operations().length + 1 > 200) {
+        error.textContent = gettext("The draft has reached the limit of changes. Apply or undo changes before continuing.");
+        return;
+      }
       const op = deleting ? { type: "remove_dependency", ref: dep.id, justification: reason.value } : {
         type: "dependency", ref: dep?.id || `link:${++nextRef}`, predecessor: predecessor.value, successor: successor.value, dependency_type: dependencyType.value, lag: Number(lag.value), justification: reason.value,
       };
@@ -507,7 +623,7 @@
 
   async function request(url, data) {
     const response = await fetch(url, { method: data ? "POST" : "GET", credentials: "same-origin",
-      headers: { "Content-Type": "application/json", "X-CSRFToken": toolbar.querySelector('[name="csrfmiddlewaretoken"]').value },
+      headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
       ...(data ? { body: JSON.stringify(data) } : {}),
     }).catch(() => { throw new Error(gettext("Unable to complete the request. Try again.")); });
     const payload = await response.json().catch(() => null);
@@ -644,7 +760,10 @@
           try { derive(); } catch (error) { Object.assign(base, previous); derive(); throw error; }
           draw(); closePanel();
           say(gettext("Updated base. Review again to compare your draft with current data."));
-        } catch (failure) { say(failure.message); }
+        } catch (failure) {
+          say(failure.message);
+          content.append(node("p", failure.message, { role: "alert", class: "project-text-overdue" }));
+        }
         finally { busy = false; controls(); }
       }));
       content.append(button(gettext("Back to draft"), closePanel, "back"));
@@ -744,7 +863,7 @@
       if (!wrapper) return;
       const task = current(wrapper.dataset.id);
       const gesture = event.target.dataset.gesture;
-      if (event.ctrlKey) {
+      if (event.ctrlKey || event.metaKey) {
         event.preventDefault(); event.stopPropagation(); host.focus({ preventScroll: true });
         if (gesture === "link") {
           if (connection) toggleDestination(task.id, event.target.dataset.port);
@@ -794,7 +913,7 @@
         } else say(gettext("Link cancelled. Release on a successor node."));
       } else if (finished.next) proposeDates(current(finished.id), finished.next.start, finished.next.end);
     });
-    window.addEventListener("keyup", event => { if (event.key === "Control" && connection) endConnection(true); });
+    window.addEventListener("keyup", event => { if ((event.key === "Control" || event.key === "Meta") && connection) endConnection(true); });
     window.addEventListener("pointercancel", cancelPointer);
     window.addEventListener("blur", cancelPointer);
     host.addEventListener("focusin", event => {
@@ -811,7 +930,7 @@
       }
     });
     host.addEventListener("dblclick", event => {
-      if (busy || event.ctrlKey || connection || event.target.closest("[data-port]")) { event.preventDefault(); return; }
+      if (busy || event.ctrlKey || event.metaKey || connection || event.target.closest("[data-port]")) { event.preventDefault(); return; }
       const hit = event.target.closest("[data-dependency]");
       if (hit) { dependencyPanel(null, hit.dataset.dependency); return; }
       const wrapper = event.target.closest(".bar-wrapper");
@@ -878,6 +997,7 @@
     const oldContainer = $(".gantt-container");
     const oldScroll = oldContainer ? { left: oldContainer.scrollLeft, top: oldContainer.scrollTop } : null;
     const layout = $(".project-gantt-layout");
+    root.ganttCleanup?.();
     list = node("div", null, { class: "project-gantt-list", "data-gantt-list": "", tabindex: "0", role: "region", "aria-label": gettext("Schedule items") });
     host = node("div", null, { id: "project-gantt", tabindex: "0", role: "region", "aria-label": gettext("Graphical schedule editor") });
     layout.replaceChildren(list, host);

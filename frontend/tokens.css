@@ -254,7 +254,8 @@
 @media screen {
   :root[data-theme=dark] {
     color-scheme: dark;
-    --gov-structure-edge: #b3b3b3;
+    --gov-structure-matte: #64748b;
+    --gov-structure-edge: #cbd5e1;
     --gov-elevation-1: 0 1px 2px rgb(2 8 20 / 45%);
     --gov-elevation-2: 0 1px 2px rgb(2 8 20 / 42%), 0 8px 20px -10px rgb(2 8 20 / 50%);
     --gov-elevation-3: 0 1px 2px rgb(2 8 20 / 40%), 0 14px 32px -12px rgb(2 8 20 / 55%);

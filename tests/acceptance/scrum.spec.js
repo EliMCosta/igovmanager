@@ -53,7 +53,7 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   const sprintURL = page.url();
   for (const title of ["Digital service", "Pending demand"]) {
     await page.locator("#allocate-item").selectOption({ label: title });
-    await submitAndWait(page, page.getByRole("button", { name: "Select to sprint", exact: true }));
+    await submitAndWait(page, page.getByRole("button", { name: "Add to sprint", exact: true }));
   }
   await submitAndWait(page, page.getByRole("button", { name: "Start sprint", exact: true }));
   await page.getByRole("link", { name: "Implement service desk", exact: true }).click();
@@ -64,6 +64,7 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   await submitAndWait(page, page.getByRole("article", { name: "Digital service", exact: true }).getByRole("button", { name: "Finish item", exact: true }));
   await page.getByText("Close sprint", { exact: true }).click();
   await expect(page.getByText(/Current result: 1 completed item · 1 pending item/)).toBeVisible();
+  page.once("dialog", dialog => dialog.accept());
   await submitAndWait(page, page.getByRole("button", { name: "Confirm closing", exact: true }));
   await expect(page.getByText("Returned to backlog", { exact: true })).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("scrum-sprint.png"), fullPage: true });
@@ -73,7 +74,7 @@ test("optional Scrum covers backlog, sprints, tasks, pending work, and reading",
   await page.getByLabel("Enable Scrum resources").uncheck();
   await submitAndWait(page, page.getByRole("button", { name: "Save settings", exact: true }));
   await page.getByRole("link", { name: "Product backlog", exact: true }).click();
-  await expect(page.getByText(/Records available for query only/)).toBeVisible();
+  await expect(page.getByText(/Records are read-only/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Create delivery", exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("article").first()).toBeVisible();

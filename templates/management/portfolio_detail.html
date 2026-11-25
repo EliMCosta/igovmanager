@@ -21,6 +21,7 @@
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
     <section class="panel">
+      <h2>{% translate "Summary" %}</h2>
       <dl class="detail-grid">
         <div>
           <dt>{% translate "Owner" %}</dt>
@@ -52,11 +53,11 @@
         </div>
         <div>
           <dt>{% translate "Target availability" %}</dt>
-          <dd>{{ record.availability_target|default_if_none:"—" }}%</dd>
+          <dd>{% if record.availability_target is not None %}{{ record.availability_target }}%{% else %}—{% endif %}</dd>
         </div>
         <div>
           <dt>{% translate "RTO / RPO" %}</dt>
-          <dd>{{ record.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ record.rpo_hours|default_if_none:"—" }} h</dd>
+          <dd>{% if record.rto_hours is not None %}{% blocktranslate with hours=record.rto_hours %}{{ hours }} h{% endblocktranslate %}{% else %}—{% endif %} / {% if record.rpo_hours is not None %}{% blocktranslate with hours=record.rpo_hours %}{{ hours }} h{% endblocktranslate %}{% else %}—{% endif %}</dd>
         </div>
       </dl>
       {% endif %}
@@ -64,8 +65,8 @@
       <h2>{% translate "Continuity targets" %}</h2>
       <dl class="detail-grid">
         <div>
-          <dt>RTO / RPO</dt>
-          <dd>{{ record.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ record.rpo_hours|default_if_none:"—" }} h</dd>
+          <dt>{% translate "RTO / RPO" %}</dt>
+          <dd>{% if record.rto_hours is not None %}{% blocktranslate with hours=record.rto_hours %}{{ hours }} h{% endblocktranslate %}{% else %}—{% endif %} / {% if record.rpo_hours is not None %}{% blocktranslate with hours=record.rpo_hours %}{{ hours }} h{% endblocktranslate %}{% else %}—{% endif %}</dd>
         </div>
       </dl>
       {% endif %}
@@ -99,8 +100,8 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Component" %}</th>
-              <th>{% translate "Type" %}</th>
+              <th scope="col">{% translate "Component" %}</th>
+              <th scope="col">{% translate "Type" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -121,8 +122,8 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Project" %}</th>
-              <th>{% translate "Status" %}</th>
+              <th scope="col">{% translate "Project" %}</th>
+              <th scope="col">{% translate "Status" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -144,9 +145,9 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Origin" %}</th>
-              <th>{% translate "Relationship" %}</th>
-              <th>{% translate "Destination" %}</th>
+              <th scope="col">{% translate "Origin" %}</th>
+              <th scope="col">{% translate "Relationship" %}</th>
+              <th scope="col">{% translate "Destination" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -169,8 +170,8 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Indicator" %}</th>
-              <th class="ui-cell-numeric">{% translate "Target" %}</th>
+              <th scope="col">{% translate "Indicator" %}</th>
+              <th scope="col" class="ui-cell-numeric">{% translate "Target" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -191,8 +192,8 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Plan" %}</th>
-              <th>{% translate "Status" %}</th>
+              <th scope="col">{% translate "Plan" %}</th>
+              <th scope="col">{% translate "Status" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -213,8 +214,8 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Risk" %}</th>
-              <th>{% translate "Residual risk" %}</th>
+              <th scope="col">{% translate "Risk" %}</th>
+              <th scope="col">{% translate "Residual risk" %}</th>
             </tr>
           </thead>
           <tbody>

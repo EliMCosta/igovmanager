@@ -152,12 +152,16 @@ def program_overseer_q(user):
 
 def can_view_project_changes(user, project: Project) -> bool:
     """Portfolio approvers may review changes without gaining project-detail access."""
+    if not user.is_authenticated or not user.is_active:
+        return False
     return can_view_project_detail(user, project) or has_action_capability(
         user, CapabilityCode.PROJECTS_MANAGE, "approve", unit_id=_scope_value(project.unit_id)
     )
 
 
 def can_view_project_summary(user, project: Project) -> bool:
+    if not user.is_authenticated or not user.is_active:
+        return False
     return has_action_capability(
         user,
         CapabilityCode.PROJECTS_MANAGE,
@@ -191,7 +195,7 @@ def project_queryset_for_user(user, *, detail: bool = False, participant: bool =
     """``detail``: the projects ``user`` sees in detail; ``participant``: only those they work in."""
     queryset = Project.objects.select_related("unit", "manager")
     detail = detail or participant
-    if detail and (not user.is_authenticated or not user.is_active):
+    if not user.is_authenticated or not user.is_active:
         return queryset.none()
     candidate = queryset.filter(CapabilityGrants(user).scope_q(CapabilityCode.PROJECTS_MANAGE, "read"))
     if detail:
@@ -365,7 +369,7 @@ def can_log_time(user, task: Task) -> bool:
     return not task.is_terminal and can_execute_task(user, task)
 
 
-def _assignee_action(task: Task) -> str:
+def assignee_action(task: Task) -> str:
     # Project and process steps must be executable by their assignee; structural packages and ordinary work only require reading.
     if task.structure_type == TaskStructure.PACKAGE:
         return "read"
@@ -387,7 +391,7 @@ def can_be_assigned(user, task: Task) -> bool:
     return bool(
         user.is_active
         and has_action_capability(
-            user, CapabilityCode.TASKS_MANAGE, _assignee_action(task), unit_id=_scope_value(task.unit_id)
+            user, CapabilityCode.TASKS_MANAGE, assignee_action(task), unit_id=_scope_value(task.unit_id)
         )
         and source_can_view(user=user, task=task)
     )
@@ -440,7 +444,7 @@ def task_assignee_queryset(task: Task):
     users = eligible_users(
         {task.unit_id} if task.unit_id else set(),
         capability=CapabilityCode.TASKS_MANAGE,
-        action=_assignee_action(task),
+        action=assignee_action(task),
         include=[task.assignee_id],
     )
     if task.project_id:
@@ -485,15 +489,28 @@ def can_view_task(user, task: Task) -> bool:
         return True
     if can_manage_task(user, task) or _runs_flow(user, task):
         return True
-    if task.followers.filter(user=user).exists():
-        return True
-    if task.project_id and (
-        task.project.manager_id == user.pk
-        or task.project.memberships.filter(user=user).exists()
-        or is_portfolio_participant(user, task.project)
-        or is_program_overseer(user, task.project)
+    prefetched_followers = getattr(task, "_prefetched_objects_cache", {}).get("followers")
+    if (
+        any(follower.user_id == user.pk for follower in prefetched_followers)
+        if prefetched_followers is not None
+        else task.followers.filter(user=user).exists()
     ):
         return True
+    if task.project_id:
+        prefetched_members = getattr(task.project, "_prefetched_objects_cache", {}).get("memberships")
+        is_member = (
+            any(member.user_id == user.pk for member in prefetched_members)
+            if prefetched_members is not None
+            else task.project.memberships.filter(user=user).exists()
+        )
+        if (
+            task.project.created_by_id == user.pk
+            or task.project.manager_id == user.pk
+            or is_member
+            or is_portfolio_participant(user, task.project)
+            or is_program_overseer(user, task.project)
+        ):
+            return True
     return can_claim_task(user, task)
 
 
@@ -620,11 +637,16 @@ def task_queryset_for_user(
             | Q(assignee=user)
             | manageable
             | Exists(TaskFollower.objects.filter(task_id=OuterRef("pk"), user=user))
-            | Q(
-                source_type=PROCESS_SOURCE,
-                source_snapshot__has_key="context",
-                source_snapshot__starter=user.pk,
+            | (
+                Q(
+                    source_type=PROCESS_SOURCE,
+                    source_snapshot__has_key="context",
+                    source_snapshot__starter=user.pk,
+                )
+                & ~Q(source_snapshot__context="")
+                & ~Q(source_snapshot__context=None)
             )
+            | Q(project__created_by=user)
             | Q(project__manager=user)
             | Exists(ProjectMember.objects.filter(project_id=OuterRef("project_id"), user=user))
             | Exists(

@@ -1,11 +1,8 @@
 {% extends "management/base.html" %}
-{% load i18n %}
-{% load i18n igovmanager %}
-{% load static %}
+{% load i18n igovmanager static release_links %}
 {% block title %}{{ project.code }} · {% if tab == 'team' %}{% translate "Team" %}{% elif tab == 'history' %}{% translate "History" %}{% elif tab == 'management' %}{% translate "Management" %}{% elif tab == 'kanban' %}{% translate "Kanban" %}{% elif tab == 'gantt' %}{% translate "Gantt" %}{% else %}{% translate "Scope and tasks" %}{% endif %}{% endblock %}
-{% load release_links %}
+{% block head_extra %}{% if tab == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}{% endblock %}
 {% block content %}
-{% if tab == 'gantt' %}<link rel="stylesheet" href="{% static 'vendor/frappe-gantt.css' %}">{% endif %}
 <div class="workspace-compact-header{% if tab == 'gantt' %} project-schedule-header{% endif %}">
 {% if tab == 'gantt' %}{% include "management/_project_heading.html" with compact_schedule=True %}{% else %}
 {% include "management/_project_heading.html" %}
@@ -14,9 +11,9 @@
 {% endif %}
 {% include "management/_project_tabs.html" %}
 </div>
-{% if tab == 'work' or tab == 'kanban' or tab == 'gantt' or tab == 'management' %}
+{% if tab == 'work' or tab == 'kanban' or tab == 'gantt' %}
 <div class="workspace-toolbar">
-{% if tab != 'management' %}{% include "management/_project_view_selector.html" %}{% endif %}
+{% include "management/_project_view_selector.html" %}
 <form data-filter-manual method="get" class="filter-toolbar" aria-label="{% translate "Work filters" %}" data-project-filters>{% scope_fields %}
   <div class="filter-search">
     <label class="sr-only" for="filter-q">{% translate "Search" %}</label><input id="filter-q" name="q" class="ui-input" value="{{ request.GET.q }}" placeholder="{% translate "Search project item..." %}" type="search">
@@ -39,7 +36,7 @@
           <label class="ui-label" for="filter-delivery">{% translate "Group" %}</label><input type="hidden" name="delivery" value=""><select id="filter-delivery" name="delivery" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for row in deliveries %}{% if request.GET.delivery == row.id %}{% filter_option_selected "delivery" row.id True as option_selected %}{% else %}{% filter_option_selected "delivery" row.id as option_selected %}{% endif %}<option value="{{ row.id }}"{% if option_selected %} selected{% endif %}>{{ row.title }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="filter-unit">{% translate "Executor unit" %}</label><input type="hidden" name="unit" value=""><select id="filter-unit" name="unit" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for member in members %}{% if member.unit_id %}{% if request.GET.unit == member.unit_id|stringformat:'s' %}{% filter_option_selected "unit" member.unit_id True as option_selected %}{% else %}{% filter_option_selected "unit" member.unit_id as option_selected %}{% endif %}<option value="{{ member.unit_id }}"{% if option_selected %} selected{% endif %}>{{ member.unit.code }}</option>{% endif %}{% endfor %}</select>
+          <label class="ui-label" for="filter-unit">{% translate "Executor unit" %}</label><input type="hidden" name="unit" value=""><select id="filter-unit" name="unit" class="ui-select" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for unit in member_units %}{% if request.GET.unit == unit.pk|stringformat:'s' %}{% filter_option_selected "unit" unit.pk True as option_selected %}{% else %}{% filter_option_selected "unit" unit.pk as option_selected %}{% endif %}<option value="{{ unit.pk }}"{% if option_selected %} selected{% endif %}>{{ unit.code }}</option>{% endfor %}</select>
         </div>
         <div class="filter-field filter-checkbox">
           <label><input type="checkbox" name="cancelled" value="1"{% if request.GET.cancelled == '1' %} checked{% endif %}> {% translate "Show cancelled" %}</label>
@@ -57,8 +54,8 @@
 </div>
 {% endif %}
 {% if tab == 'kanban' %}
-<div class="project-summary" aria-label="{% translate "Summary of filtered items" %}">
-  <span><strong>{{ workspace_summary.total }}</strong> {% if tab == 'gantt' %}{% translate "Tasks and milestones" %}{% else %}{% blocktranslate count count=workspace_summary.total %}item{% plural %}items{% endblocktranslate %}{% endif %}</span>
+<div class="project-summary" role="region" aria-label="{% translate "Summary of filtered items" %}">
+  <span><strong>{{ workspace_summary.total }}</strong> {% blocktranslate count count=workspace_summary.total %}item{% plural %}items{% endblocktranslate %}</span>
   <span class="project-summary-done"><strong>{{ workspace_summary.done }}</strong> {% blocktranslate count count=workspace_summary.done %}completed item{% plural %}completed items{% endblocktranslate %}</span>
   <span class="project-summary-overdue"><strong>{{ workspace_summary.overdue }}</strong> {% blocktranslate count count=workspace_summary.overdue %}overdue item{% plural %}overdue items{% endblocktranslate %}</span>
   <span class="project-summary-blocked"><strong>{{ workspace_summary.blocked }}</strong> {% blocktranslate count count=workspace_summary.blocked %}blocked item{% plural %}blocked items{% endblocktranslate %}</span>
@@ -81,25 +78,25 @@
 <details class="panel mb-4"{% if request.GET.baseline %} open{% endif %}>
   <summary>{% translate "Comparison with baseline" %}</summary>
   <form method="get">{% scope_fields %}<label for="baseline">{% translate "Baseline" %}</label><select class="ui-select" name="baseline" id="baseline">{% for item in baselines %}<option value="{{ item.pk }}"{% if item.pk == baseline.pk %} selected{% endif %}>{{ item.title }} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary my-2">{% translate "Compare" %}</button></form>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>
         <tr>
-          <th>{% translate "Schedule item" %}</th>
-          <th>{% translate "End at baseline" %}</th>
-          <th>{% translate "Current termination" %}</th>
-          <th>{% translate "Deviation (running days)" %}</th>
-          <th>{% translate "Amended structure" %}</th>
+          <th scope="col">{% translate "Schedule item" %}</th>
+          <th scope="col">{% translate "End at baseline" %}</th>
+          <th scope="col">{% translate "Current end" %}</th>
+          <th scope="col">{% translate "Variance (calendar days)" %}</th>
+          <th scope="col">{% translate "Structure changed" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in comparison %}
         <tr>
-          <td>{{ row.title }}</td>
-          <td>{{ row.before|localized_date }}</td>
-          <td>{{ row.after|localized_date }}</td>
-          <td>{{ row.deviation|default_if_none:'—' }}</td>
-          <td>{{ row.structural_change|yesno:_("Yes,No") }}</td>
+          <td data-label="{% translate 'Schedule item' %}">{{ row.title }}</td>
+          <td data-label="{% translate 'End at baseline' %}">{{ row.before|localized_date }}</td>
+          <td data-label="{% translate 'Current end' %}">{{ row.after|localized_date }}</td>
+          <td data-label="{% translate 'Variance (calendar days)' %}">{{ row.deviation|default_if_none:'—' }}</td>
+          <td data-label="{% translate 'Structure changed' %}">{{ row.structural_change|yesno:_("Yes,No") }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -110,21 +107,21 @@
 {% elif tab == 'team' %}{% include "management/_project_portfolio.html" %}
 <section class="panel">
   <h2>{% translate "Team" %}</h2>
-  {% include "management/_project_team.html" %}{% if can_assign_members %}{% module_link "management:project-edit" %}<a href="{% scope_link %}{% url 'management:project-edit' project.pk %}{% endscope_link %}">{% translate "Project settings" %}</a>{% endmodule_link %}{% endif %}
+  {% include "management/_project_team.html" %}{% if can_assign_members %}{% module_link "management:project-edit" %}<p class="mt-4 mb-0"><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-edit' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="settings" label=_("Project settings") %}</a></p>{% endmodule_link %}{% endif %}
 </section>
 {% include "management/_resource_load.html" %}
 {% elif tab == 'history' %}
 <section class="panel">
   <h2>{% translate "History" %}</h2>
   <ol>
-    {% for event in history_page %}<li>{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }} · {{ event.display_description }} · {{ event.actor.get_full_name|default:event.actor.username }}</li>{% endfor %}
+    {% for event in history_page %}<li>{{ event.created_at|date:"SHORT_DATETIME_FORMAT" }} · {{ event.display_description }} · {% if event.actor %}{{ event.actor.get_full_name|default:event.actor.username }}{% else %}{% translate "System" %}{% endif %}</li>{% empty %}<li>{% translate "No history events yet." %}</li>{% endfor %}
   </ol>
   {% include "management/_pagination.html" with page=history_page %}
 </section>
 {% elif tab == 'management' %}
 <section class="panel">
   <h2>{% translate "Project management" %}</h2>
-  <p>{% translate "Estimated costs:" %} {{ cost_totals.estimated|money }} {% translate "· Performed:" %} {{ cost_totals.actual|money }}</p>
+  <p>{% translate "Estimated costs:" %} {{ cost_totals.estimated|money }} · {% translate "Actual:" %} {{ cost_totals.actual|money }}</p>
   {% if earned_value %}{% include "management/_earned_value.html" with ev=earned_value %}{% endif %}
   <nav class="secondary-navigation" aria-label="{% translate "Project management" %}">
     {% for kind,label in resources %}{% module_link "management:project-records" hide %}<a class="ui-tab" href="{% scope_link %}{% url 'management:project-records' project.pk kind %}{% endscope_link %}">{{ label }}</a>{% endmodule_link %}{% endfor %}
@@ -139,21 +136,21 @@
       <p>{% translate "Tasks carry out work packages; milestones mark events of zero duration. Both are tracked in the schedule and are not part of the WBS." %}</p>
     </div>
   </div>
-<div data-scroll-region class="ui-table-scroll">
+<div data-scroll-region class="ui-table-scroll operational-table">
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "Schedule item" %}</th>
-        <th>{% translate "Owner" %}</th>
-        <th>{% translate "Status" %}</th>
-        <th>{% translate "Start" %}</th>
-        <th>{% translate "End" %}</th>
+        <th scope="col">{% translate "Schedule item" %}</th>
+        <th scope="col">{% translate "Owner" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% translate "Start" %}</th>
+        <th scope="col">{% translate "End" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for row in execution_rows %}
       <tr data-hierarchy-row="{{ row.id }}" data-ancestors="{{ row.ancestors }}"{% if row.group %} class="project-structure-group"{% endif %}>
-        <td>
+        <td data-label="{% translate 'Schedule item' %}">
           <div class="project-structure-item" style="--task-depth: {{ row.depth }}">
             {% include "management/_project_hierarchy_toggle.html" %}
             <div>
@@ -161,11 +158,11 @@
             </div>
           </div>
         </td>
-        <td>{{ row.assignee_name }}</td>
-        <td>{{ row.status_label }}{% if row.blocked_by_dependency %} {% translate "· Dependence pending:" %} {% if row.blocked_start %}{% translate "start" %}{% endif %}{% if row.blocked_start and row.blocked_finish %} {% translate "and" %} {% endif %}{% if row.blocked_finish %}{% translate "conclusion" %}{% endif %}{% endif %}
+        <td data-label="{% translate 'Owner' %}">{{ row.assignee_name }}</td>
+        <td data-label="{% translate 'Status' %}">{{ row.status_label }}{% if row.blocked_by_dependency %} · {% if row.blocked_start and row.blocked_finish %}{% translate "Pending dependency: start and finish" %}{% elif row.blocked_start %}{% translate "Pending dependency: start" %}{% elif row.blocked_finish %}{% translate "Pending dependency: finish" %}{% else %}{% translate "Pending dependency" %}{% endif %}{% endif %}
         </td>
-        <td>{{ row.start|localized_date }}</td>
-        <td>{{ row.end|localized_date }}</td>
+        <td data-label="{% translate 'Start' %}">{{ row.start|localized_date }}</td>
+        <td data-label="{% translate 'End' %}">{{ row.end|localized_date }}</td>
       </tr>
       {% empty %}
       <tr>

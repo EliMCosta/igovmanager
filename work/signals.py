@@ -603,7 +603,7 @@ def protect_assignment_removal(sender, instance: RoleAssignment, **kwargs):
 def protect_project_member_removal(sender, instance: ProjectMember, **kwargs):
     if instance.user_id == instance.project.manager_id:
         raise ValidationError(
-            gettext("Change the person responsible for the project before removing it from the team.")
+            gettext("Change the person responsible for the project before removing them from the team.")
         )
     from core.forms import person_label
 

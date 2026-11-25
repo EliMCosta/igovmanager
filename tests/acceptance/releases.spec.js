@@ -45,7 +45,7 @@ test("versions, projects, and releases pass through testing, pilot, and producti
   await expect(page.getByText('Completed', {exact:true}).first()).toBeVisible();
   await page.screenshot({path:test.info().outputPath('releases-acceptance.png'), fullPage:true});
   await page.goto(`/manage/portfolio/projects/${fixture.project}/views/gantt/`);
-  await expect(page.locator('main').getByRole('heading', {name:'Timetable', exact:true})).toBeVisible();
+  await expect(page.locator('main').getByRole('heading', {name:'Schedule', exact:true})).toBeVisible();
   await page.setViewportSize({width:390,height:844});
   await page.goto('/manage/management/releases/');
   await expect(page.getByRole('heading', {name:'Releases', exact:true})).toBeVisible();

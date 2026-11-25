@@ -217,7 +217,11 @@ def evaluate_project_transition(
         if dependency_conflicts(task, action, dependencies):
             restriction("require_dependencies", pending_dependency_message(task, action, dependencies))
     if target == "DONE":
-        checklist = getattr(task, "_prefetched_objects_cache", {}).get("checklist") if _checks else None
+        checklist = (
+            getattr(task, "_prefetched_objects_cache", {}).get("checklist")
+            if (_checks is not None or getattr(task, "_gantt_draft_new", False))
+            else None
+        )
         incomplete = (
             any(item.completed_at is None and not item.not_applicable_reason for item in checklist)
             if checklist is not None
@@ -228,7 +232,7 @@ def evaluate_project_transition(
             raise ValidationError(CHECKLIST_PENDING)
         if task.structure_type == TaskStructure.MILESTONE and not task.acceptance_criteria.strip():
             restriction(
-                "require_milestone_criteria", gettext("Register the accept criteria for the milestone.")
+                "require_milestone_criteria", gettext("Register the acceptance criteria for the milestone.")
             )
     return warnings
 

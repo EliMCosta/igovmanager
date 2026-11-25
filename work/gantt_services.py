@@ -1,8 +1,10 @@
 """Transactional Gantt editing with a read-only, in-memory preview."""
 
+from collections import defaultdict
 from copy import deepcopy
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cache
 from uuid import UUID, uuid5
 
 from django.contrib.auth import get_user_model
@@ -13,17 +15,34 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 
-from core.models import AccessRole, Capability, CapabilityCode
-from core.permissions import has_action_capability
+from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+from core.permissions import (
+    CapabilityGrants,
+    action_capability_candidates,
+    has_action_capability,
+    read_capability_snapshot,
+    unit_tree_scope,
+)
 
 from .adapters import can_plan_source_dates, set_planned_dates, source_editable_fields
-from .models import CalendarException, Project, Task, TaskDependency, TaskStatus, TaskStructure, TaskTemplate
+from .models import (
+    CalendarException,
+    Project,
+    Task,
+    TaskChecklistItem,
+    TaskDependency,
+    TaskStatus,
+    TaskStructure,
+    TaskTemplate,
+)
 from .permissions import (
+    assignee_action,
     can_execute_task,
     can_manage_project,
     can_manage_task,
     can_reassign_task,
     can_view_tasks,
+    required_capability_action,
 )
 from .project_queries import task_structure_label, workspace_data
 from .project_services import (
@@ -46,6 +65,7 @@ from .project_services import (
 )
 from .scheduling import FIELDS, annotate_float, applying_schedule, normalize_task
 from .services import (
+    _require_assignable,
     assign_task,
     create_task,
     prepare_task_transition,
@@ -66,7 +86,7 @@ def _load(actor, project):
     tasks = {
         str(task.pk): task
         for task in Task.objects.filter(project__in=projects)
-        .prefetch_related("activities")
+        .prefetch_related("activities", "checklist", "followers", "project__memberships")
         .select_related("project", "parent", "assignee", "required_role", "required_capability", "unit")
     }
     dependencies = {}
@@ -156,6 +176,75 @@ def _field_payload(item):
 
 
 def editor_data(*, actor, project, facts=None):
+    with read_capability_snapshot(actor), unit_tree_scope():
+        return _editor_data(actor=actor, project=project, facts=facts)
+
+
+def _set_assignment_choices(data, project, tasks):
+    """Share choices across rows with identical assignment rules."""
+    rows = [row for row in data["tasks"] if row["capabilities"]["assign"]]
+    team = {project.manager_id, *(member.user_id for member in project.memberships.all())}
+    users = list(
+        get_user_model()
+        .objects.filter(pk__in=team, is_active=True)
+        .order_by("first_name", "last_name", "username")
+    )
+    task_capability = CapabilityCode.TASKS_MANAGE
+    required_roles = {row["required_role"] for row in rows if row["required_role"]}
+    checks = {(task_capability, "read"), (task_capability, "execute")}
+    for row in rows:
+        if capability := row["required_capability"]:
+            checks.add((capability, "read"))
+            checks.add((capability, required_capability_action(capability)))
+    codes = {
+        code for capability, action in checks for code in action_capability_candidates(capability, action)
+    }
+    assignments = RoleAssignment.objects.filter(user_id__in=team, role__active=True).filter(
+        Q(role__capabilities__code__in=codes) | Q(role_id__in=required_roles)
+    )
+    grants_by_user = defaultdict(list)
+    roles_by_user = defaultdict(set)
+    for user_id, role, unit, code in assignments.values_list(
+        "user_id", "role_id", "unit_id", "role__capabilities__code"
+    ):
+        grants_by_user[user_id].append((role, unit, code))
+        roles_by_user[user_id].add((role, str(unit or "")))
+    grants = {user.pk: CapabilityGrants(user, rows=grants_by_user[user.pk]) for user in users}
+
+    @cache
+    def allowed_units(user_id, capability, action):
+        return grants[user_id].units(capability, action)
+
+    def permits(user_id, unit, capability, action):
+        units = allowed_units(user_id, capability, action)
+        return units is None or unit in units
+
+    def choices(unit, action, role=None, capability=None):
+        return [
+            {"id": user.pk, "label": user.get_full_name() or user.username}
+            for user in users
+            if permits(user.pk, unit, task_capability, action)
+            and (not role or (role, "") in roles_by_user[user.pk] or (role, unit) in roles_by_user[user.pk])
+            and (not capability or permits(user.pk, unit, capability, required_capability_action(capability)))
+        ]
+
+    project_unit = str(project.unit_id or "")
+    units = {project_unit, *(row["unit"] for row in rows)}
+    data["users_by_unit"] = {unit: choices(unit, "execute") for unit in units}
+    data["users"] = data["users_by_unit"][project_unit]
+    groups = {}
+    for row in rows:
+        action = assignee_action(tasks[row["id"]])
+        if action == "execute" and not row["required_role"] and not row["required_capability"]:
+            continue
+        key = (row["unit"], action, row["required_role"], row["required_capability"])
+        if key not in groups:
+            groups[key] = len(data["assignment_groups"])
+            data["assignment_groups"].append(choices(*key))
+        row["assignment_group"] = groups[key]
+
+
+def _editor_data(*, actor, project, facts=None):
     from .custom_fields import definitions
     from .project_configuration import require_project_view
     from .workspace_facts import WorkspaceFacts
@@ -221,6 +310,8 @@ def editor_data(*, actor, project, facts=None):
             # The server's day, so the editor and the scheduling engine agree on "today".
             "today": timezone.localdate().isoformat(),
             "users": [],
+            "users_by_unit": {},
+            "assignment_groups": [],
             "roles": [],
             "capabilities": [],
             "custom_fields": [_field_payload(item) for item in definitions(project)],
@@ -242,11 +333,7 @@ def editor_data(*, actor, project, facts=None):
         }
     )
     if allowed:
-        user_ids = {project.manager_id, *project.memberships.values_list("user_id", flat=True)}
-        data["users"] = [
-            {"id": user.pk, "label": user.get_full_name() or user.username}
-            for user in get_user_model().objects.filter(pk__in=user_ids, is_active=True)
-        ]
+        _set_assignment_choices(data, facts.projects[project.pk], tasks)
         data["roles"] = [
             {"id": str(obj.pk), "label": str(obj)} for obj in AccessRole.objects.filter(active=True)
         ]
@@ -319,11 +406,10 @@ def _check_dependency(dep, dependencies, grouped):
         and other.dependency_type == dep.dependency_type
         for other in dependencies.values()
     ):
-        raise ValidationError(gettext("This dependence already exists."))
+        raise ValidationError(gettext("This dependency already exists."))
     return validate_executed_dependency(dep) or []
 
 
-@transaction.atomic
 @dataclass
 class _Draft:
     """The in-memory schedule an edit preview mutates, one operation at a time."""
@@ -395,8 +481,19 @@ def _create_task(draft, op, kind, ref, grouped):
         updated_by=actor,
     )
     normalize_task(task, {"start_date": op["start"], **{k: op[k] for k in FIELDS if k in op}}, creating=True)
+    _require_assignable(task)
     validate_draft_task(task, dependencies.values())
     task._state.adding = False
+    task._gantt_draft_new = True
+    task._prefetched_objects_cache = {
+        "activities": [],
+        "checklist": [
+            TaskChecklistItem(task=task, title=title, position=position)
+            for position, title in enumerate(template.checklist_items, start=1)
+        ]
+        if template
+        else [],
+    }
     tasks[ref] = task
     draft.refs[task.pk] = ref
     return task
@@ -427,7 +524,7 @@ def _edit_dependency(draft, op, kind, ref, grouped):
         and existing.predecessor.project_id != project.pk
         and (left.pk != existing.predecessor_id or right.pk != existing.successor_id)
     ):
-        raise ValidationError(gettext("Keep the extremes of external dependence; change only the interval."))
+        raise ValidationError(gettext("Keep the endpoints of an external dependency; change only the lag."))
     if not existing and (not ref.startswith("link:") or ref in draft.before_deps):
         raise ValidationError(gettext("Invalid new dependency reference."))
     dep = TaskDependency(
@@ -449,6 +546,8 @@ def _edit_calendar(draft, op, kind, ref, grouped):
     current = next((c for c in rows if c.pk == calendar_refs.get(ref)), None)
     if kind == "remove_calendar" and current is None:
         raise ValidationError(gettext("Calendar exception not found."))
+    if kind == "calendar" and current is None and not ref.startswith("calendar:"):
+        raise ValidationError(gettext("Invalid new calendar exception reference."))
     rows = [c for c in rows if c.pk != calendar_refs.get(ref)]
     if kind == "calendar":
         item = CalendarException(
@@ -553,6 +652,7 @@ def _assign_task(draft, task, op, kind, grouped):
                 authorized=True,
             )
             draft.warnings.extend(task.transition_warnings)
+    _require_assignable(task)
     validate_draft_task(task, draft.dependencies.values())
     return None
 
@@ -692,7 +792,9 @@ def _preview(*, actor, project, version, operations):
         raise ValidationError(gettext("Project closed cannot be edited."))
     if not can_view_tasks(actor, tasks.values()):
         raise PermissionDenied(gettext("The schedule contains restricted tasks."))
-    if version != _version(projects):
+    if version != fingerprint(
+        schedule_snapshot(projects, tasks=tasks.values(), dependencies=dependencies.values())
+    ):
         raise ProjectConflict(gettext("The schedule changed; update the page before reviewing the draft."))
     before = _task_values_by_ref(tasks)
     refs = {task.pk: key for key, task in tasks.items()}
@@ -756,9 +858,10 @@ def simulate_gantt(*, actor, project, version, operations):
     payload = GanttSimulationSerializer(data={"version": version, "operations": operations})
     payload.is_valid(raise_exception=True)
     try:
-        changes, _, projects, warnings, transitions = _preview(
-            actor=actor, project=project, **payload.validated_data
-        )
+        with read_capability_snapshot(actor):
+            changes, _, projects, warnings, transitions = _preview(
+                actor=actor, project=project, **payload.validated_data
+            )
     except ProjectConflict:
         raise
     except ValidationError as exc:
@@ -766,10 +869,17 @@ def simulate_gantt(*, actor, project, version, operations):
     if not changes and all(op["type"] == "recalculate" for op in payload.validated_data["operations"]):
         # A recalculation that moves nothing proves the schedule current: drop the stale warning,
         # and hand the editor the version without it.
-        Project.objects.filter(pk__in=[p.pk for p in projects]).update(schedule_needs_recalculation=False)
-        for item in projects:
-            item.schedule_needs_recalculation = False
-        version = payload.validated_data["version"] = _version(projects)
+        with transaction.atomic():
+            lock_graph()
+            current_ids = [p.pk for p in connected_projects(project)]
+            current_projects = list(
+                Project.objects.select_for_update().filter(pk__in=current_ids).order_by("pk")
+            )
+            if _version(current_projects) == version:
+                Project.objects.filter(pk__in=current_ids).update(schedule_needs_recalculation=False)
+                for item in current_projects:
+                    item.schedule_needs_recalculation = False
+                version = payload.validated_data["version"] = _version(current_projects)
     serialized = GanttSimulationSerializer(payload.validated_data).data
     token = signing.dumps(
         {"actor": actor.pk, "project": str(project.pk), "review": fingerprint(changes), **serialized},

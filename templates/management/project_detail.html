@@ -108,25 +108,25 @@
       <h2>{% translate "Plan key results this project supports" %}</h2>
     </div>
     <p class="ui-hint">{% translate "Derived from the plan actions linked to this project; measured by official indicator measurements." %}</p>
-    <div data-scroll-region class="ui-table-scroll">
+    <div data-scroll-region class="ui-table-scroll operational-table">
       <table class="ui-table">
         <thead>
           <tr>
-            <th>{% translate "Key result" %}</th>
-            <th>{% translate "Target" %}</th>
-            <th>{% translate "Progress" %}</th>
-            <th>{% translate "Through actions" %}</th>
+            <th scope="col">{% translate "Key result" %}</th>
+            <th scope="col">{% translate "Target" %}</th>
+            <th scope="col">{% translate "Progress" %}</th>
+            <th scope="col">{% translate "Through actions" %}</th>
           </tr>
         </thead>
         <tbody>
           {% for row in plan_key_results %}
           <tr>
-            <td>{{ row.commitment.definition_snapshot.code|record_code }} — {{ row.commitment.definition_snapshot.name }}</td>
-            <td>{{ row.commitment.target_value|localized_number }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td>
-            <td>
+            <td data-label="{% translate 'Key result' %}">{{ row.commitment.definition_snapshot.code|record_code }} — {{ row.commitment.definition_snapshot.name }}</td>
+            <td data-label="{% translate 'Target' %}">{{ row.commitment.target_value|localized_number }} {{ row.commitment.definition_snapshot.unit_of_measure.label }} · {{ row.commitment.target_date|date:"SHORT_DATE_FORMAT" }}</td>
+            <td data-label="{% translate 'Progress' %}">
               {% include "management/_key_result.html" with kr=row.summary %}
             </td>
-            <td>
+            <td data-label="{% translate 'Through actions' %}">
               {% for action in row.actions %}{{ action.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}
             </td>
           </tr>

@@ -1,5 +1,6 @@
 """Shared Scrum rules for HTML and API, serialized with project/task mutations."""
 
+from collections import defaultdict
 from datetime import datetime, timedelta
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -15,7 +16,7 @@ from work.models import ProjectApproach, TaskStructure
 from work.scrum_models import BacklogState
 
 from .models import BacklogItem, Project, Sprint, SprintItem, Task
-from .permissions import can_be_assigned, can_manage_task, can_view_task
+from .permissions import can_be_assigned, can_manage_task, can_view_task, task_queryset_for_user
 from .project_services import ProjectConflict, lock_graph, record, require_detail, require_manager
 from .services import create_task, update_task
 
@@ -57,11 +58,16 @@ def validate_backlog_structure(task):
     if entry and (task.project_id != entry.project_id or task.structure_type != TaskStructure.PACKAGE):
         raise ValidationError(gettext("Delivery must remain as a package in the Backlog project."))
     if previous and previous.project_id and previous.project_id != task.project_id:
-        previous_parents = dict(
-            Task.objects.filter(project_id=previous.project_id).values_list("pk", "parent_id")
+        accepted_deliveries = list(
+            BacklogItem.objects.filter(project_id=previous.project_id, state="DONE").values_list(
+                "delivery_id", flat=True
+            )
         )
-        for accepted in BacklogItem.objects.filter(project_id=previous.project_id, state="DONE"):
-            if task.pk in descendant_ids(previous_parents, accepted.delivery_id):
+        if accepted_deliveries:
+            previous_parents = dict(
+                Task.objects.filter(project_id=previous.project_id).values_list("pk", "parent_id")
+            )
+            if any(task.pk in descendant_ids(previous_parents, delivery) for delivery in accepted_deliveries):
                 raise ValidationError(gettext("Reopen the backlog delivery before changing your hierarchy."))
     if not task.project_id:
         return
@@ -106,6 +112,15 @@ def validate_project_scrum(project):
         raise ValidationError(gettext("Close or cancel active sprint before closing the project."))
     if not project.scrum_enabled and project.sprints.filter(state="ACTIVE").exists():
         raise ValidationError(gettext("Close or cancel active sprint before deactivating Scrum."))
+    if (
+        not project.scrum_enabled
+        and SprintItem.objects.filter(
+            allocated=True, sprint__project_id=project.pk, sprint__state="PLANNED"
+        ).exists()
+    ):
+        raise ValidationError(
+            gettext("Remove allocated items from planned sprints before deactivating Scrum.")
+        )
     if (
         project.planned_start
         and project.planned_end
@@ -459,10 +474,36 @@ def scrum_action(
     )
 
 
+def project_visible_tasks(project, actor, *, with_activities=True):
+    """Load a project's visible tasks once and index descendant activities by ancestor."""
+    visible_tasks = list(task_queryset_for_user(actor, project.tasks.all()))
+    visible_ids = {task.pk for task in visible_tasks}
+    if not with_activities:
+        return visible_ids, {}
+    parents = dict(project.tasks.values_list("pk", "parent_id"))
+    activities_by_ancestor = defaultdict(list)
+    for task in visible_tasks:
+        if task.structure_type != TaskStructure.ACTIVITY:
+            continue
+        seen = {task.pk}
+        current = parents.get(task.pk)
+        while current is not None and current not in seen:
+            seen.add(current)
+            activities_by_ancestor[current].append(task)
+            current = parents.get(current)
+    return visible_ids, activities_by_ancestor
+
+
 def scrum_data(project, actor):
     require_detail(actor, project)
     if not project.scrum_visible:
         raise Http404
+    visible_ids, activities_by_ancestor = project_visible_tasks(project, actor)
+    sprints = list(project.sprints.prefetch_related("items__item__delivery"))
+    reports = {s.pk: sprint_report(s, actor, visible_ids=visible_ids) for s in sprints}
+    closed_sprints = sorted(
+        (s for s in sprints if s.state == "CLOSED"), key=lambda s: s.end_date, reverse=True
+    )[:6][::-1]
     return {
         "scrum_enabled": project.scrum_enabled,
         "backlog": [
@@ -479,12 +520,11 @@ def scrum_data(project, actor):
                 "position": item.position,
                 "tasks": [
                     {"id": str(t.pk), "title": t.title, "status": t.status}
-                    for t in item.tasks.all()
-                    if can_view_task(actor, t)
+                    for t in activities_by_ancestor.get(item.delivery_id, ())
                 ],
             }
             for item in project.backlog_items.select_related("delivery")
-            if can_view_task(actor, item.delivery)
+            if item.delivery_id in visible_ids
         ],
         "sprints": [
             {
@@ -497,8 +537,8 @@ def scrum_data(project, actor):
                 "closed_at": s.closed_at,
                 "cancellation_reason": s.cancellation_reason,
                 "capacity_points": s.capacity_points,
-                "committed_points": (report := sprint_report(s, actor))["committed"],
-                "completed_points": report["completed"],
+                "committed_points": reports[s.pk]["committed"],
+                "completed_points": reports[s.pk]["completed"],
                 "items": [
                     {
                         "item": str(e.item_id),
@@ -507,12 +547,14 @@ def scrum_data(project, actor):
                         "result": e.result,
                     }
                     for e in s.items.all()
-                    if can_view_task(actor, e.item.delivery)
+                    if e.item.delivery_id in visible_ids
                 ],
             }
-            for s in project.sprints.prefetch_related("items__item__delivery")
+            for s in sprints
         ],
-        "average_velocity": velocity(project, actor)["average"],
+        "average_velocity": velocity(
+            project, actor, sprints=closed_sprints, reports=reports, visible_ids=visible_ids
+        )["average"],
     }
 
 
@@ -598,21 +640,29 @@ def move_scrum_card(*, actor, project, item, source, destination, before, versio
     )
 
 
-def _sprint_entries(sprint, actor):
+def _sprint_entries(sprint, actor, *, visible_ids=None):
     """(points, completed date or None) of the committed items a sprint report counts.
 
     Open sprints count their current allocation; finished ones their snapshots, except
     items removed before the end."""
     rows = []
-    for entry in sprint.items.select_related("item__delivery"):
-        if not can_view_task(actor, entry.item.delivery):
+    entries = (
+        sprint.items.all()
+        if "items" in getattr(sprint, "_prefetched_objects_cache", {})
+        else sprint.items.select_related("item__delivery")
+    )
+    for entry in entries:
+        if visible_ids is not None:
+            if entry.item.delivery_id not in visible_ids:
+                continue
+        elif not can_view_task(actor, entry.item.delivery):
             continue
         if sprint.state in {"PLANNED", "ACTIVE"}:
             if entry.allocated:
                 completed = entry.item.completed_at if entry.item.state == BacklogState.DONE else None
                 rows.append(
                     (
-                        entry.item.story_points or 0,
+                        entry.item.story_points,
                         timezone.localtime(completed).date() if completed else None,
                     )
                 )
@@ -620,19 +670,24 @@ def _sprint_entries(sprint, actor):
             completed = entry.result.get("completed_at") if entry.result["outcome"] == "DONE" else None
             rows.append(
                 (
-                    entry.result.get("points") or 0,
+                    entry.result.get("points"),
                     timezone.localtime(datetime.fromisoformat(completed)).date() if completed else None,
                 )
             )
     return rows
 
 
-def sprint_report(sprint, actor):
+def sprint_report(sprint, actor, *, visible_ids=None):
     """Committed and completed story points, and the daily burndown against the ideal line."""
-    rows = _sprint_entries(sprint, actor)
-    committed = sum(points for points, _ in rows)
+    rows = _sprint_entries(sprint, actor, visible_ids=visible_ids)
+    committed = sum(points for points, _ in rows if points is not None)
     days = (sprint.end_date - sprint.start_date).days
-    last = sprint.end_date if sprint.state != "ACTIVE" else min(sprint.end_date, timezone.localdate())
+    if sprint.state == "ACTIVE":
+        last = min(sprint.end_date, timezone.localdate())
+    elif sprint.closed_at:
+        last = min(sprint.end_date, timezone.localtime(sprint.closed_at).date())
+    else:
+        last = sprint.end_date
     burndown = []
     if sprint.state != "PLANNED":
         for offset in range(days + 1):
@@ -642,26 +697,38 @@ def sprint_report(sprint, actor):
                     "date": day,
                     "ideal": round(committed * (1 - offset / days), 1) if days else 0,
                     # Only days already lived have an actual value.
-                    "remaining": committed - sum(points for points, done in rows if done and done <= day)
+                    "remaining": committed
+                    - sum(points for points, done in rows if points is not None and done and done <= day)
                     if day <= last
                     else None,
                 }
             )
     return {
         "committed": committed,
-        "completed": sum(points for points, done in rows if done),
+        "completed": sum(points for points, done in rows if points is not None and done),
         "capacity": sprint.capacity_points,
-        "unestimated": sum(not points for points, _ in rows),
+        "unestimated": sum(points is None for points, _ in rows),
         "burndown": burndown,
     }
 
 
-def velocity(project, actor, *, limit=6):
+def velocity(project, actor, *, limit=6, sprints=None, reports=None, visible_ids=None):
     """Committed and completed points of the latest closed sprints, oldest first."""
-    sprints = list(project.sprints.filter(state="CLOSED").order_by("-end_date")[:limit])[::-1]
+    if sprints is None:
+        sprints = list(
+            project.sprints.filter(state="CLOSED")
+            .prefetch_related("items__item__delivery")
+            .order_by("-end_date")[:limit]
+        )[::-1]
+    if visible_ids is None and sprints and reports is None:
+        visible_ids, _ = project_visible_tasks(project, actor, with_activities=False)
     history = []
     for sprint in sprints:
-        report = sprint_report(sprint, actor)
+        report = (
+            reports[sprint.pk]
+            if reports is not None and sprint.pk in reports
+            else sprint_report(sprint, actor, visible_ids=visible_ids)
+        )
         history.append({"sprint": sprint, "committed": report["committed"], "completed": report["completed"]})
     return {
         "sprints": history,

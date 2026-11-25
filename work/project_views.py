@@ -36,7 +36,9 @@ from .permissions import (
     can_manage_project,
     can_view_project_changes,
     can_view_project_detail,
+    can_view_task,
     can_view_tasks,
+    is_project_participant,
     project_queryset_for_user,
     task_queryset_for_user,
 )
@@ -53,7 +55,6 @@ from .project_services import (
     RESOURCE_MODELS,
     ProjectConflict,
     apply_schedule,
-    baseline_visible,
     can_decide_change,
     can_request_change,
     create_baseline,
@@ -61,22 +62,24 @@ from .project_services import (
     move_card,
     remove_resource,
     require_detail,
+    require_manager,
     resource_queryset,
     save_dependency,
     save_resource,
     simulate_schedule,
+    visible_baselines,
 )
 from .resources import resource_load
 from .scheduling import annotate_float
 
 RESOURCE_LABELS = {
     "calendar": gettext_lazy("Calendar exceptions"),
-    "charter": gettext_lazy("Opening and closing term"),
-    "stakeholders": gettext_lazy("Parties concerned"),
+    "charter": gettext_lazy("Project charter and closure"),
+    "stakeholders": gettext_lazy("Stakeholders"),
     "fields": gettext_lazy("Custom task fields"),
     "costs": gettext_lazy("Costs per delivery or work package"),
     "risks": gettext_lazy("Project risks"),
-    "changes": gettext_lazy("Requests for change"),
+    "changes": gettext_lazy("Change requests"),
 }
 
 
@@ -180,7 +183,8 @@ def workspace(request, pk, tab):
     # On the whole schedule, before filters hide links of the chain. A unit scope already
     # dropped part of the chain, so no highlight is better than a wrong one.
     if tab == "gantt" and unit_scope is None:
-        annotate_float(project, rows, data["dependencies"])
+        if editor is None:
+            annotate_float(project, rows, data["dependencies"])
     else:
         for row in rows:
             row["total_float"], row["critical"] = None, False
@@ -296,6 +300,11 @@ def workspace(request, pk, tab):
         }
         for row in (scheduled_rows + forecast if tab == "gantt" else [])
     ]
+    members = list(project.memberships.select_related("user", "unit"))
+    member_units = sorted(
+        {member.unit.pk: member.unit for member in members if member.unit_id}.values(),
+        key=lambda unit: (unit.code, str(unit.pk)),
+    )
     context = {
         "project": project,
         "tab": tab,
@@ -306,6 +315,7 @@ def workspace(request, pk, tab):
         "can_manage": can_manage_project(request.user, project),
         "can_assign_members": can_manage_project(request.user, project, action="assign"),
         "can_create_task": project.status not in {"COMPLETED", "CANCELLED"}
+        and is_project_participant(request.user, project)
         and has_action_capability(
             request.user, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
         ),
@@ -382,7 +392,8 @@ def workspace(request, pk, tab):
             {"date": c.date.isoformat(), "label": c.label, "working": c.working}
             for c in project.calendar_exceptions.all()
         ],
-        "members": project.memberships.select_related("user", "unit"),
+        "members": members,
+        "member_units": member_units,
         "priorities": WorkPriority.choices,
         "deliveries": [row for row in data["tasks"] if row["group"]],
         "resources": [
@@ -408,16 +419,18 @@ def workspace(request, pk, tab):
     baseline_id = request.GET.get("baseline")
     # Historical snapshots can include task titles that are now restricted.
     if tab == "gantt" and can_view_tasks(request.user, project.tasks.all()):
-        baselines = project.schedule_baselines.filter(
-            pk__in=[
-                item.pk for item in project.schedule_baselines.all() if baseline_visible(request.user, item)
-            ]
-        )
+        baselines = visible_baselines(request.user, project.schedule_baselines.all())
         context["baselines"] = baselines
         try:
-            baseline = baselines.filter(pk=UUID(baseline_id)).first() if baseline_id else baselines.first()
+            selected_id = UUID(baseline_id) if baseline_id else None
         except ValueError:
             baseline = None
+        else:
+            baseline = (
+                next((item for item in baselines if item.pk == selected_id), None)
+                if selected_id
+                else (baselines[0] if baselines else None)
+            )
         if baseline:
             current = {row["id"]: row for row in data["tasks"]}
             comparison = []
@@ -609,6 +622,7 @@ def resource_edit(request, pk, kind, record_pk=None):
 @login_required
 def schedule_edit(request, pk):
     project = project_for_request(request, pk)
+    require_manager(request.user, project)
     form = ScheduleForm(request.POST or None, actor=request.user, project=project)
     result, error, code = None, "", 200
     if request.method == "POST" and request.POST.get("token"):
@@ -665,11 +679,20 @@ def schedule_edit(request, pk):
 @login_required
 def dependency_edit(request, pk, dependency_pk=None):
     project = project_for_request(request, pk)
+    require_manager(request.user, project)
     instance = (
-        get_object_or_404(TaskDependency, pk=dependency_pk, successor__project=project)
+        get_object_or_404(
+            TaskDependency.objects.select_related("predecessor", "successor"),
+            pk=dependency_pk,
+            successor__project=project,
+        )
         if dependency_pk
         else None
     )
+    if instance is not None and not (
+        can_view_task(request.user, instance.predecessor) and can_view_task(request.user, instance.successor)
+    ):
+        raise Http404
     initial = (
         {
             "predecessor": instance.predecessor_id,
@@ -719,6 +742,7 @@ def dependency_edit(request, pk, dependency_pk=None):
 @login_required
 def baseline_create(request, pk):
     project = project_for_request(request, pk)
+    require_manager(request.user, project)
     form = BaselineForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:

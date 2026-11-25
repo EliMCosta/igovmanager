@@ -119,10 +119,14 @@ class GanttEditorSerializer(WorkspaceSerializer):
     actor = serializers.IntegerField()
     start = serializers.DateField()
     end = serializers.DateField()
+    today = serializers.DateField()
     users = serializers.ListField(child=serializers.DictField())
+    users_by_unit = serializers.DictField(child=serializers.ListField(child=serializers.DictField()))
+    assignment_groups = serializers.ListField(child=serializers.ListField(child=serializers.DictField()))
     roles = serializers.ListField(child=serializers.DictField())
     capabilities = serializers.ListField(child=serializers.DictField())
     custom_fields = serializers.ListField(child=serializers.DictField())
+    task_templates = serializers.ListField(child=serializers.DictField())
 
 
 class GanttResultSerializer(serializers.Serializer):

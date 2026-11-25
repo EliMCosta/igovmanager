@@ -8,15 +8,23 @@ from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
 from core.module_access import availability_for_request, require_modules
+from core.permissions import read_capability_snapshot
 from work.scrum_models import BacklogState
 
 from .models import BacklogItem, Sprint
-from .permissions import can_manage_project, can_manage_task, can_view_task, task_queryset_for_user
+from .permissions import can_manage_project, can_manage_task, task_queryset_for_user
 from .project_services import ProjectConflict
 from .project_views import project_for_request
 from .scrum_api import ScrumActionSerializer
 from .scrum_forms import BacklogForm, SprintForm
-from .scrum_services import require_delivery_access, save_scrum, scrum_action, sprint_report, velocity
+from .scrum_services import (
+    project_visible_tasks,
+    require_delivery_access,
+    save_scrum,
+    scrum_action,
+    sprint_report,
+    velocity,
+)
 
 
 def burndown_chart(report, width=560, height=200, pad=28):
@@ -71,22 +79,28 @@ def workspace(request, project, tab):
     if not project.scrum_visible:
         raise Http404
     context = context_for(request, project, tab)
+    visible_ids, _ = project_visible_tasks(project, request.user, with_activities=False)
     items = [
         item
         for item in project.backlog_items.select_related("delivery")
         .prefetch_related("sprint_entries__sprint")
         .order_by("position", "created_at", "pk")
-        if can_view_task(request.user, item.delivery)
+        if item.delivery_id in visible_ids
     ]
     for item in items:
         item.allocation = next((e for e in item.sprint_entries.all() if e.allocated), None)
     context["items"] = items
     if tab == "sprints":
-        sprints = list(project.sprints.all())
+        sprints = list(project.sprints.prefetch_related("items__item__delivery"))
         active = [sprint for sprint in sprints if sprint.state == "ACTIVE"]
         for sprint in active:
-            sprint.progress = sprint_report(sprint, request.user)
-        history = velocity(project, request.user)
+            sprint.progress = sprint_report(sprint, request.user, visible_ids=visible_ids)
+        closed_for_velocity = sorted(
+            (sprint for sprint in sprints if sprint.state == "CLOSED"),
+            key=lambda sprint: sprint.end_date,
+            reverse=True,
+        )[:6][::-1]
+        history = velocity(project, request.user, sprints=closed_for_velocity, visible_ids=visible_ids)
         context.update(
             active_sprints=active,
             planned_sprints=sorted(
@@ -161,17 +175,14 @@ def detail(request, pk, kind, record_pk):
         raise Http404
     context = context_for(request, project, kind)
     if kind == "sprints":
-        obj = get_object_or_404(Sprint, project=project, pk=record_pk)
-        entries = [
-            entry
-            for entry in obj.items.select_related("item__delivery")
-            if can_view_task(request.user, entry.item.delivery)
-        ]
+        obj = get_object_or_404(
+            Sprint.objects.prefetch_related("items__item__delivery"), project=project, pk=record_pk
+        )
+        visible_ids, activities_by_ancestor = project_visible_tasks(project, request.user)
+        entries = [entry for entry in obj.items.all() if entry.item.delivery_id in visible_ids]
         for entry in entries:
             entry.visible_tasks = (
-                [t for t in entry.item.tasks.all() if can_view_task(request.user, t)]
-                if entry.allocated
-                else []
+                list(activities_by_ancestor.get(entry.item.delivery_id, ())) if entry.allocated else []
             )
         context.update(
             sprint=obj,
@@ -182,51 +193,45 @@ def detail(request, pk, kind, record_pk):
                 for item in project.backlog_items.filter(state="PENDING")
                 .exclude(sprint_entries__allocated=True)
                 .select_related("delivery")
-                if can_view_task(request.user, item.delivery)
+                if item.delivery_id in visible_ids
             ],
             done_count=sum(e.item.state == BacklogState.DONE for e in entries if e.allocated),
             pending_count=sum(e.item.state != BacklogState.DONE for e in entries if e.allocated),
-            report=(report := sprint_report(obj, request.user)),
+            report=(report := sprint_report(obj, request.user, visible_ids=visible_ids)),
             burndown=burndown_chart(report),
         )
     elif kind == "backlog":
-        obj = get_object_or_404(BacklogItem, project=project, pk=record_pk)
+        obj = get_object_or_404(BacklogItem.objects.select_related("delivery"), project=project, pk=record_pk)
         require_delivery_access(request.user, obj)
-        tasks = list(obj.tasks.select_related("parent"))
-        available_tasks = []
-        for task in (
-            task_queryset_for_user(request.user)
-            .filter(project=project, structure_type="ACTIVITY", source_managed=False)
-            .exclude(pk__in=[t.pk for t in tasks])
-            .select_related("parent")
-        ):
-            if can_view_task(request.user, task) and can_manage_task(request.user, task):
-                task.current_parent_title = (
-                    task.parent.title
-                    if task.parent and can_view_task(request.user, task.parent)
-                    else gettext("Restricted group")
-                    if task.parent
-                    else gettext("Project root")
-                )
-                available_tasks.append(task)
+        parents = dict(project.tasks.values_list("pk", "parent_id"))
         from .scrum_services import descendant_ids
 
-        excluded = {
-            obj.delivery_id,
-            *descendant_ids(dict(project.tasks.values_list("pk", "parent_id")), obj.delivery_id),
-        }
-        destination_parents = [
-            target
-            for target in task_queryset_for_user(request.user)
-            .filter(project=project, source_managed=False)
-            .exclude(pk__in=excluded)
-            .exclude(structure_type="MILESTONE")
-            if can_view_task(request.user, target) and can_manage_task(request.user, target)
-        ]
+        descendants = descendant_ids(parents, obj.delivery_id)
+        all_visible = list(task_queryset_for_user(request.user, project.tasks.select_related("parent")))
+        visible_ids = {t.pk for t in all_visible}
+        visible_tasks = [t for t in all_visible if t.pk in descendants and t.structure_type == "ACTIVITY"]
+        excluded = {obj.delivery_id, *descendants}
+        available_tasks = []
+        destination_parents = []
+        with read_capability_snapshot(request.user):
+            for task in all_visible:
+                if task.source_managed or not can_manage_task(request.user, task):
+                    continue
+                if task.structure_type == "ACTIVITY" and task.pk not in descendants:
+                    task.current_parent_title = (
+                        task.parent.title
+                        if task.parent and task.parent_id in visible_ids
+                        else gettext("Restricted group")
+                        if task.parent
+                        else gettext("Project root")
+                    )
+                    available_tasks.append(task)
+                if task.pk not in excluded and task.structure_type != "MILESTONE":
+                    destination_parents.append(task)
         context.update(
             item=obj,
             destination_parents=destination_parents,
-            visible_tasks=[t for t in tasks if can_view_task(request.user, t)],
+            visible_tasks=visible_tasks,
             available_tasks=available_tasks,
         )
     else:

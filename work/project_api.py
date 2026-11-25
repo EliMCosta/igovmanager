@@ -1,5 +1,6 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Case, IntegerField, OuterRef, Prefetch, Q, Subquery, Value, When
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema
@@ -13,6 +14,7 @@ from .gantt_services import apply_gantt, editor_data, simulate_gantt
 from .models import ProjectChange, Task, TaskDependency
 from .permissions import (
     can_view_project_changes,
+    can_view_task,
     can_view_tasks,
     is_project_manager,
     task_queryset_for_user,
@@ -41,16 +43,17 @@ from .project_services import (
     RESOURCE_FIELDS,
     ProjectConflict,
     apply_schedule,
-    baseline_visible,
     create_baseline,
     decide_change,
     move_card,
     remove_resource,
     require_detail,
+    require_manager,
     resource_queryset,
     save_dependency,
     save_resource,
     simulate_schedule,
+    visible_baselines,
 )
 
 
@@ -185,11 +188,7 @@ class ProjectWorkspaceMixin:
             payload = BaselineInputSerializer(data=request.data)
             payload.is_valid(raise_exception=True)
             run(create_baseline, actor=request.user, project=project, **payload.validated_data)
-        visible = [
-            baseline
-            for baseline in project.schedule_baselines.all()
-            if baseline_visible(request.user, baseline)
-        ]
+        visible = visible_baselines(request.user, project.schedule_baselines.all())
         return Response(ScheduleBaselineSerializer(visible, many=True).data)
 
     @extend_schema(
@@ -243,7 +242,17 @@ class ProjectWorkspaceMixin:
     def dependency_edit(self, request, pk=None, dependency_pk=None):
         project = self.get_object()
         require_detail(request.user, project)
-        instance = get_object_or_404(TaskDependency, pk=dependency_pk, successor__project=project)
+        require_manager(request.user, project)
+        instance = get_object_or_404(
+            TaskDependency.objects.select_related("predecessor", "successor"),
+            pk=dependency_pk,
+            successor__project=project,
+        )
+        if not (
+            can_view_task(request.user, instance.predecessor)
+            and can_view_task(request.user, instance.successor)
+        ):
+            raise Http404
         remove = request.method == "DELETE"
         # Removal only carries its justification; the endpoints are always the stored ones.
         payload = (
@@ -358,7 +367,9 @@ class ProjectWorkspaceMixin:
 
         if not is_project_manager(request.user, project):  # 403 before any 400
             raise PermissionDenied(gettext("Only the project manager can start processes in this project."))
-        payload = ProjectProcessStartSerializer(data=request.data)
+        payload = ProjectProcessStartSerializer(
+            data=request.data, context={"request": request, "project": project}
+        )
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
         # ponytail: two simultaneous first sends both answer 201 with the same instance; the service keeps one.
@@ -461,6 +472,7 @@ def record_endpoint(kind, *, detail=False):
             payload.is_valid(raise_exception=True)
             values = dict(payload.validated_data)
             reason = values.get("justification", "")
+            preview_token = values.get("preview_token")
             values = {k: v for k, v in values.items() if k in RESOURCE_FIELDS[kind]}
             instance = run(
                 save_resource,
@@ -470,7 +482,7 @@ def record_endpoint(kind, *, detail=False):
                 values=values,
                 instance=instance,
                 justification=reason,
-                preview_token=request.data.get("preview_token"),
+                preview_token=preview_token,
             )
             return Response(serializer_class(instance, context=context).data, status=200 if detail else 201)
         return Response(serializer_class(list(queryset), many=True, context=context).data)
@@ -506,5 +518,7 @@ def record_endpoint(kind, *, detail=False):
 
 for kind in RECORD_SERIALIZERS:
     for detail in (False, True):
+        if detail and kind == "changes":
+            continue
         endpoint = record_endpoint(kind, detail=detail)
         setattr(ProjectWorkspaceMixin, endpoint.__name__, endpoint)

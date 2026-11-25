@@ -1,4 +1,5 @@
-{% load i18n l10n igovmanager %}
+{% load i18n l10n static igovmanager %}
+{% static 'img/icons.svg' as icon_sprite %}
 <section class="project-board-view" data-project-viewport="{{ project.pk }}:kanban">
 <div class="project-view-toolbar">
   <div>
@@ -23,7 +24,7 @@
     <header class="project-column-heading">
       <h3>
         <span class="project-status-dot" aria-hidden="true"></span>{{ label }}</h3>
-      <span class="project-column-count" aria-label="{% blocktranslate count value0=cards.paginator.count %}{{ value0 }} item{% plural %}{{ value0 }} items{% endblocktranslate %}">{{ cards.paginator.count }}{% if wip_limit %} / {{ wip_limit }}{% endif %}</span>{% if wip_limit and cards.paginator.count > wip_limit %}<span class="project-wip-alert">{% blocktranslate with limit=wip_limit %}Over WIP limit ({{ limit }}){% endblocktranslate %}</span>{% endif %}
+      <span class="project-column-count"{% if wip_limit %} data-wip-limit="{{ wip_limit }}"{% endif %}>{{ cards.paginator.count }}{% if wip_limit %} / {{ wip_limit }}{% endif %}<span class="sr-only"> {% blocktranslate count value0=cards.paginator.count %}item{% plural %}items{% endblocktranslate %}</span></span>{% if wip_limit and cards.paginator.count > wip_limit %}<span class="project-wip-alert">{% blocktranslate with limit=wip_limit %}Over WIP limit ({{ limit }}){% endblocktranslate %}</span>{% endif %}
     </header>
     <div class="project-column-cards" tabindex="0" role="region" aria-label="{% blocktranslate with value0=label %}Tasks: {{ value0 }}{% endblocktranslate %}">
     {% for row in cards %}
@@ -33,11 +34,11 @@
         </h4>
 {% for warning in row.schedule_warnings %}<p class="text-sm project-text-overdue">{{ warning }}</p>{% endfor %}
         {% if row.blocked_by_dependency %}
-        <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> {% translate "Dependence pending:" %} {% if row.blocked_start %}{% translate "start" %}{% endif %}{% if row.blocked_start and row.blocked_finish %} {% translate "and" %} {% endif %}{% if row.blocked_finish %}{% translate "conclusion" %}{% endif %}</button>
+        <button type="button" class="project-card-warning" data-dependency-trigger popovertarget="dependencies-{{ row.id }}" aria-describedby="dependencies-{{ row.id }}"><span aria-hidden="true">⊘</span> {% if row.blocked_start and row.blocked_finish %}{% translate "Pending dependency: start and finish" %}{% elif row.blocked_start %}{% translate "Pending dependency: start" %}{% elif row.blocked_finish %}{% translate "Pending dependency: finish" %}{% else %}{% translate "Pending dependency" %}{% endif %}</button>
         <div id="dependencies-{{ row.id }}" class="project-dependency-popover" popover>
           <strong>{% translate "Related pending items" %}</strong>
           <ul>
-            {% for dependency in row.pending_dependencies %}<li><strong>{{ dependency.title }}</strong>{% if dependency.status %}<span>{{ dependency.status }} {% translate "· Prevents" %} {{ dependency.target }}</span><span>{% translate "Requires" %} {{ dependency.origin }} {% translate "Task" %}{% if dependency.lag %} + {{ dependency.lag }} {% if dependency.lag == 1 %}{% translate "business day" %}{% else %}{% translate "working days" %}{% endif %}{% endif %}.</span>{% else %}<span>{% translate "You have no access to the details of this task." %}</span>{% endif %}</li>{% endfor %}
+            {% for dependency in row.pending_dependencies %}<li><strong>{{ dependency.title }}</strong>{% if dependency.status %}<span>{% blocktranslate with status=dependency.status target=dependency.target %}{{ status }} · Blocks {{ target }}{% endblocktranslate %}</span><span>{% if dependency.lag %}{% blocktranslate count lag=dependency.lag with origin=dependency.origin %}Requires {{ origin }} task + {{ lag }} working day.{% plural %}Requires {{ origin }} task + {{ lag }} working days.{% endblocktranslate %}{% else %}{% blocktranslate with origin=dependency.origin %}Requires {{ origin }} task.{% endblocktranslate %}{% endif %}</span>{% else %}<span>{% translate "You do not have access to the details of this task." %}</span>{% endif %}</li>{% endfor %}
           </ul>
         </div>
         {% endif %}
@@ -48,14 +49,14 @@
         </p>
         {% if row.can_order or row.board_actions %}
         {% module_link "management:project-card-move" hide %}
-        <span data-card-handle class="project-card-handle" title="{% translate "Drag card" %}" aria-label="{% translate "Drag card" %}">⠿</span>
+        <span data-card-handle class="project-card-handle" title="{% translate "Drag card" %}" aria-hidden="true">⠿</span>
         <details class="project-card-actions">
           <summary title="{% translate "Move to" %}">{% action_icon "next" %}<span>{% translate "Move to" %}</span></summary>
           <p class="project-card-parent">{{ row.parent_title }}{% if row.parent_title %} · {% endif %}{{ row.assignee_name }} · {{ row.priority_label }}</p>
           {% if row.source_managed %}<p class="project-source-note">{% translate "Controlled by the source module." %}{% if row.source_url %} {% module_link row.source_url %}<a href="{% scope_link %}{{ row.source_url }}{% endscope_link %}">{% translate "Open source" %}</a>{% endmodule_link %}{% endif %}</p>{% endif %}
           <form method="post" action="{% scope_link %}{% url 'management:project-card-move' project.pk row.id %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}{% endscope_link %}" class="project-card-form">
             {% csrf_token %}<input type="hidden" name="version" value="{{ row.version }}"><input type="hidden" name="before" value="">
-            <label class="ui-label" for="action-{{ row.id }}">{% translate "Move to" %}</label><select class="ui-select mb-2" id="action-{{ row.id }}" name="target_status">{% if row.can_order %}<option value="">{% translate "Move to the end of the column" %}</option>{% else %}<option value="" disabled selected>{% translate "Select an action" %}</option>{% endif %}{% for option in row.transitions %}<option value="{{ option.target_status }}" data-reason-required="{{ option.reason_required|yesno:'true,false' }}" data-denial="{{ option.reason }}" data-warnings="{{ option.warnings|join:' ' }}" {% if not option.allowed %}disabled{% endif %}>{{ option.label }}{% if option.reason %} — {{ option.reason }}{% endif %}</option>{% endfor %}</select>
+            <label class="ui-label" for="action-{{ row.id }}">{% translate "Move to" %}</label><select class="ui-select mb-2" id="action-{{ row.id }}" name="target_status"{% if not row.can_order %} required{% endif %}>{% if row.can_order %}<option value="">{% translate "Move to the end of the column" %}</option>{% else %}<option value="" disabled selected>{% translate "Select an action" %}</option>{% endif %}{% for option in row.transitions %}<option value="{{ option.target_status }}" data-reason-required="{{ option.reason_required|yesno:'true,false' }}" data-denial="{{ option.reason }}" data-warnings="{{ option.warnings|join:' ' }}" {% if not option.allowed %}disabled{% endif %}>{{ option.label }}{% if option.reason %} — {{ option.reason }}{% endif %}</option>{% endfor %}</select>
             <p class="text-sm text-muted mb-2" data-action-help>{% translate "Move the card to the end of the current column without changing its status." %}</p>
             <div data-action-reason>
             <label class="ui-label" for="reason-{{ row.id }}">{% translate "Reason" %}</label><input class="ui-input mb-2" id="reason-{{ row.id }}" name="justification" placeholder="{% translate "Tell the reason, if required by the action" %}">
@@ -84,6 +85,9 @@
   <form method="dialog">
   <div class="ui-dialog-header">
     <h2 id="move-dialog-title" class="text-base">{% translate "Justify move" %}</h2>
+    <button type="submit" class="ui-button ui-button-icon ui-button-quiet" value="cancel" formnovalidate aria-label="{% translate "Close" %}">
+      <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#close"></use></svg>
+    </button>
   </div>
   <div class="ui-dialog-body">
     <p class="text-sm text-muted mb-2" data-move-description>

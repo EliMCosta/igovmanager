@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,7 +15,8 @@ from core.list_filters import PAGE_SIZE
 from core.permissions import has_action_capability
 from work.models import ProjectStatus
 
-from .models import PROJECT_TRANSITIONS, ManagementMembership
+from .models import PROJECT_TRANSITIONS
+from .permissions import project_queryset_for_user
 from .ppm_forms import FilterForm, GroupForm, PortfolioForm, ReportForm
 from .ppm_queries import dashboard_data, record_url, report_data
 from .ppm_services import (
@@ -25,9 +27,11 @@ from .ppm_services import (
     dissociate,
     graph_key,
     kind_of,
+    parent_memberships,
     publish_report,
     relation_rows,
     remove_relation,
+    require_manage,
     resolve,
     save_group,
     suggested_group_dates,
@@ -82,7 +86,20 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
         return render(
             request,
             "management/ppm_dashboard.html",
-            {"filter_form": form, "invalid_filters": True},
+            {
+                "filter_form": form,
+                "invalid_filters": True,
+                "dashboard_url": record_url(subject) if subject else reverse("management:ppm-dashboard"),
+                "view": selected_view,
+                "subject": subject,
+                "single_project": kind == "project",
+                "kind": kind,
+                "project": subject
+                if kind == "project"
+                and project_queryset_for_user(request.user, detail=True).filter(pk=subject.pk).exists()
+                else None,
+                "tab": "executive" if kind == "project" else "",
+            },
             status=400,
         )
     context = {
@@ -283,9 +300,14 @@ def group_edit(request, kind, pk=None):
         and not has_action_capability(request.user, CAPABILITIES[kind], "create")
     ):
         raise PermissionDenied
-    origin = (
-        choice(request.user, request.GET["context"]) if not instance and request.GET.get("context") else None
-    )
+    try:
+        origin = (
+            choice(request.user, request.GET["context"])
+            if not instance and request.GET.get("context")
+            else None
+        )
+    except ValidationError as exc:
+        raise Http404 from exc
     if origin is not None and (kind_of(origin), kind) not in {
         ("project", "program"),
         ("project", "portfolio"),
@@ -434,15 +456,19 @@ def action(request, kind, pk, operation):
                 raise ValidationError(form.errors)
             publish_report(actor=request.user, subject=subject, **form.cleaned_data)
         elif operation == "associate":
+            require_manage(request.user, subject)
             associate(
                 actor=request.user, parent=subject, child=choice(request.user, request.POST.get("child", ""))
             )
         elif operation == "dissociate":
-            membership = get_object_or_404(ManagementMembership, pk=request.POST.get("membership"))
-            if membership.parent != subject:
-                raise PermissionDenied
+            require_manage(request.user, subject)
+            try:
+                membership = get_object_or_404(parent_memberships(subject), pk=request.POST.get("membership"))
+            except (ValidationError, ValueError) as exc:
+                raise Http404 from exc
             dissociate(actor=request.user, membership=membership)
         elif operation == "relation":
+            require_manage(request.user, subject)
             add_relation(
                 actor=request.user,
                 source=subject,
@@ -451,9 +477,18 @@ def action(request, kind, pk, operation):
                 justification=request.POST.get("justification", ""),
             )
         elif operation == "remove-relation":
-            relation = get_object_or_404(relation_rows(), pk=request.POST.get("relation"))
-            if subject not in (relation.source, relation.target):
-                raise PermissionDenied
+            require_manage(request.user, subject)
+            if kind == "portfolio":
+                raise Http404
+            try:
+                relation = get_object_or_404(
+                    relation_rows().filter(
+                        Q(**{f"source_{kind}": subject}) | Q(**{f"target_{kind}": subject})
+                    ),
+                    pk=request.POST.get("relation"),
+                )
+            except (ValidationError, ValueError) as exc:
+                raise Http404 from exc
             remove_relation(actor=request.user, relation=relation)
         elif operation == "transition":
             if kind == "project":

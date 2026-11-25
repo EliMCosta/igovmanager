@@ -68,8 +68,6 @@ class ProjectRecordSerializer(serializers.ModelSerializer):
                     data[field] = None
         return data
 
-    justification = serializers.CharField(required=False, allow_blank=True)
-
 
 RECORD_SERIALIZERS = {}
 for resource, model in RESOURCE_MODELS.items():
@@ -78,21 +76,26 @@ for resource, model in RESOURCE_MODELS.items():
         "changes": ["state", "decision_note", "decided_by", "decided_at"],
     }.get(resource, [])
     fields = ["id", *RESOURCE_FIELDS[resource], *extras, "created_at", "updated_at", "preview_token"]
-    # The charter already has a persisted justification field.
+    extra_fields = {}
+    if resource == "risks":
+        extra_fields.update(
+            {
+                "owner": serializers.IntegerField(source="owner_id", read_only=True),
+                "exposure": serializers.IntegerField(read_only=True),
+            }
+        )
+    # Charter and changes already carry a required persisted justification field; other records only
+    # take an optional write-only audit note.
     if "justification" not in fields:
         fields.append("justification")
+        extra_fields["justification"] = serializers.CharField(
+            required=False, allow_blank=True, write_only=True
+        )
     RECORD_SERIALIZERS[resource] = type(
         f"{model.__name__}Serializer",
         (ProjectRecordSerializer,),
         {
-            **(
-                {
-                    "owner": serializers.IntegerField(source="owner_id", read_only=True),
-                    "exposure": serializers.IntegerField(read_only=True),
-                }
-                if resource == "risks"
-                else {}
-            ),
+            **extra_fields,
             "Meta": type(
                 "Meta",
                 (),
@@ -353,6 +356,18 @@ class ProjectProcessStartSerializer(serializers.Serializer):
     responsibilities = serializers.DictField(child=serializers.CharField(), required=False, default=dict)
     variables = serializers.DictField(required=False, default=dict)
     start_key = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if "request" in self.context and "project" in self.context:
+            from governance.services.bpms_engine import project_processes
+
+            project = self.context["project"]
+            fields["process"].queryset = project_processes(self.context["request"].user, project)
+            fields["delivery"].queryset = visible_tasks(
+                self, project=project, structure_type="PACKAGE"
+            ).exclude(status="CANCELLED")
+        return fields
 
 
 class ProjectProcessResponsibilitySerializer(serializers.Serializer):

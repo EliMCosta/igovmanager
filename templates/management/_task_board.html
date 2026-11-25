@@ -9,7 +9,7 @@
 <section class="project-column project-status-{{ column.id|lower }}" data-work-column="{{ column.id }}" aria-label="{{ column.label }}">
 <header class="project-column-heading">
   <h2 class="text-sm"><span class="project-status-dot" aria-hidden="true"></span>{{ column.label }}</h2>
-  <span class="project-column-tools"><span class="project-column-count">{{ column.total }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with value0=column.label %}Collapse {{ value0 }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span>
+  <span class="project-column-tools"><span class="project-column-count">{{ column.total }}</span><button type="button" class="project-column-toggle" data-work-collapse="{{ column.id }}" aria-expanded="true" aria-label="{% blocktranslate with label=column.label %}Collapse {{ label }}{% endblocktranslate %}" data-label-collapse="{% blocktranslate with label=column.label %}Collapse {{ label }}{% endblocktranslate %}" data-label-expand="{% blocktranslate with label=column.label %}Expand {{ label }}{% endblocktranslate %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#chevron-down"></use></svg></button></span>
 </header>
 <div class="project-column-cards">
 {% for task in column.cards %}
@@ -37,8 +37,8 @@
 {% endif %}
 </article>
 {% empty %}<p class="project-column-empty">{% translate "No assignments found." %}</p>{% endfor %}
-{% if column.more_url %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ column.more_url }}{% endscope_link %}" data-work-more>{% translate "Load more —" %} {{ column.label }}</a>{% endif %}
-{% if column.view_all_url %}{% module_link "management:task-list" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{{ column.view_all_url }}{% endscope_link %}" data-action-touch-label>{% action_icon "open" %}<span data-action-label>{% translate "View all —" %} {{ column.label }}</span></a>{% endmodule_link %}{% endif %}
+{% if column.more_url %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ column.more_url }}{% endscope_link %}" data-work-more>{% blocktranslate with label=column.label %}Load more — {{ label }}{% endblocktranslate %}</a>{% endif %}
+{% if column.view_all_url %}{% module_link "management:task-list" hide %}{% blocktranslate asvar view_all_label with label=column.label %}View all — {{ label }}{% endblocktranslate %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{{ column.view_all_url }}{% endscope_link %}" title="{{ view_all_label }}" aria-label="{{ view_all_label }}" data-action-touch-label>{% action_icon "open" %}<span data-action-label>{{ view_all_label }}</span></a>{% endmodule_link %}{% endif %}
 </div></section>
 {% endfor %}
 </div>

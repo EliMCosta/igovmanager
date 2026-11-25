@@ -285,7 +285,7 @@ class Project(TimeStampedUUIDModel):
         verbose_name=gettext_lazy("Lead owner"),
     )
     manager_role = models.CharField(
-        gettext_lazy("Role of the principal"),
+        gettext_lazy("Manager role"),
         max_length=16,
         choices=ProjectManagerRole.choices,
         default=ProjectManagerRole.PROJECT_MANAGER,
@@ -459,7 +459,7 @@ class Project(TimeStampedUUIDModel):
                 and self.tasks.exclude(status__in=TERMINAL_TASK_STATUSES).exists()
             ):
                 raise ValidationError(
-                    {"status": gettext("Close or unlink all open tasks before the project.")}
+                    {"status": gettext("Close or unlink all open tasks before closing the project.")}
                 )
 
     @transaction.atomic
@@ -628,7 +628,7 @@ class ProjectMember(TimeStampedUUIDModel):
     def delete(self, *args: Any, **kwargs: Any):
         if self.user_id == self.project.manager_id:
             raise ValidationError(
-                gettext("Change the person responsible for the project before removing it from the team.")
+                gettext("Change the person responsible for the project before removing them from the team.")
             )
         if (
             self.project.tasks.exclude(status__in=TERMINAL_TASK_STATUSES)
@@ -829,27 +829,30 @@ class Task(TimeStampedUUIDModel):
         if self.project_id and self.start_date and self.due_date:
             dependencies = getattr(self, "_schedule_dependencies", None)
             if dependencies is None:
-                dependencies = self.incoming_dependencies.select_related("predecessor").prefetch_related(
-                    "predecessor__activities"
+                dependencies = list(
+                    self.incoming_dependencies.select_related("predecessor").prefetch_related(
+                        "predecessor__activities"
+                    )
                 )
-            calendar = WorkCalendar(self.project)
-            for dep in dependencies:
-                predecessor = dep.predecessor
-                finish = (
-                    timezone.localtime(predecessor.closed_at).date()
-                    if predecessor.status == TaskStatus.DONE and predecessor.closed_at
-                    else predecessor.due_date
-                )
-                bound = dependency_bound(
-                    dep,
-                    execution_start(predecessor) or predecessor.start_date,
-                    finish,
-                    calendar,
-                )
-                event = self.start_date if dep.dependency_type[1] == "S" else self.due_date
-                if bound and event < bound:
-                    warnings.append(gettext("Scheduled dates conflict with a dependency."))
-                    break
+            if dependencies:
+                calendar = WorkCalendar(self.project)
+                for dep in dependencies:
+                    predecessor = dep.predecessor
+                    finish = (
+                        timezone.localtime(predecessor.closed_at).date()
+                        if predecessor.status == TaskStatus.DONE and predecessor.closed_at
+                        else predecessor.due_date
+                    )
+                    bound = dependency_bound(
+                        dep,
+                        execution_start(predecessor) or predecessor.start_date,
+                        finish,
+                        calendar,
+                    )
+                    event = self.start_date if dep.dependency_type[1] == "S" else self.due_date
+                    if bound and event < bound:
+                        warnings.append(gettext("Scheduled dates conflict with a dependency."))
+                        break
         return warnings
 
     class Meta:

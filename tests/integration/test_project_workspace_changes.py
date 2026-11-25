@@ -439,7 +439,7 @@ def test_scope_separates_deliverables_from_schedule(project_setup, client, appro
     assert "project-scope-actions" not in readonly_eap
     assert "<h2>Tasks</h2>" not in overview_html
     gantt_url = reverse("management:project-workspace", args=[project.pk, "gantt"])
-    assert f'href="{gantt_url}">Gantt</a>' in html
+    assert f'href="{gantt_url}"' in html and ">Gantt</span></a>" in html
     # Filtering a delivery includes its entire decomposition, without changing its classification.
     response = client.get(url, {"delivery": str(delivery.pk)})
     assert response.context["scope_rows"] == []

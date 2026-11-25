@@ -5,6 +5,7 @@
 <form method="post" data-track-unsaved data-task-workflow>
 {% csrf_token %}<input type="hidden" name="settings_section" value="task_workflow">{{ workflow_form.task_workflow_version }}
 {{ workflow_form.non_field_errors }}{{ workflow_form.task_workflow_version.errors }}
+<div data-scroll-region class="ui-table-scroll">
 <table class="task-workflow-matrix">
 <caption>{% translate "Allowed transitions by source and destination" %}</caption>
 <thead>
@@ -21,13 +22,14 @@
     <th scope="row">{{ source }}</th>
     {% for field in cells %}
     <td>
-      {% if field %}<label class="workflow-cell-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% else %}<span aria-label="{% translate 'No change' %}">—</span>{% endif %}
+      {% if field %}<label class="workflow-cell-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}{% else %}<span aria-hidden="true">—</span><span class="sr-only">{% translate 'No change' %}</span>{% endif %}
     </td>
     {% endfor %}
   </tr>
   {% endfor %}
 </tbody>
 </table>
+</div>
 <p data-workflow-warning role="status" hidden>{% translate "A status has no outgoing transition. Save only if this restriction is intentional." %}</p>
 <fieldset>
   <legend>{% translate "Additional restrictions" %}</legend>{% for field in workflow_form.restrictions %}

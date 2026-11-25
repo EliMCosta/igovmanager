@@ -5,8 +5,10 @@
     for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
     return element;
   };
-  function endpoint(chart, id, port) {
-    const wrapper = [...chart.$svg.querySelectorAll(".bar-wrapper")].find(item => item.dataset.id === id);
+  function endpoint(chart, id, port, wrappers = null) {
+    const wrapper = wrappers
+      ? wrappers.get(id)
+      : [...chart.$svg.querySelectorAll(".bar-wrapper")].find(item => item.dataset.id === id);
     const bar = wrapper?.querySelector(".bar");
     if (!bar) return null;
     return { x: Number(bar.getAttribute("x")) + (port === "F" ? Number(bar.getAttribute("width")) : 0), y: Number(bar.getAttribute("y")) + Number(bar.getAttribute("height")) / 2 };
@@ -58,8 +60,9 @@
     });
     details.querySelector('ul').replaceChildren(...items);
   }
-  function render(chart, dependencies, title, provisional = false) {
+  function render(chart, dependencies, title, provisional = false, options = {}) {
     if (!chart) return;
+    const { interactive = true } = options || {};
     textAlternative(chart, dependencies, title, provisional);
     const className = provisional ? "gantt-provisional-links" : "gantt-typed-links";
     chart.$svg.querySelector(`.${className}`)?.remove();
@@ -71,7 +74,7 @@
     const gaps = new Map();
     for (const dep of dependencies) {
       const type = dep.dependency_type || "FS";
-      const from = endpoint(chart, dep.predecessor, type[0]), to = endpoint(chart, dep.successor, type[1]);
+      const from = endpoint(chart, dep.predecessor, type[0], wrappers), to = endpoint(chart, dep.successor, type[1], wrappers);
       if (!from || !to) continue;
       const halfRow = (chart.options.bar_height + chart.options.padding) / 2;
       const middle = from.y + (to.y >= from.y ? halfRow : -halfRow);
@@ -99,6 +102,7 @@
       if (!provisional) for (const [id, port, point, lane] of [[dep.predecessor, type[0], from, left], [dep.successor, type[1], to, right]]) {
         if (port !== "F") continue;
         const wrapper = wrappers.get(id);
+        if (!wrapper) continue;
         const offset = Math.max(20, parseFloat(wrapper.style.getPropertyValue("--gantt-label-offset")) || 0, lane - point.x + 8);
         wrapper.style.setProperty("--gantt-label-offset", `${offset}px`);
       }
@@ -110,7 +114,7 @@
       const caption = svg("title", {}); caption.textContent = label; line.append(caption); link.append(line);
       const direction = type[1] === "F" ? 1 : -1;
       link.append(svg("path", { d: `M ${to.x + direction * 4} ${to.y - 3} L ${to.x} ${to.y} L ${to.x + direction * 4} ${to.y + 3}`, class: "gantt-typed-line", fill: "none", "aria-hidden": "true" }));
-      if (!provisional) link.append(svg("path", { d, class: "gantt-dependency-target", fill: "none", "data-dependency": dep.id, tabindex: 0, role: "button", "aria-label": label }));
+      if (!provisional && interactive) link.append(svg("path", { d, class: "gantt-dependency-target", fill: "none", "data-dependency": dep.id, tabindex: 0, role: "button", "aria-label": label }));
       group.append(link);
     }
     // Put hit paths below bars so nodes, resizing and labels retain their own hit regions.
