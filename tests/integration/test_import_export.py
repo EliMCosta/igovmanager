@@ -644,6 +644,7 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
     batch = stage_csv(header + b";2026;Supplier U;Service;TIC;CLOSED\n", "u2.csv", admin)
     assert batch.rows.get().status == ImportRowStatus.INVALID
 
+    staged_before = stage_csv(header + b"LC-1;2026;Supplier B;Service;TIC;\n", "d-before.csv", admin)
     FinancialEntry.objects.create(
         budget_exception_reason="Test fixture: unallocated contract accounting scenario.",
         contract=contract,
@@ -653,7 +654,11 @@ def test_import_keeps_lifecycle_cells_left_blank_and_refuses_closing(unit, user_
         occurred_on=started,
         fiscal_year=2026,
     )
-    batch = confirm_import(stage_csv(header + b"LC-1;2026;Supplier B;Service;TIC;\n", "d.csv", admin))
+    # Staging after history exists catches it upfront; confirming an earlier batch refuses it too.
+    staged_after = stage_csv(header + b"LC-1;2026;Supplier B;Service updated;TIC;\n", "d.csv", admin)
+    assert staged_after.rows.get().status == ImportRowStatus.INVALID
+    assert "supplier cannot change" in " ".join(staged_after.rows.get().messages)
+    batch = confirm_import(staged_before)
     assert batch.status == "FAILED" and "supplier cannot change" in batch.error
 
 

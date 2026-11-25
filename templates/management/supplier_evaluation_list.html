@@ -1,11 +1,11 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
-{% block title %}{% translate "Performance of suppliers" %}{% endblock %}
+{% block title %}{% translate "Supplier performance" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Management" %}</span>
-    <h1 id="management-supplier-evaluation-list-heading">{% translate "Performance of suppliers" %}</h1>
+    <h1 id="management-supplier-evaluation-list-heading">{% translate "Supplier performance" %}</h1>
     <p class="page-header-description">{% translate "Periodic performance, compliance and action plans." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
@@ -46,7 +46,7 @@
       {% empty %}
       <tr>
         <td colspan="6">
-          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No reviews registered.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No reviews registered.") variant="compact" %}{% endif %}
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No evaluations registered.") filtered=True variant="compact" %}{% else %}{% if 'governance.supplier-evaluations.create' in capabilities %}{% url 'management:supplier-evaluation-create' as create_url %}{% endif %}{% include "management/_empty_state.html" with icon="inbox" title=_("No evaluations registered.") variant="compact" action_url=create_url action_label=_("New evaluation") %}{% endif %}
         </td>
       </tr>
       {% endfor %}

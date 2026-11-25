@@ -29,7 +29,6 @@ from core.permissions import (
     has_action_capability,
     missing_read_capabilities,
     missing_read_message,
-    scope_queryset,
 )
 from core.semver_api import SemVerSerializerMixin
 from core.sod import conflicting_pairs
@@ -70,6 +69,7 @@ from governance.models import (
     InstrumentType,
     ITProcess,
     Lifecycle,
+    MeasurementState,
     PerformanceIndicator,
     PlanningAction,
     PlanningActionStatus,
@@ -1274,7 +1274,21 @@ class SupplierSerializer(ValidatedModelSerializer):
         return super().validate(attrs)
 
 
-class ContractAssignmentSerializer(ValidatedModelSerializer):
+class _ContractChildRelationsMixin(WriteScopedRelationsMixin):
+    """Contract child endpoints only resolve contracts the caller may write to."""
+
+    def scoped_relations(self, user, action):
+        from governance.api import _required_action_capabilities
+
+        roles = _required_action_capabilities(self.context["view"], self.context["request"])
+        return {"contract": authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)}
+
+
+class ContractAssignmentSerializer(
+    _ContractChildRelationsMixin, ImmutableParentSerializerMixin, ValidatedModelSerializer
+):
+    immutable_parent_fields = ("contract",)
+
     class Meta:
         model = ContractAssignment
         fields = "__all__"
@@ -1290,7 +1304,11 @@ class ContractAssignmentSerializer(ValidatedModelSerializer):
         return super().validate(attrs)
 
 
-class ContractInstrumentSerializer(ValidatedModelSerializer):
+class ContractInstrumentSerializer(
+    _ContractChildRelationsMixin, ImmutableParentSerializerMixin, ValidatedModelSerializer
+):
+    immutable_parent_fields = ("contract",)
+
     class Meta:
         model = ContractInstrument
         fields = "__all__"
@@ -1303,9 +1321,19 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
 
     def scoped_relations(self, user, action):
         from governance.api import _required_action_capabilities
+        from governance.services.oversight import visible_contract_reviews
 
         roles = _required_action_capabilities(self.context["view"], self.context["request"])
-        return {"contract": authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)}
+        contracts = authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)
+        visible_unit_ids = {str(uid) for uid in contracts.values_list("unit_id", flat=True)}
+        reviews = visible_contract_reviews(
+            ContractPerformanceReview.objects.filter(
+                contract__in=contracts, state=MeasurementState.APPROVED
+            ),
+            user,
+            visible_unit_ids,
+        )
+        return {"contract": contracts, "performance_review": reviews}
 
     def create(self, validated_data):
         try:
@@ -1365,7 +1393,9 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         return super().validate(attrs)
 
 
-class ContractObligationSerializer(ImmutableParentSerializerMixin, ValidatedModelSerializer):
+class ContractObligationSerializer(
+    _ContractChildRelationsMixin, ImmutableParentSerializerMixin, ValidatedModelSerializer
+):
     immutable_parent_fields = ("contract",)
     is_overdue = serializers.BooleanField(read_only=True)
 
@@ -1375,7 +1405,9 @@ class ContractObligationSerializer(ImmutableParentSerializerMixin, ValidatedMode
         read_only_fields = ["id", "created_at", "updated_at", "is_overdue"]
 
 
-class ContractPerformanceReviewSerializer(ImmutableParentSerializerMixin, ValidatedModelSerializer):
+class ContractPerformanceReviewSerializer(
+    _ContractChildRelationsMixin, ImmutableParentSerializerMixin, ValidatedModelSerializer
+):
     immutable_parent_fields = ("contract",)
     deduction_amount = serializers.DecimalField(
         source="calculated_deduction_amount", max_digits=20, decimal_places=4, read_only=True
@@ -1385,7 +1417,20 @@ class ContractPerformanceReviewSerializer(ImmutableParentSerializerMixin, Valida
     def validate(self, attrs):
         if self.instance is None:
             attrs["prepared_by"] = self.context["request"].user
-        return super().validate(attrs)
+        attrs = super().validate(attrs)
+        measurements = attrs.get("measurements")
+        if measurements is None and self.instance is not None:
+            measurements = list(self.instance.measurements.all())
+        period_start = attrs.get("period_start", getattr(self.instance, "period_start", None))
+        period_end = attrs.get("period_end", getattr(self.instance, "period_end", None))
+        if measurements and period_start and period_end:
+            from governance.services.oversight import review_measurement_errors
+
+            probe = self.instance or ContractPerformanceReview()
+            errors = review_measurement_errors(probe, period_start, period_end, measurements)
+            if errors:
+                raise serializers.ValidationError({"measurements": errors})
+        return attrs
 
     class Meta:
         model = ContractPerformanceReview
@@ -2624,15 +2669,26 @@ class SupplierEvaluationSerializer(ValidatedModelSerializer):
 
     def to_internal_value(self, data):
         attrs = super().to_internal_value(data)
+        request = self.context.get("request")
+        # An evaluator who cannot read the stored contract cannot detach or replace it via API either.
+        if (
+            self.instance is not None
+            and self.instance.contract_id
+            and "contract" in attrs
+            and getattr(attrs["contract"], "pk", None) != self.instance.contract_id
+            and request is not None
+            and not authorized_queryset(
+                Contract.objects.filter(pk=self.instance.contract_id), request.user
+            ).exists()
+        ):
+            raise exceptions.PermissionDenied(gettext("The contract is out of your scope."))
         contract = attrs.get("contract", getattr(self.instance, "contract", None))
-        if contract is not None and (self.instance is None or {"contract", "unit"} & set(attrs)):
-            request = self.context.get("request")
-            changed = self.instance is None or self.instance.contract_id != contract.pk
+        changed = self.instance is None or getattr(contract, "pk", None) != self.instance.contract_id
+        if contract is not None and changed:
             # A contract the caller cannot read stays a 403 that says nothing about it (not even its unit).
             if (
                 request is not None
-                and changed
-                and not scope_queryset(Contract.objects.filter(pk=contract.pk), request.user).exists()
+                and not authorized_queryset(Contract.objects.filter(pk=contract.pk), request.user).exists()
             ):
                 raise exceptions.PermissionDenied(gettext("The contract is out of your scope."))
             # A contract is evaluated in its own unit, so the unit may be left out. It is derived before
@@ -2658,6 +2714,10 @@ class SupplierEvaluationSerializer(ValidatedModelSerializer):
             raise serializers.ValidationError(
                 {"evaluator": gettext("Use the reassign-evaluator action to change the evaluator.")}
             )
+        contract = attrs.get("contract", getattr(self.instance, "contract", None))
+        unit = attrs.get("unit", getattr(self.instance, "unit", None))
+        if contract is None and unit is None:
+            raise serializers.ValidationError({"unit": gettext("This field is required.")})
         return super().validate(attrs)
 
     class Meta:

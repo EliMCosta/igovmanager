@@ -8,7 +8,7 @@ from typing import Any
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
-from django.db import models, transaction
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, gettext_noop, pgettext_lazy
 
@@ -120,7 +120,9 @@ class Supplier(TimeStampedUUIDModel):
         self.tax_id = self.tax_id.strip()
         self.tax_country = self.tax_country.strip().upper()
         validate_tax_identity(self.tax_id, self.tax_country)
-        # The unique constraint refuses an identical spelling; an unchanged identifier is not re-checked.
+        if self.tax_id and not tax_id_key(self.tax_id):
+            raise ValidationError({"tax_id": gettext("Enter a valid tax identifier.")})
+        # An unchanged identifier is not re-checked; any new or edited identifier must be unique by key.
         if (
             self.tax_id
             and not Supplier.objects.filter(
@@ -128,14 +130,19 @@ class Supplier(TimeStampedUUIDModel):
             ).exists()
             and Supplier.objects.same_tax_id(self.tax_id, self.tax_country)
             .exclude(pk=self.pk)
-            .exclude(tax_id=self.tax_id)
             .exists()
         ):
             raise ValidationError(
                 {"tax_id": gettext("Another supplier already records this tax identifier.")}
             )
-        if self.category_id and self.category.kind != ReferenceValueKind.SUPPLIER_CATEGORY:
-            raise ValidationError({"category": gettext("Select a supplier category.")})
+        if self.category_id:
+            if self.category.kind != ReferenceValueKind.SUPPLIER_CATEGORY:
+                raise ValidationError({"category": gettext("Select a supplier category.")})
+            if not self.category.active and not (
+                not self._state.adding
+                and Supplier.objects.filter(pk=self.pk, category_id=self.category_id).exists()
+            ):
+                raise ValidationError({"category": gettext("Select an active supplier category.")})
         if self.status != SupplierStatus.BLOCKED:
             # Lifting the block clears it, so a later block starts from a fresh record.
             self.sanction = self.sanction_reason = self.sanction_reference = ""
@@ -146,14 +153,26 @@ class Supplier(TimeStampedUUIDModel):
             errors["sanction"] = gettext("A block needs its legal basis.")
         if not self.sanction_reason.strip():
             errors["sanction_reason"] = gettext("Explain the reason for the block.")
-        # Only a new block (or a new sanction) needs the process and a current end date: blocks recorded
-        # before this rule, or by an import, stay valid when edited for other fields.
-        stored = Supplier.objects.filter(pk=self.pk).values("status", "sanction").first()
-        if not stored or stored["status"] != SupplierStatus.BLOCKED or stored["sanction"] != self.sanction:
-            if not self.sanction_reference.strip():
-                errors["sanction_reference"] = gettext("Record the sanctioning process of the block.")
-            if self.blocked_until and self.blocked_until < timezone.localdate():
-                errors["blocked_until"] = gettext("The end of the block cannot be in the past.")
+        # Legacy blocks without a process or with a past end date stay editable for other fields,
+        # but an existing process cannot be cleared and a block end date cannot be changed into the past.
+        stored = (
+            Supplier.objects.filter(pk=self.pk)
+            .values("status", "sanction", "sanction_reference", "blocked_until")
+            .first()
+        )
+        new_or_changed_block = (
+            not stored or stored["status"] != SupplierStatus.BLOCKED or stored["sanction"] != self.sanction
+        )
+        if not self.sanction_reference.strip() and (
+            new_or_changed_block or (stored["sanction_reference"] or "").strip()
+        ):
+            errors["sanction_reference"] = gettext("Record the sanctioning process of the block.")
+        if (
+            self.blocked_until
+            and self.blocked_until < timezone.localdate()
+            and (new_or_changed_block or self.blocked_until != stored["blocked_until"])
+        ):
+            errors["blocked_until"] = gettext("The end of the block cannot be in the past.")
         if errors:
             raise ValidationError(errors)
 
@@ -177,8 +196,27 @@ class Supplier(TimeStampedUUIDModel):
             )
 
     def save(self, *args: Any, **kwargs) -> None:
-        self.clean()
-        super().save(*args, **kwargs)
+        with transaction.atomic():
+            if self.tax_id.strip():
+                from work.project_services import lock_graph
+
+                # Serialize tax_id uniqueness checks across concurrent differently-punctuated inserts.
+                lock_graph()
+            self.clean()
+            try:
+                with transaction.atomic():
+                    super().save(*args, **kwargs)
+            except IntegrityError as exc:
+                if (
+                    self.tax_id
+                    and Supplier.objects.same_tax_id(self.tax_id, self.tax_country)
+                    .exclude(pk=self.pk)
+                    .exists()
+                ):
+                    raise ValidationError(
+                        {"tax_id": gettext("Another supplier already records this tax identifier.")}
+                    ) from exc
+                raise
 
     def __str__(self) -> str:
         return self.legal_name
@@ -513,6 +551,7 @@ class Contract(TimeStampedUUIDModel):
                 (gettext("Financial entries"), self.financial_entries),
                 (gettext("Performance indicators"), self.indicators),
                 (gettext("Execution monitoring records"), self.performance_reviews),
+                (gettext("Supplier evaluations"), self.supplier_evaluations),
                 (gettext("Procurement lots"), self.procurement_lots),
             )
             if related.exists()
@@ -820,6 +859,10 @@ class ContractInstrument(TimeStampedUUIDModel):
             raise ValidationError({"end_date": gettext("The end date cannot precede the start date.")})
         if self.instrument_type == InstrumentType.ORIGINAL and self.sequence != 0:
             raise ValidationError({"sequence": gettext("The original contract must have a zero sequence.")})
+        if self.instrument_type != InstrumentType.ORIGINAL and self.sequence < 1:
+            raise ValidationError(
+                {"sequence": gettext("Addenda and administrative changes start at sequence 1.")}
+            )
 
     def __str__(self) -> str:
         return f"{self.contract.display_number} — {self.get_instrument_type_display()} {self.sequence or ''}".strip()

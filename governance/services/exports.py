@@ -87,6 +87,8 @@ def can_download_export(export, user):
     if has_action_capability(user, CapabilityCode.AUDIT_VIEW, "export", unit_id=""):
         return True
     grants = CapabilityGrants(user)
+    if not grants.allows(CapabilityCode.CONTRACTS_MANAGE, "export"):
+        return False
     snapshot = export.parameters.get("exported_scope")
     if snapshot is None:
         # Legacy files have no row manifest; only global access can cover their contents.

@@ -678,7 +678,11 @@ def report_facets(report) -> dict:
 
     def money_units(value):
         # JSON numbers would lose cents above JavaScript's exact-integer limit.
-        return None if value is None else str(int(value.scaleb(digits)))
+        return (
+            None
+            if value is None
+            else str(int(value.scaleb(digits).to_integral_value(rounding=ROUND_HALF_UP)))
+        )
 
     return {
         "currency": report["currency"],

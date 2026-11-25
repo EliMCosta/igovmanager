@@ -132,7 +132,9 @@ class ContractRenewalFlow:
         # The existing renewal state reads this date: the contract shows as "Renewal" from now on.
         contract = self.model.objects.get(pk=run.subject_id)
         # Checked at start only: running flows survive a late-recorded extension.
-        if contract.current_end_date and contract.current_end_date < run.started_on:
+        if not contract.current_end_date:
+            raise ValidationError(gettext("Record the contract term before starting the renewal flow."))
+        if contract.current_end_date < run.started_on:
             raise ValidationError(gettext("The term has ended; an expired contract cannot be renewed."))
         if not renewal_window_open(contract.current_end_date, run.started_on):
             raise ValidationError(renewal_window_message(start=True))

@@ -30,7 +30,7 @@
           {% module_link "management:supplier-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:supplier-detail' supplier.pk %}{% endscope_link %}">{{ supplier.legal_name }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "Trade name" %}">{{ supplier.trade_name|default:"—" }}</td>
-        <td data-label="{% translate "Tax identifier" %}">{{ supplier.tax_id }}</td>
+        <td data-label="{% translate "Tax identifier" %}">{{ supplier.tax_id|default:"—" }}</td>
         <td data-label="{% translate "Status" %}">{% if supplier.status == 'BLOCKED' and not supplier.is_blocked %}<span class="ui-badge ui-tone-warning">{% translate "Sanction period over" %}</span>{% else %}<span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span>{% endif %}</td>
       </tr>
       {% empty %}

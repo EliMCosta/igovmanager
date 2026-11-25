@@ -489,7 +489,7 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       if (counter) counter.textContent = section.querySelectorAll("tr[data-id]:not([hidden])").length;
     });
     const total = sum(shown, "value");
-    selection.textContent = selection.dataset.template.replace("{shown}", shown.length).replace("{total}", data.contracts.length).replace("{value}", formatMoney(total));
+    selection.textContent = selection.dataset.template.replace("{shown}", shown.length).replace("{total}", data.contracts.length).replace("{value}", () => formatMoney(total));
     document.querySelectorAll("#finance [data-total]").forEach((cell) => {
       cell.textContent = formatMoney(sum(shown, cell.dataset.total));
     });
@@ -502,18 +502,29 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       const active = value(card.dataset.facet);
       card.querySelectorAll("[data-key]").forEach((mark) => {
         const includesUnit = card.dataset.facet === "unit" && unitGroups.get(mark.dataset.key)?.includes(active);
-        mark.classList.toggle("dim", Boolean(active) && mark.dataset.key !== active && !includesUnit);
+        const pressed = Boolean(active) && (mark.dataset.key === active || includesUnit);
+        mark.classList.toggle("dim", Boolean(active) && !pressed);
+        if (mark.hasAttribute("aria-pressed")) mark.setAttribute("aria-pressed", String(pressed));
       });
     });
   }
 
-  document.querySelectorAll("[data-facet] [data-key]").forEach((mark) => mark.addEventListener("click", () => {
+  function toggleFacet(mark) {
     const control = document.querySelector(`[data-filter="${mark.closest("[data-facet]").dataset.facet}"]`);
     const key = mark.dataset.key;
     if (!control || ![...control.options].some((option) => option.value === key)) return;
     control.value = control.value === key ? "" : key;
     apply();
-  }));
+  }
+  document.querySelectorAll("[data-facet] [data-key]").forEach((mark) => {
+    mark.addEventListener("click", () => toggleFacet(mark));
+    mark.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        toggleFacet(mark);
+      }
+    });
+  });
   controls.forEach((control) => control.addEventListener("input", apply));
   document.querySelector("[data-clear]").addEventListener("click", () => { controls.forEach((control) => { control.value = ""; }); apply(); });
 
@@ -527,7 +538,7 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
     tip.style.top = `${event.clientY + 14}px`;
   });
 
-  document.querySelectorAll("th[data-sort]").forEach((header) => header.addEventListener("click", () => {
+  function sortByHeader(header) {
     const table = header.closest("table");
     const index = [...header.parentNode.children].indexOf(header);
     const ascending = header.getAttribute("aria-sort") !== "ascending";
@@ -547,7 +558,18 @@ table.data { font-size:7.5pt; } table.data th, table.data td { padding:3px 4px; 
       return ascending ? order : -order;
     });
     rows.forEach((row) => body.appendChild(row));
-  }));
+  }
+  document.querySelectorAll("th[data-sort]").forEach((header) => {
+    header.setAttribute("tabindex", "0");
+    header.setAttribute("role", "button");
+    header.addEventListener("click", () => sortByHeader(header));
+    header.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        sortByHeader(header);
+      }
+    });
+  });
   // Section titles land just below the frozen bar, whatever height it wraps to.
   const topbar = document.querySelector(".topbar");
   const fitTopbar = () => document.documentElement.style.setProperty("--topbar", `${topbar.offsetHeight}px`);

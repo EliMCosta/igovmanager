@@ -14,7 +14,7 @@
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link evaluation %}
     {% url 'management:supplier-evaluation-edit' evaluation.pk as edit_url %}{% url 'management:supplier-evaluation-submit' evaluation.pk as submit_url %}{% url 'management:supplier-evaluation-return' evaluation.pk as return_url %}{% url 'management:supplier-evaluation-approve' evaluation.pk as approve_url %}{% url 'management:supplier-evaluation-reassign' evaluation.pk as reassign_url %}{% include "management/_workflow_controls.html" with workflow=workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve evaluation") csrf_token=csrf_token only %}
-    {% if evaluator_choices is not None %}<details class="workflow-action">
+    {% if evaluator_choices %}{% module_link "management:supplier-evaluation-evaluator" hide %}<details class="workflow-action">
       <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Change evaluator") %}</summary>
       <form method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-evaluator' evaluation.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
         <label class="ui-label">{% translate "New evaluator" %}
@@ -28,7 +28,7 @@
         </label>
         <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
       </form>
-    </details>{% endif %}
+    </details>{% endmodule_link %}{% endif %}
     {% if can_discard %}{% module_link "management:supplier-evaluation-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-delete' evaluation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Discard this draft evaluation?" %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -150,7 +150,7 @@
     {% endif %}
   </div>
 </div>
-{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}{% endscope_link %}">{% translate "← Back to reviews" %}</a>{% endmodule_link %}
+{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}{% endscope_link %}">{% translate "← Back to evaluations" %}</a>{% endmodule_link %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

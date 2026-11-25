@@ -82,6 +82,7 @@ from governance.models import (
     MeasurementState,
     ProcurementLot,
     RenewalState,
+    Supplier,
     SupplierEvaluation,
     instruments_in_value_order,
 )
@@ -124,6 +125,7 @@ from governance.services.institutional_risks import visible_risks as risks_visib
 from governance.services.oversight import (
     approve_contract_review,
     contract_monitoring_snapshot,
+    discard_contract_review,
     eligible_review_measurements,
     indicators_missing_review_measurement,
     reassign_contract_preparer,
@@ -323,7 +325,7 @@ def _lot_for_contract(request: HttpRequest):
         return (
             lots.distinct()
             .select_related("procurement__demand")
-            .filter(state=value_models.ProcurementLot.State.OPEN)
+            .filter(state=value_models.ProcurementLot.State.OPEN, procurement__state="SELECTION")
             .get(pk=lot_pk)
         )
     except (ObjectDoesNotExist, ValidationError, ValueError):
@@ -341,6 +343,8 @@ def _can_award_with(user, lot, contract) -> bool:
 
 @capabilities_required(CapabilityCode.CONTRACTS_MANAGE, action="create")
 def contract_create(request: HttpRequest) -> HttpResponse:
+    from governance.services.finance import _is_uuid
+
     lot = _lot_for_contract(request)
     initial = {}
     if lot:
@@ -352,28 +356,35 @@ def contract_create(request: HttpRequest) -> HttpResponse:
             # The procurement plan item is not the administrative process number this field asks for.
             "document_url": procurement.external_url,
         }
-    form = ContractForm(request.POST or None, initial=initial, user=request.user)
-    _limit_form_units(
-        form,
-        request.user,
-        CapabilityCode.CONTRACTS_MANAGE,
-        action="create",
-    )
-    if request.method == "POST" and form.is_valid():
-        contract = form.save()
-        if lot and _can_award_with(request.user, lot, contract):
-            # Back to the award, with the new contract selected.
-            messages.success(request, gettext("Contract created. The lot still needs to be awarded."))
-            return redirect(
-                f"{reverse('management:planning-lot-command', args=[lot.pk, 'award'])}?contract={contract.pk}"
-            )
-        messages.success(request, gettext("Contract created."))
-        if lot:
-            messages.info(
-                request,
-                gettext("The lot award doesn't offer this contract: check its unit and your permissions."),
-            )
-        return redirect("management:contract-detail", pk=contract.pk)
+    saving = request.method == "POST"
+    with transaction.atomic():
+        if saving:
+            lock_graph()
+            supplier_id = request.POST.get("supplier", "").strip()
+            if supplier_id and _is_uuid(supplier_id):
+                Supplier.objects.select_for_update().filter(pk=supplier_id).first()
+        form = ContractForm(request.POST or None, initial=initial, user=request.user)
+        _limit_form_units(
+            form,
+            request.user,
+            CapabilityCode.CONTRACTS_MANAGE,
+            action="create",
+        )
+        if saving and form.is_valid():
+            contract = form.save()
+            if lot and _can_award_with(request.user, lot, contract):
+                # Back to the award, with the new contract selected.
+                messages.success(request, gettext("Contract created. The lot still needs to be awarded."))
+                return redirect(
+                    f"{reverse('management:planning-lot-command', args=[lot.pk, 'award'])}?contract={contract.pk}"
+                )
+            messages.success(request, gettext("Contract created."))
+            if lot:
+                messages.info(
+                    request,
+                    gettext("The lot award doesn't offer this contract: check its unit and your permissions."),
+                )
+            return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/contract_from_lot.html" if lot else "management/form.html",
@@ -619,6 +630,18 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             or flows.has_run("contract-renewal", contract.pk),
             "workflow_steps": CONTRACT_STEPS,
             "can_view_supplier": can_view_supplier,
+            "can_prepare_publication": (
+                has_action_capability(
+                    request.user, CapabilityCode.PUBLICATIONS_PREPARE, "create", unit_id=str(contract.unit_id)
+                )
+                or has_action_capability(
+                    request.user, CapabilityCode.PUBLICATIONS_PREPARE, "update", unit_id=str(contract.unit_id)
+                )
+            ),
+            "can_view_renewal_evaluation": bool(contract.renewal_evaluation_id)
+            and authorized_queryset(
+                SupplierEvaluation.objects.filter(pk=contract.renewal_evaluation_id), request.user
+            ).exists(),
             "can_propose_need": can_propose_need,
             "renewal_demand": renewal_demand,
             # Without planning access the contract manager asks the unit's planners instead.
@@ -683,11 +706,13 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
         return redirect("management:contract-detail", pk=contract.pk)
     _require_open(contract)
     with transaction.atomic():
+        previous_decision = contract.renewal_decision
         if request.method == "POST":
             # Lock, then re-read: the form saves every column, so it binds to the row a close or an
             # addendum committed while this request waited, not to the one loaded above.
             lock_graph()
             contract = Contract.objects.select_for_update().get(pk=contract.pk)
+            previous_decision = contract.renewal_decision
             _check_action_unit(request.user, contract.unit_id, "update", CapabilityCode.CONTRACTS_MANAGE)
             _require_open(contract)
         form = ContractForm(request.POST or None, instance=contract, user=request.user)
@@ -698,7 +723,18 @@ def contract_edit(request: HttpRequest, pk) -> HttpResponse:
             action="update",
         )
         if request.method == "POST" and form.is_valid():
-            form.save()
+            contract = form.save()
+            if (
+                contract.renewal_decision
+                in {ContractRenewalDecision.WILL_NOT_RENEW, ContractRenewalDecision.NEW_PROCUREMENT}
+                and contract.renewal_decision != previous_decision
+            ):
+                flows.cancel_for_subject(
+                    "contract-renewal",
+                    contract.pk,
+                    actor=request.user,
+                    reason=gettext("Renewal decision changed to not renew."),
+                )
             messages.success(request, gettext("Contract up-to-date."))
             return redirect("management:contract-detail", pk=contract.pk)
     return render(
@@ -794,30 +830,45 @@ def _contract_child(
         request.POST or None, instance=child, initial=None if child_pk else initial, **(form_kwargs or {})
     )
     if request.method == "POST" and form.is_valid():
-        child = form.save(commit=False)
+        saved = None
         try:
             with transaction.atomic():
                 lock_graph()
-                # Re-read under the locks: a close committed while this request waited refuses the record.
-                contract = child.contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                # Re-read under the locks: a close or unit move committed while this request waited is seen.
+                contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                _check_action_unit(request.user, contract.unit_id, action, *capabilities)
                 if model is not FinancialEntry:
                     _require_open(contract)
-                child.full_clean()
-                child.save()
+                if child_pk:
+                    form.instance = get_object_or_404(
+                        model.objects.select_for_update(), pk=child_pk, contract=contract
+                    )
+                    if model is FinancialEntry:
+                        from governance.services.financial_access import require_entry_permission
+
+                        require_entry_permission(request.user, form.instance, "update")
+                    form.full_clean()
+                if form.is_valid():
+                    child = form.save(commit=False)
+                    child.contract = contract
+                    child.full_clean()
+                    child.save()
+                    saved = child
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            messages.success(
-                request,
-                gettext("Original instrument recorded.")
-                if model is ContractInstrument
-                and not child_pk
-                and child.instrument_type == InstrumentType.ORIGINAL
-                else gettext("Record saved."),
-            )
-            for warning in after_save(contract, child) if after_save else []:
-                messages.warning(request, warning)
-            return redirect("management:contract-detail", pk=contract.pk)
+            if saved is not None:
+                messages.success(
+                    request,
+                    gettext("Original instrument recorded.")
+                    if model is ContractInstrument
+                    and not child_pk
+                    and saved.instrument_type == InstrumentType.ORIGINAL
+                    else gettext("Record saved."),
+                )
+                for warning in after_save(contract, saved) if after_save else []:
+                    messages.warning(request, warning)
+                return redirect("management:contract-detail", pk=contract.pk)
     return render(
         request,
         "management/form.html",
@@ -956,17 +1007,16 @@ def _financial_saved(contract, entry) -> list[str]:
 
 @capabilities_required(*FINANCIAL_WRITE_ROLES)
 def financial_create(request: HttpRequest, pk, child_pk=None) -> HttpResponse:
-    initial = None if child_pk else _settlement_initial(request, pk)
-    if initial and request.method == "GET":
-        # Checked first: a message queued for someone refused by _contract_child would still leak the amounts.
-        _check_action_unit(
-            request.user,
-            get_object_or_404(Contract, pk=pk).unit_id,
-            "create",
-            *FINANCIAL_WRITE_ROLES,
-        )
-        if warning := unlinked_settlement_warning(pk, initial["accrual_period"]):
-            messages.warning(request, warning)
+    initial = None
+    if not child_pk:
+        contract = get_object_or_404(Contract, pk=pk)
+        if has_action_capability(
+            request.user, CapabilityCode.FINANCIAL_EXECUTE, "create", unit_id=str(contract.unit_id)
+        ):
+            initial = _settlement_initial(request, pk)
+            if initial and request.method == "GET":
+                if warning := unlinked_settlement_warning(pk, initial["accrual_period"]):
+                    messages.warning(request, warning)
     if not child_pk and not initial and (original := request.GET.get("reversal_of", "").strip()):
         # "Reverse" on a ledger row: the form only offers this contract's entries.
         initial = {"entry_type": FinancialEntryType.REVERSAL, "reversal_of": original}
@@ -1082,11 +1132,19 @@ def _attach_contract_review_workflows(user, reviews) -> None:
             exclude_user_ids={review.prepared_by_id},
             approval_action="approve",
         )
+        if review.contract.is_closed:
+            review.workflow.update(
+                can_decide=False,
+                can_approve=False,
+                can_reassign=False,
+                reviewer_choices=(),
+            )
         if review.workflow["can_submit"] and not review.workflow["reviewer_choices"]:
             review.workflow.update(can_submit=False, no_reviewer=True)
         # The preparer of a draft or returned record can be handed over by whoever may reassign reviewers.
         review.workflow["can_reassign_preparer"] = bool(
-            review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
+            not review.contract.is_closed
+            and review.state in {MeasurementState.DRAFT, MeasurementState.RETURNED}
             and any(
                 has_action_capability(user, role, "reassign", unit_id=str(unit_id))
                 for role in CONTRACT_REVIEW_ROLES
@@ -1292,7 +1350,9 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
                 ],
                 "unmeasured_indicators": [
                     item.code
-                    for item in indicators_missing_review_measurement(contract, period_start, period_end)
+                    for item in indicators_missing_review_measurement(
+                        contract, period_start, period_end, user=request.user
+                    )
                 ],
             }
         )
@@ -1302,11 +1362,16 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
             with transaction.atomic():
                 lock_graph()
                 contract = Contract.objects.select_for_update().get(pk=contract.pk)
+                _check_action_unit(request.user, contract.unit_id, action, *CONTRACT_WRITE_ROLES)
                 _require_open(contract)
                 if review:
                     # Re-read and validate again: the form saves every column, and a submit committed
                     # while this request waited must not be written back to a draft.
-                    form.instance = ContractPerformanceReview.objects.select_for_update().get(pk=review.pk)
+                    form.instance = get_object_or_404(
+                        ContractPerformanceReview.objects.select_for_update(),
+                        pk=review.pk,
+                        contract=contract,
+                    )
                     _check_review_editable(form.instance, request.user)
                     form.full_clean()
                 if form.is_valid():
@@ -1337,7 +1402,7 @@ def contract_review_edit(request: HttpRequest, pk, review_pk=None) -> HttpRespon
             "review": review,
             "contract_review_form": True,
             "unmeasured_indicators": (
-                indicators_missing_review_measurement(contract, period_start, period_end)
+                indicators_missing_review_measurement(contract, period_start, period_end, user=request.user)
                 if valid_period
                 else []
             ),
@@ -1386,11 +1451,13 @@ def contract_review_delete(request: HttpRequest, pk) -> HttpResponse:
     review = get_object_or_404(ContractPerformanceReview.objects.select_related("contract"), pk=pk)
     _check_action_unit(request.user, review.contract.unit_id, "delete", CapabilityCode.CONTRACTS_INSPECT)
     _require_open(review.contract)
-    if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-        raise PermissionDenied(gettext("Only editable monitoring records can be deleted."))
-    if review.prepared_by_id != request.user.pk:
-        raise PermissionDenied(gettext("Only those who prepared the monitoring record can delete it."))
-    review.delete()
+    try:
+        discard_contract_review(review, request.user)
+    except ValidationError as exc:
+        if review.contract.refresh_from_db() or review.contract.is_closed:
+            raise LifecyclePermissionDenied(exc.messages[0]) from exc
+        messages.error(request, _error_message(exc))
+        return redirect("management:contract-detail", pk=review.contract_id)
     messages.success(request, gettext("Monitoring record deleted."))
     return redirect("management:contract-detail", pk=review.contract_id)
 

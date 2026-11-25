@@ -45,20 +45,40 @@ def supplier_period_evidence(evaluation, user) -> dict:
     contracts = scope_queryset(evaluation.supplier.contracts.all(), user)
     if evaluation.contract_id:
         contracts = contracts.filter(pk=evaluation.contract_id)
+    elif evaluation.unit_id:
+        contracts = contracts.filter(unit_id__in=unit_tree().descendant_ids([evaluation.unit_id]))
+    else:
+        contracts = contracts.none()
     visible_units = {str(unit_id) for unit_id in contracts.values_list("unit_id", flat=True)}
+    unit_scope = str(evaluation.unit_id) if evaluation.unit_id else ""
     aggregates_only = not visible_units and (
         evaluation.evaluator_id == user.pk
-        or has_action_capability(
-            user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "update", unit_id=str(evaluation.unit_id)
+        or getattr(evaluation, "reviewer_id", None) == user.pk
+        or (
+            bool(evaluation.unit_id)
+            and (
+                has_action_capability(
+                    user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "update", unit_id=unit_scope
+                )
+                or has_action_capability(
+                    user, CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW, "review", unit_id=unit_scope
+                )
+                or has_action_capability(
+                    user, CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW, "approve", unit_id=unit_scope
+                )
+            )
         )
     )
     if aggregates_only:
         # Only the evaluation unit's own contracts (and its subunits'), never another unit's.
-        contracts = evaluation.supplier.contracts.filter(
-            unit_id__in=unit_tree().descendant_ids([evaluation.unit_id])
-        )
-        if evaluation.contract_id:
-            contracts = contracts.filter(pk=evaluation.contract_id)
+        if evaluation.unit_id:
+            contracts = evaluation.supplier.contracts.filter(
+                unit_id__in=unit_tree().descendant_ids([evaluation.unit_id])
+            )
+            if evaluation.contract_id:
+                contracts = contracts.filter(pk=evaluation.contract_id)
+        else:
+            contracts = evaluation.supplier.contracts.none()
     start, end = evaluation.period_start, evaluation.period_end
     reviews = ContractPerformanceReview.objects.filter(
         contract__in=contracts, state=MeasurementState.APPROVED, period_start__lte=end, period_end__gte=start

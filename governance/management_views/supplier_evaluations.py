@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from core.list_filters import (
     apply_sort,
@@ -52,6 +52,7 @@ from governance.management_views.common import (
 from governance.models import (
     Contract,
     EvaluationState,
+    Supplier,
     SupplierEvaluation,
 )
 from governance.services.contracts import scoped_suppliers
@@ -139,9 +140,12 @@ SUPPLIER_EVALUATION_SORT_FIELDS = {
 
 
 @navigation_read_required("supplier-performance")
+@require_http_methods(["GET", "HEAD"])
 def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     queryset = _scoped(
-        SupplierEvaluation.objects.select_related("unit", "supplier", "evaluator", "reviewer", "approved_by"),
+        SupplierEvaluation.objects.select_related(
+            "unit", "supplier", "evaluator", "reviewer", "approved_by", "action_responsible"
+        ),
         request,
     )
     query = request.GET.get("q", "").strip()
@@ -165,12 +169,34 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
     queryset = filter_field(
         queryset, request.GET, "state", "state", default=state, allowed={"", *EvaluationState.values}
     )
+    supplier_label = ""
     if supplier_id := request.GET.get("supplier", "").strip():
         # Reached from the supplier page; an unknown value lists nothing.
-        queryset = queryset.filter(supplier_id=supplier_id) if _is_uuid(supplier_id) else queryset.none()
+        if _is_uuid(supplier_id):
+            queryset = queryset.filter(supplier_id=supplier_id)
+            supplier_obj = scoped_suppliers(request.user).filter(pk=supplier_id).first()
+            supplier_label = (
+                gettext("supplier: {value0}").format(value0=supplier_obj.legal_name)
+                if supplier_obj
+                else gettext("supplier filter")
+            )
+        else:
+            queryset = queryset.none()
+            supplier_label = gettext("supplier filter")
+    contract_label = ""
     if contract_id := request.GET.get("contract", "").strip():
         # Reached from the contract page; an unknown value lists nothing.
-        queryset = queryset.filter(contract_id=contract_id) if _is_uuid(contract_id) else queryset.none()
+        if _is_uuid(contract_id):
+            queryset = queryset.filter(contract_id=contract_id)
+            contract_obj = scope_queryset(Contract.objects.all(), request.user).filter(pk=contract_id).first()
+            contract_label = (
+                gettext("contract: {value0}").format(value0=contract_obj.display_number)
+                if contract_obj
+                else gettext("contract filter")
+            )
+        else:
+            queryset = queryset.none()
+            contract_label = gettext("contract filter")
 
     def _filter_focus(queryset, focus):
         if focus == "latest-approved":
@@ -246,7 +272,10 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),
             dict(EvaluationState.choices).get(state),
+            supplier_label or None,
+            contract_label or None,
         ],
+        hidden={"supplier": supplier_id, "contract": contract_id},
     )
     return render(
         request,
@@ -266,9 +295,10 @@ def supplier_evaluation_list(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@require_http_methods(["GET", "HEAD"])
 def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(
-        _scoped(
+        authorized_queryset(
             SupplierEvaluation.objects.select_related(
                 "unit",
                 "supplier",
@@ -281,9 +311,16 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
                 "action_responsible",
                 "action_completed_by",
             ),
-            request,
+            request.user,
         ),
         pk=pk,
+    )
+    editable = evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
+    can_update = has_action_capability(
+        request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "update", unit_id=str(evaluation.unit_id)
+    )
+    can_delete = has_action_capability(
+        request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "delete", unit_id=str(evaluation.unit_id)
     )
     workflow = _workflow_actions(
         request.user,
@@ -292,14 +329,8 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         review_state=EvaluationState.REVIEW,
         roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
         unit_id=evaluation.unit_id,
-        can_edit=(
-            evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
-            and evaluation.evaluator_id == request.user.pk
-        ),
-        can_submit=(
-            evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
-            and evaluation.evaluator_id == request.user.pk
-        ),
+        can_edit=(editable and evaluation.evaluator_id == request.user.pk and can_update),
+        can_submit=(editable and evaluation.evaluator_id == request.user.pk and can_update),
         exclude_user_ids={evaluation.evaluator_id},
         approval_action="approve",
     )
@@ -314,7 +345,6 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
             )
         )
     )
-    editable = evaluation.state in {EvaluationState.DRAFT, EvaluationState.RETURNED}
     can_change_evaluator = editable and has_action_capability(
         request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "reassign", unit_id=str(evaluation.unit_id)
     )
@@ -323,20 +353,24 @@ def supplier_evaluation_detail(request: HttpRequest, pk) -> HttpResponse:
         "management/supplier_evaluation_detail.html",
         {
             "evaluation": evaluation,
-            "can_discard": editable and evaluation.evaluator_id == request.user.pk,
+            "can_discard": editable and evaluation.evaluator_id == request.user.pk and can_delete,
             "evaluator_choices": _evaluator_choices(evaluation) if can_change_evaluator else None,
             "contract_readable": bool(evaluation.contract_id)
-            and scope_queryset(Contract.objects.filter(pk=evaluation.contract_id), request.user).exists(),
+            and authorized_queryset(Contract.objects.filter(pk=evaluation.contract_id), request.user).exists(),
             "evidence": supplier_period_evidence(evaluation, request.user),
             "workflow": workflow,
             "next_action": _supplier_evaluation_next_action(evaluation, workflow, can_complete_action),
             "workflow_steps": SUPPLIER_EVALUATION_STEPS,
             "can_complete_action": can_complete_action,
-            "action_form": SupplierActionCompletionForm(
-                responsible_queryset=reviewer_queryset(
-                    roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
-                    unit_id=evaluation.unit_id,
+            "action_form": (
+                SupplierActionCompletionForm(
+                    responsible_queryset=reviewer_queryset(
+                        roles=SUPPLIER_EVALUATION_REVIEW_ROLES,
+                        unit_id=evaluation.unit_id,
+                    )
                 )
+                if can_complete_action
+                else None
             ),
         },
     )
@@ -358,6 +392,8 @@ def _draft_evidence(form, user) -> dict:
         supplier = form.fields["supplier"].queryset.filter(pk=supplier_id or None).first()
         unit_id = form["unit"].value() or None
         # Only a unit the user may pick: the preview must not aggregate another unit's contracts.
+        if not contract and not unit_id:
+            return {}
         if not contract and unit_id and not form.fields["unit"].queryset.filter(pk=unit_id).exists():
             return {}
     except (ValidationError, ValueError):
@@ -384,6 +420,7 @@ def _check_editable(evaluation, user) -> None:
 
 
 @capabilities_required(*SUPPLIER_EVALUATION_ROLES, message=SUPPLIER_EVALUATION_DENIED)
+@require_http_methods(["GET", "HEAD", "POST"])
 def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if not any(has_action_capability(request.user, role, action) for role in SUPPLIER_EVALUATION_ROLES):
@@ -416,7 +453,10 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         action="update" if evaluation else "create",
     )
     supplier_field = form.fields["supplier"]
-    supplier_field.queryset = scoped_suppliers(request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE)
+    suppliers = scoped_suppliers(request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE)
+    if evaluation is not None:
+        suppliers = (suppliers | Supplier.objects.filter(pk=evaluation.supplier_id)).distinct()
+    supplier_field.queryset = suppliers
     if not supplier_field.queryset.exists():
         supplier_field.disabled = True
         supplier_field.help_text = gettext(
@@ -424,7 +464,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             "where you manage supplier evaluations, or when you can read suppliers or contracts. Ask an "
             "administrator for that access."
         )
-    contracts = scope_queryset(Contract.objects.select_related("supplier"), request.user)
+    contracts = authorized_queryset(Contract.objects.select_related("supplier"), request.user)
     # An evaluator who cannot read the stored contract keeps it: it stays valid and the field is locked,
     # as an option they cannot see would be posted blank and detach it.
     stored = evaluation.contract_id if evaluation else None
@@ -445,6 +485,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
             )
     if locked:
         contracts = Contract.objects.select_related("supplier").filter(pk=stored)
+        supplier_field.disabled = True
         form.fields["contract"].disabled = True
         form.fields["contract"].help_text = gettext(
             "You cannot read this contract, so it stays linked and cannot be changed here."
@@ -457,13 +498,14 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         chosen = None
     if chosen is not None:
         form.fields["unit"].disabled = True
-        form.initial["unit"] = chosen.unit_id
+        if not locked and (evaluation is None or chosen.pk != evaluation.contract_id):
+            form.initial["unit"] = chosen.unit_id
     # The whole field is refreshed, so its explanation follows the chosen supplier.
     contract_field = "[data-field-name=contract]"
     evidence_slot = "#evaluation-evidence-slot"
     refresh = {"hx-get": scope_url(request, request.path), "hx-trigger": "change", "hx-swap": "outerHTML"}
     include = ",".join(
-        f"#{form[name].auto_id}" for name in ("supplier", "contract", "period_start", "period_end")
+        f"#{form[name].auto_id}" for name in ("supplier", "contract", "unit", "period_start", "period_end")
     )
     supplier_field.widget.attrs.update(
         {
@@ -475,7 +517,7 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         }
     )
     # The measured evidence shows before the scores are typed.
-    for name in ("contract", "period_start", "period_end"):
+    for name in ("contract", "unit", "period_start", "period_end"):
         form.fields[name].widget.attrs.update(
             {**refresh, "hx-include": include, "hx-target": evidence_slot, "hx-select": evidence_slot}
         )
@@ -493,13 +535,18 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
         action=action,
         include=[evaluation.evaluator_id if evaluation else None],
     )
+    if evaluation is not None:
+        # Another evaluator takes over only via the change-evaluator action (with RBAC, reason & audit).
+        form.fields["evaluator"].disabled = True
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
             if evaluation:
                 # Lock, then re-read and validate again: the form saves every column, and a submit
                 # committed while this request waited must not be written back to a draft.
                 lock_graph()
-                form.instance = SupplierEvaluation.objects.select_for_update().get(pk=evaluation.pk)
+                form.instance = get_object_or_404(
+                    SupplierEvaluation.objects.select_for_update(), pk=evaluation.pk
+                )
                 _check_action_unit(request.user, form.instance.unit_id, "update", *SUPPLIER_EVALUATION_ROLES)
                 _check_editable(form.instance, request.user)
                 form.full_clean()
@@ -584,7 +631,7 @@ def supplier_evaluation_approve(request: HttpRequest, pk) -> HttpResponse:
     )
     try:
         approve_supplier_evaluation(evaluation, request.user)
-        messages.success(request, gettext("Approved evaluation."))
+        messages.success(request, gettext("Evaluation approved."))
         if evaluation.action_deadline_past:
             messages.warning(request, _past_deadline_warning(evaluation))
     except ValidationError as exc:
@@ -619,7 +666,7 @@ def supplier_evaluation_reassign(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def supplier_evaluation_delete(request: HttpRequest, pk) -> HttpResponse:
-    evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
+    evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(request.user, evaluation.unit_id, "delete", *SUPPLIER_EVALUATION_ROLES)
     try:
         discard_supplier_evaluation(evaluation, request.user)
@@ -633,7 +680,7 @@ def supplier_evaluation_delete(request: HttpRequest, pk) -> HttpResponse:
 @login_required
 @require_POST
 def supplier_evaluation_evaluator(request: HttpRequest, pk) -> HttpResponse:
-    evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
+    evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(request.user, evaluation.unit_id, "reassign", *SUPPLIER_EVALUATION_ROLES)
     value = request.POST.get("evaluator", "")
     evaluator = _evaluator_choices(evaluation).filter(pk=value).first() if value.isdecimal() else None
@@ -661,7 +708,7 @@ def _evaluator_choices(evaluation):
 @login_required
 @require_POST
 def supplier_evaluation_complete_action(request: HttpRequest, pk) -> HttpResponse:
-    evaluation = get_object_or_404(_scoped(SupplierEvaluation.objects.all(), request), pk=pk)
+    evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(
         request.user,
         evaluation.unit_id,

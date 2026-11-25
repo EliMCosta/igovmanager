@@ -6,7 +6,7 @@
     <h1>{{ supplier.legal_name }}</h1>
     <div class="detail-header-meta">
       {% if supplier.status == 'BLOCKED' and not supplier.is_blocked %}<span class="ui-badge ui-tone-warning">{% translate "Sanction period over" %}</span>{% else %}<span class="ui-badge ui-tone-{{ supplier.status|status_class }}">{{ supplier.get_status_display }}</span>{% endif %}
-      <span class="ui-chip">{{ supplier.tax_id }}</span>
+      {% if supplier.tax_id %}<span class="ui-chip">{{ supplier.tax_id }}{% if supplier.tax_country %} · {{ supplier.tax_country }}{% endif %}</span>{% endif %}
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link supplier %}
@@ -47,6 +47,12 @@
           <dt>{% translate "Escalation contact" %}</dt>
           <dd class="preline">{{ supplier.escalation_contact|default:"—" }}</dd>
         </div>
+        {% if supplier.notes %}
+        <div class="detail-field-wide">
+          <dt>{% translate "Notes" %}</dt>
+          <dd class="preline">{{ supplier.notes }}</dd>
+        </div>
+        {% endif %}
       </dl>
     </section>
   </aside>
@@ -80,7 +86,7 @@
     <div class="ui-alert ui-alert-warning mb-0" role="status">{% blocktranslate count count=active_contracts %}The supplier is blocked but still has {{ count }} active contract. New contracts and awards are refused; review how this one continues.{% plural %}The supplier is blocked but still has {{ count }} active contracts. New contracts and awards are refused; review how these continue.{% endblocktranslate %}</div>
     {% endif %}
     <details class="panel"{% if contracts|length <= 5 %} open{% endif %}>
-      <summary>{% translate "Contracts in their scope" %} ({{ contracts|length }})</summary>
+      <summary>{% translate "Contracts in your scope" %} ({{ contracts|length }})</summary>
       <div data-scroll-region class="ui-table-scroll operational-table mt-3">
         <table class="ui-table ui-table-compact">
           <thead>
@@ -110,8 +116,9 @@
     </details>
   </div>
 </div>
+{% if can_view_evaluations %}
 <details class="panel"{% if evaluations|length <= 5 %} open{% endif %}>
-  <summary>{% translate "Performance evaluations" %} ({{ evaluations|length }})</summary>
+  <summary>{% translate "Performance evaluations" %} ({{ evaluations|length }}{% if more_evaluations %}+{% endif %})</summary>
   <div data-scroll-region class="ui-table-scroll operational-table mt-3">
     <table class="ui-table ui-table-compact">
       <thead>
@@ -131,19 +138,20 @@
           <td data-label="{% translate "Score" %}" class="ui-cell-numeric">
             <strong>{{ item.overall_score }}</strong>
           </td>
-          <td data-label="{% translate "Status" %}">{{ item.get_state_display }}</td>
+          <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>{% if item.action_overdue %} <span class="ui-badge ui-tone-danger">{% translate "Deadline passed" %}</span>{% endif %}</td>
           <td data-label="{% translate "Findings" %}">{{ item.findings|truncatewords:18 }}</td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5">{% translate "No evaluation in its scope." %}</td>
+          <td colspan="5">{% translate "No evaluations in your scope." %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <div class="mt-3">{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?supplier={{ supplier.pk }}{% endscope_link %}">{% translate "View reviews" %}</a>{% endmodule_link %}</div>
+  <div class="mt-3">{% module_link "management:supplier-evaluation-list" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-list' %}?supplier={{ supplier.pk }}{% endscope_link %}">{% translate "View evaluations" %}</a>{% endmodule_link %}</div>
 </details>
+{% endif %}
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

@@ -10,14 +10,21 @@
   const error = form.querySelector("[data-measurement-error]");
   const missing = form.querySelector("[data-unmeasured-indicators]");
   const save = form.querySelector('.form-actions-sticky button[type="submit"]');
+  const defaultErrorText = error.textContent;
   let controller;
+  let loadingPeriod = null;
+  let submitting = false;
   let loadedPeriod = period();
+  let selectedValues = new Set(Array.from(measurements.selectedOptions, option => option.value));
+  measurements.addEventListener("change", () => {
+    selectedValues = new Set(Array.from(measurements.selectedOptions, option => option.value));
+  });
   const load = async () => {
+    const targetPeriod = period();
     controller?.abort();
     const current = new AbortController();
     controller = current;
-    const selected = new Set(Array.from(measurements.selectedOptions, option => option.value));
-    measurements.replaceChildren();
+    loadingPeriod = targetPeriod;
     measurements.disabled = true;
     save.disabled = true;
     measurements.setAttribute("aria-busy", "true");
@@ -29,29 +36,43 @@
       url.searchParams.set("period_start", start.value);
       url.searchParams.set("period_end", end.value);
       const response = await fetch(url, {signal: current.signal, credentials: "same-origin"});
-      if (!response.ok) throw new Error("Measurement options unavailable");
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
       if (controller !== current) return;
-      for (const item of data.options) {
-        measurements.add(new Option(item.label, item.value, false, selected.has(item.value)));
+      if (!response.ok) {
+        error.textContent = (data && data.error) || defaultErrorText;
+        error.hidden = false;
+        return;
       }
+      measurements.replaceChildren();
+      for (const item of data.options) {
+        measurements.add(new Option(item.label, item.value, false, selectedValues.has(item.value)));
+      }
+      selectedValues = new Set(Array.from(measurements.selectedOptions, option => option.value));
       missing.querySelector("span").textContent = data.unmeasured_indicators.join(", ");
       missing.hidden = !data.unmeasured_indicators.length;
-      loadedPeriod = period();
-      measurements.disabled = false;
-      save.disabled = false;
+      loadedPeriod = targetPeriod;
     } catch (failure) {
-      if (failure.name !== "AbortError") error.hidden = false;
+      if (failure.name !== "AbortError") {
+        error.textContent = defaultErrorText;
+        error.hidden = false;
+      }
     } finally {
-      if (controller === current) measurements.removeAttribute("aria-busy");
+      if (controller === current) {
+        loadingPeriod = null;
+        measurements.disabled = false;
+        save.disabled = submitting;
+        measurements.removeAttribute("aria-busy");
+      }
     }
   };
   const summary = form.querySelector("[data-monitoring-summary]");
   const {gross_amount: gross, recommendation} = form.elements;
-  const dateLabel = value => window.govticLocale?.date(
-    new Date(`${value}T00:00:00Z`),
-    {dateStyle: "short", timeZone: "UTC"}
-  ) || value;
+  const dateLabel = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    const parsed = new Date(`${value}T00:00:00Z`);
+    if (Number.isNaN(parsed.getTime())) return value;
+    return window.govticLocale?.date(parsed, {dateStyle: "short", timeZone: "UTC"}) || value;
+  };
   function updateSummary() {
     if (!summary) return;
     const values = [
@@ -69,9 +90,17 @@
   end.addEventListener("change", load);
   reload.addEventListener("click", event => { event.preventDefault(); load(); });
   form.addEventListener("submit", event => {
-    if (loadedPeriod !== period() || save.disabled) {
+    if (submitting) {
       event.preventDefault();
-      load();
+      return;
     }
+    const currentPeriod = period();
+    if (loadedPeriod !== currentPeriod) {
+      event.preventDefault();
+      if (loadingPeriod !== currentPeriod) load();
+      return;
+    }
+    submitting = true;
+    save.disabled = true;
   });
 })();

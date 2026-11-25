@@ -358,7 +358,9 @@ def schedule_renewal_alerts() -> dict:
                 ),
                 message=contract.object,
                 link=reverse("management:contract-detail", kwargs={"pk": contract.pk}),
-                severity=NotificationSeverity.CRITICAL if days <= 90 else NotificationSeverity.WARNING,
+                severity=NotificationSeverity.CRITICAL
+                if days <= settings.urgent_renewal_days
+                else NotificationSeverity.WARNING,
             )
             created += int(notification is not None)
     return {"created": created, "date": today.isoformat()}
@@ -1447,10 +1449,16 @@ def committed_by_item(items) -> dict:
 
 def contract_budget_rows(contract) -> list[dict]:
     """Plan budget items in force that the contract serves or has charged, with shared and own totals."""
-    charged = PlanningBudgetItem.objects.filter(financial_entries__contract=contract).distinct()
+    charged = (
+        PlanningBudgetItem.objects.filter(financial_entries__contract=contract)
+        .select_related("action")
+        .distinct()
+    )
     items = {current_budget_item(item) for item in charged} | set(contract_budget_items(contract))
     rows = []
-    for item in sorted(items, key=lambda item: (item.fiscal_year, item.action.code, item.category)):
+    for item in sorted(
+        items, key=lambda item: (item.fiscal_year, item.action.code if item.action_id else "", item.category)
+    ):
         total = item_totals(item)
         rows.append(
             {

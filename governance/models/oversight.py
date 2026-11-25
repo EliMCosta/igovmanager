@@ -249,8 +249,15 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
         super().save(*args, **kwargs)
 
     def delete(self, *args: Any, **kwargs: Any):
-        if self.state == MeasurementState.APPROVED:
+        current_state = (
+            type(self).objects.filter(pk=self.pk).values_list("state", flat=True).first()
+            if self.pk
+            else None
+        ) or self.state
+        if current_state == MeasurementState.APPROVED:
             raise ValidationError(gettext("Approved monitoring records cannot be deleted."))
+        if current_state == MeasurementState.REVIEW:
+            raise ValidationError(gettext("Monitoring records under review cannot be deleted."))
         return super().delete(*args, **kwargs)
 
     def deduction_rows(self, measurements=None) -> list[dict]:
@@ -492,26 +499,36 @@ class ContractObligation(TimeStampedUUIDModel):
     def save(self, *args: Any, **kwargs: Any) -> None:
         update_fields = kwargs.get("update_fields")
         status_saved = update_fields is None or "status" in update_fields
+        due_saved = update_fields is None or "due_date" in update_fields
+        frequency_saved = (
+            update_fields is None or "frequency" in update_fields or "frequency_id" in update_fields
+        )
         with transaction.atomic():
-            previous_status = (
+            previous = (
                 type(self)
                 .objects.select_for_update()
                 .filter(pk=self.pk)
-                .values_list("status", flat=True)
+                .values("status", "due_date", "frequency_id")
                 .first()
                 if self.pk
                 else None
             )
+            previous_status = previous["status"] if previous else None
             super().save(*args, **kwargs)
-            if not status_saved or self.status == previous_status:
+            if status_saved and self.status != previous_status:
+                if self.status == ObligationStatus.COMPLIANT:
+                    self.schedule_next_occurrence()
+                elif previous_status == ObligationStatus.COMPLIANT:
+                    # Undoing a fulfilment withdraws the occurrence it generated, if nobody acted on it yet.
+                    type(self).objects.filter(
+                        previous_occurrence=self, status=ObligationStatus.PENDING, evidence_url="", notes=""
+                    ).delete()
                 return
-            if self.status == ObligationStatus.COMPLIANT:
-                self.schedule_next_occurrence()
-            elif previous_status == ObligationStatus.COMPLIANT:
-                # Undoing a fulfilment withdraws the occurrence it generated, if nobody acted on it yet.
-                type(self).objects.filter(
-                    previous_occurrence=self, status=ObligationStatus.PENDING, evidence_url="", notes=""
-                ).delete()
+            if self.status == ObligationStatus.COMPLIANT and previous is not None:
+                if (due_saved and self.due_date != previous["due_date"]) or (
+                    frequency_saved and self.frequency_id != previous["frequency_id"]
+                ):
+                    self.schedule_next_occurrence()
 
     def next_due_date(self):
         from dateutil.relativedelta import relativedelta
@@ -532,15 +549,22 @@ class ContractObligation(TimeStampedUUIDModel):
     def schedule_next_occurrence(self):
         """A fulfilled recurring duty (guarantee, clearance certificate) comes back as the next pending one."""
         next_due = self.next_due_date()
-        if not next_due or not self.contract.active:
+        if not next_due or next_due.year > 2200 or not self.contract.active:
             return None
         if self.contract.current_end_date and next_due > self.contract.current_end_date:
             return None
         existing = type(self).objects.filter(previous_occurrence=self).first()
         if existing:
-            if existing.status == ObligationStatus.PENDING and existing.due_date != next_due:
-                existing.due_date = next_due
-                existing.save(update_fields=["due_date", "updated_at"])
+            if existing.status == ObligationStatus.PENDING:
+                changed_fields = []
+                if existing.due_date != next_due:
+                    existing.due_date = next_due
+                    changed_fields.append("due_date")
+                if existing.frequency_id != self.frequency_id:
+                    existing.frequency = self.frequency
+                    changed_fields.append("frequency")
+                if changed_fields:
+                    existing.save(update_fields=[*changed_fields, "updated_at"])
             return existing
         return type(self).objects.create(
             contract=self.contract,

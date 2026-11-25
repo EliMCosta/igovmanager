@@ -69,6 +69,7 @@ from governance.models import (
     ContractInstrument,
     ContractObligation,
     ContractPerformanceReview,
+    ContractRenewalDecision,
     DecisionStatus,
     EvaluationState,
     ExerciseOutcome,
@@ -150,6 +151,7 @@ from governance.models import (
     Service,
     Supplier,
     SupplierEvaluation,
+    SupplierStatus,
     TopologyEdge,
     TopologyNode,
     in_force_q,
@@ -1182,15 +1184,45 @@ class ProcessIncidentViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class SupplierViewSet(viewsets.ModelViewSet):
-    queryset = Supplier.objects.all()
+    analysis_scoped = True
+    queryset = Supplier.objects.select_related("category")
     serializer_class = SupplierSerializer
     permission_classes = [RolePermission]
     write_roles = (CapabilityCode.SUPPLIERS_MANAGE,)
     # Like the supplier pages: contract inspectors read the suppliers of their units' contracts.
     read_roles = (CapabilityCode.SUPPLIERS_MANAGE, CapabilityCode.CONTRACTS_INSPECT)
+    query_filters = {
+        "q": QueryFilter(
+            serializers.CharField(),
+            lambda queryset, value: queryset.filter(
+                Q(legal_name__icontains=value) | Q(trade_name__icontains=value) | Q(tax_id__icontains=value)
+            ),
+            "Legal name, trade name or tax identifier contains, as the supplier list's search.",
+        ),
+        "status": QueryFilter(
+            serializers.ChoiceField(choices=SupplierStatus.choices),
+            lambda queryset, value: queryset.filter(status=value),
+            "Supplier status.",
+        ),
+        "currently_blocked": QueryFilter(
+            serializers.BooleanField(),
+            lambda queryset, value: (
+                queryset.currently_blocked()
+                if value
+                else queryset.exclude(
+                    Q(status=SupplierStatus.BLOCKED)
+                    & (Q(blocked_until__isnull=True) | Q(blocked_until__gte=timezone.localdate()))
+                )
+            ),
+            "true: suppliers currently blocked; false: all others.",
+        ),
+    }
 
     def get_queryset(self):
-        return scoped_suppliers(self.request.user)
+        queryset = scoped_suppliers(self.request.user).select_related("category")
+        if self.action in {"update", "partial_update"}:
+            return queryset.select_for_update(of=("self",))
+        return queryset
 
     def _check_global_write(self):
         if not has_action_capability(
@@ -1201,13 +1233,28 @@ class SupplierViewSet(viewsets.ModelViewSet):
         ):
             raise PermissionDenied(gettext("Suppliers require global scope."))
 
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        lock_graph()
+        return super().update(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         self._check_global_write()
-        serializer.save()
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
 
     def perform_update(self, serializer):
         self._check_global_write()
-        serializer.save()
+        try:
+            serializer.save()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                exc.message_dict if hasattr(exc, "message_dict") else exc.messages
+            ) from exc
 
     def perform_destroy(self, instance):
         self._check_global_write()
@@ -1251,12 +1298,49 @@ class ContractViewSet(ScopedModelViewSet):
         ),
     }
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action in {"update", "partial_update"}:
+            return queryset.select_for_update(of=("self",))
+        return queryset
+
+    @staticmethod
+    def _lock_supplier_from_request(request) -> None:
+        from governance.services.finance import _is_uuid
+
+        supplier_id = request.data.get("supplier") if hasattr(request.data, "get") else None
+        if supplier_id and _is_uuid(str(supplier_id)):
+            Supplier.objects.select_for_update().filter(pk=supplier_id).first()
+
     @transaction.atomic
-    def perform_update(self, serializer):
+    def create(self, request, *args, **kwargs):
         lock_graph()
-        serializer.instance = Contract.objects.select_for_update().get(pk=serializer.instance.pk)
+        self._lock_supplier_from_request(request)
+        return super().create(request, *args, **kwargs)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        lock_graph()
+        self._lock_supplier_from_request(request)
+        return super().update(request, *args, **kwargs)
+
+    def perform_update(self, serializer):
+        previous_decision = serializer.instance.renewal_decision
         ensure_contract_open(serializer.instance)
         super().perform_update(serializer)
+        if (
+            serializer.instance.renewal_decision
+            in {ContractRenewalDecision.WILL_NOT_RENEW, ContractRenewalDecision.NEW_PROCUREMENT}
+            and serializer.instance.renewal_decision != previous_decision
+        ):
+            from work.flows import cancel_for_subject
+
+            cancel_for_subject(
+                "contract-renewal",
+                serializer.instance.pk,
+                actor=self.request.user,
+                reason=gettext("Renewal decision changed to not renew."),
+            )
 
     @decorators.action(detail=True, methods=["post"])
     def close(self, request, pk=None):
@@ -1305,7 +1389,10 @@ class ContractChildViewSet(viewsets.ModelViewSet):
             )
         else:
             roles = _required_action_capabilities(self, self.request)
-        return scope_queryset(super().get_queryset(), self.request.user, self.contract_field, roles=roles)
+        queryset = scope_queryset(super().get_queryset(), self.request.user, self.contract_field, roles=roles)
+        if self.action in {"update", "partial_update"}:
+            return queryset.select_for_update(of=("self",))
+        return queryset
 
     def _check_contract_scope(self, serializer):
         contract = serializer.validated_data.get("contract")
@@ -1443,13 +1530,17 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
     action_write_roles = {
         "return_item": (CapabilityCode.CONTRACTS_INSPECT_REVIEW,),
         "approve": (CapabilityCode.CONTRACTS_INSPECT_REVIEW,),
+        "reassign": (CapabilityCode.CONTRACTS_INSPECT_REVIEW,),
+        "reassign_preparer": (CapabilityCode.CONTRACTS_INSPECT_REVIEW,),
     }
 
     def get_queryset(self):
         unit_ids = (
             None
             if globally_scoped(self.request.user, capability=CapabilityCode.CONTRACTS_INSPECT)
+            or globally_scoped(self.request.user, capability=CapabilityCode.CONTRACTS_INSPECT_REVIEW)
             else permitted_unit_ids(self.request.user, capability=CapabilityCode.CONTRACTS_INSPECT)
+            | permitted_unit_ids(self.request.user, capability=CapabilityCode.CONTRACTS_INSPECT_REVIEW)
         )
         return visible_contract_reviews(
             super().get_queryset(),
@@ -1492,20 +1583,12 @@ class ContractPerformanceReviewViewSet(ContractChildViewSet):
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
-        self._check_open(instance.contract)
-        if instance.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
-            raise PermissionDenied(gettext("Only editable monitoring records can be deleted."))
-        if instance.prepared_by_id != self.request.user.pk:
-            raise PermissionDenied(gettext("Only those who prepared the monitoring record can delete it."))
-        # The list reads inherited units; deleting needs the grant at the contract's own unit.
-        if not has_action_capability(
-            self.request.user,
-            CapabilityCode.CONTRACTS_INSPECT,
-            "delete",
-            unit_id=str(instance.contract.unit_id),
-        ):
-            raise PermissionDenied(gettext("The contract is outside the scope of your unit."))
-        instance.delete()
+        from governance.services.oversight import discard_contract_review
+
+        try:
+            discard_contract_review(instance, self.request.user)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from exc
 
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
@@ -4093,11 +4176,26 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
         return response.Response(self.get_serializer(exercise).data)
 
 
+def _filter_supplier_evaluation_focus(queryset, focus):
+    from governance.services.supplier_evidence import latest_approved_evaluations
+
+    if focus == "latest-approved":
+        return latest_approved_evaluations(queryset)
+    if focus in {"action-required", "overdue"}:
+        queryset = queryset.filter(
+            state=EvaluationState.APPROVED,
+            action_completed_at__isnull=True,
+        ).exclude(action_plan="")
+        if focus == "overdue":
+            queryset = queryset.filter(action_due__lt=timezone.localdate())
+    return queryset
+
+
 class SupplierEvaluationViewSet(ScopedModelViewSet):
     admin_actions = {"reassign", "reassign_evaluator"}
     action_permission_names = {"reassign_evaluator": "reassign"}
     queryset = SupplierEvaluation.objects.select_related(
-        "unit", "supplier", "evaluator", "reviewer", "approved_by"
+        "unit", "supplier", "evaluator", "reviewer", "approved_by", "action_responsible"
     )
     serializer_class = SupplierEvaluationSerializer
     read_roles = (
@@ -4108,17 +4206,61 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
     action_write_roles = {
         "return_item": (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
         "approve": (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
-        "complete": (
-            CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE,
-            CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,
+        "reassign": (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
+        "complete": (CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),
+    }
+    query_filters = {
+        "q": QueryFilter(
+            serializers.CharField(),
+            lambda queryset, value: queryset.filter(
+                Q(supplier__legal_name__icontains=value)
+                | Q(supplier__trade_name__icontains=value)
+                | Q(unit__code__icontains=value)
+                | Q(unit__name__icontains=value)
+                | Q(evaluator__first_name__icontains=value)
+                | Q(evaluator__last_name__icontains=value)
+                | Q(evaluator__username__icontains=value)
+            ),
+            "Supplier, unit or evaluator contains, as the evaluation list's search.",
+        ),
+        "supplier": QueryFilter(
+            serializers.UUIDField(),
+            lambda queryset, value: queryset.filter(supplier_id=value),
+            "Evaluations of this supplier.",
+        ),
+        "contract": QueryFilter(
+            serializers.UUIDField(),
+            lambda queryset, value: queryset.filter(contract_id=value),
+            "Evaluations of this contract.",
+        ),
+        "state": QueryFilter(
+            serializers.ChoiceField(choices=EvaluationState.choices),
+            lambda queryset, value: queryset.filter(state=value),
+            "Evaluation status.",
+        ),
+        "focus": QueryFilter(
+            serializers.ChoiceField(choices=["action-required", "overdue", "latest-approved"]),
+            _filter_supplier_evaluation_focus,
+            "Focused evaluation set, matching the web list.",
         ),
     }
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action in {"update", "partial_update"}:
+            return queryset.select_for_update(of=("self",))
+        return queryset
+
     def _check_supplier(self, serializer):
+        if serializer.instance is not None and (
+            "supplier" not in serializer.validated_data
+            or serializer.validated_data["supplier"].pk == serializer.instance.supplier_id
+        ):
+            return
         supplier = serializer.validated_data.get("supplier") or getattr(serializer.instance, "supplier", None)
         suppliers = scoped_suppliers(self.request.user, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE)
         if not supplier or not suppliers.filter(pk=supplier.pk).exists():
-            raise PermissionDenied(gettext("The supplier is out of its scope."))
+            raise PermissionDenied(gettext("The supplier is out of your scope."))
         # The contract's readability and unit are checked by SupplierEvaluationSerializer.validate().
 
     def perform_create(self, serializer):
@@ -4149,6 +4291,8 @@ class SupplierEvaluationViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def submit(self, request, pk=None):
         evaluation = self.get_object()
+        if evaluation.evaluator_id != request.user.pk:
+            raise PermissionDenied(gettext("Only the assigned evaluator can submit the evaluation."))
         reviewer = _request_reviewer(
             request,
             roles=(CapabilityCode.SUPPLIER_EVALUATIONS_REVIEW,),

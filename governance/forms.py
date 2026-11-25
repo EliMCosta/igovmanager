@@ -1358,6 +1358,12 @@ class SupplierForm(StyledModelForm):
 
         self.fields["tax_country"].description = FIELD_DESCRIPTIONS["tax_country"]
         self.fields["blocked_until"].help_text = gettext("Leave empty for a block without an end date.")
+        categories = ReferenceValue.objects.filter(
+            kind=ReferenceValueKind.SUPPLIER_CATEGORY, active=True
+        )
+        if self.instance and not self.instance._state.adding and self.instance.category_id:
+            categories = categories | ReferenceValue.objects.filter(pk=self.instance.category_id)
+        self.fields["category"].queryset = categories.distinct()
 
     class Meta:
         model = Supplier
@@ -1805,8 +1811,8 @@ class ContractForm(StyledModelForm):
     field_descriptions = {
         "number": gettext_lazy("Enter the official contract number."),
         "renewal_decision": gettext_lazy(
-            "Recorded in the renewal window. Any decision other than “Not decided” rests on an approved "
-            "performance evaluation of this contract from the last 12 months."
+            "Recorded in the renewal window. Choosing “Renew” requires an approved performance evaluation "
+            "of this contract from the last 12 months; decisions not to renew may optionally cite one."
         ),
     }
     layout_sections = (
@@ -2153,12 +2159,21 @@ class FinancialEntryForm(StyledModelForm):
                     "in Budget and finance."
                 )
         if "performance_review" in self.fields:
-            self.fields["performance_review"].queryset = (
-                ContractPerformanceReview.objects.filter(
-                    contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
+            reviews_qs = ContractPerformanceReview.objects.filter(
+                contract_id=self.instance.contract_id, state=MeasurementState.APPROVED
+            )
+            if self.user is not None and self.instance.contract_id:
+                from governance.services.oversight import visible_contract_reviews
+
+                reviews_qs = visible_contract_reviews(
+                    reviews_qs, self.user, {str(self.instance.contract.unit_id)}
                 )
-                .select_related("contract")
-                .order_by("-period_end", "pk")
+            if self.instance.performance_review_id:
+                reviews_qs = reviews_qs | ContractPerformanceReview.objects.filter(
+                    pk=self.instance.performance_review_id
+                )
+            self.fields["performance_review"].queryset = (
+                reviews_qs.distinct().select_related("contract").order_by("-period_end", "pk")
             )
             self.fields["performance_review"].label_from_instance = lambda review: gettext(
                 "%(record)s · ref. %(id)s · gross %(gross)s · deduction %(deduction)s · net %(net)s"
@@ -4378,17 +4393,29 @@ class SupplierEvaluationForm(StyledModelForm):
                 "action_due",
                 gettext("Describe the action plan, or clear its deadline."),
             )
+        is_existing = bool(self.instance and not self.instance._state.adding)
+        if (
+            is_existing
+            and cleaned.get("evaluator") is not None
+            and cleaned["evaluator"].pk != self.instance.evaluator_id
+        ):
+            self.add_error(
+                "evaluator",
+                gettext("Use the change-evaluator action to change the evaluator."),
+            )
         contract = cleaned.get("contract")
+        contract_changed = not is_existing or getattr(contract, "pk", None) != self.instance.contract_id
         if contract is not None:
             cleaned["supplier"] = cleaned.get("supplier") or contract.supplier
-            cleaned["unit"] = contract.unit
-            if not self.fields["unit"].queryset.filter(pk=contract.unit_id).exists():
-                self.add_error(
-                    "contract",
-                    gettext("You cannot create evaluations in the unit of this contract ({value0}).").format(
-                        value0=contract.unit
-                    ),
-                )
+            if contract_changed:
+                cleaned["unit"] = contract.unit
+                if not self.fields["unit"].queryset.filter(pk=contract.unit_id).exists():
+                    self.add_error(
+                        "contract",
+                        gettext(
+                            "You cannot manage evaluations in the unit of this contract ({value0})."
+                        ).format(value0=contract.unit),
+                    )
         for name in ("supplier", "unit"):
             if not cleaned.get(name) and name not in self.errors:
                 self.add_error(name, self.fields[name].error_messages["required"])

@@ -100,6 +100,7 @@
             <span class="ui-badge ui-tone-{{ item.state|status_class }}">{{ item.get_state_display }}</span>
           </td>
           <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
+            {% if not item.contract.is_closed %}
             {% url 'management:contract-review-edit' item.contract_id item.pk as edit_url %}
             {% url 'management:contract-review-submit' item.pk as submit_url %}
             {% url 'management:contract-review-return' item.pk as return_url %}
@@ -107,6 +108,7 @@
             {% url 'management:contract-review-reassign' item.pk as reassign_url %}
             {% url 'management:contract-review-reassign-preparer' item.pk as reassign_preparer_url %}
             {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url reassign_preparer_url=reassign_preparer_url return_to_list=True csrf_token=csrf_token only %}
+            {% endif %}
           </td>
         </tr>
       {% empty %}

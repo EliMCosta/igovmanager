@@ -622,6 +622,20 @@ def _can_create_units(user) -> bool:
     return has_action_capability(user, CapabilityCode.SETTINGS_UNITS_MANAGE, "create", unit_id="")
 
 
+def _supplier_history_issue(supplier: Supplier | None, contract: Contract | None) -> str:
+    """Changing the supplier of a contract with history is refused at staging and confirmation."""
+    if (
+        contract
+        and (supplier is None or contract.supplier_id != supplier.pk)
+        and contract.has_supplier_history()
+    ):
+        return gettext(
+            "The supplier cannot change once the contract has financial entries, "
+            "evaluations, execution monitoring or an awarded lot."
+        )
+    return ""
+
+
 def _row_issue(
     data: dict[str, Any], supplier: Supplier | None, contracts: list[Contract], can_create_units: bool
 ) -> str:
@@ -634,6 +648,7 @@ def _row_issue(
     contract = contracts[0] if contracts else None
     return (
         _blocked_supplier_issue(supplier, contract)
+        or _supplier_history_issue(supplier, contract)
         or _lifecycle_issue(data, contract)
         or _renewal_window_issue(data, contract)
         or _chronology_issue(data, contract)
@@ -816,7 +831,10 @@ def queue_import(batch: ImportBatch, actor, request_id: str = ""):
 @bounded_import
 @transaction.atomic
 def confirm_import(batch: ImportBatch) -> ImportBatch:
+    from work.project_services import lock_graph
+
     _check_import_time()
+    lock_graph()
     batch = ImportBatch.objects.select_for_update().get(pk=batch.pk)
     if batch.status == ImportStatus.COMPLETED:
         return batch
@@ -843,6 +861,16 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                 if fatal:
                     raise ValidationError(messages)
                 supplier, contracts = _row_match(data)
+                if supplier is not None:
+                    supplier = Supplier.objects.select_for_update().get(pk=supplier.pk)
+                if contracts:
+                    contracts = list(
+                        Contract.objects.select_for_update(of=("self",))
+                        .select_related("unit", "supplier")
+                        .prefetch_related("instruments")
+                        .filter(pk__in=[item.pk for item in contracts])
+                        .order_by("pk")
+                    )
                 if blocked := _row_issue(data, supplier, contracts, can_create_units):
                     # Blocked after validation: refuse the whole confirmation rather than skip silently.
                     raise ValidationError(blocked)
@@ -855,13 +883,6 @@ def confirm_import(batch: ImportBatch) -> ImportBatch:
                     supplier.legal_name = data["company"]
                     supplier.save(update_fields=["legal_name", "updated_at"])
                 existing = contracts[0] if contracts else None
-                if existing and existing.supplier_id != supplier.pk and existing.has_supplier_history():
-                    raise ValidationError(
-                        gettext(
-                            "The supplier cannot change once the contract has financial entries, "
-                            "evaluations, execution monitoring or an awarded lot."
-                        )
-                    )
                 # Blank cells keep what an existing contract records; a new one takes the model defaults.
                 defaults = {"object": data["object"], "supplier": supplier} | {
                     key: data[key]

@@ -29,6 +29,7 @@ from governance.models import (
     ContinuityExercise,
     ContinuityPlan,
     ContinuityPlanStatus,
+    Contract,
     ContractPerformanceReview,
     Criticality,
     DecisionStatus,
@@ -1214,11 +1215,14 @@ def eligible_review_measurements(contract, period_start, period_end, *, exclude_
     return qs.exclude(contract_reviews__in=linked_elsewhere).distinct()
 
 
-def indicators_missing_review_measurement(contract, period_start, period_end):
+def indicators_missing_review_measurement(contract, period_start, period_end, *, user=None):
     """Active indicators of ``contract`` without an eligible measurement in the period."""
-    covered = eligible_review_measurements(contract, period_start, period_end).values_list(
-        "indicator_id", flat=True
-    )
+    eligible = eligible_review_measurements(contract, period_start, period_end)
+    if user is not None:
+        from governance.services.planning_access import visible_indicator_measurements_for_units
+
+        eligible = visible_indicator_measurements_for_units(eligible, user, {str(contract.unit_id)})
+    covered = eligible.values_list("indicator_id", flat=True)
     return contract.indicators.filter(active=True).exclude(pk__in=covered)
 
 
@@ -1227,14 +1231,43 @@ def review_measurement_errors(review, period_start, period_end, measurements) ->
     return _review_measurement_conflicts(review, period_start, period_end, measurements)
 
 
+def _lock_contract_review(review: ContractPerformanceReview, *select_related: str) -> ContractPerformanceReview:
+    """Lock the contract before its monitoring record (canonical order) and refresh from the DB."""
+    lock_graph()
+    Contract.objects.select_for_update().filter(pk=review.contract_id).first()
+    locked = (
+        ContractPerformanceReview.objects.select_for_update(of=("self",))
+        .select_related("contract", *select_related)
+        .filter(pk=review.pk)
+        .first()
+    )
+    if locked is None:
+        raise ValidationError(gettext("This monitoring record no longer exists."))
+    return locked
+
+
+@transaction.atomic
+def discard_contract_review(review: ContractPerformanceReview, actor) -> None:
+    """The preparer discards a draft or returned monitoring record; submitted ones stay as history."""
+    from work.reconciliation import reconcile_responsibilities
+
+    review = _lock_contract_review(review)
+    if not _can_action(actor, CONTRACT_WRITE_ROLES, "delete", review.contract.unit_id):
+        raise PermissionDenied(gettext("You do not have permission to delete this monitoring record."))
+    ensure_contract_open(review.contract)
+    if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+        raise PermissionDenied(gettext("Only editable monitoring records can be deleted."))
+    if review.prepared_by_id != actor.pk:
+        raise PermissionDenied(gettext("Only those who prepared the monitoring record can delete it."))
+    _ensure_contract_measurements_visible(review, actor)
+    record_transition(review, actor, "DISCARD")
+    review.delete()
+    reconcile_responsibilities({actor.pk})
+
+
 @transaction.atomic
 def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -> ContractPerformanceReview:
-    lock_graph()
-    review = (
-        ContractPerformanceReview.objects.select_for_update(of=("self",))
-        .select_related("contract", "prepared_by")
-        .get(pk=review.pk)
-    )
+    review = _lock_contract_review(review, "prepared_by")
     if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
         raise ValidationError(gettext("Only an editable monitoring record can be submitted."))
     if review.prepared_by_id != actor.pk:
@@ -1291,12 +1324,8 @@ def submit_contract_review(review: ContractPerformanceReview, actor, reviewer) -
 def return_contract_review(
     review: ContractPerformanceReview, actor, *, reason: str
 ) -> ContractPerformanceReview:
-    lock_graph()
-    review = (
-        ContractPerformanceReview.objects.select_for_update(of=("self",))
-        .select_related("contract", "prepared_by", "reviewer")
-        .get(pk=review.pk)
-    )
+    review = _lock_contract_review(review, "prepared_by", "reviewer")
+    ensure_contract_open(review.contract)
     if review.state != MeasurementState.REVIEW:
         raise ValidationError(gettext("Only a monitoring record under review can be returned."))
     _require_action(actor, CONTRACT_REVIEW_ROLES, "review", review.contract.unit_id)
@@ -1364,12 +1393,8 @@ def contract_monitoring_snapshot(review):
 
 @transaction.atomic
 def approve_contract_review(review: ContractPerformanceReview, actor) -> ContractPerformanceReview:
-    lock_graph()
-    review = (
-        ContractPerformanceReview.objects.select_for_update(of=("self",))
-        .select_related("contract", "prepared_by", "reviewer")
-        .get(pk=review.pk)
-    )
+    review = _lock_contract_review(review, "prepared_by", "reviewer")
+    ensure_contract_open(review.contract)
     if review.state != MeasurementState.REVIEW:
         raise ValidationError(gettext("Only a monitoring record under review can be approved."))
     _require_action(actor, CONTRACT_REVIEW_ROLES, "approve", review.contract.unit_id)
@@ -1446,12 +1471,8 @@ def approve_contract_review(review: ContractPerformanceReview, actor) -> Contrac
 def reassign_contract_review(
     review: ContractPerformanceReview, actor, reviewer, *, reason: str
 ) -> ContractPerformanceReview:
-    lock_graph()
-    review = (
-        ContractPerformanceReview.objects.select_for_update(of=("self",))
-        .select_related("contract", "reviewer")
-        .get(pk=review.pk)
-    )
+    review = _lock_contract_review(review, "reviewer")
+    ensure_contract_open(review.contract)
     if review.state != MeasurementState.REVIEW:
         raise ValidationError(gettext("Only a monitoring record under review can be reassigned."))
     if not any(
@@ -1500,12 +1521,8 @@ def reassign_contract_preparer(
     review: ContractPerformanceReview, actor, preparer, *, reason: str
 ) -> ContractPerformanceReview:
     """Hand a draft or returned monitoring record to another preparer, who takes over its task."""
-    lock_graph()
-    review = (
-        ContractPerformanceReview.objects.select_for_update(of=("self",))
-        .select_related("contract")
-        .get(pk=review.pk)
-    )
+    review = _lock_contract_review(review)
+    ensure_contract_open(review.contract)
     if review.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
         raise ValidationError(gettext("Only a draft or returned monitoring record can change its preparer."))
     if not any(
@@ -1708,14 +1725,20 @@ def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: s
     return plan
 
 
+def _lock_supplier_evaluation(evaluation: SupplierEvaluation, *select_related: str) -> SupplierEvaluation:
+    lock_graph()
+    qs = SupplierEvaluation.objects.select_for_update(of=("self",))
+    if select_related:
+        qs = qs.select_related(*select_related)
+    locked = qs.filter(pk=evaluation.pk).first()
+    if locked is None:
+        raise ValidationError(gettext("This evaluation no longer exists."))
+    return locked
+
+
 @transaction.atomic
 def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) -> SupplierEvaluation:
-    lock_graph()
-    evaluation = (
-        SupplierEvaluation.objects.select_for_update(of=("self",))
-        .select_related("supplier", "evaluator")
-        .get(pk=evaluation.pk)
-    )
+    evaluation = _lock_supplier_evaluation(evaluation, "supplier", "evaluator")
     if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
         raise ValidationError(gettext("Only an editable evaluation can be submitted."))
     if evaluation.evaluator_id != actor.pk:
@@ -1753,14 +1776,9 @@ def submit_supplier_evaluation(evaluation: SupplierEvaluation, actor, reviewer) 
 
 @transaction.atomic
 def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason: str) -> SupplierEvaluation:
-    lock_graph()
-    evaluation = (
-        SupplierEvaluation.objects.select_for_update(of=("self",))
-        .select_related("supplier", "evaluator", "reviewer")
-        .get(pk=evaluation.pk)
-    )
+    evaluation = _lock_supplier_evaluation(evaluation, "supplier", "evaluator", "reviewer")
     if evaluation.state != EvaluationState.REVIEW:
-        raise ValidationError(gettext("Only a review evaluation can be returned."))
+        raise ValidationError(gettext("Only an evaluation under review can be returned."))
     _require_action(actor, SUPPLIER_REVIEW_ROLES, "review", evaluation.unit_id)
     require_assigned_reviewer(
         evaluation.reviewer,
@@ -1794,14 +1812,9 @@ def return_supplier_evaluation(evaluation: SupplierEvaluation, actor, *, reason:
 
 @transaction.atomic
 def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> SupplierEvaluation:
-    lock_graph()
-    evaluation = (
-        SupplierEvaluation.objects.select_for_update(of=("self",))
-        .select_related("supplier", "evaluator", "reviewer")
-        .get(pk=evaluation.pk)
-    )
+    evaluation = _lock_supplier_evaluation(evaluation, "supplier", "evaluator", "reviewer")
     if evaluation.state != EvaluationState.REVIEW:
-        raise ValidationError(gettext("Only a review evaluation can be approved."))
+        raise ValidationError(gettext("Only an evaluation under review can be approved."))
     _require_action(actor, SUPPLIER_REVIEW_ROLES, "approve", evaluation.unit_id)
     require_assigned_reviewer(
         evaluation.reviewer,
@@ -1831,8 +1844,11 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
 @transaction.atomic
 def discard_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> None:
     """The assigned evaluator discards a draft or returned evaluation; submitted ones stay as history."""
-    lock_graph()
-    evaluation = SupplierEvaluation.objects.select_for_update(of=("self",)).get(pk=evaluation.pk)
+    evaluation = _lock_supplier_evaluation(evaluation)
+    if not has_action_capability(
+        actor, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "delete", unit_id=str(evaluation.unit_id)
+    ):
+        raise PermissionDenied(gettext("You do not have permission to delete this evaluation."))
     if evaluation.state not in {EvaluationState.DRAFT, EvaluationState.RETURNED}:
         raise ValidationError(gettext("Only editable evaluations can be deleted."))
     if evaluation.evaluator_id != actor.pk:
@@ -1846,12 +1862,7 @@ def reassign_supplier_evaluator(
     evaluation: SupplierEvaluation, actor, evaluator, *, reason: str
 ) -> SupplierEvaluation:
     """Hand a draft or returned evaluation to another evaluator of its unit."""
-    lock_graph()
-    evaluation = (
-        SupplierEvaluation.objects.select_for_update(of=("self",))
-        .select_related("supplier")
-        .get(pk=evaluation.pk)
-    )
+    evaluation = _lock_supplier_evaluation(evaluation, "supplier")
     if not has_action_capability(
         actor, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "reassign", unit_id=str(evaluation.unit_id)
     ):
@@ -1891,19 +1902,14 @@ def reassign_supplier_evaluator(
 def reassign_supplier_evaluation(
     evaluation: SupplierEvaluation, actor, reviewer, *, reason: str
 ) -> SupplierEvaluation:
-    lock_graph()
-    evaluation = (
-        SupplierEvaluation.objects.select_for_update(of=("self",))
-        .select_related("supplier", "reviewer")
-        .get(pk=evaluation.pk)
-    )
+    evaluation = _lock_supplier_evaluation(evaluation, "supplier", "reviewer")
     if evaluation.state != EvaluationState.REVIEW:
-        raise ValidationError(gettext("Only a review evaluation can be reassigned."))
+        raise ValidationError(gettext("Only an evaluation under review can be reassigned."))
     if not any(
         has_action_capability(actor, role, "reassign", unit_id=str(evaluation.unit_id))
         for role in SUPPLIER_REVIEW_ROLES
     ):
-        raise ValidationError(gettext("You do not have the permission to reassign the revision."))
+        raise ValidationError(gettext("You do not have the permission to reassign the review."))
     reason = reason.strip()
     if not reason:
         raise ValidationError(gettext("Give the reason for the reassignment."))
@@ -2121,12 +2127,7 @@ def complete_supplier_action(
     notes: str,
     evidence_url: str,
 ) -> SupplierEvaluation:
-    lock_graph()
-    evaluation = (
-        SupplierEvaluation.objects.select_for_update(of=("self",))
-        .select_related("supplier")
-        .get(pk=evaluation.pk)
-    )
+    evaluation = _lock_supplier_evaluation(evaluation, "supplier")
     if evaluation.state != EvaluationState.APPROVED:
         raise ValidationError(gettext("The evaluation needs to be approved to complete its action plan."))
     if not evaluation.action_plan:

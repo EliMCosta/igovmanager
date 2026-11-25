@@ -768,6 +768,7 @@ SUPPLIER_SORT_FIELDS = {
 
 
 @navigation_read_required("suppliers")
+@require_http_methods(["GET", "HEAD"])
 def supplier_list(request: HttpRequest) -> HttpResponse:
     queryset = scoped_suppliers(request.user)
     query = request.GET.get("q", "").strip()
@@ -854,12 +855,17 @@ def supplier_list(request: HttpRequest) -> HttpResponse:
 
 
 @global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE, action="create")
+@require_http_methods(["GET", "HEAD", "POST"])
 def supplier_create(request: HttpRequest) -> HttpResponse:
     form = SupplierForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        supplier = form.save()
-        messages.success(request, gettext("Supplier created."))
-        return redirect("management:supplier-detail", pk=supplier.pk)
+        try:
+            supplier = form.save()
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            messages.success(request, gettext("Supplier created."))
+            return redirect("management:supplier-detail", pk=supplier.pk)
     return render(
         request,
         "management/form.html",
@@ -871,18 +877,33 @@ def supplier_create(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
+@navigation_read_required("suppliers")
+@require_http_methods(["GET", "HEAD"])
 def supplier_detail(request: HttpRequest, pk) -> HttpResponse:
-    supplier = get_object_or_404(scoped_suppliers(request.user).prefetch_related("evaluations"), pk=pk)
+    from core.unit_scope import authorization_only
+
+    with authorization_only(request.user):
+        supplier = get_object_or_404(scoped_suppliers(request.user).select_related("category"), pk=pk)
     contracts = scope_queryset(supplier.contracts.select_related("unit"), request.user)
-    evaluations = scope_queryset(supplier.evaluations.select_related("unit", "evaluator"), request.user)
+    can_view_evaluations = can_read_navigation(request.user, "supplier-performance")
+    evaluations = (
+        list(
+            scope_queryset(
+                supplier.evaluations.select_related("unit", "evaluator"), request.user
+            ).order_by("-period_end", "-pk")[:21]
+        )
+        if can_view_evaluations
+        else []
+    )
     return render(
         request,
         "management/supplier_detail.html",
         {
             "supplier": supplier,
             "contracts": contracts,
-            "evaluations": evaluations,
+            "evaluations": evaluations[:20],
+            "more_evaluations": len(evaluations) > 20,
+            "can_view_evaluations": can_view_evaluations,
             "active_contracts": contracts.filter(active=True)
             .exclude(contract_expired_q(timezone.localdate()))
             .count(),
@@ -909,16 +930,29 @@ def _supplier_ledger(request, supplier) -> dict | None:
 
 
 @global_capabilities_required(CapabilityCode.SUPPLIERS_MANAGE, action="update")
+@require_http_methods(["GET", "HEAD", "POST"])
 def supplier_edit(request: HttpRequest, pk) -> HttpResponse:
     from core.unit_scope import authorization_only
+    from work.project_services import lock_graph
 
-    with authorization_only(request.user):
-        supplier = get_object_or_404(scoped_suppliers(request.user), pk=pk)
-    form = SupplierForm(request.POST or None, instance=supplier)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, gettext("Supplier updated."))
-        return redirect("management:supplier-detail", pk=supplier.pk)
+    saving = request.method == "POST"
+    with transaction.atomic():
+        if saving:
+            lock_graph()
+        with authorization_only(request.user):
+            suppliers = scoped_suppliers(request.user)
+            if saving:
+                suppliers = suppliers.select_for_update(of=("self",))
+            supplier = get_object_or_404(suppliers, pk=pk)
+        form = SupplierForm(request.POST or None, instance=supplier)
+        if saving and form.is_valid():
+            try:
+                form.save()
+            except ValidationError as exc:
+                form.add_error(None, exc)
+            else:
+                messages.success(request, gettext("Supplier updated."))
+                return redirect("management:supplier-detail", pk=supplier.pk)
     return render(
         request,
         "management/form.html",
