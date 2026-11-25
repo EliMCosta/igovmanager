@@ -15,25 +15,25 @@
 {% include "management/_finance_tabs.html" %}
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="finance-appropriation-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="finance-appropriation-heading">
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}
         {% sort_header "name" _("Name") %}
         {% sort_header "unit" _("Unit") %}
-        <th class="text-end">{% translate "Authorized" %}</th>
-        <th class="text-end">{% translate "Planned" context "planned value" %}</th>
-        <th class="text-end">{% translate "Committed" %}</th>
-        <th class="text-end">{% translate "Recognized" %}</th>
-        <th class="text-end">{% translate "Paid" %}</th>
-        <th class="text-end">{% translate "Available" %}</th>
+        <th scope="col" class="text-end">{% translate "Authorized" %}</th>
+        <th scope="col" class="text-end">{% translate "Planned" context "planned value" %}</th>
+        <th scope="col" class="text-end">{% translate "Committed" %}</th>
+        <th scope="col" class="text-end">{% translate "Recognized" %}</th>
+        <th scope="col" class="text-end">{% translate "Paid" %}</th>
+        <th scope="col" class="text-end">{% translate "Available" %}</th>
       </tr>
     </thead>
     <tbody>
 {% for row in rows %}
 <tr>
   <td data-label="{% translate "Code" %}">
-    {% module_link "management:finance-appropriation-detail" %}<a href="{% scope_link %}{% url 'management:finance-appropriation-detail' row.appropriation.pk %}{% endscope_link %}">{{ row.appropriation.code|record_code }}</a>{% endmodule_link %}
+    {% module_link "management:finance-appropriation-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:finance-appropriation-detail' row.appropriation.pk %}{% endscope_link %}">{{ row.appropriation.code|record_code }}</a>{% endmodule_link %}
   </td>
   <td data-label="{% translate "Name" %}">{{ row.appropriation.name }}</td>
   <td data-label="{% translate "Unit" %}">{{ row.appropriation.unit.code }}</td>
@@ -47,7 +47,7 @@
 {% empty %}
 <tr>
   <td colspan="9">
-    {% include "management/_empty_state.html" with icon="inbox" title=_("No appropriation recorded for this fiscal year.") variant="compact" %}
+    {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No appropriation recorded for this fiscal year.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No appropriation recorded for this fiscal year.") variant="compact" %}{% endif %}
   </td>
 </tr>
 {% endfor %}
@@ -55,13 +55,13 @@
 {% if rows %}
 <tfoot>
 <tr>
-  <th colspan="3">{% translate "Total" %}</th>
-  <th class="text-end">{{ totals.authorized|money }}</th>
-  <th class="text-end">{{ totals.planned|money }}</th>
-  <th class="text-end">{{ totals.committed|money }}</th>
-  <th class="text-end">{{ totals.settled|money }}</th>
-  <th class="text-end">{{ totals.paid|money }}</th>
-  <th class="text-end">{{ totals.available|money }}</th>
+  <th scope="row" colspan="3">{% translate "Total" %}</th>
+  <td class="text-end" data-label="{% translate "Authorized" %}"><strong>{{ totals.authorized|money }}</strong></td>
+  <td class="text-end" data-label="{% translate "Planned" context "planned value" %}"><strong>{{ totals.planned|money }}</strong></td>
+  <td class="text-end" data-label="{% translate "Committed" %}"><strong>{{ totals.committed|money }}</strong></td>
+  <td class="text-end" data-label="{% translate "Recognized" %}"><strong>{{ totals.settled|money }}</strong></td>
+  <td class="text-end" data-label="{% translate "Paid" %}"><strong>{{ totals.paid|money }}</strong></td>
+  <td class="text-end" data-label="{% translate "Available" %}"><strong>{{ totals.available|money }}</strong></td>
 </tr>
 </tfoot>
 {% endif %}

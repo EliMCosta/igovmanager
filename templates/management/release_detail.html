@@ -97,12 +97,12 @@
 </section>
 {% endfor %}
 {% if comparison_choices %}
-<section class="panel mt-4">
-  <h2>{% translate "Compare versions" %}</h2>
-  <form method="get" class="flex flex-wrap gap-2">{% scope_fields %}<label class="sr-only" for="compare-version">{% translate "Previous version" %}</label><select id="compare-version" class="ui-select" name="other">{% for version in comparison_choices %}<option value="{{ version.pk }}"{% if compared.pk == version.pk %} selected{% endif %}>{{ version.label }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary">{% translate "Compare" %}</button></form>{% if compared %}
+<section class="panel mt-4" aria-labelledby="release-compare-heading">
+  <h2 id="release-compare-heading">{% translate "Compare versions" %}</h2>
+  <form method="get" class="flex flex-wrap gap-2">{% scope_fields %}<label class="sr-only" for="compare-version">{% translate "Previous version" %}</label><select id="compare-version" class="ui-select" name="other">{% for version in comparison_choices %}<option value="{{ version.pk }}"{% if compared.pk == version.pk %} selected{% endif %}>{{ version.label }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-secondary">{% translate "Compare" %}</button></form>{% if compared %}
   {# Contents can hold long unbroken values (links, file hashes): the table scrolls instead of the page. #}
   <div data-scroll-region class="ui-table-scroll mt-4">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="release-compare-heading">
     <thead>
       <tr>
         <th scope="col">{% translate "Content" %}</th>
@@ -132,7 +132,7 @@
 <details class="panel mt-4"{% if graph.nodes|length <= 5 %} open{% endif %}>
   <summary>{% translate "Settings and dependencies" %} ({{ graph.nodes|length }})</summary>
   <div data-scroll-region class="ui-table-scroll mt-3">
-    <table class="ui-table ui-table-compact">
+    <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate "Settings and dependencies" %}">
       <thead>
         <tr>
           <th scope="col">{% translate "Item / version" %}</th>
@@ -159,7 +159,7 @@
 {% if baseline_versions %}
 <section class="panel mt-4">
   <h2>{% translate "Confirm initial status" %}</h2>
-  <form method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk 'confirm' %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="baseline-version">{% translate "Version observed at destination" %}</label><select id="baseline-version" class="ui-select" name="version">{% for version in baseline_versions %}<option value="{{ version.pk }}">{{ version }}</option>{% endfor %}</select><label class="ui-label mt-2" for="baseline-notes">{% translate "Evidence of the current situation" %}</label><textarea id="baseline-notes" class="ui-input mb-2" name="notes" required></textarea><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm initial status") %}</button></form>
+  <form method="post" action="{% scope_link %}{% url 'management:release-action' kind object.pk 'confirm' %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="baseline-version">{% translate "Version observed at destination" %}</label><select id="baseline-version" class="ui-select" name="version">{% for version in baseline_versions %}<option value="{{ version.pk }}">{{ version }}</option>{% endfor %}</select><label class="ui-label mt-2" for="baseline-notes">{% translate "Evidence of the current situation" %}</label><textarea id="baseline-notes" class="ui-input mb-2" name="notes" required></textarea><button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm initial status") %}</button></form>
 </section>
 {% endif %}
 {% if executions %}
@@ -211,7 +211,7 @@
         </div>
       </div>
       {% endif %}
-      <button class="ui-button {% if operation == 'cancel' or operation == 'retire' or operation == 'rollback' or operation == 'deactivate' %}ui-button-danger{% elif operation == 'confirm-result' or operation == 'approve-release' and not next_action.pending %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and not readiness.ready %} disabled aria-describedby="stage-readiness"{% elif operation == "approve-release" and next_action.pending %} disabled aria-describedby="release-readiness"{% endif %}{% if operation == 'cancel' or operation == 'close' or operation == 'retire' or operation == 'rollback' or operation == 'deactivate' or operation == 'execute' %} data-confirm="{% blocktranslate with action=label %}Confirm action: {{ action }}?{% endblocktranslate %}"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
+      <button type="submit" class="ui-button {% if operation == 'cancel' or operation == 'retire' or operation == 'rollback' or operation == 'deactivate' %}ui-button-danger{% elif operation == 'confirm-result' or operation == 'approve-release' and not next_action.pending %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if operation == "execute" and not readiness.ready %} disabled aria-describedby="stage-readiness"{% elif operation == "approve-release" and next_action.pending %} disabled aria-describedby="release-readiness"{% endif %}{% if operation == 'cancel' or operation == 'close' or operation == 'retire' or operation == 'rollback' or operation == 'deactivate' or operation == 'execute' %} data-confirm="{% blocktranslate with action=label %}Confirm action: {{ action }}?{% endblocktranslate %}"{% endif %}>{% include "_action_icon.html" with name="next" label=label %}</button>
     </form>
     {% if operation == "cancel" or operation == "replan" %}</details>{% endif %}
     {% endfor %}
@@ -236,7 +236,7 @@
       <textarea id="reassign-owner-reason" class="ui-input" name="reason" rows="2" minlength="3" required></textarea>
     </div>
     <div class="col-span-12 lg:col-span-2">
-      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Reassign") %}</button>
+      <button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Reassign") %}</button>
     </div>
   </form>
   {% else %}

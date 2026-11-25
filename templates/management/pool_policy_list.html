@@ -47,15 +47,14 @@
 </form>
 <section class="panel">
   <div data-scroll-region class="ui-table-scroll operational-table">
-    <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="management-pool-policy-list-heading">
+    <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="management-pool-policy-list-heading">
       <thead>
         <tr>
-          <th>{% translate "Scope" %}</th>
-          <th>{% translate "Request" %}</th>
-          <th>{% translate "Allow to take on tasks" %}</th>
-          <th>{% translate "Configured by" %}</th>
-          <th class="ui-cell-actions">
-          </th>
+          <th scope="col">{% translate "Scope" %}</th>
+          <th scope="col">{% translate "Request" %}</th>
+          <th scope="col">{% translate "Allow to take on tasks" %}</th>
+          <th scope="col">{% translate "Configured by" %}</th>
+          <th scope="col" class="ui-cell-actions"><span class="sr-only">{% translate "Actions" %}</span></th>
         </tr>
       </thead>
       <tbody>

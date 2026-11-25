@@ -21,12 +21,12 @@
   </div>
   {% if priorities %}
     <div data-scroll-region class="ui-table-scroll operational-table" aria-label="{% translate 'Priority records' %}">
-      <table class="ui-table dashboard-priority-table align-middle" aria-labelledby="scope-priorities-title">
+      <table class="ui-table ui-table-hover dashboard-priority-table align-middle" aria-labelledby="scope-priorities-title">
         <thead>
           <tr>
-            <th>{% translate "Priority" %}</th>
-            <th>{% translate "Unit" %}</th>
-            <th>{% translate "Deadline" %}</th>
+            <th scope="col">{% translate "Priority" %}</th>
+            <th scope="col">{% translate "Unit" %}</th>
+            <th scope="col">{% translate "Deadline" %}</th>
           </tr>
         </thead>
         <tbody>
@@ -68,7 +68,7 @@
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.path }}#unit-breakdown-title">
     <div data-scroll-region class="ui-table-scroll operational-table" aria-label="{% translate "By unit" %}">
-      <table class="ui-table align-middle">
+      <table class="ui-table ui-table-hover align-middle">
         <caption class="caption-top text-muted">{% translate "Rows include subordinate units; units without counts are hidden. Select a unit to analyze it." %}</caption>
         <thead>
           <tr>
@@ -82,7 +82,7 @@
           {% for row in unit_breakdown.rows %}
             <tr>
               <th scope="row">
-                {% if row.unit %}<button class="ui-button ui-button-small ui-button-quiet p-0" name="unit" value="{{ row.unit }}">{{ row.label }}</button>{% else %}{{ row.label }}{% endif %}
+                {% if row.unit %}<button type="submit" class="ui-button ui-button-small ui-button-quiet p-0" name="unit" value="{{ row.unit }}">{{ row.label }}</button>{% else %}{{ row.label }}{% endif %}
               </th>
               {% for label, value in row.cells %}
               <td data-label="{{ label }}" class="ui-cell-numeric">

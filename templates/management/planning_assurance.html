@@ -81,7 +81,7 @@
   </ul>
   {% endif %}{% if editable %}
   <div class="flex flex-wrap items-center gap-3 mt-3">
-    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assessment-edit' revision.pk row.item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% if row.consolidated %}<span class="ui-badge ui-tone-success">{% translate "Consolidated" %}</span>{% elif row.can_consolidate_row %}<form method="post" action="{% scope_link %}{% url 'management:planning-assessment-consolidate' row.item.pk %}?origin=assurance{% endscope_link %}">{% csrf_token %}<button class="ui-button {% if row.primary_consolidate %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="search" label=_("Consolidate technical assessment") %}</button></form>{% endif %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-assessment-edit' revision.pk row.item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% if row.consolidated %}<span class="ui-badge ui-tone-success">{% translate "Consolidated" %}</span>{% elif row.can_consolidate_row %}<form method="post" action="{% scope_link %}{% url 'management:planning-assessment-consolidate' row.item.pk %}?origin=assurance{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button {% if row.primary_consolidate %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="search" label=_("Consolidate technical assessment") %}</button></form>{% endif %}
   </div>
   {% endif %}
 </section>

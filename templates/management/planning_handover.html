@@ -27,14 +27,14 @@
   {% if can_save or can_accept %}
   <div class="flex flex-wrap items-center gap-3">
     {% if can_save %}
-    <button class="ui-button {% if can_accept and not handover_blockers %}ui-button-secondary{% else %}ui-button-primary{% endif %}">{% include "_action_icon.html" with name="save" label=_("Save handover") %}</button>
+    <button type="submit" class="ui-button {% if can_accept and not handover_blockers %}ui-button-secondary{% else %}ui-button-primary{% endif %}">{% include "_action_icon.html" with name="save" label=_("Save handover") %}</button>
     {% endif %}
     {% if can_accept %}
       {% if handover_blockers %}
       <button type="button" class="ui-button ui-button-secondary" disabled aria-describedby="handover-accept-blockers">{% include "_action_icon.html" with name="check" label=_("Accept operational responsibility") %}</button>
       <span class="ui-hint" id="handover-accept-blockers">{{ handover_blockers|join:" " }}</span>
       {% else %}
-      <button class="ui-button ui-button-primary" name="accept" value="1">{% include "_action_icon.html" with name="check" label=_("Accept operational responsibility") %}</button>
+      <button type="submit" class="ui-button ui-button-primary" name="accept" value="1">{% include "_action_icon.html" with name="check" label=_("Accept operational responsibility") %}</button>
       {% endif %}
     {% endif %}
   </div>

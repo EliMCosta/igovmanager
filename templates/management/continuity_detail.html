@@ -112,7 +112,7 @@
           <dd class="preline">{{ plan.communication_plan }}</dd>
         </div>
       </dl>
-      {% if plan.document_url %}{% module_link plan.document_url %}<a href="{% scope_link %}{{ plan.document_url }}{% endscope_link %}" rel="noopener">{% translate "Open plan document" %}</a>{% endmodule_link %}{% endif %}
+      {% if plan.document_url %}{% module_link plan.document_url %}<a href="{% scope_link %}{{ plan.document_url }}{% endscope_link %}" rel="noopener noreferrer">{% translate "Open plan document" %}</a>{% endmodule_link %}{% endif %}
     </section>
   </div>
 </div>
@@ -127,7 +127,7 @@
     {% if can_operate %}
       <details class="panel mt-4">
         <summary>{% include "_action_icon.html" with name="archive" label=_("Plan lifecycle") %}</summary>
-        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-retire' plan.pk %}{% endscope_link %}" class="mt-3">{% csrf_token %}<p>{% translate "Retiring takes the plan out of force and preserves its history." %}</p><label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-destructive" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>{% endmodule_link %}
+        {% module_link "management:continuity-retire" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-retire' plan.pk %}{% endscope_link %}" class="mt-3">{% csrf_token %}<p>{% translate "Retiring takes the plan out of force and preserves its history." %}</p><label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button type="submit" class="ui-button ui-button-destructive" data-confirm="{% translate "Do you confirm the withdrawal of this plan?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>{% endmodule_link %}
       </details>
     {% endif %}
 
@@ -135,15 +135,15 @@
 <details class="panel"{% if exercises|length <= 5 %} open{% endif %}>
   <summary>{% translate "Exercises" %} ({{ exercises|length }})</summary>
   <div data-scroll-region class="ui-table-scroll operational-table mt-3">
-    <table class="ui-table">
+    <table class="ui-table ui-table-hover align-middle" aria-label="{% translate "Exercises" %}">
       <thead>
         <tr>
-          <th>{% translate "Date" %}</th>
-          <th>{% translate "Type" %}</th>
-          <th>{% translate "Result" %}</th>
-          {% if show_rto %}<th>{% translate "RTO achieved" %}</th>{% endif %}
-          {% if show_rpo %}<th>{% translate "RPO achieved" %}</th>{% endif %}
-          <th>{% translate "Actions" %}</th>
+          <th scope="col">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Type" %}</th>
+          <th scope="col">{% translate "Result" %}</th>
+          {% if show_rto %}<th scope="col">{% translate "RTO achieved" %}</th>{% endif %}
+          {% if show_rpo %}<th scope="col">{% translate "RPO achieved" %}</th>{% endif %}
+          <th scope="col">{% translate "Actions" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -170,7 +170,7 @@
                   {% if planning_gate %}<button type="button" class="ui-button ui-button-small ui-button-success" disabled aria-describedby="planning-gate" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</button>{% else %}{% module_link "management:continuity-exercise-complete" hide %}<a class="ui-button ui-button-small ui-button-success" href="{% scope_link %}{% url 'management:continuity-exercise-complete' item.pk %}{% endscope_link %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Finish") %}</a>{% endmodule_link %}{% endif %}{% endif %}
                   <details class="workflow-action">
                     <summary class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</summary>
-                    {% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-exercise-cancel' item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm") %}</button></form>{% endmodule_link %}
+                    {% module_link "management:continuity-exercise-cancel" hide %}<form method="post" action="{% scope_link %}{% url 'management:continuity-exercise-cancel' item.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the cancellation of the exercise?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm") %}</button></form>{% endmodule_link %}
                   </details>
                 </div>
               {% elif item.outcome == 'CANCELLED' %}

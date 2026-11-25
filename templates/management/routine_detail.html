@@ -2,9 +2,10 @@
 {% block title %}{{ routine.title }}{% endblock %}
 {% block content %}
 <header class="page-header">
-  <div>
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Routines" %}</span>
     <h1>{{ routine.title }}</h1>
-    <p>{{ routine.unit }} · {{ routine.get_state_display }} · {{ routine.time_zone }}{% if routine.template %} · {% translate "Task template" %}: {{ routine.template.name }}{% endif %}</p>
+    <p class="page-header-description">{{ routine.unit }} · {{ routine.get_state_display }} · {{ routine.time_zone }}{% if routine.template %} · {% translate "Task template" %}: {{ routine.template.name }}{% endif %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     <a href="{% scope_link %}{% url 'management:routine-list' %}{% endscope_link %}" class="ui-button ui-button-secondary">{% translate "Routines" %}</a>{% if can_edit and routine.state != 'CLOSED' %}<a href="{% scope_link %}{% url 'management:routine-edit' routine.pk %}{% endscope_link %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a><a href="{% scope_link %}{% url 'management:routine-schedule' routine.pk %}{% endscope_link %}" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("New schedule version") %}</a>{% endif %}
@@ -13,7 +14,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <p>{{ routine.description|linebreaksbr }}</p>
 {% if routine.last_error %}
-<div class="ui-alert ui-alert-danger mb-4" role="alert" id="routine-error"><p>{{ routine.display_last_error }}</p>{% if can_regenerate %}<form method="post" class="mt-2">{% csrf_token %}<button name="operation" value="generate" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="refresh" label=_("Generate again") %}</button></form>{% endif %}</div>
+<div class="ui-alert ui-alert-danger mb-4" role="alert" id="routine-error"><p>{{ routine.display_last_error }}</p>{% if can_regenerate %}<form method="post" class="mt-2">{% csrf_token %}<button type="submit" name="operation" value="generate" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="refresh" label=_("Generate again") %}</button></form>{% endif %}</div>
 {% endif %}
 <section class="panel" aria-labelledby="routine-next-title">
   <h2 id="routine-next-title">{% translate "Next occurrence" %}</h2>
@@ -27,8 +28,8 @@
   <div class="flex flex-wrap gap-2 mt-3">
     {% if routine.state == 'DRAFT' or routine.state == 'PAUSED' %}
     <form method="post">{% csrf_token %}
-      {% if routine.state == 'DRAFT' %}<button name="operation" value="activate" class="ui-button ui-button-primary">{% translate "Activate routine" %}</button>
-      {% else %}<button name="operation" value="resume" class="ui-button ui-button-primary">{% translate "Resume routine" %}</button>{% endif %}
+      {% if routine.state == 'DRAFT' %}<button type="submit" name="operation" value="activate" class="ui-button ui-button-primary">{% translate "Activate routine" %}</button>
+      {% else %}<button type="submit" name="operation" value="resume" class="ui-button ui-button-primary">{% translate "Resume routine" %}</button>{% endif %}
     </form>
     {% endif %}
     {% if routine.state == 'ACTIVE' %}{% include "management/_routine_reason_dialog.html" with operation="pause" action_label=_("Pause routine") confirm_label=_("Confirm pause") button_class="ui-button-secondary" %}{% endif %}

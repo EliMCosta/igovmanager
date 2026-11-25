@@ -15,23 +15,29 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_service_management_tabs.html" %}
 {% if coverage %}
-<section class="panel mb-4">
-  <h2>{% translate "Measurement coverage — last 30 days" %}</h2>
-  <ul>
-    {% for row in coverage %}<li class="py-2"><a href="{% scope_link %}{% url 'management:service-management-detail' 'agreements' row.agreement %}{% endscope_link %}">{{ row.title }}</a> · {% if row.quality == 'COMPLETE' %}{% translate "Complete" %}{% elif row.quality == 'INCOMPLETE' %}{% translate "Incomplete" %}{% else %}{% translate "No data" %}{% endif %}{% if row.supplier_gaps %}
-    <p>{% translate "Supplier commitments do not cover all service targets." %}</p>
+<section class="panel mb-4" aria-labelledby="coverage-title">
+  <h2 id="coverage-title">{% translate "Measurement coverage — last 30 days" %}</h2>
+  <ul class="ui-list mb-0">
+    {% for row in coverage %}<li class="ui-list-item"><div class="flex flex-wrap items-center justify-between gap-2"><a class="record-link" href="{% scope_link %}{% url 'management:service-management-detail' 'agreements' row.agreement %}{% endscope_link %}">{{ row.title }}</a>{% if row.quality == 'COMPLETE' %}<span class="ui-badge ui-tone-success">{% translate "Complete" %}</span>{% elif row.quality == 'INCOMPLETE' %}<span class="ui-badge ui-tone-warning">{% translate "Incomplete" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "No data" %}</span>{% endif %}</div>{% if row.supplier_gaps %}
+    <p class="text-sm text-danger mb-0 mt-1">{% translate "Supplier commitments do not cover all service targets." %}</p>
     {% endif %}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}
 {% include "management/_list_filters.html" %}
 <div class="panel">
-  <ul class="divide-y">
-    {% for record in page %}<li class="py-3"><a href="{% scope_link %}{% url 'management:service-management-detail' kind record.pk %}{% endscope_link %}">{{ record.title }}</a>
-    <p>{{ record.unit|default:_("Organizational") }} · {{ record.owner|person_label }}{% if record.quality %} · {{ record.get_quality_display }}{% endif %}{% if record.verified_at %} · {% translate "Verification recorded" %}{% elif record.approved_at %} · {% translate "Approved" %}{% endif %}
+  {% if page %}
+  <ul class="ui-list mb-0">
+    {% for record in page %}<li class="ui-list-item"><a class="record-link" href="{% scope_link %}{% url 'management:service-management-detail' kind record.pk %}{% endscope_link %}">{{ record.title }}</a>
+    <p class="text-sm text-muted mb-0 mt-1">{{ record.unit|default:_("Organizational") }} · {{ record.owner|person_label }}{% if record.quality %} · {{ record.get_quality_display }}{% endif %}{% if record.verified_at %} · <span class="ui-badge ui-tone-success">{% translate "Verification recorded" %}</span>{% elif record.approved_at %} · <span class="ui-badge ui-tone-success">{% translate "Approved" %}</span>{% endif %}
     </p>
-    </li>{% empty %}<li>{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with title=_("No records.") message=_("Configure the service responsibilities and policies to begin.") variant="compact" %}{% endif %}</li>{% endfor %}
+    </li>{% endfor %}
   </ul>
+  {% elif active_filter %}
+    {% include "management/_empty_state.html" with icon="filter" title=_("No records.") filtered=True variant="compact" %}
+  {% else %}
+    {% include "management/_empty_state.html" with title=_("No records.") message=_("Configure the service responsibilities and policies to begin.") variant="compact" %}
+  {% endif %}
 </div>
 {% include "management/_pagination.html" %}
 {% endblock %}

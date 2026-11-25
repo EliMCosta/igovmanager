@@ -15,13 +15,13 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table align-middle" aria-labelledby="planning-cycle-list-heading">
+  <table class="ui-table ui-table-hover align-middle" aria-labelledby="planning-cycle-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Cycle" %}</th>
-        <th>{% translate "Coverage" %}</th>
-        <th>{% translate "Plans" %}</th>
-        <th>{% translate "Plan revisions" %}</th>
+        <th scope="col">{% translate "Cycle" %}</th>
+        <th scope="col">{% translate "Coverage" %}</th>
+        <th scope="col">{% translate "Plans" %}</th>
+        <th scope="col">{% translate "Plan revisions" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -36,7 +36,7 @@
           {% if cycle.scope == "INSTITUTIONAL" %}<span class="ui-badge ui-tone-info">{% translate "Organization-wide" %}</span>{% else %}{% for unit in cycle.covered_units.all %}{{ unit.code }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}
         </td>
         <td data-label="{% translate "Plans" %}">
-          <ul class="mb-0">
+          <ul class="list-none p-0 mb-0">
             {% for plan in cycle.plan_rows %}
             <li class="mb-1"><a href="{% scope_link %}{{ plan.workspace_url }}{% endscope_link %}">{{ plan.title }}</a><small class="block text-muted">{{ plan.get_kind_display|capfirst }}{% if plan.unit %} · {{ plan.unit.code }}{% endif %}</small></li>
             {% empty %}<li class="text-muted">{% translate "No plan in this scope." %}</li>{% endfor %}

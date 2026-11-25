@@ -2,12 +2,13 @@
 {% load i18n %}
 {% block content %}<header class="page-header content-heading">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Releases" %}</span>
     <h1>{% translate "New version" %}</h1>
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <section class="panel">
-  <form method="get">{% scope_fields %}{% if release %}<input type="hidden" name="release" value="{{ release.pk }}">{% endif %}<label class="ui-label" for="version-target">{% translate "Select the item that will receive the new version" %}</label><select class="ui-select mb-4" id="version-target" name="target" required>{% for key,label in choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="next" label=_("Continue") %}</button></form>
+  <form method="get">{% scope_fields %}{% if release %}<input type="hidden" name="release" value="{{ release.pk }}">{% endif %}<label class="ui-label" for="version-target">{% translate "Select the item that will receive the new version" %}</label><select class="ui-select mb-4" id="version-target" name="target" required>{% for key,label in choices %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="next" label=_("Continue") %}</button></form>
 </section>
 {% endblock %}
 

@@ -52,7 +52,7 @@
 {% endfor %}
 <div class="mt-4">
   <label for="{{ form.rationale.id_for_label }}" class="ui-label">{{ form.rationale.label }}</label>{{ form.rationale }}{{ form.rationale.errors }}</div>
-<button class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="copy" label=_("Copy selected controls") %}</button>
+<button type="submit" class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="copy" label=_("Copy selected controls") %}</button>
 </form>
 {% include "management/_pagination.html" %}
 {% module_link "compliance:baseline-detail" hide %}<a class="ui-button ui-button-secondary mt-4" href="{% scope_link %}{% url 'compliance:baseline-detail' baseline.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Configure controls, guardians and evaluations") %}</a>{% endmodule_link %}

@@ -21,19 +21,19 @@
   <a href="{% scope_link %}{% querystring group="process" page=None %}{% endscope_link %}"{% if grouped_by_process %} aria-current="true"{% endif %}>{% translate "Group by case reference" %}</a>
 </div>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="finance-entry-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="finance-entry-heading">
     <thead>
       <tr>
         {% sort_header "reference" _("Reference") %}
-        <th>{% translate "Type" %}</th>
+        <th scope="col">{% translate "Type" %}</th>
         {% sort_header "date" _("Date") %}
-        <th>{% translate "Contract or supplier" %}</th>
+        <th scope="col">{% translate "Contract or supplier" %}</th>
         {% sort_header "appropriation" _("Appropriation") %}
-        <th>{% translate "Plan budget item" %}</th>
-        <th>{% translate "Year" %}</th>
-        <th>{% translate "Accrual month" %}</th>
+        <th scope="col">{% translate "Plan budget item" %}</th>
+        <th scope="col">{% translate "Year" %}</th>
+        <th scope="col">{% translate "Accrual month" %}</th>
         {% sort_header "amount" _("Amount") "text-end" %}
-        <th>{% translate "Actions" %}</th>
+        <th scope="col">{% translate "Actions" %}</th>
       </tr>
     </thead>
     <tbody>

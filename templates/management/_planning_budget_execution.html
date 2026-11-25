@@ -1,17 +1,17 @@
 {% load i18n igovmanager %}
-<section class="panel mt-4 mb-4" id="budget-execution" tabindex="-1"><h2>{% translate "Budget execution" %}</h2><p>{{ note }}</p>
+<section class="panel mt-4 mb-4" id="budget-execution" tabindex="-1" aria-labelledby="budget-execution-heading"><h2 id="budget-execution-heading">{% translate "Budget execution" %}</h2><p>{{ note }}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Budget execution' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="budget-execution-heading">
     <thead>
       <tr>
-        <th>{% translate "Fiscal year" %}</th>
-        <th>{% translate "Unit" %}</th>
-        <th>{% translate "Economic class" %}</th>
-        <th class="text-end">{% translate "Planned" context "planned value" %}</th>
-        <th class="text-end">{% translate "Committed" %}</th>
-        <th class="text-end">{% translate "Executed" %}</th>
-        <th class="text-end">{% translate "Of which in the ledger (committed / recognized)" %}</th>
-        <th class="text-end">{% translate "Executed (%)" %}</th>
+        <th scope="col">{% translate "Fiscal year" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Economic class" %}</th>
+        <th scope="col" class="text-end">{% translate "Planned" context "planned value" %}</th>
+        <th scope="col" class="text-end">{% translate "Committed" %}</th>
+        <th scope="col" class="text-end">{% translate "Executed" %}</th>
+        <th scope="col" class="text-end">{% translate "Of which in the ledger (committed / recognized)" %}</th>
+        <th scope="col" class="text-end">{% translate "Executed (%)" %}</th>
       </tr>
     </thead>
     <tbody>

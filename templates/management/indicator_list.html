@@ -24,19 +24,19 @@
     </div>
   </div>
   <div data-scroll-region class="ui-table-scroll">
-    <table class="ui-table align-middle text-center" aria-labelledby="indicator-matrix-title">
+    <table class="ui-table ui-table-hover align-middle text-center" aria-labelledby="indicator-matrix-title">
       <thead>
         <tr>
-          <th class="text-start">{% translate "Level / Nature" %}</th>
+          <th scope="col" class="text-start">{% translate "Level / Nature" %}</th>
           {% for code, label in nature_choices %}
-          <th>{{ label }}</th>
+          <th scope="col" class="text-center">{{ label }}</th>
           {% endfor %}
         </tr>
       </thead>
       <tbody>
         {% for row in matrix %}
         <tr>
-          <th class="text-start">{{ row.label }}</th>
+          <th scope="row" class="text-start">{{ row.label }}</th>
           {% for cell in row.cells %}
           <td>
             {% module_link cell.url hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{{ cell.url }}{% endscope_link %}" aria-label="{% blocktranslate with value0=row.label value1=cell.label count value2=cell.count %}{{ value0 }}, {{ value1 }}: {{ value2 }} indicator{% plural %}{{ value0 }}, {{ value1 }}: {{ value2 }} indicators{% endblocktranslate %}">{{ cell.count }}</a>{% endmodule_link %}
@@ -51,16 +51,16 @@
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="indicator-list-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="indicator-list-heading">
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}
-        <th>{% translate "Indicator" %}</th>
+        <th scope="col">{% translate "Indicator" %}</th>
         {% sort_header "level" _("Classification") %}
-        <th>{% translate "Scope" %}</th>
+        <th scope="col">{% translate "Scope" %}</th>
         {% sort_header "target" _("Operational target") %}
-        <th>{% translate "Last approved measurement" %}</th>
-        <th>{% translate "Result" %}</th>
+        <th scope="col">{% translate "Last approved measurement" %}</th>
+        <th scope="col">{% translate "Result" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -71,7 +71,7 @@
           {% module_link "management:indicator-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:indicator-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}{% if not item.active %}<span class="ui-badge ui-tone-secondary ms-1">{% translate "Inactive" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Classification" %}">
-          <span><span class="ui-badge ui-tone-primary">{{ item.get_management_level_display }}</span> <span class="ui-badge ui-tone-light">{{ item.get_nature_display }}</span></span>
+          <span class="inline-flex flex-wrap gap-1"><span class="ui-badge ui-tone-primary">{{ item.get_management_level_display }}</span><span class="ui-badge ui-tone-light">{{ item.get_nature_display }}</span></span>
         </td>
         <td data-label="{% translate "Scope" %}">
           <span>{% if item.service %}{{ item.service.name }}{% elif item.product %}{{ item.product.name }}{% elif item.application %}{{ item.application.name }}{% elif item.configuration_item %}{{ item.configuration_item.name }}{% elif item.process %}{{ item.process.code|record_code }}{% elif item.contract %}{{ item.contract.display_number|record_code }}{% elif item.institutional_objective %}{{ item.institutional_objective.code|record_code }}{% elif item.objective %}{{ item.objective.code|record_code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>

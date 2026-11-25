@@ -91,7 +91,7 @@
       {% for item in improvements %}
         <div class="version-row flex justify-between gap-4">
           <div>{% module_link "management:service-management-detail" %}<a href="{% scope_link %}{% url 'management:service-management-detail' 'improvements' item.pk %}{% endscope_link %}">{{ item.title }}</a>{% endmodule_link %}<span class="block">{% translate "Due date" %} {{ item.due_date|date:"SHORT_DATE_FORMAT" }}{% if item.effective is True %} · {% translate "Effective" %}{% elif item.effective is False %} · {% translate "Ineffective" %}{% endif %}</span></div>
-          {% if item.can_refer %}{% module_link "management:planning-value-refer" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
+          {% if item.can_refer %}{% module_link "management:planning-value-refer" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
         </div>
       {% endfor %}
     </details>
@@ -118,17 +118,17 @@
 <details class="panel"{% if measurements|length <= 5 or next_action.step == 1 or next_action.step == 2 %} open{% endif %}>
   <summary>{% translate "Measurements" %} ({{ measurements|length }})</summary>
   <div data-scroll-region class="ui-table-scroll operational-table mt-3">
-    <table class="ui-table align-middle">
+    <table class="ui-table ui-table-hover align-middle" aria-label="{% translate "Measurements" %}">
       <thead>
         <tr>
-          <th>{% translate "Period" %}</th>
-          <th>{% translate "Value" %}</th>
-          <th>{% translate "Result" %}</th>
-          <th>{% translate "Deduction" %}</th>
-          <th>{% translate "Source/evidence" %}</th>
-          <th>{% translate "Origin of approval" %}</th>
-          <th>{% translate "Status" %}</th>
-          <th>{% translate "Actions" %}</th>
+          <th scope="col">{% translate "Period" %}</th>
+          <th scope="col">{% translate "Value" %}</th>
+          <th scope="col">{% translate "Result" %}</th>
+          <th scope="col">{% translate "Deduction" %}</th>
+          <th scope="col">{% translate "Source/evidence" %}</th>
+          <th scope="col">{% translate "Origin of approval" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col">{% translate "Actions" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -141,7 +141,7 @@
             </td>
             <td data-label="{% translate "Deduction" %}">{{ item.deduction_amount|money }}</td>
             <td data-label="{% translate "Source/evidence" %}">
-              {% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open" context "action" %}</a>{% endmodule_link %}{% if item.source_reference %} · {% endif %}{% elif not item.source_reference %}—{% endif %}{{ item.source_reference }}
+              {% if item.evidence_url %}{% module_link item.evidence_url %}<a href="{% scope_link %}{{ item.evidence_url }}{% endscope_link %}" rel="noopener noreferrer">{% translate "Open" context "action" %}</a>{% endmodule_link %}{% if item.source_reference %} · {% endif %}{% elif not item.source_reference %}—{% endif %}{{ item.source_reference }}
             </td>
             <td data-label="{% translate "Origin of approval" %}">
               {% if item.source_monitoring_period_id %}{% module_link "management:planning-monitoring-detail" %}<a href="{% scope_link %}{% url 'management:planning-monitoring-detail' item.source_monitoring_period_id %}{% endscope_link %}">{% translate "Follow-up period" %}</a>{% endmodule_link %}{% else %}{% translate "Individual flow" %}{% endif %}
@@ -156,7 +156,7 @@
               {% url 'management:measurement-approve' item.pk as approve_url %}
               {% url 'management:measurement-reassign' item.pk as reassign_url %}
               {% include "management/_workflow_controls.html" with workflow=item.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url csrf_token=csrf_token only %}
-              {% if item.workflow.can_edit %}{% module_link "management:measurement-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:measurement-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this measurement?" %}">{% include "_action_icon.html" with name="delete" label=_("Delete") %}</button></form>{% endmodule_link %}{% endif %}
+              {% if item.workflow.can_edit %}{% module_link "management:measurement-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:measurement-delete' item.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Delete this measurement?" %}">{% include "_action_icon.html" with name="delete" label=_("Delete") %}</button></form>{% endmodule_link %}{% endif %}
             </td>
           </tr>
           {% if item.notes %}

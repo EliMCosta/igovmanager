@@ -19,55 +19,53 @@
   {% for key,label in tabs %}<a class="ui-tab{% if key == kind %} active{% endif %}"{% if key == kind %} aria-current="page"{% endif %} href="{% scope_link %}{% url 'management:release-workspace' key %}{% endscope_link %}">{{ label }}</a>{% endfor %}
 </nav>
 {% if kind == 'releases' %}{% include "management/_list_filters.html" %}{% endif %}
-<section class="panel">
-  <div data-scroll-region class="ui-table-scroll operational-table">
-    <table class="ui-table ui-table-sticky" aria-labelledby="release-list-heading">
-      <thead>
-        <tr>
-          {% if kind == "versions" %}
-          <th scope="col">{% translate "Item" %}</th>
-          <th scope="col">{% translate "Type" %}</th>
-          <th scope="col">{% translate "Version identifier" %}</th>
-          {% elif kind == "releases" %}{% translate "Registration" context "record" as record_label %}{% sort_header "code" record_label %}{% else %}
-          <th scope="col">{% translate "Registration" context "record" %}</th>
-          {% endif %}{% if kind == "releases" %}{% sort_header "status" _("Status") %}{% else %}
-          <th scope="col">{% translate "Status" %}</th>
-          {% endif %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in rows %}
-        <tr>
-          {% if kind == "versions" %}
-          <td data-label="{% translate "Item" %}">{{ row.target }}</td>
-          <td data-label="{% translate "Type" %}">{{ row.target_type }}</td>
-          <td data-label="{% translate "Version identifier" %}">
-            <a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.version_label }}</a>
-          </td>
-          {% else %}
-          <td data-label="{% translate "Registration" context "record" %}">
-            <a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.label }}</a>
-          </td>
-          {% endif %}
-          <td data-label="{% translate "Status" %}">{{ row.state|default:'—' }}</td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="{% if kind == 'versions' %}4{% else %}2{% endif %}">
-            {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No record of this scope.") filtered=True variant="compact" %}{% elif kind == 'releases' %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") message=_("A release groups approved versions and plans their deployment by environment and public. Create one with New release.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") variant="compact" %}{% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% include "management/_pagination.html" %}
-</section>
+<div data-scroll-region class="panel ui-table-scroll operational-table">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="release-list-heading">
+    <thead>
+      <tr>
+        {% if kind == "versions" %}
+        <th scope="col">{% translate "Item" %}</th>
+        <th scope="col">{% translate "Type" %}</th>
+        <th scope="col">{% translate "Version identifier" %}</th>
+        {% elif kind == "releases" %}{% translate "Registration" context "record" as record_label %}{% sort_header "code" record_label %}{% else %}
+        <th scope="col">{% translate "Registration" context "record" %}</th>
+        {% endif %}{% if kind == "releases" %}{% sort_header "status" _("Status") %}{% else %}
+        <th scope="col">{% translate "Status" %}</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        {% if kind == "versions" %}
+        <td data-label="{% translate "Item" %}">{{ row.target }}</td>
+        <td data-label="{% translate "Type" %}">{{ row.target_type }}</td>
+        <td data-label="{% translate "Version identifier" %}">
+          <a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.version_label }}</a>
+        </td>
+        {% else %}
+        <td data-label="{% translate "Registration" context "record" %}">
+          <a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.label }}</a>
+        </td>
+        {% endif %}
+        <td data-label="{% translate "Status" %}">{% if row.state %}<span class="ui-badge ui-tone-{{ row.object.state|status_class }}">{{ row.state }}</span>{% else %}—{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="{% if kind == 'versions' %}4{% else %}2{% endif %}">
+          {% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No record of this scope.") filtered=True variant="compact" %}{% elif kind == 'releases' %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") message=_("A release groups approved versions and plans their deployment by environment and public. Create one with New release.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record of this scope.") variant="compact" %}{% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
 {% if calendar %}
 <section class="panel mt-4">
   <h2 id="release-calendar-heading">{% translate "Release calendar" %}</h2>
   <div data-scroll-region class="ui-table-scroll operational-table">
-    <table class="ui-table ui-table-sticky" aria-labelledby="release-calendar-heading">
+    <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="release-calendar-heading">
       <thead>
         <tr>
           <th scope="col" class="ui-cell-numeric">{% translate "Window" %}</th>
@@ -84,8 +82,8 @@
             <a class="record-link" href="{% scope_link %}{% url 'management:release-record' 'stages' stage.pk %}{% endscope_link %}">{{ stage }}</a>
           </td>
           <td data-label="{% translate "Destination" %}">{{ stage.target }}</td>
-          <td data-label="{% translate "Status" %}">{{ stage.get_state_display }}{% if stage.blocker %}
-            <p class="text-danger">{{ stage.display_blocker }}</p>
+          <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ stage.state|status_class }}">{{ stage.get_state_display }}</span>{% if stage.blocker %}
+            <p class="text-danger mb-0 mt-1">{{ stage.display_blocker }}</p>
             {% endif %}
           </td>
         </tr>

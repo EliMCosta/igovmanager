@@ -21,7 +21,8 @@
   <div class="filter-search">
     <label class="sr-only" for="topology-query">{% translate "Search node" %}</label>
     <input class="ui-input" id="topology-query" name="q" value="{{ query }}" placeholder="{% translate "External name, origin or identifier" %}">
-    </div>
+  </div>
+  <button type="submit" class="ui-button ui-button-primary filter-apply">{% include "_action_icon.html" with name="open" label=_("Explore") %}</button>
   <details class="filter-options">
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
@@ -41,7 +42,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Explore") %}</button>{% if query %}{% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Clear search" %}" aria-label="{% translate "Clear search" %}">{% include "_action_icon.html" with name="clear" label=_("Clear search") %}</a>{% endmodule_link %}{% endif %}{% if can_scope_node and can_edit_edges %}{% module_link "management:topology-node-scope" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-node-scope' root.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="assign" label=_("Set unit") %}</a>{% endmodule_link %}{% endif %}</form>
+  {% if query %}{% module_link "management:topology" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}" title="{% translate "Clear search" %}" aria-label="{% translate "Clear search" %}">{% include "_action_icon.html" with name="clear" label=_("Clear search") %}</a>{% endmodule_link %}{% endif %}{% if can_scope_node and can_edit_edges %}{% module_link "management:topology-node-scope" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:topology-node-scope' root.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="assign" label=_("Set unit") %}</a>{% endmodule_link %}{% endif %}</form>
 
 {% if root %}
 <div class="grid grid-cols-12 gap-4">
@@ -64,8 +65,8 @@
       <div id="graph-status" class="text-sm text-muted mt-2" aria-live="polite"></div>
       <details class="mt-4">
         <summary>{% translate "Graph legend" %}</summary>
-        <ul>{% for shape,label in graph_legend %}<li>{{ shape }}: {{ label }}</li>{% endfor %}</ul>
-        <p>{% translate "The arrow points from the consumer to its dependency. Node labels and relationship names are also available in the textual representation." %}</p>
+        <ul class="ui-list mt-2 mb-2">{% for shape,label in graph_legend %}<li class="ui-list-item">{{ shape }}: {{ label }}</li>{% endfor %}</ul>
+        <p class="text-sm text-muted mb-0">{% translate "The arrow points from the consumer to its dependency. Node labels and relationship names are also available in the textual representation." %}</p>
       </details>
       <details class="mt-4">
         <summary>{% translate "Dependency list" %}</summary>
@@ -118,7 +119,7 @@
     </section>
   </div>
 </div>
-{% else %}<div class="empty-state">{% translate "No node matches the search in its scope." %}</div>{% endif %}
+{% else %}<div class="panel">{% if query %}{% include "management/_empty_state.html" with icon="filter" title=_("No node matches the search in its scope.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No node matches the search in its scope.") variant="compact" %}{% endif %}</div>{% endif %}
 {% if root %}{% include "management/_topology_interventions.html" %}{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}"></script><script src="{% static 'js/topology.js' %}"></script>{% endblock %}

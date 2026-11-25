@@ -109,6 +109,7 @@
   .ui-tab.active, .ui-tab[aria-current] { color: var(--gov-primary); font-weight: var(--gov-font-semibold); border-bottom-color: var(--gov-primary); }
   .ui-list { list-style: none; padding: 0; }
   .ui-list-item { display: block; padding: .75rem 0; border-bottom: 1px solid var(--gov-border); }
+  .ui-list-item:last-child { border-bottom: 0; padding-bottom: 0; }
 
   .ui-pagination { display: flex; flex-wrap: wrap; gap: .375rem; list-style: none; padding: 0; }
   .ui-page-link { display: inline-flex; align-items: center; justify-content: center; min-width: 2.5rem; min-height: 2.5rem; padding: .375rem .75rem; border: 1px solid var(--gov-border); border-radius: var(--gov-radius-sm); }
@@ -297,17 +298,18 @@
 
   /* Below 768px the body rows are cards (operational-table); the footer rows follow the same pattern. */
   @media (max-width: 767.98px) {
-    .finance-projection tfoot { display: block; }
-    .finance-projection tfoot tr {
+    .operational-table tfoot { display: block; }
+    .operational-table tfoot tr {
       display: block; margin: .65rem .75rem; padding: .4rem .75rem;
       border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface);
     }
-    .finance-projection tfoot th { display: block; padding: .55rem 0; }
-    .finance-projection tfoot td {
+    .operational-table tfoot th { display: block; padding: .55rem 0; }
+    .operational-table tfoot td {
       display: grid; grid-template-columns: minmax(7rem, 38%) minmax(0, 1fr); gap: .75rem; width: 100%;
       padding: .55rem 0; border: 0; border-bottom: 1px solid var(--gov-border); text-align: start;
     }
-    .finance-projection tfoot td::before { content: attr(data-label); color: var(--gov-muted); font-weight: var(--gov-font-bold); }
+    .operational-table tfoot td:last-child { border-bottom: 0; }
+    .operational-table tfoot td::before { content: attr(data-label); color: var(--gov-muted); font-weight: var(--gov-font-bold); }
     .finance-projection tfoot td.finance-footer-blank { display: none; }
     .finance-projection tbody th[scope="row"] { display: block; min-width: 0; padding: .55rem 0; }
   }

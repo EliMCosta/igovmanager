@@ -23,22 +23,22 @@
 </form>
 </div>
 {% if results is not None %}
-<section class="panel mb-4">
-  <h2>{% translate "Result" %}</h2>
+<section class="panel mb-4" aria-labelledby="finance-import-result-heading">
+  <h2 id="finance-import-result-heading">{% translate "Result" %}</h2>
   {% if failed %}
   <p class="ui-alert ui-alert-danger" role="alert">{% translate "Nothing was imported. Correct the rows below and send the file again." %}</p>
   {% else %}
   <p class="ui-alert ui-alert-info" role="status">{% translate "All rows are valid. Send the file with Import to record them." %}</p>
   {% endif %}
 <div data-scroll-region class="ui-table-scroll operational-table">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="finance-import-result-heading">
     <thead>
       <tr>
-        <th>{% translate "Line" %}</th>
-        <th>{% translate "Type" %}</th>
-        <th>{% translate "Reference" %}</th>
-        <th class="text-end">{% translate "Amount" %}</th>
-        <th>{% translate "Result" %}</th>
+        <th scope="col">{% translate "Line" %}</th>
+        <th scope="col">{% translate "Type" %}</th>
+        <th scope="col">{% translate "Reference" %}</th>
+        <th scope="col" class="text-end">{% translate "Amount" %}</th>
+        <th scope="col">{% translate "Result" %}</th>
       </tr>
     </thead>
     <tbody>

@@ -13,16 +13,16 @@
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-objective-list-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-objective-list-heading">
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}
         {% sort_header "title" _("IT strategic objective") %}
-        <th>{% translate "Scope" %}</th>
-        <th>{% translate "Owner" %}</th>
-        <th>{% translate "Progress" %}</th>
+        <th scope="col">{% translate "Scope" %}</th>
+        <th scope="col">{% translate "Owner" %}</th>
+        <th scope="col">{% translate "Progress" %}</th>
         {% sort_header "target" _("Deadline") "ui-cell-numeric" %}
-        <th>{% translate "Validity" %}</th>
+        <th scope="col">{% translate "Validity" %}</th>
         {% sort_header "status" _("Status") %}
       </tr>
     </thead>

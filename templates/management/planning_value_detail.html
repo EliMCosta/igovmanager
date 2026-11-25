@@ -77,13 +77,13 @@
         {% endif %}
         <p>{% translate "Group similar or related items into lots. Each awarded lot belongs to one contract, and a contract may comprise several lots." %}</p>
         <div class="ui-table-scroll operational-table" data-scroll-region role="region" aria-label="{% translate 'Lots' %}">
-          <table class="ui-table ui-table-compact">
+          <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Lots' %}">
             <thead>
               <tr>
-                <th>{% translate "Lot" %}</th>
-                <th>{% translate "Status" %}</th>
-                <th>{% translate "Awarded contract" %}</th>
-                <th>{% translate "Actions" %}</th>
+                <th scope="col">{% translate "Lot" %}</th>
+                <th scope="col">{% translate "Status" %}</th>
+                <th scope="col">{% translate "Awarded contract" %}</th>
+                <th scope="col">{% translate "Actions" %}</th>
               </tr>
             </thead>
             <tbody>
@@ -199,13 +199,13 @@
       <div class="detail-section mt-3">
         {% if can_link_procurement %}<p><a href="{% scope_link %}{% url 'management:planning-value-create' 'procurements' %}?need={{ record.pk }}{% endscope_link %}">{% translate "Link procurement" %}</a></p>{% endif %}
         {% if procurements %}<div data-scroll-region class="ui-table-scroll operational-table">
-          <table class="ui-table ui-table-compact">
+          <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Procurement references' %}">
             <thead>
               <tr>
-                <th>{% translate "Procurement" %}</th>
-                <th>{% translate "Fiscal year" %}</th>
-                <th>{% translate "Procurement plan item" as pca_col %}{% term "pca" pca_col %}</th>
-                <th>{% translate "Status" %}</th>
+                <th scope="col">{% translate "Procurement" %}</th>
+                <th scope="col">{% translate "Fiscal year" %}</th>
+                <th scope="col">{% translate "Procurement plan item" as pca_col %}{% term "pca" pca_col %}</th>
+                <th scope="col">{% translate "Status" %}</th>
               </tr>
             </thead>
             <tbody>
@@ -236,7 +236,7 @@
       {% else %}
       <p>{% translate "Authorization conditions met. They will be checked again before advancement." %}</p>
       {% endif %}{% for allocation in allocations %}
-      <p>{{ allocation.action }} · {{ allocation.fiscal_year }} · {% if allocation.budget_item %}{{ allocation.budget_item.category }}{% else %}{% translate "pending distribution among budget items" %}{% endif %} · {{ allocation.amount|money }} · {{ allocation.scope }}{% if can_organize_lots %} · <a href="{% scope_link %}{% url 'management:planning-allocation-edit' record.pk allocation.pk %}{% endscope_link %}">{% translate "Edit" %}</a> · <form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-allocation-delete' record.pk allocation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this allocation?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endif %}
+      <p>{{ allocation.action }} · {{ allocation.fiscal_year }} · {% if allocation.budget_item %}{{ allocation.budget_item.category }}{% else %}{% translate "pending distribution among budget items" %}{% endif %} · {{ allocation.amount|money }} · {{ allocation.scope }}{% if can_organize_lots %} · <a href="{% scope_link %}{% url 'management:planning-allocation-edit' record.pk allocation.pk %}{% endscope_link %}">{% translate "Edit" %}</a> · <form class="inline" method="post" action="{% scope_link %}{% url 'management:planning-allocation-delete' record.pk allocation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this allocation?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endif %}
       </p>
       {% empty %}{% if not hidden_allocations %}
       <p>{% translate "No approved allocation linked." %}</p>

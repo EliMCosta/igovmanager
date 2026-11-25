@@ -1,19 +1,19 @@
 {% load i18n igovmanager %}
-<section class="panel mt-4" id="resource-position">
-  <h2>{% translate "Commitments against available resources" %}</h2>
+<section class="panel mt-4" id="resource-position" aria-labelledby="resource-position-heading">
+  <h2 id="resource-position-heading">{% translate "Commitments against available resources" %}</h2>
   <p>{% translate "Capacity reserves ongoing operations first. Action effort is allocated to its planned start year; split multi-year work into annual actions. Budget totals use linked annual budget items." %} {% translate "A strategic macro-action and the tactical actions detailing it count once." %}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Budget and capacity position' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="resource-position-heading">
     <thead>
       <tr>
-        <th>{% translate "Unit / year" %}</th>
-        <th class="text-end">{% translate "Available budget" %}</th>
-        <th class="text-end">{% translate "Committed budget" %}</th>
-        <th class="text-end">{% translate "Remaining budget" %}</th>
-        <th class="text-end">{% translate "Available person-days" %}</th>
-        <th class="text-end">{% translate "Planned person-days" %}</th>
-        <th class="text-end">{% translate "Other approved plans" %}</th>
-        <th>{% translate "Assessment" %}</th>
+        <th scope="col">{% translate "Unit / year" %}</th>
+        <th scope="col" class="text-end">{% translate "Available budget" %}</th>
+        <th scope="col" class="text-end">{% translate "Committed budget" %}</th>
+        <th scope="col" class="text-end">{% translate "Remaining budget" %}</th>
+        <th scope="col" class="text-end">{% translate "Available person-days" %}</th>
+        <th scope="col" class="text-end">{% translate "Planned person-days" %}</th>
+        <th scope="col" class="text-end">{% translate "Other approved plans" %}</th>
+        <th scope="col">{% translate "Assessment" %}</th>
       </tr>
     </thead>
     <tbody>

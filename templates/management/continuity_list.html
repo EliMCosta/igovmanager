@@ -14,13 +14,13 @@
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-continuity-list-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-continuity-list-heading">
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}{% sort_header "title" _("Plan") %}
-        <th>{% translate "Scope" %}</th>
-        <th>{% translate "RTO/RPO" %}</th>
-        <th>{% translate "Strategy" %}</th>
+        <th scope="col">{% translate "Scope" %}</th>
+        <th scope="col">{% translate "RTO/RPO" %}</th>
+        <th scope="col">{% translate "Strategy" %}</th>
         {% sort_header "review" _("Next revision") "ui-cell-numeric" %}{% sort_header "status" _("Status") %}
       </tr>
     </thead>

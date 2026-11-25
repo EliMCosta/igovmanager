@@ -1,16 +1,16 @@
 {% load i18n igovmanager %}
 {% if tactical_resources.capacity %}
-<section class="panel mt-4">
-  <h2>{% translate "Sustaining operations versus projects" %}</h2>
+<section class="panel mt-4" aria-labelledby="tactical-capacity-heading">
+  <h2 id="tactical-capacity-heading">{% translate "Sustaining operations versus projects" %}</h2>
   <p>{% translate "Share of each team's total person-days reserved for ongoing operations and committed to plan actions starting in the year." %}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Sustaining operations versus projects' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="tactical-capacity-heading">
     <thead>
       <tr>
-        <th>{% translate "Unit / year" %}</th>
-        <th class="text-end">{% translate "Total person-days" %}</th>
-        <th class="text-end">{% translate "Ongoing operations" %}</th>
-        <th class="text-end">{% translate "Plan actions" %}</th>
+        <th scope="col">{% translate "Unit / year" %}</th>
+        <th scope="col" class="text-end">{% translate "Total person-days" %}</th>
+        <th scope="col" class="text-end">{% translate "Ongoing operations" %}</th>
+        <th scope="col" class="text-end">{% translate "Plan actions" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -29,19 +29,19 @@
 </div>
 </section>
 {% endif %}
-<section class="panel mt-4">
-  <h2>{% translate "Training by track" %}</h2>
+<section class="panel mt-4" aria-labelledby="tactical-training-heading">
+  <h2 id="tactical-training-heading">{% translate "Training by track" %}</h2>
   <p>
     {% if tactical_resources.training.period %}{% blocktranslate with start=tactical_resources.training.period.period_start|date:"m/Y" end=tactical_resources.training.period.period_end|date:"m/Y" %}People reached as reported in the approved period {{ start }}–{{ end }}.{% endblocktranslate %}{% else %}{% translate "People reached appear after the first approved monitoring period." %}{% endif %}
   </p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Training by track' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="tactical-training-heading">
     <thead>
       <tr>
-        <th>{% translate "Training track" %}</th>
-        <th class="text-end">{% translate "Actions" %}</th>
-        <th class="text-end">{% translate "Estimated people" %}</th>
-        <th class="text-end">{% translate "People reached" %}</th>
+        <th scope="col">{% translate "Training track" %}</th>
+        <th scope="col" class="text-end">{% translate "Actions" %}</th>
+        <th scope="col" class="text-end">{% translate "Estimated people" %}</th>
+        <th scope="col" class="text-end">{% translate "People reached" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -62,18 +62,18 @@
 </div>
 </section>
 {% if tactical_resources.execution is not None %}{% translate "Contract amounts are cumulative to the end of the latest approved monitoring period, from the ledger. Earlier manual reports of approved periods, also of the plan revisions this one revises, are added." as execution_note %}{% include "management/_planning_budget_execution.html" with rows=tactical_resources.execution note=execution_note %}{% endif %}
-<section class="panel mt-4">
-  <h2>{% translate "Planned budget by economic class" %}</h2>
+<section class="panel mt-4" aria-labelledby="tactical-budget-classes-heading">
+  <h2 id="tactical-budget-classes-heading">{% translate "Planned budget by economic class" %}</h2>
   <p>{% translate "The economic class (CAPEX, OPEX and others) follows the expense nature of each budget item, according to the prefixes configured in the selection lists." %}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Planned budget by economic class' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="tactical-budget-classes-heading">
     <thead>
       <tr>
-        <th>{% translate "Fiscal year" %}</th>
+        <th scope="col">{% translate "Fiscal year" %}</th>
         {% for label in tactical_resources.budget_classes.labels %}
-        <th class="text-end">{{ label }}</th>
+        <th scope="col" class="text-end">{{ label }}</th>
         {% endfor %}
-        <th class="text-end">{% translate "Total" %}</th>
+        <th scope="col" class="text-end">{% translate "Total" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -94,9 +94,9 @@
   </table>
 </div>
 </section>
-<section class="panel mt-4">
+<section class="panel mt-4" aria-labelledby="tactical-spend-heading">
   <div class="panel-heading">
-    <h2>{% translate "Acquisition estimates by catalog classification" %}</h2>
+    <h2 id="tactical-spend-heading">{% translate "Acquisition estimates by catalog classification" %}</h2>
     {% if tactical_resources.spend.levels|length > 1 %}
     <nav class="flex gap-2" aria-label="{% translate 'Classification level' %}">
       {% for level in tactical_resources.spend.levels %}{% if level == tactical_resources.spend.level %}<strong>{% translate "Level" %} {{ level }}</strong>{% else %}<a href="{% scope_link %}{{ resources_url }}&amp;spend_level={{ level }}{% endscope_link %}">{% translate "Level" %} {{ level }}</a>{% endif %}{% endfor %}
@@ -105,14 +105,14 @@
   </div>
   <p>{% translate "Acquisition items of the plan actions, grouped by the goods and services catalog. The estimate uses the maximum amount or the unit price times the maximum quantity." %}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Acquisition estimates by catalog classification' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="tactical-spend-heading">
     <thead>
       <tr>
-        <th>{% translate "Catalog" %}</th>
-        <th>{% translate "Classification" %}</th>
-        <th>{% translate "Economic class" %}</th>
-        <th class="text-end">{% translate "Items" %}</th>
-        <th class="text-end">{% translate "Estimated value" %}</th>
+        <th scope="col">{% translate "Catalog" %}</th>
+        <th scope="col">{% translate "Classification" %}</th>
+        <th scope="col">{% translate "Economic class" %}</th>
+        <th scope="col" class="text-end">{% translate "Items" %}</th>
+        <th scope="col" class="text-end">{% translate "Estimated value" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -134,16 +134,16 @@
   </table>
 </div>
 {% if tactical_resources.spend.actions %}
-<h3 class="text-sm mt-4 mb-2">{% translate "Acquisition estimate against planned budget per action" %}</h3>
+<h3 class="text-sm mt-4 mb-2" id="tactical-spend-actions-heading">{% translate "Acquisition estimate against planned budget per action" %}</h3>
 <p>{% translate "Amounts are grouped by currency. The budget difference is available only when all estimates use the organization's currency." %}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Acquisition estimate against planned budget per action' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="tactical-spend-actions-heading">
     <thead>
       <tr>
-        <th>{% translate "Action" %}</th>
-        <th class="text-end">{% translate "Acquisition estimate" %}</th>
-        <th class="text-end">{% translate "Planned budget" %}</th>
-        <th class="text-end">{% translate "Difference" %}</th>
+        <th scope="col">{% translate "Action" %}</th>
+        <th scope="col" class="text-end">{% translate "Acquisition estimate" %}</th>
+        <th scope="col" class="text-end">{% translate "Planned budget" %}</th>
+        <th scope="col" class="text-end">{% translate "Difference" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -152,7 +152,7 @@
         <td data-label="{% translate 'Action' %}">{{ row.action.code|record_code }} — {{ row.action.title }}</td>
         <td class="ui-cell-numeric" data-label="{% translate 'Acquisition estimate' %}">
           {% for estimate in row.estimates %}{{ estimate.amount|money_in:estimate.currency }}{% if not forloop.last %}<br>{% endif %}{% endfor %}
-          {% if row.without_estimate %}{% if row.estimates %}<br>{% endif %}<span class="text-warning">{% blocktranslate count counter=row.without_estimate %}{{ counter }} without estimate{% plural %}{{ counter }} without estimate{% endblocktranslate %})</span>{% endif %}
+          {% if row.without_estimate %}{% if row.estimates %}<br>{% endif %}<span class="text-warning">{% blocktranslate count counter=row.without_estimate %}{{ counter }} without estimate{% plural %}{{ counter }} without estimate{% endblocktranslate %}</span>{% endif %}
         </td>
         <td class="ui-cell-numeric" data-label="{% translate 'Planned budget' %}">{{ row.budget|money }}</td>
         <td class="ui-cell-numeric" data-label="{% translate 'Difference' %}">
@@ -166,27 +166,27 @@
 {% endif %}
 </section>
 {% if revision.plan.kind != 'STRATEGIC' %}
-<section class="panel mt-4">
-  <h2>{% translate "Contract renewal schedule" %}</h2>
+<section class="panel mt-4" aria-labelledby="tactical-renewals-heading">
+  <h2 id="tactical-renewals-heading">{% translate "Contract renewal schedule" %}</h2>
   <p>{% translate "Contracts of the plan scope ending within its term. A renewal is covered when the contract is linked to a plan action, a need of this cycle or a proposed need." %}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Contract renewal schedule' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="tactical-renewals-heading">
     <thead>
       <tr>
-        <th>{% translate "Contract" %}</th>
-        <th>{% translate "Classification" %}</th>
-        <th>{% translate "Economic class" %}</th>
-        <th class="text-end">{% translate "Current value" %}</th>
-        <th>{% translate "End of term" %}</th>
-        <th>{% translate "Term and renewal" %}</th>
-        <th>{% translate "Plan coverage" %}</th>
+        <th scope="col">{% translate "Contract" %}</th>
+        <th scope="col">{% translate "Classification" %}</th>
+        <th scope="col">{% translate "Economic class" %}</th>
+        <th scope="col" class="text-end">{% translate "Current value" %}</th>
+        <th scope="col">{% translate "End of term" %}</th>
+        <th scope="col">{% translate "Term and renewal" %}</th>
+        <th scope="col">{% translate "Plan coverage" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for row in tactical_resources.renewals %}
       <tr>
         <td data-label="{% translate 'Contract' %}">
-          {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' row.contract.pk %}{% endscope_link %}">{{ row.contract.display_number|record_code }}</a>{% endmodule_link %}<br><small>{{ row.contract.object|truncatewords:12 }} · {{ row.contract.supplier }}</small>
+          {% module_link "management:contract-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:contract-detail' row.contract.pk %}{% endscope_link %}">{{ row.contract.display_number|record_code }}</a>{% endmodule_link %}<br><small>{{ row.contract.object|truncatewords:12 }} · {{ row.contract.supplier }}</small>
         </td>
         <td data-label="{% translate 'Classification' %}">{{ row.classifications|join:", "|default:"—" }}</td>
         <td data-label="{% translate 'Economic class' %}">{{ row.economic_classes|join:", "|default:"—" }}</td>
@@ -196,7 +196,7 @@
           <span class="ui-badge ui-tone-{{ row.state|status_class }}">{{ row.state_label }}</span>
         </td>
         <td data-label="{% translate 'Plan coverage' %}">
-          {% if row.covered %}{% translate "Covered" %}{% elif row.uncovered %}<strong class="text-warning">{% translate "Not covered" %}</strong>{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' row.contract.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register renewal demand") %}</button></form>{% endmodule_link %}{% else %}{% translate "Not required" %}{% endif %}
+          {% if row.covered %}{% translate "Covered" %}{% elif row.uncovered %}<strong class="text-warning">{% translate "Not covered" %}</strong>{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'contract' row.contract.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register renewal demand") %}</button></form>{% endmodule_link %}{% else %}{% translate "Not required" %}{% endif %}
         </td>
       </tr>
       {% empty %}
