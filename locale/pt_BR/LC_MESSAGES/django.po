@@ -80685,3 +80685,84 @@ msgid "%(count)s eligible measurement loaded."
 msgid_plural "%(count)s eligible measurements loaded."
 msgstr[0] "%(count)s medição elegível carregada."
 msgstr[1] "%(count)s medições elegíveis carregadas."
+
+msgid "Register the campaign before you close it."
+msgstr "Cadastre a campanha antes de encerrá-la."
+
+msgid "Register the campaign before you consolidate it."
+msgstr "Cadastre a campanha antes de consolidá-la."
+
+msgid "This continuity plan no longer exists."
+msgstr "Este plano de continuidade não existe mais."
+
+msgid "This topology node no longer exists."
+msgstr "Este nó de topologia não existe mais."
+
+msgid "This topology relationship no longer exists."
+msgstr "Esta relação de topologia não existe mais."
+
+msgid "You do not have permission to cancel this change."
+msgstr "Você não tem permissão para cancelar esta mudança."
+
+msgid "An appropriation with entries, forecasts or movements cannot change its unit."
+msgstr "Uma dotação com lançamentos, previsões ou movimentações não pode mudar de unidade."
+
+msgid "Enter the reference for the budget movement."
+msgstr "Informe a referência da movimentação de crédito."
+
+msgid "Enter the destination need for consolidation."
+msgstr "Informe a necessidade de destino para a consolidação."
+
+msgid "This topology relationship has already been removed."
+msgstr "Esta relação de topologia já foi removida."
+
+msgid "Deductions apply only to contract indicators."
+msgstr "As glosas se aplicam apenas a indicadores de contrato."
+
+msgid "The indicator of an existing measurement cannot be changed."
+msgstr "O indicador de uma medição existente não pode ser alterado."
+
+msgid "A planned exercise cannot record execution dates or achieved RTO/RPO."
+msgstr "Um exercício planejado não pode registrar datas de execução nem RTO/RPO alcançados."
+
+msgid "The unit cannot change while related stages, records or authorizations exist."
+msgstr "A unidade não pode ser alterada enquanto existirem etapas, registros ou autorizações vinculados."
+
+msgid "The unit of a continuity plan with exercises cannot be changed."
+msgstr "A unidade de um plano de continuidade com exercícios não pode ser alterada."
+
+msgid "The linked change is outside your scope."
+msgstr "A mudança vinculada está fora do seu escopo."
+
+msgid "Select a valid version."
+msgstr "Selecione uma versão válida."
+
+msgid "The policy is out of your scope."
+msgstr "A política está fora do seu escopo."
+
+msgid "This continuity exercise no longer exists."
+msgstr "Este exercício de continuidade não existe mais."
+
+msgid "Wait for confirmation of pending executions before changing the change status."
+msgstr "Aguarde a confirmação das execuções pendentes antes de alterar o status da mudança."
+
+msgid "You do not have permission to delete this measurement."
+msgstr "Você não tem permissão para excluir esta medição."
+
+msgid "Remove or recreate stages before changing the release unit."
+msgstr "Remova ou recrie as etapas antes de alterar a unidade da implantação."
+
+msgid "Select a valid relationship type."
+msgstr "Selecione um tipo de relação válido."
+
+msgid "Cannot change the node type because an existing topology relation would become invalid."
+msgstr "Não é possível alterar o tipo do nó porque uma relação de topologia existente se tornaria inválida."
+
+msgid "Tasks cannot be moved out of a closed project."
+msgstr "Não é possível mover tarefas para fora de um projeto encerrado."
+
+msgid "Tasks cannot be moved to a closed project."
+msgstr "Não é possível mover tarefas para um projeto encerrado."
+
+msgid "This task is already in the task pool."
+msgstr "Esta tarefa já está na fila de tarefas."
