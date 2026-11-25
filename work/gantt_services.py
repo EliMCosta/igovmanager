@@ -953,7 +953,10 @@ def _apply_gantt(*, actor, project, token):
                 )
             else:
                 assign_task(
-                    actor=actor, task=task_for(ref), assignee=_related(get_user_model(), op["assignee"])
+                    actor=actor,
+                    task=task_for(ref),
+                    assignee=_related(get_user_model(), op["assignee"]),
+                    reason=op.get("justification", ""),
                 )
         elif kind == "transition":
             transition_task(actor=actor, task=task_for(ref), **op)
@@ -964,6 +967,8 @@ def _apply_gantt(*, actor, project, token):
                 else None
             )
             if kind == "remove_dependency":
+                if dep is None:
+                    raise ProjectConflict(gettext("The impacts have changed; review again before applying."))
                 save_dependency(
                     actor=actor,
                     instance=dep,

@@ -208,7 +208,9 @@ class ResponsibilitySourceAdapter:
             )
         if assignee is None:
             raise ValidationError(gettext("The origin of this responsibility requires a responsible person."))
-        source = apps.get_model(model_label).objects.get(pk=task.source_object_id)
+        source = apps.get_model(model_label).objects.filter(pk=task.source_object_id).first()
+        if source is None:
+            raise ValidationError(gettext("Select an existing record."))
         if getattr(source, f"{field}_id") == assignee.pk:
             raise ValidationError(gettext("The selected person is already responsible for this item."))
         service = import_string(REASSIGNMENT_SERVICES[(model_label, field)])
@@ -623,7 +625,10 @@ class ProcessTokenAdapter:
         if (decision := node.get("decision")) and _empty(values.get(decision)):
             label = next((field.label for field in fields if field.key == decision), decision)
             return gettext("Choose %(field)s before completing this step.") % {"field": label}
-        if node.get("evidence_required") and not task.attachments.exists():
+        if (
+            node.get("evidence_required")
+            and not task.attachments.filter(removed_at__isnull=True).exclude(file="").exists()
+        ):
             return gettext("Attach the evidence before completing this step.")
         return None
 

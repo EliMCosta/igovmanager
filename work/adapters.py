@@ -135,7 +135,9 @@ def can_plan_source_dates(user, task) -> bool:
     from .permissions import is_project_manager
 
     return bool(
-        {"start_date", "due_date"} & source_editable_fields(task) and is_project_manager(user, task.project)
+        task.project_id
+        and {"start_date", "due_date"} & source_editable_fields(task)
+        and is_project_manager(user, task.project)
     )
 
 

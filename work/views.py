@@ -350,7 +350,13 @@ def project_list(request: HttpRequest) -> HttpResponse:
         elif selected_status:
             queryset = queryset.filter(status__in=status_tabs["status_filter_values"])
         if unit_id:
-            queryset = queryset.filter(unit_id__in=filter_values(request.GET, "unit"))
+            try:
+                unit_ids = [UUID(value) for value in filter_values(request.GET, "unit")]
+            except ValueError:
+                filter_invalid = True
+                queryset = queryset.none()
+            else:
+                queryset = queryset.filter(unit_id__in=unit_ids)
         if approach:
             queryset = queryset.filter(approach=approach)
         queryset = apply_sort(queryset, request, PROJECT_SORT_FIELDS)
@@ -1100,9 +1106,13 @@ def task_create(request: HttpRequest, project_pk=None) -> HttpResponse:
         raise PermissionDenied
     parent = None
     if project and request.GET.get("parent"):
+        try:
+            parent_pk = UUID(request.GET["parent"])
+        except ValueError as exc:
+            raise Http404 from exc
         parent = get_object_or_404(
             task_queryset_for_user(request.user),
-            pk=request.GET["parent"],
+            pk=parent_pk,
             project=project,
             structure_type="PACKAGE",
         )
@@ -1430,20 +1440,20 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             can_plan_source_dates(request.user, task)
             if task.source_managed
             else (not task.is_terminal or task.structure_type == TaskStructure.PACKAGE)
-        )
-        and (
-            has_action_capability(
-                request.user,
-                CapabilityCode.TASKS_MANAGE,
-                "update",
-                unit_id=str(task.unit_id or ""),
-            )
             and (
-                task.project_id is None
-                and task.created_by_id == request.user.pk
-                and task.assignee_id == request.user.pk
+                has_action_capability(
+                    request.user,
+                    CapabilityCode.TASKS_MANAGE,
+                    "update",
+                    unit_id=str(task.unit_id or ""),
+                )
+                and (
+                    task.project_id is None
+                    and task.created_by_id == request.user.pk
+                    and task.assignee_id == request.user.pk
+                )
+                or can_manage_task(request.user, task)
             )
-            or can_manage_task(request.user, task)
         ),
     }
     project_start = next(
@@ -1575,16 +1585,15 @@ def task_edit(request: HttpRequest, pk) -> HttpResponse:
     )
     # A source task: only the fields its source leaves to the project's manager (a process step's dates).
     planned_here = source_editable_fields(task) if can_plan_source_dates(request.user, task) else set()
-    if (
-        (task.source_managed and not planned_here)
-        or not has_action_capability(
-            request.user,
-            CapabilityCode.TASKS_MANAGE,
-            "update",
-            unit_id=str(task.unit_id or ""),
-        )
-        or (not self_owned and not can_manage_task(request.user, task))
-    ):
+    if task.source_managed:
+        if not planned_here:
+            raise PermissionDenied
+    elif not has_action_capability(
+        request.user,
+        CapabilityCode.TASKS_MANAGE,
+        "update",
+        unit_id=str(task.unit_id or ""),
+    ) or (not self_owned and not can_manage_task(request.user, task)):
         raise PermissionDenied
     if task.source_managed:
         form = TaskDatesForm(request.POST or None, instance=task)
@@ -2470,7 +2479,7 @@ def planning_action_projects(request, pk):
                     url=back,
                     record=target.title,
                 )
-                if back.startswith("/")
+                if back.startswith("/") and not back.startswith("//")
                 else gettext("Execution links updated."),
             )
             # Linking ahead of time is legitimate: the page it returns to says that starting must wait.

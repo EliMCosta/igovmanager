@@ -50,7 +50,7 @@ def flow_calendar(request):
             messages.success(request, _("Calendar day saved."))
             return redirect("management:flow-calendar")
     year = request.GET.get("year", "")
-    year = year if year.isascii() and year.isdigit() and len(year) == 4 else ""
+    year = year if year.isascii() and year.isdigit() and len(year) == 4 and int(year) >= 1 else ""
     days = CalendarDay.objects.all()
     if year:
         days = days.filter(date__year=int(year))

@@ -330,6 +330,7 @@ def create_project(
     default_scheduling_mode=None,
     gantt_enabled=None,
     kanban_enabled=None,
+    kanban_wip_limits=None,
     preview_token=None,
     template=None,
 ) -> Project:
@@ -363,6 +364,7 @@ def create_project(
         else default_scheduling_mode,
         gantt_enabled=defaults["gantt_enabled"] if gantt_enabled is None else gantt_enabled,
         kanban_enabled=defaults["kanban_enabled"] if kanban_enabled is None else kanban_enabled,
+        kanban_wip_limits={} if kanban_wip_limits is None else kanban_wip_limits,
         task_workflow=default_task_workflow() if task_workflow is None else task_workflow,
         code=code,
         title=title,
@@ -2388,6 +2390,7 @@ def reassign_source_task(
         return task
     previous = task.assignee_id
     task.assignee_id, task.required_role_id = assignee_id, required_role_id
+    task.assignee_holder = None
     task.required_capability_id = _granular_capability_id(required_capability_id)
     if task.status != TaskStatus.TODO:
         from .project_services import guard_execution_reset

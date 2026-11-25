@@ -364,6 +364,8 @@ def scrum_action(
     elif operation == "order_backlog":
         reorder(project.backlog_items.all(), item, direction)
     elif operation in {"link_task", "unlink_task"}:
+        if task is None:
+            raise ValidationError(gettext("Select an executable manual editing task."))
         task = get_object_or_404(Task.objects.select_for_update(), project=project, pk=task)
         if not can_view_task(actor, task) or not can_manage_task(actor, task):
             raise PermissionDenied(gettext("You cannot link this task."))
