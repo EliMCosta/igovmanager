@@ -17,13 +17,19 @@ def module_enabled(key):
 
 
 def visible_versions(actor):
+    from core.module_access import current_availability
+    from governance.catalog_versions import TARGETS
     from governance.release_api import scoped
 
     if not actor or not module_enabled("releases"):
         return ItemVersion.objects.none()
     rows = scoped(actor, ItemVersion)
+    availability = current_availability()
     for field, module in (("product", "products"), ("service", "services")):
         if not module_enabled(module):
+            rows = rows.filter(**{field + "__isnull": True})
+    for field, (route_name, _label) in TARGETS.items():
+        if field not in ("product", "service") and not availability.route_enabled(route_name):
             rows = rows.filter(**{field + "__isnull": True})
     return rows
 

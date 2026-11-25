@@ -99,12 +99,17 @@ def item_context(request, field, item, *, version_screen=False):
         if project := request.GET.get("project"):
             from work.permissions import project_queryset_for_user
 
+            if not availability_for_request(request).enabled("projects"):
+                raise PermissionDenied
             try:
                 project_id = UUID(project)
             except ValueError as exc:
                 raise Http404 from exc
-            get_object_or_404(project_queryset_for_user(request.user, detail=True), pk=project_id)
-            versions = versions.filter(project_links__project_id=project_id)
+            project_obj = get_object_or_404(
+                project_queryset_for_user(request.user, detail=True), pk=project_id
+            )
+            versions = versions.filter(project_links__project_id=project_id).distinct()
+            context["version_project_filter"] = project_obj
         context["version_page"] = Paginator(
             sorted(versions, key=lambda version: parse(version.label), reverse=True), PAGE_SIZE
         ).get_page(request.GET.get("page"))

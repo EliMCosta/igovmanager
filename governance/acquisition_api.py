@@ -1,13 +1,16 @@
+from collections import defaultdict
 from decimal import Decimal
 
+from django.db import transaction
 from django.db.models import F, Q
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
+from core.permissions import has_action_capability
 from governance.acquisition_models import (
     BOUND_FIELDS,
     QUALIFICATION_FIELDS,
@@ -21,12 +24,22 @@ from governance.acquisition_models import (
     AcquisitionContractCeiling,
     AcquisitionImportProfile,
     AcquisitionItem,
+    AcquisitionItemSource,
+    AcquisitionNature,
     AcquisitionOperation,
     AcquisitionSupplyTerms,
+    AcquisitionVersionState,
 )
+from governance.models import ContractInstrument
 from governance.planning_value_api import run
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
+
+
+def _can_read_draft_versions(user):
+    return has_action_capability(user, service.CAPABILITY, "import", unit_id="") or has_action_capability(
+        user, service.CAPABILITY, "publish", unit_id=""
+    )
 
 
 class AcquisitionCatalogSerializer(serializers.ModelSerializer):
@@ -155,28 +168,70 @@ class ReadViewSet(viewsets.ReadOnlyModelViewSet):
         return self.queryset.all()
 
 
+@extend_schema_view(
+    list=extend_schema(
+        parameters=[
+            OpenApiParameter("q", str, description="Catalog name contains"),
+            OpenApiParameter("nature", str, description="GOODS, SERVICES or MIXED"),
+        ]
+    )
+)
 class CatalogViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet):
     queryset = AcquisitionCatalog.objects.all()
     serializer_class = AcquisitionCatalogSerializer
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action == "list":
+            params = self.request.query_params
+            if params.get("q"):
+                queryset = queryset.filter(name__icontains=params["q"])
+            if params.get("nature"):
+                nature = params["nature"]
+                if nature not in AcquisitionNature.values:
+                    raise serializers.ValidationError({"nature": gettext("Invalid catalog nature.")})
+                queryset = queryset.filter(nature=nature)
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        run(service.require, request.user, "import", shared=True)
+        return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        run(service.require, request.user, "import", shared=True)
+        return super().update(request, *args, **kwargs)
+
     @extend_schema(request=AcquisitionUploadCommand, responses=AcquisitionVersionSerializer)
     @decorators.action(detail=True, methods=["post"])
     def upload(self, request, pk=None):
+        run(service.require, request.user, "import", shared=True)
+        catalog = self.get_object()
         form = AcquisitionUploadCommand(data=request.data)
         form.is_valid(raise_exception=True)
         version = run(
             service.upload,
             request.user,
-            self.get_object(),
+            catalog,
             form.validated_data["file"],
             form.validated_data["profile"],
         )
-        return response.Response(AcquisitionVersionSerializer(version).data, status=202)
+        return response.Response(
+            AcquisitionVersionSerializer(version).data,
+            status=200 if getattr(version, "_reused", False) else 202,
+        )
 
 
 class ProfileViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet):
     queryset = AcquisitionImportProfile.objects.order_by("name")
     serializer_class = AcquisitionProfileSerializer
+
+    def create(self, request, *args, **kwargs):
+        run(service.require, request.user, "import", shared=True)
+        return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        run(service.require, request.user, "import", shared=True)
+        return super().update(request, *args, **kwargs)
 
 
 @extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("catalog", OpenApiTypes.UUID)]))
@@ -195,10 +250,14 @@ class VersionViewSet(ReadViewSet):
     @extend_schema(responses={(200, "text/csv"): bytes})
     @decorators.action(detail=True)
     def download(self, request, pk=None):
-        service.require(request.user, "import", shared=True)
+        run(service.require, request.user, "import", shared=True)
         version = self.get_object()
+        try:
+            stream = version.source_file.open("rb")
+        except (FileNotFoundError, ValueError) as exc:
+            raise Http404(gettext("The source file is no longer available.")) from exc
         return FileResponse(
-            version.source_file.open("rb"),
+            stream,
             as_attachment=True,
             filename=version.source_name,
             content_type="text/csv",
@@ -218,12 +277,14 @@ class VersionViewSet(ReadViewSet):
     @extend_schema(request=AcquisitionResolveCommand, responses=AcquisitionCompatibilitySerializer(many=True))
     @decorators.action(detail=True, methods=["post"])
     def resolve(self, request, pk=None):
+        run(service.require, request.user, "execute")
+        version = self.get_object()
         form = AcquisitionResolveCommand(data=request.data)
         form.is_valid(raise_exception=True)
         rows = run(
             service.resolve,
             request.user,
-            self.get_object(),
+            version,
             form.validated_data["acquisitions"],
             form.validated_data["target"],
             form.validated_data["reason"],
@@ -237,20 +298,43 @@ class CatalogItemViewSet(ReadViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        if not _can_read_draft_versions(self.request.user):
+            queryset = queryset.filter(version__state=AcquisitionVersionState.PUBLISHED)
         if self.action == "retrieve":
             return queryset
         params = self.request.query_params
+        version_id = None
         if params.get("version"):
-            queryset = queryset.filter(version_id=serializers.UUIDField().run_validation(params["version"]))
+            version_id = serializers.UUIDField().run_validation(params["version"])
+            queryset = queryset.filter(version_id=version_id)
         else:
             queryset = queryset.filter(version_id=F("version__catalog__current_version_id"))
         if params.get("classification"):
             node = get_object_or_404(
-                AcquisitionClassification, pk=serializers.UUIDField().run_validation(params["classification"])
+                AcquisitionClassification.objects.select_related("version__catalog"),
+                pk=serializers.UUIDField().run_validation(params["classification"]),
             )
+            if version_id is not None and node.version_id != version_id:
+                raise serializers.ValidationError(
+                    {"classification": gettext("Classification does not belong to the requested version.")}
+                )
+            if version_id is None and node.version_id != node.version.catalog.current_version_id:
+                raise serializers.ValidationError(
+                    {
+                        "classification": gettext(
+                            "Classification does not belong to the current catalog version."
+                        )
+                    }
+                )
             queryset = service.in_classification(queryset, node)
-        if params.get("selectable") == "true":
-            queryset = queryset.filter(selectable=True)
+        if "selectable" in params and params["selectable"] != "":
+            raw = params["selectable"].lower()
+            if raw == "true":
+                queryset = queryset.filter(selectable=True)
+            elif raw == "false":
+                queryset = queryset.filter(selectable=False)
+            else:
+                raise serializers.ValidationError({"selectable": gettext("Use true or false.")})
         if params.get("q"):
             queryset = queryset.filter(
                 Q(normalized_code__icontains=params["q"]) | Q(description__icontains=params["q"])
@@ -264,6 +348,8 @@ class ClassificationViewSet(ReadViewSet):
 
     def get_queryset(self):
         queryset = super().get_queryset()
+        if not _can_read_draft_versions(self.request.user):
+            queryset = queryset.filter(version__state=AcquisitionVersionState.PUBLISHED)
         if self.action == "retrieve":
             return queryset
         params = self.request.query_params
@@ -285,8 +371,27 @@ class AcquisitionItemSourceSerializer(serializers.Serializer):
 
 class _ItemListSerializer(serializers.ListSerializer):
     def to_representation(self, data):
-        # The page's current classifications in two queries, not two per item.
-        return super().to_representation(service.attach_current(data.all() if hasattr(data, "all") else data))
+        records = service.attach_current(data.all() if hasattr(data, "all") else data)
+        if records and "request" in self.context:
+            visible = self.context.setdefault("visible_items", service.scoped_items(self.context["request"].user))
+            sources_by_item = defaultdict(list)
+            for row in AcquisitionItemSource.objects.filter(
+                item__in=records, source__in=visible
+            ).values("item_id", "source_id", "quantity"):
+                sources_by_item[row["item_id"]].append(
+                    {"source": str(row["source_id"]), "quantity": str(row["quantity"])}
+                )
+            self.context["sources_by_item"] = sources_by_item
+            link_ids = {
+                pk
+                for inst in records
+                for pk in (inst.planned_item_id, inst.predecessor_id, inst.source_item_id)
+                if pk
+            }
+            self.context["readable_link_ids"] = (
+                set(visible.filter(pk__in=link_ids).values_list("pk", flat=True)) if link_ids else set()
+            )
+        return super().to_representation(records)
 
 
 class AcquisitionItemSerializer(serializers.ModelSerializer):
@@ -325,10 +430,17 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
         read_only_fields = ["predecessor"]
         list_serializer_class = _ItemListSerializer
 
+    def _visible_items(self):
+        if "visible_items" not in self.context:
+            self.context["visible_items"] = service.scoped_items(self.context["request"].user)
+        return self.context["visible_items"]
+
     def get_execution(self, instance) -> dict:
         return {
             **execution.summary(instance),
-            "coverage": execution.coverage(self.context["request"].user, instance),
+            "coverage": execution.coverage(
+                self.context["request"].user, instance, scope=self._visible_items()
+            ),
         }
 
     def get_current_classification(self, instance) -> dict:
@@ -347,19 +459,22 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
         for name in ("contract", "action", "lot", "need", "source_item", "planned_item"):
             value = getattr(instance, name + "_id")
             data[name] = str(value) if value else None
-        # One scoped_items per request: building it reads the user's scope.
-        if "visible_items" not in self.context:
-            self.context["visible_items"] = service.scoped_items(self.context["request"].user)
-        visible = self.context["visible_items"]
-        data["sources"] = [
-            {"source": str(row.source_id), "quantity": str(row.quantity)}
-            for row in instance.sources.filter(source__in=visible)
-        ]
+        visible = self._visible_items()
+        if "sources_by_item" in self.context:
+            data["sources"] = self.context["sources_by_item"].get(instance.pk, [])
+        else:
+            data["sources"] = [
+                {"source": str(row.source_id), "quantity": str(row.quantity)}
+                for row in instance.sources.filter(source__in=visible)
+            ]
         linked = {
             name: getattr(instance, name + "_id") for name in ("planned_item", "predecessor", "source_item")
         }
-        ids = {pk for pk in linked.values() if pk}
-        readable = set(visible.filter(pk__in=ids).values_list("pk", flat=True)) if ids else set()
+        if "readable_link_ids" in self.context:
+            readable = self.context["readable_link_ids"]
+        else:
+            ids = {pk for pk in linked.values() if pk}
+            readable = set(visible.filter(pk__in=ids).values_list("pk", flat=True)) if ids else set()
         for name, pk in linked.items():
             if pk and pk not in readable:
                 data[name] = None
@@ -393,14 +508,26 @@ class AcquisitionItemSerializer(serializers.ModelSerializer):
         return run(service.save_item, self.context["request"].user, instance, values)
 
 
-class AcquisitionTermsCommand(serializers.ModelSerializer):
+class _ScopedInstrumentCommandMixin:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        item = self.context.get("item")
+        if item and item.contract_id:
+            self.fields["instrument"].queryset = ContractInstrument.objects.filter(
+                contract_id=item.contract_id
+            )
+        else:
+            self.fields["instrument"].queryset = ContractInstrument.objects.none()
+
+
+class AcquisitionTermsCommand(_ScopedInstrumentCommandMixin, serializers.ModelSerializer):
     class Meta:
         model = AcquisitionSupplyTerms
         fields = [*BOUND_FIELDS, "instrument", "effective_on", "reason", "request_key"]
         extra_kwargs = {"request_key": {"validators": []}}
 
 
-class AcquisitionCeilingCommand(serializers.ModelSerializer):
+class AcquisitionCeilingCommand(_ScopedInstrumentCommandMixin, serializers.ModelSerializer):
     class Meta:
         model = AcquisitionContractCeiling
         fields = [
@@ -499,23 +626,29 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
             else queryset
         )
 
-    @extend_schema(responses=dict, parameters=[OpenApiParameter("view", str)])
+    @extend_schema(
+        responses=dict,
+        parameters=[
+            OpenApiParameter("view", str),
+            OpenApiParameter("history", str, description="1 includes past versions"),
+        ],
+    )
     @decorators.action(detail=False, methods=["get"], url_path="totals")
     def totals(self, request):
-        return response.Response(
-            run(
-                execution.totals,
-                execution.portfolio(
-                    self.get_queryset(),
-                    request.query_params.get("view", ""),
-                    scope=service.scoped_items(request.user),
-                ),
-            )
+        scoped = run(
+            execution.portfolio,
+            self.get_queryset(),
+            request.query_params.get("view", ""),
+            request.query_params.get("history") == "1",
+            scope=service.scoped_items(request.user),
         )
+        return response.Response(run(execution.totals, scoped))
 
-    def command(self, serializer_type, function):
+    def command(self, serializer_type, function, operation):
         item = self.get_object()
-        command = serializer_type(data=self.request.data)
+        with transaction.atomic():
+            run(execution.authorize, self.request.user, item, operation)
+        command = serializer_type(data=self.request.data, context={"item": item, "request": self.request})
         command.is_valid(raise_exception=True)
         result = run(function, self.request.user, item, command.validated_data)
         return response.Response({"id": str(result.pk)}, status=201)
@@ -523,27 +656,29 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
     @extend_schema(request=AcquisitionTermsCommand, responses=dict)
     @decorators.action(detail=True, methods=["post"], url_path="supply-terms")
     def supply_terms(self, request, pk=None):
-        return self.command(AcquisitionTermsCommand, execution.supply_terms)
+        return self.command(AcquisitionTermsCommand, execution.supply_terms, "terms")
 
     @extend_schema(request=AcquisitionCeilingCommand, responses=dict)
     @decorators.action(detail=True, methods=["post"], url_path="contract-ceiling")
     def contract_ceiling(self, request, pk=None):
-        return self.command(AcquisitionCeilingCommand, execution.contract_ceiling)
+        return self.command(AcquisitionCeilingCommand, execution.contract_ceiling, "terms")
 
     @extend_schema(request=AcquisitionOperationCommand, responses=dict)
     @decorators.action(detail=True, methods=["post"], url_path="operations")
     def operations(self, request, pk=None):
-        return self.command(AcquisitionOperationCommand, execution.operate)
+        return self.command(AcquisitionOperationCommand, execution.operate, "operate")
 
     @extend_schema(request=AcquisitionConsumptionCommand, responses=dict)
     @decorators.action(detail=True, methods=["post"], url_path="consumptions")
     def consumptions(self, request, pk=None):
-        return self.command(AcquisitionConsumptionCommand, execution.consume)
+        return self.command(AcquisitionConsumptionCommand, execution.consume, "consume")
 
     @extend_schema(request=AcquisitionAcceptanceCommand, responses=dict)
     @decorators.action(detail=True, methods=["post"], url_path="acceptances")
     def acceptances(self, request, pk=None):
         item = self.get_object()
+        with transaction.atomic():
+            run(execution.authorize, request.user, item, "accept")
         command = AcquisitionAcceptanceCommand(data=request.data)
         command.is_valid(raise_exception=True)
         values = dict(command.validated_data)
@@ -555,6 +690,8 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
     @decorators.action(detail=True, methods=["post"], url_path="reversals")
     def reversals(self, request, pk=None):
         item = self.get_object()
+        with transaction.atomic():
+            run(execution.authorize, request.user, item, "reverse")
         command = AcquisitionReversalCommand(data=request.data)
         command.is_valid(raise_exception=True)
         values = dict(command.validated_data)
@@ -579,7 +716,9 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
             sources["contract-ceiling"] = item.contract.acquisition_ceilings
         if kind not in sources:
             raise serializers.ValidationError(gettext("Unknown history kind."))
-        rows = self.paginate_queryset(sources[kind].order_by("-effective_on", "-created_at").values())
+        rows = self.paginate_queryset(
+            sources[kind].order_by("-effective_on", "-created_at", "-pk").values()
+        )
         return self.get_paginated_response(
             [
                 {key: str(value) if isinstance(value, Decimal) else value for key, value in row.items()}
@@ -605,11 +744,15 @@ class CompatibilityViewSet(ReadViewSet):
         queryset = super().get_queryset().filter(acquisition__in=service.scoped_items(self.request.user))
         for key in ("version", "acquisition", "result"):
             if self.request.query_params.get(key):
-                queryset = queryset.filter(
-                    **{
-                        key: self.request.query_params[key]
-                        if key == "result"
-                        else serializers.UUIDField().run_validation(self.request.query_params[key])
-                    }
-                )
+                if key == "result":
+                    value = self.request.query_params[key]
+                    if value not in AcquisitionCompatibility.Result.values:
+                        raise serializers.ValidationError(
+                            {"result": gettext("Invalid compatibility result.")}
+                        )
+                    queryset = queryset.filter(result=value)
+                else:
+                    queryset = queryset.filter(
+                        **{key: serializers.UUIDField().run_validation(self.request.query_params[key])}
+                    )
         return queryset

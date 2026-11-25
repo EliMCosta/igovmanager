@@ -19,8 +19,8 @@
 <section class="panel">
   <h2>{% translate 'Versions' %}</h2>
   <ul>
-    {% for version in versions %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-version' version.pk %}{% endscope_link %}">{{ version.source_name }} · {{ version.created_at|localized_date }}</a><span>{{ version.get_state_display }}{% if version.pk == catalog.current_version_id %} · {% translate 'Current' %}{% endif %}</span></li>{% empty %}<li>{% translate 'Upload the first catalog version.' %}</li>{% endfor %}
+    {% for version in versions %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-version' version.pk %}{% endscope_link %}">{{ version.source_name }} · {{ version.created_at|localized_date }}</a><span>{{ version.get_state_display }}{% if version.pk == catalog.current_version_id %} · {% translate 'Current' %}{% endif %}</span></li>{% empty %}<li>{% if can_import %}{% translate 'Upload the first catalog version.' %}{% else %}{% translate 'No versions uploaded yet.' %}{% endif %}</li>{% endfor %}
   </ul>
   {% include "management/_pagination.html" with page=versions page_parameter="versions_page" %}
 </section>
-{% include 'management/_acquisition_browse.html' %}{% endblock %}
+{% if catalog.current_version %}{% include 'management/_acquisition_browse.html' %}{% endif %}{% endblock %}

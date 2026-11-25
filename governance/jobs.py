@@ -233,6 +233,10 @@ def grc_report_schedule(payload):
 
 @job_handler("acquisition.import")
 def acquisition_import(payload):
+    if not current_availability().allows(("acquisition-catalogs",)):
+        raise RuntimeError(
+            gettext("The acquisition catalogs module is disabled; re-run this job once it is enabled.")
+        )
     from governance.services.acquisitions import import_version
 
     return import_version(payload["version_id"])
@@ -240,6 +244,10 @@ def acquisition_import(payload):
 
 @job_handler("acquisition.compatibility")
 def acquisition_compatibility(payload):
+    if not current_availability().allows(("acquisition-catalogs",)):
+        raise RuntimeError(
+            gettext("The acquisition catalogs module is disabled; re-run this job once it is enabled.")
+        )
     from governance.services.acquisitions import reconcile
 
     return reconcile(payload["version_id"])
@@ -247,6 +255,10 @@ def acquisition_compatibility(payload):
 
 @job_handler("acquisition.item_compatibility")
 def acquisition_item_compatibility(payload):
+    if not current_availability().allows(("acquisition-catalogs",)):
+        raise RuntimeError(
+            gettext("The acquisition catalogs module is disabled; re-run this job once it is enabled.")
+        )
     from governance.services.acquisitions import reconcile_item
 
     return reconcile_item(payload["item_id"])

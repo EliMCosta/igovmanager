@@ -23,10 +23,13 @@ for (const width of [1440, 768, 390]) {
         const item = editor.locator(`[data-catalog-item="${fixture.product}"]`);
         await item.locator('details').evaluate(element => { element.open = true; });
         await expect(page.locator('[data-project-tabs] a').filter({ hasText: /^Versions and releases$/ })).toHaveCount(0);
+        const itemCheckbox = item.locator('input[data-item-only]');
         const version = page.locator(`input[data-version-toggle][value="${fixture.version}"]`);
-        await version.uncheck();
+        await itemCheckbox.uncheck();
+        await expect(version).not.toBeChecked();
         await version.focus();
         await page.keyboard.press('Space');
+        await expect(itemCheckbox).toBeChecked();
         const row = version.locator('xpath=..').locator('..');
         await expect(row.locator('[data-version-releases]')).toBeVisible();
         await expect(row.locator(`input[value="${fixture.releases[2]}"]`)).toHaveCount(0);

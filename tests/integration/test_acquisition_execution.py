@@ -321,6 +321,21 @@ def test_need_action_copy_approval_and_external_events(
     objective, indicator = _strategic_content(revision, actor)
     action, _, _ = _tactical_content(revision, objective, need, actor)
     version = publish_rows(actor, catalog, [row()])
+    from datetime import timedelta
+
+    from django.utils import timezone as tz
+
+    from governance.models import PlanningNeed, PlanningNeedCampaign
+
+    campaign = need.campaign
+    prev_campaign = (campaign.state, campaign.starts_on, campaign.ends_on)
+    prev_need_state = need.state
+    PlanningNeedCampaign.objects.filter(pk=campaign.pk).update(
+        state="OPEN",
+        starts_on=tz.localdate() - timedelta(days=1),
+        ends_on=tz.localdate() + timedelta(days=5),
+    )
+    PlanningNeed.objects.filter(pk=need.pk).update(state="DRAFT")
     source = AcquisitionItem.objects.create(
         need=need,
         original_item=version.acquisitioncatalogitem_set.get(),
@@ -332,6 +347,10 @@ def test_need_action_copy_approval_and_external_events(
         specification="Rugged laptop",
         estimated_unit_price=Decimal("5000.00"),
         currency="BRL",
+    )
+    PlanningNeed.objects.filter(pk=need.pk).update(state=prev_need_state)
+    PlanningNeedCampaign.objects.filter(pk=campaign.pk).update(
+        state=prev_campaign[0], starts_on=prev_campaign[1], ends_on=prev_campaign[2]
     )
     planned = catalog_service.save_item(
         actor,

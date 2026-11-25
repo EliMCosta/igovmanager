@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n igovmanager %}
 {% block title %}{{ catalog_item }} · {{ catalog_versions_label }}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
@@ -12,6 +12,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_catalog_version_tabs.html" %}
 <section class="panel"><h2>{{ catalog_versions_label }}</h2>
+{% if version_project_filter %}<div class="ui-alert ui-alert-info mb-4" role="status">{% blocktranslate with project=version_project_filter %}Filtered by project: {{ project }}.{% endblocktranslate %} <a href="{% scope_link %}{{ catalog_versions_url }}{% endscope_link %}">{% translate "Clear filter" %}</a></div>{% endif %}
 {% if catalog_is_guiding_document %}<p>{% translate "Release versions link a document revision to the release workflow. Approving a document revision does not create a release version automatically." %}</p>{% else %}<p>{% translate "These versions belong to the release workflow. Their approval, availability and activation are recorded separately." %}</p>{% endif %}
 <div data-scroll-region class="ui-table-scroll">
   <table class="ui-table">
@@ -26,12 +27,12 @@
     <tbody>
 {% for version in version_page %}
 <tr>
-  <td>
+  <td data-label="{% translate 'Version identifier' %}">
     <a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}">{{ version.label }}</a>{% if version.legacy_label %}<small class="block">{% translate "Original identifier" %}: {{ version.legacy_label }}</small>{% endif %}
   </td>
-  <td>{{ version.get_semver_phase_display }}</td>
-  <td>{{ version.get_state_display }}</td>
-  <td>{{ version.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+  <td data-label="{% translate 'Release phase' %}">{{ version.get_semver_phase_display }}</td>
+  <td data-label="{% translate 'Status' %}">{{ version.get_state_display }}</td>
+  <td data-label="{% translate 'Created at' %}">{{ version.created_at|localized_date }}</td>
 </tr>
 {% empty %}
 <tr>

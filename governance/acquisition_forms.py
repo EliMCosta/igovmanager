@@ -91,6 +91,9 @@ class CatalogForm(AcquisitionModelForm):
         field.choices = [
             (value, label if value else _("Select a classification")) for value, label in field.choices
         ]
+        if self.instance and not self.instance._state.adding:
+            self.fields["identifier"].disabled = True
+            self.fields["nature"].disabled = True
 
     class Meta:
         model = AcquisitionCatalog
@@ -114,11 +117,38 @@ class CatalogCommandForm(FieldlessErrorsMixin, forms.Form):
             )
 
 
+BINARY_SIGNATURES = (
+    b"%PDF-",
+    b"PK\x03\x04",
+    b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff",
+    b"GIF8",
+    b"\x7fELF",
+    b"\xd0\xcf\x11\xe0",
+)
+
+
 class UploadForm(CatalogCommandForm):
     profile = forms.ModelChoiceField(
         AcquisitionImportProfile.objects.order_by("name"), label=_("Import profile")
     )
-    file = forms.FileField(label=_("CSV file"))
+    file = forms.FileField(
+        label=_("CSV file"),
+        widget=forms.ClearableFileInput(attrs={"accept": ".csv,text/csv"}),
+    )
+
+    def clean_file(self):
+        uploaded = self.cleaned_data["file"]
+        name = (getattr(uploaded, "name", "") or "").lower()
+        if name and not name.endswith(".csv"):
+            raise forms.ValidationError(_("Send a file in CSV format."))
+        head = uploaded.read(1024)
+        uploaded.seek(0)
+        if any(head.startswith(sig) for sig in BINARY_SIGNATURES) or (
+            b"\x00" in head and not head.startswith((b"\xff\xfe", b"\xfe\xff"))
+        ):
+            raise forms.ValidationError(_("The uploaded file does not appear to be a CSV text file."))
+        return uploaded
 
 
 class ProfileForm(CatalogCommandForm):
@@ -163,6 +193,7 @@ class ProfileForm(CatalogCommandForm):
 
     def __init__(self, *args, profile=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self._extra_nature_values = {}
         for n in range(1, 11):
             for key, label in [("label", _("Label")), ("code", _("Code column")), ("name", _("Name column"))]:
                 self.fields[f"level_{n}_{key}"] = forms.CharField(
@@ -174,6 +205,9 @@ class ProfileForm(CatalogCommandForm):
         self.style_fields()
         if profile:
             mapping = profile.mapping
+            encoding = mapping.get("encoding")
+            if encoding and encoding not in {choice[0] for choice in self.fields["encoding"].choices}:
+                self.fields["encoding"].choices = [*self.fields["encoding"].choices, (encoding, encoding)]
             self.initial.update({key: value for key, value in mapping.items() if key in self.fields})
             self.initial["name"] = profile.name
             self.initial["metadata_columns"] = "\n".join(mapping.get("metadata", []))
@@ -183,8 +217,14 @@ class ProfileForm(CatalogCommandForm):
             self.initial["inactive_values"] = "\n".join(
                 k for k, v in mapping.get("status_values", {}).items() if not v
             )
+            seen_nature = set()
             for key, value in mapping.get("nature_values", {}).items():
-                self.initial["goods_value" if value == "GOODS" else "services_value"] = key
+                field_name = "goods_value" if value == "GOODS" else "services_value"
+                if field_name not in seen_nature:
+                    self.initial[field_name] = key
+                    seen_nature.add(field_name)
+                else:
+                    self._extra_nature_values[key] = value
             for n, level in enumerate(mapping["levels"], 1):
                 self.initial.update({f"level_{n}_{k}": v for k, v in level.items()})
 
@@ -205,12 +245,22 @@ class ProfileForm(CatalogCommandForm):
                 "selectable_default",
             )
         }
-        active, inactive = data["active_values"].splitlines(), data["inactive_values"].splitlines()
+        active = [line.strip() for line in data["active_values"].splitlines() if line.strip()]
+        inactive = [line.strip() for line in data["inactive_values"].splitlines() if line.strip()]
         if set(active) & set(inactive):
             raise forms.ValidationError(_("A source status cannot be both selectable and inactive."))
         mapping["status_values"] = {**dict.fromkeys(active, True), **dict.fromkeys(inactive, False)}
-        mapping["nature_values"] = {data["goods_value"]: "GOODS", data["services_value"]: "SERVICES"}
-        mapping["metadata"] = data["metadata_columns"].splitlines()
+        goods = data["goods_value"].strip()
+        services = data["services_value"].strip()
+        if goods and services and goods == services:
+            raise forms.ValidationError(_("Goods and services must use distinct source values."))
+        nature_values = dict(self._extra_nature_values)
+        if goods:
+            nature_values[goods] = "GOODS"
+        if services:
+            nature_values[services] = "SERVICES"
+        mapping["nature_values"] = nature_values
+        mapping["metadata"] = [line.strip() for line in data["metadata_columns"].splitlines() if line.strip()]
         mapping["levels"] = []
         for n in range(1, 11):
             level = {key: data[f"level_{n}_{key}"] for key in ("label", "code", "name", "strip_decimal_zero")}
@@ -309,3 +359,14 @@ class ReversalForm(CatalogCommandForm):
         label=_("Effective date"), widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")
     )
     reason = forms.CharField(label=_("Reason"), widget=forms.Textarea)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.initial["request_key"] = uuid.uuid4()
+
+    def clean(self):
+        values = super().clean()
+        if not values.get("request_key"):
+            raise forms.ValidationError(_("Reload the form to obtain a valid confirmation key."))
+        return values

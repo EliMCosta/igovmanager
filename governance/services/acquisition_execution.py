@@ -29,7 +29,7 @@ from governance.acquisition_models import (
 )
 from governance.models import Contract, ContractAssignment, ContractAssignmentRole
 from governance.services import acquisitions as catalog
-from governance.services.planning_access import ensure_need_contributor
+from governance.services.planning_access import _has_cycle_capability, ensure_need_contributor
 from work.permissions import eligible_users
 from work.project_services import lock_graph
 
@@ -46,6 +46,8 @@ def authorize(actor, item, operation):
     item = catalog.scoped_items(actor).get(pk=item.pk)
     if item.lot_id:
         # Lot items are executed through the contract items created on award.
+        raise PermissionDenied
+    if operation != "operate" and not item.contract_id:
         raise PermissionDenied
     if item.contract_id:
         # The contract reviewer receives; the contract manager does everything else.
@@ -65,7 +67,13 @@ def authorize(actor, item, operation):
     elif item.action_id:
         cycle = item.action.plan_revision.plan.cycle
         catalog.ensure_cycle_manager(actor, cycle)
-        unit_id = str(item.action.execution_unit_id or "")
+        if item.action.execution_unit_id:
+            unit_id = str(item.action.execution_unit_id)
+        else:
+            capability = CAPABILITIES[operation]
+            if not _has_cycle_capability(actor, cycle, capability, action=capability.rsplit(".", 1)[1]):
+                raise PermissionDenied
+            return item
     else:
         try:
             catalog.ensure_cycle_manager(actor, item.need.campaign.foundation.cycle)
@@ -322,12 +330,12 @@ def _ensure_one_currency(record, successors, others):
 def _idempotent(model, values, actor):
     previous = model.objects.filter(request_key=values["request_key"]).first()
     if previous:
+        if previous.created_by_id != actor.pk:
+            raise PermissionDenied
         for key, value in values.items():
             existing = getattr(previous, key)
             if existing != value:
                 raise ValidationError(_("This request key was already used with different data."))
-        if previous.created_by_id != actor.pk:
-            raise PermissionDenied
     return previous
 
 
@@ -357,6 +365,8 @@ def supply_terms(actor, item, values):
     if previous:
         return previous
     term = AcquisitionSupplyTerms(**values, created_by=actor)
+    if term.instrument.contract_id != item.contract_id:
+        raise ValidationError(_("The instrument must belong to the item's contract."))
     if not term.instrument.signed_at or term.instrument.signed_at > term.effective_on:
         raise ValidationError(_("Formalization requires a signed instrument."))
     term.instrument_snapshot = {
@@ -382,6 +392,8 @@ def contract_ceiling(actor, item, values):
     if previous:
         return previous
     ceiling = AcquisitionContractCeiling(**values, created_by=actor)
+    if ceiling.instrument.contract_id != contract.pk:
+        raise ValidationError(_("The instrument must belong to the contract."))
     if not ceiling.instrument.signed_at or ceiling.instrument.signed_at > ceiling.effective_on:
         raise ValidationError(_("A ceiling declaration requires a signed instrument."))
     save_record(ceiling)
@@ -484,12 +496,19 @@ def consume(actor, item, values):
 def accept(actor, item, receipt, values):
     lock_graph()
     item = authorize(actor, item, "accept")
+    if not item.contract_id:
+        raise ValidationError(_("Definitive acceptance requires a contractual item."))
     Contract.objects.select_for_update().get(pk=item.contract_id)
+    receipt = AcquisitionConsumption.objects.select_for_update().get(pk=receipt.pk)
     values = {**values, "receipt": receipt}
     previous = _idempotent(AcquisitionAcceptance, values, actor)
     if previous:
         return previous
-    if receipt.item_id != item.pk or receipt.reversal_of_id or hasattr(receipt, "reversal"):
+    if (
+        receipt.item_id != item.pk
+        or receipt.reversal_of_id
+        or AcquisitionConsumption.objects.filter(reversal_of_id=receipt.pk).exists()
+    ):
         raise ValidationError(_("Only a standing receipt of this item can be accepted."))
     if receipt.created_by_id == actor.pk:
         raise ValidationError(_("Someone other than the person who recorded the receipt must accept it."))
@@ -507,9 +526,12 @@ def accept(actor, item, receipt, values):
 def reverse(actor, item, original, values):
     lock_graph()
     item = authorize(actor, item, "reverse")
+    if not item.contract_id:
+        raise ValidationError(_("Reversal requires a contractual item."))
+    Contract.objects.select_for_update().get(pk=item.contract_id)
+    original = AcquisitionConsumption.objects.select_for_update().get(pk=original.pk)
     if original.item_id != item.pk or original.reversal_of_id:
         raise ValidationError(_("Invalid consumption reference."))
-    Contract.objects.select_for_update().get(pk=item.contract_id)
     values = {
         **values,
         "item": item,
@@ -523,7 +545,7 @@ def reverse(actor, item, original, values):
     previous = _idempotent(AcquisitionConsumption, values, actor)
     if previous:
         return previous
-    if hasattr(original, "reversal"):
+    if AcquisitionConsumption.objects.filter(reversal_of_id=original.pk).exists():
         raise ValidationError(_("This receipt was already reversed."))
     if values["effective_on"] < original.effective_on or values["effective_on"] > timezone.localdate():
         raise ValidationError(_("Invalid reversal date."))
@@ -731,7 +753,7 @@ def totals(queryset):
     ]
 
 
-def coverage(actor, item):
+def coverage(actor, item, *, scope=None):
     if item.contract_id:
         return None
     lineage = {item.pk}
@@ -741,10 +763,9 @@ def coverage(actor, item):
         current = current.predecessor
     source = "source_item_id__in" if item.need_id else "id__in"
     consolidated = Q(**{"planned_item__sources__source__" + source: lineage})
+    visible = catalog.scoped_items(actor) if scope is None else scope
     children = (
-        catalog.scoped_items(actor)
-        .filter(Q(**{"planned_item__" + source: lineage}) | consolidated)
-        .distinct()
+        visible.filter(Q(**{"planned_item__" + source: lineage}) | consolidated).distinct()
     )
     latest = AcquisitionSupplyTerms.objects.filter(
         item_id=OuterRef("item_id"), effective_on__lte=timezone.localdate()

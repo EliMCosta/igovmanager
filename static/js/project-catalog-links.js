@@ -14,7 +14,24 @@
         }
       });
     };
-    editor.addEventListener('change', () => sync(true));
+    editor.addEventListener('change', event => {
+      const target = event.target;
+      const item = target && target.closest('[data-catalog-item]');
+      if (item) {
+        if (target.matches('[data-version-toggle]') && target.checked) {
+          const itemBox = item.querySelector('[data-item-only]');
+          if (itemBox) itemBox.checked = true;
+        } else if (target.matches('[data-item-only]') && !target.checked) {
+          item.querySelectorAll('[data-version-toggle]').forEach(version => {
+            version.checked = false;
+          });
+          item.querySelectorAll('[data-version-releases] input').forEach(input => {
+            input.checked = false;
+          });
+        }
+      }
+      sync(true);
+    });
     sync();
   });
 })();

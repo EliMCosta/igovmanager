@@ -26,8 +26,11 @@
 <p role="alert">{{ message }}</p>
 {% endfor %}{% if version.report.error_count %}
 <p role="alert">{% translate 'Import errors' %}: {{ version.report.error_count }}</p>
+{% if version.report.error_count > 200 %}
+<p>{% blocktranslate with shown=version.report_errors|length total=version.report.error_count %}Showing the first {{ shown }} of {{ total }} errors.{% endblocktranslate %}</p>
+{% endif %}
 <ul>
-  {% for error in version.report_errors %}<li>{% translate 'Line' %} {{ error.line }}{% if error.field != 'row' %} · {{ error.field }}{% endif %}: {{ error.message }}</li>{% endfor %}
+  {% for error in version.report_errors %}<li>{% translate 'Line' %} {{ error.line }}{% if error.field != 'row' %} · {{ error.field }}{% endif %}: {{ error.message }}{% if error.codes %} ({{ error.codes|join:", " }}){% endif %}</li>{% endfor %}
 </ul>
 {% endif %}{% if version.fatal_messages or version.report.error_count %}
 <p>{% translate 'Correct the source file and upload a new version.' %}</p>
@@ -93,9 +96,9 @@
     <dd>{{ impact.reclassified }}</dd>
   </div>
 </dl>
-<form method="post">{% csrf_token %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Publish version") %}</button></form>{% endif %}
+<form method="post">{% csrf_token %}<button type="submit" class="ui-button ui-button-primary" data-action-keep data-confirm="{% translate 'Publish this catalog version? Published content becomes immutable and replaces the current catalog version.' %}">{% include "_action_icon.html" with name="publish" label=_("Publish version") %}</button></form>{% endif %}
 {% if version.state == 'PUBLISHED' %}
-<p>{% translate 'Historical cutoff' %}: {{ version.cutoff_date|localized_date }} · {% translate 'Pending decisions' %}: {{ pending }}</p>
-{% if can_execute %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-resolve' version.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="refresh" label=_("Reconcile classifications") %}</a>{% endif %}{% endif %}
+<p>{% translate 'Historical cutoff' %}: {{ version.cutoff_date|localized_date }} · {% translate 'Pending decisions' %}: {{ pending }}{% if version.compatibility_running %} ({% translate 'compatibility job still running' %}){% endif %}</p>
+{% if can_execute and is_current %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:acquisition-resolve' version.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="refresh" label=_("Reconcile classifications") %}</a>{% endif %}{% endif %}
 </section>
 {% include 'management/_acquisition_browse.html' %}{% endblock %}

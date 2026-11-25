@@ -5,7 +5,7 @@
   <table class="ui-table">
     <thead>
       <tr>
-        <th scope="col">{% translate "Environment and public" %}</th>
+        <th scope="col">{% translate "Environment and audience" %}</th>
         <th scope="col">{% translate "Installed" %}</th>
         <th scope="col">{% translate "Available" %}</th>
       </tr>
@@ -13,11 +13,11 @@
     <tbody>
 {% for deployment in catalog_deployments %}
 <tr>
-  <td>{{ deployment.target_environment }}</td>
-  <td>
+  <td data-label="{% translate 'Environment and audience' %}">{{ deployment.target_environment }}</td>
+  <td data-label="{% translate 'Installed' %}">
     {% if deployment.installed %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.installed_id %}{% endscope_link %}">{{ deployment.installed.label }}</a>{% else %}—{% endif %}
   </td>
-  <td>
+  <td data-label="{% translate 'Available' %}">
     {% if deployment.available %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.available_id %}{% endscope_link %}">{{ deployment.available.label }}</a>{% else %}—{% endif %}
   </td>
 </tr>

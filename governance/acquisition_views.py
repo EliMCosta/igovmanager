@@ -1,8 +1,9 @@
-import csv
 import io
 from decimal import Decimal, InvalidOperation
 from functools import wraps
+from uuid import UUID
 
+from babel.numbers import get_currency_precision
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, ValidationError
@@ -12,16 +13,18 @@ from django.db.models import F, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
+from django.views.decorators.http import require_http_methods
 
 from core.forms import person_label
 from core.issues import Issue
 from core.list_filters import PAGE_SIZE
-from core.localization import format_date, format_money, format_quantity
+from core.localization import format_date, format_money, format_number, format_quantity
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
+from core.spreadsheets import safe_csv_writer
 from governance.acquisition_forms import (
     AcceptanceForm,
     CatalogForm,
@@ -47,6 +50,7 @@ from governance.acquisition_models import (
     AcquisitionImportProfile,
     AcquisitionItem,
     AcquisitionItemSource,
+    AcquisitionNature,
     AcquisitionOperation,
     AcquisitionSupplyTerms,
 )
@@ -88,26 +92,60 @@ def _permissions(request):
     }
 
 
+def _parse_uuid(value):
+    try:
+        return UUID(str(value))
+    except (ValueError, TypeError) as exc:
+        raise Http404 from exc
+
+
+def _format_unit_price(value, currency):
+    if not currency:
+        return format_number(value)
+    precision = get_currency_precision(currency)
+    if value == value.quantize(Decimal(1).scaleb(-precision)):
+        return format_money(value, currency)
+    return f"{format_number(value)} {currency}"
+
+
+def _receipt_summary(receipt):
+    return _(
+        "Provisional receipt of {value0} by {value1}: {value2}{value3}. Evidence: {value4}."
+    ).format(
+        value0=format_date(receipt.effective_on),
+        value1=person_label(receipt.created_by),
+        value2=format_quantity(receipt.quantity, receipt.unit),
+        value3=f" · {format_money(receipt.amount, receipt.currency)}" if receipt.amount is not None else "",
+        value4=receipt.evidence,
+    )
+
+
 @catalog_view
+@require_http_methods(["GET", "HEAD"])
 def catalog_list(request):
     query = request.GET.get("q", "")
-    catalogs = AcquisitionCatalog.objects.filter(name__icontains=query)
+    nature = request.GET.get("nature", "")
+    if nature and nature not in AcquisitionNature.values:
+        raise ValidationError(_("Invalid catalog nature."))
+    catalogs = AcquisitionCatalog.objects.select_related("current_version").filter(name__icontains=query)
     profiles = AcquisitionImportProfile.objects.order_by("name")
-    if request.GET.get("nature"):
-        catalogs = catalogs.filter(nature=request.GET["nature"])
+    if nature:
+        catalogs = catalogs.filter(nature=nature)
     return render(
         request,
         "management/acquisition_catalogs.html",
         {
             "page": Paginator(catalogs, PAGE_SIZE).get_page(request.GET.get("page")),
-            "profiles": profiles,
+            "profiles": Paginator(profiles, PAGE_SIZE).get_page(request.GET.get("profiles_page")),
             "q": query,
+            "nature": nature,
             **_permissions(request),
         },
     )
 
 
 @catalog_view
+@require_http_methods(["GET", "POST"])
 def catalog_edit(request, pk=None):
     service.require(request.user, "import", shared=True)
     catalog = get_object_or_404(AcquisitionCatalog, pk=pk) if pk else AcquisitionCatalog()
@@ -124,6 +162,7 @@ def catalog_edit(request, pk=None):
 
 
 @catalog_view
+@require_http_methods(["GET", "POST"])
 def profile_edit(request, pk=None):
     service.require(request.user, "import", shared=True)
     profile = get_object_or_404(AcquisitionImportProfile, pk=pk) if pk else AcquisitionImportProfile()
@@ -140,7 +179,9 @@ def profile_edit(request, pk=None):
 def _browse(request, version):
     query = request.GET.get("q", "")
     node = (
-        get_object_or_404(AcquisitionClassification, pk=request.GET["classification"], version=version)
+        get_object_or_404(
+            AcquisitionClassification, pk=_parse_uuid(request.GET["classification"]), version=version
+        )
         if request.GET.get("classification")
         else None
     )
@@ -159,6 +200,7 @@ def _browse(request, version):
 
 
 @catalog_view
+@require_http_methods(["GET", "HEAD"])
 def catalog_detail(request, pk):
     catalog = get_object_or_404(AcquisitionCatalog.objects.select_related("current_version"), pk=pk)
     return render(
@@ -176,6 +218,7 @@ def catalog_detail(request, pk):
 
 
 @catalog_view
+@require_http_methods(["GET", "POST"])
 def upload(request, pk):
     service.require(request.user, "import", shared=True)
     catalog = get_object_or_404(AcquisitionCatalog, pk=pk)
@@ -185,6 +228,11 @@ def upload(request, pk):
             version = service.upload(
                 request.user, catalog, form.cleaned_data["file"], form.cleaned_data["profile"]
             )
+            if getattr(version, "_reused", False):
+                messages.info(
+                    request,
+                    _("This file and import profile were already uploaded; showing the existing version."),
+                )
             return redirect("management:acquisition-version", pk=version.pk)
         except ValidationError as exc:
             form.add_error(None, exc)
@@ -205,6 +253,7 @@ def _level_label(label):
 
 
 @catalog_view
+@require_http_methods(["GET", "POST"])
 def version_detail(request, pk):
     version = get_object_or_404(AcquisitionCatalogVersion.objects.select_related("catalog"), pk=pk)
     permissions = _permissions(request)
@@ -212,9 +261,9 @@ def version_detail(request, pk):
         try:
             service.publish(request.user, version)
             messages.success(request, _("Version published. Automatic compatibility has been queued."))
-            return redirect("management:acquisition-version", pk=pk)
         except ValidationError as exc:
             messages.error(request, "; ".join(exc.messages))
+        return redirect("management:acquisition-version", pk=pk)
     impact = (
         service.preview(request.user, version)
         if version.state == "READY" and permissions["can_publish"]
@@ -231,6 +280,7 @@ def version_detail(request, pk):
         "management/acquisition_version.html",
         {
             "version": version,
+            "is_current": version.pk == version.catalog.current_version_id,
             "levels": [(_level_label(level["label"]), level["code"], level["name"]) for level in levels],
             "impact": impact,
             "pending": pending,
@@ -248,11 +298,16 @@ def version_detail(request, pk):
 
 
 @catalog_view
+@require_http_methods(["GET", "HEAD"])
 def download(request, pk):
     service.require(request.user, "import", shared=True)
     version = get_object_or_404(AcquisitionCatalogVersion, pk=pk)
+    try:
+        stream = version.source_file.open("rb")
+    except (FileNotFoundError, ValueError) as exc:
+        raise Http404(_("The source file is no longer available.")) from exc
     return FileResponse(
-        version.source_file.open("rb"),
+        stream,
         as_attachment=True,
         filename=version.source_name,
         content_type="text/csv",
@@ -260,9 +315,10 @@ def download(request, pk):
 
 
 @catalog_view
+@require_http_methods(["GET", "HEAD"])
 def template(request):
     output = io.StringIO()
-    writer = csv.writer(output, delimiter=";")
+    writer = safe_csv_writer(output, delimiter=";")
     headers = ["code", "description", "nature", "active"]
     for n in range(1, 11):
         headers.extend([f"level_{n}_code", f"level_{n}_name"])
@@ -329,6 +385,7 @@ def _can_edit_parent(actor, kind, parent):
 
 
 @catalog_view
+@require_http_methods(["GET", "HEAD"])
 def items(request):
     kind, parent = _parent(request) if any(request.GET.get(k) for k in PARENT_KINDS) else ("", None)
     scope = service.scoped_items(request.user)
@@ -386,6 +443,7 @@ def items(request):
 
 
 @catalog_view
+@require_http_methods(["GET", "POST"])
 def item_edit(request, pk=None):
     if pk:
         item = get_object_or_404(service.scoped_items(request.user), pk=pk)
@@ -398,7 +456,7 @@ def item_edit(request, pk=None):
     selected = (
         get_object_or_404(
             AcquisitionCatalogItem,
-            pk=request.GET["select"],
+            pk=_parse_uuid(request.GET["select"]),
             selectable=True,
             version_id=F("version__catalog__current_version_id"),
         )
@@ -426,10 +484,12 @@ def item_edit(request, pk=None):
     )
     if planned_query:
         planned = planned.filter(
-            Q(description__icontains=planned_query) | Q(original_item__code__icontains=planned_query)
+            Q(description__icontains=planned_query)
+            | Q(original_item__code__icontains=planned_query)
+            | Q(original_item__description__icontains=planned_query)
         )
     selected_planned = (
-        get_object_or_404(planned, pk=request.GET["planned"])
+        get_object_or_404(planned, pk=_parse_uuid(request.GET["planned"]))
         if request.GET.get("planned") and kind in ("contract", "action") and not pk
         else None
     )
@@ -439,6 +499,7 @@ def item_edit(request, pk=None):
         for field in (*BOUND_FIELDS, *QUALIFICATION_FIELDS):
             form.initial[field] = getattr(selected_planned, field)
     candidates = []
+    has_hidden_sources = False
     if kind == "lot":
         for field in ("maximum_state", "maximum_quantity"):
             form.fields.pop(field, None)
@@ -446,32 +507,42 @@ def item_edit(request, pk=None):
         if pk:
             service.attach_current([item])
             classification = item.current_item
+            has_hidden_sources = item.sources.exclude(source__in=service.scoped_items(request.user)).exists()
         candidates = _lot_candidates(request, item, parent, classification) if classification else []
-    if request.method == "POST" and selected and form.is_valid():
-        try:
-            # Keep the persisted provenance for updates, despite ModelForm mutation.
-            persisted = AcquisitionItem.objects.get(pk=pk) if pk else AcquisitionItem(**{kind: parent})
-            values = {**form.cleaned_data}
-            if kind == "lot":
-                values["sources"] = _posted_sources(request, candidates)
-            if not pk:
-                values.update(
-                    {
-                        kind: parent,
-                        "original_item": selected,
-                        ("planned_item" if kind == "contract" else "source_item"): selected_planned,
-                    }
+    selection_error = ""
+    status = 200
+    if request.method == "POST":
+        if not selected:
+            selection_error = _("Select an eligible catalog item before saving.")
+            status = 400
+        elif form.is_valid():
+            try:
+                # Keep the persisted provenance for updates, despite ModelForm mutation.
+                persisted = AcquisitionItem.objects.get(pk=pk) if pk else AcquisitionItem(**{kind: parent})
+                values = {**form.cleaned_data}
+                if kind == "lot":
+                    values["sources"] = _posted_sources(request, candidates)
+                if not pk:
+                    values.update(
+                        {
+                            kind: parent,
+                            "original_item": selected,
+                            ("planned_item" if kind == "contract" else "source_item"): selected_planned,
+                        }
+                    )
+                service.save_item(request.user, persisted, values)
+                messages.success(
+                    request,
+                    pgettext("acquisition item", "Item saved.")
+                    if pk
+                    else pgettext("acquisition item", "Item added."),
                 )
-            service.save_item(request.user, persisted, values)
-            messages.success(
-                request,
-                pgettext("acquisition item", "Item saved.")
-                if pk
-                else pgettext("acquisition item", "Item added."),
-            )
-            return redirect(reverse("management:acquisition-items") + f"?{kind}={parent.pk}")
-        except ValidationError as exc:
-            form.add_error(None, exc)
+                return redirect(reverse("management:acquisition-items") + f"?{kind}={parent.pk}")
+            except ValidationError as exc:
+                form.add_error(None, exc)
+        if kind == "lot":
+            for candidate in candidates:
+                candidate.consolidated = request.POST.get(f"source_{candidate.pk}", "")
     query = request.GET.get("q", "")
     choices = AcquisitionCatalogItem.objects.filter(
         version_id=F("version__catalog__current_version_id"), selectable=True
@@ -486,6 +557,7 @@ def item_edit(request, pk=None):
             "item": item,
             "editing": bool(pk),
             "selected": selected,
+            "selection_error": selection_error,
             "kind": kind,
             "parent": parent,
             "q": query,
@@ -494,8 +566,10 @@ def item_edit(request, pk=None):
             "planned_q": planned_query,
             "selected_planned": selected_planned,
             "candidates": candidates,
+            "has_hidden_sources": has_hidden_sources,
             **_permissions(request),
         },
+        status=status,
     )
 
 
@@ -525,42 +599,74 @@ def _lot_candidates(request, item, lot, selected):
     return [candidate for candidate in candidates if candidate.current_item == selected]
 
 
+def _parse_localized_decimal(raw):
+    raw = raw.strip()
+    decimal_sep = formats.get_format("DECIMAL_SEPARATOR")
+    thousand_sep = formats.get_format("THOUSAND_SEPARATOR")
+    if decimal_sep and decimal_sep != ".":
+        if thousand_sep and thousand_sep in raw and decimal_sep in raw:
+            if raw.rfind(thousand_sep) < raw.rfind(decimal_sep):
+                raw = raw.replace(thousand_sep, "")
+        raw = raw.replace(decimal_sep, ".")
+    elif thousand_sep and thousand_sep != "." and thousand_sep in raw:
+        raw = raw.replace(thousand_sep, "")
+    return Decimal(raw)
+
+
 def _posted_sources(request, candidates):
     rows = []
     for candidate in candidates:
-        raw = request.POST.get(f"source_{candidate.pk}", "").strip().replace(",", ".")
+        raw = request.POST.get(f"source_{candidate.pk}", "").strip()
         if not raw:
             continue
         try:
-            rows.append((candidate, Decimal(raw)))
+            value = _parse_localized_decimal(raw)
         except InvalidOperation as exc:
             raise ValidationError(_("Supply a positive quantity for each planned item.")) from exc
+        rows.append((candidate, value))
     return rows
 
 
 @catalog_view
+@require_http_methods(["GET", "POST"])
 def resolve(request, pk):
     service.require(request.user, "execute")
     version = get_object_or_404(AcquisitionCatalogVersion.objects.select_related("catalog"), pk=pk)
+    is_current = version.state == "PUBLISHED" and version.pk == version.catalog.current_version_id
     ids = request.POST.getlist("acquisitions")
     error = ""
+    status = 200
     if request.method == "POST":
         try:
-            target = (
-                get_object_or_404(AcquisitionCatalogItem, pk=request.POST["target"], version=version)
-                if request.POST.get("target")
-                else None
-            )
+            if not is_current:
+                raise ValidationError(_("Only the current published catalog version can be reconciled."))
+            raw_target = request.POST.get("target", "").strip()
+            target = None
+            if raw_target:
+                try:
+                    target_id = UUID(raw_target)
+                except ValueError as exc:
+                    raise ValidationError(_("Select an eligible replacement in the current version.")) from exc
+                target = AcquisitionCatalogItem.objects.filter(pk=target_id, version=version).first()
+                if target is None:
+                    raise ValidationError(_("Select an eligible replacement in the current version."))
             service.resolve(request.user, version, ids, target, request.POST.get("reason", ""))
             messages.success(request, _("Compatibility decisions recorded."))
             return redirect("management:acquisition-resolve", pk=pk)
         except ValidationError as exc:
             error = "; ".join(exc.messages)
-    records = service.scoped_items(request.user).filter(original_item__version__catalog=version.catalog)
-    if request.GET.get("all") != "1":
+            status = 400
+    show_all = request.GET.get("all") == "1"
+    code_query = request.GET.get("code", "")
+    records = (
+        service.scoped_items(request.user)
+        .filter(original_item__version__catalog=version.catalog)
+        .exclude(original_item__version=version)
+    )
+    if not show_all:
         records = records.filter(compatibilities__version=version, compatibilities__result="PENDING")
-    if request.GET.get("code"):
-        records = records.filter(original_item__normalized_code=request.GET["code"])
+    if code_query:
+        records = records.filter(original_item__normalized_code=service.normalize(code_query))
     page = Paginator(records, PAGE_SIZE).get_page(request.GET.get("page"))
     page.object_list = service.attach_current(page.object_list)
     query = request.GET.get("q", "")
@@ -572,6 +678,9 @@ def resolve(request, pk):
         "management/acquisition_resolve.html",
         {
             "version": version,
+            "is_current": is_current,
+            "show_all": show_all,
+            "code": code_query,
             "page": page,
             "targets": Paginator(targets, PAGE_SIZE).get_page(request.GET.get("targets_page")),
             "q": query,
@@ -579,6 +688,7 @@ def resolve(request, pk):
             "selected_ids": ids,
             "reason": request.POST.get("reason", ""),
         },
+        status=status,
     )
 
 
@@ -621,7 +731,7 @@ def _item_pending(request, item, who_acts, commands, allowed):
     return pending
 
 
-def _item_next_action(item, summary, actions, who_acts, pending):
+def _item_next_action(item, summary, actions, who_acts, pending, receipt_blockers=()):
     if not item.contract_id:
         return {
             "action": _("Use planning bounds as reference until contracted or formalized"),
@@ -635,7 +745,36 @@ def _item_next_action(item, summary, actions, who_acts, pending):
     def _names(users):
         return ", ".join(person_label(user) for user in users)
 
-    if any(issue.section == "receipt" for issue in pending):
+    status = summary.get("status")
+    if status in ("CLOSED", "CANCELLED"):
+        return {
+            "action": _("This acquisition item is closed.")
+            if status == "CLOSED"
+            else _("This acquisition item is cancelled."),
+            "action_url": None,
+            "action_label": "",
+            "responsible": "",
+            "can_act": False,
+            "step": 3,
+        }
+    if receipt_blockers:
+        blocker_path = receipt_blockers[0][0]
+        if blocker_path == "contract-ceiling":
+            can_declare = any(
+                path == "contract-ceiling" and not blocked for path, _label, blocked in actions
+            )
+            return {
+                "action": _("Declare the shared contract ceiling before recording receipts"),
+                "action_url": reverse(
+                    "management:acquisition-execution-command", args=[item.pk, "contract-ceiling"]
+                )
+                if can_declare
+                else None,
+                "action_label": _("Declare / revise shared contract ceiling") if can_declare else "",
+                "responsible": _names(managers),
+                "can_act": can_declare,
+                "step": 2,
+            }
         can_formalize = any(path == "supply-terms" and not blocked for path, _label, blocked in actions)
         return {
             "action": _("Formalize supply conditions before recording receipts"),
@@ -646,6 +785,20 @@ def _item_next_action(item, summary, actions, who_acts, pending):
             "responsible": _names(managers),
             "can_act": can_formalize,
             "step": 2,
+        }
+    if status == "SUSPENDED":
+        operate_action = next(
+            ((path, label) for path, label, blocked in actions if path == "operations" and not blocked), None
+        )
+        return {
+            "action": _("This acquisition item is suspended. Reopen it before recording new receipts."),
+            "action_url": reverse("management:acquisition-execution-command", args=[item.pk, "operations"])
+            if operate_action
+            else None,
+            "action_label": operate_action[1] if operate_action else "",
+            "responsible": _names(managers),
+            "can_act": bool(operate_action),
+            "step": 3,
         }
     pending_acceptance = Decimal(str(summary.get("pending_acceptance") or "0"))
     if pending_acceptance > 0:
@@ -674,9 +827,12 @@ def _item_next_action(item, summary, actions, who_acts, pending):
 
 
 @catalog_view
+@require_http_methods(["GET", "HEAD"])
 def item_detail(request, pk):
     item = get_object_or_404(service.scoped_items(request.user), pk=pk)
     service.attach_current([item])
+    kind = _kind(item)
+    parent = getattr(item, kind)
     actions = []
     commands = [("operations", "operate", _("Record operational event"))]
     if item.contract_id:
@@ -702,6 +858,7 @@ def item_detail(request, pk):
             except (PermissionDenied, ValidationError):
                 pass
     who_acts = execution.contract_actors(item) if item.contract_id else []
+    raw_blockers = execution.receipt_blockers(item) if item.contract_id else []
     pending = _item_pending(request, item, who_acts, {path for path, _label in actions}, allowed)
     # A receipt that the ledger would refuse is not offered: the pending block says what it waits for.
     blockers = [issue for issue in pending if issue.section == "receipt"]
@@ -710,8 +867,10 @@ def item_detail(request, pk):
     ]
     history = request.GET.get("history", "consumptions")
     sources = {
-        "consumptions": item.consumptions.select_related("acceptance"),
-        "acceptances": AcquisitionAcceptance.objects.filter(receipt__item=item).select_related("receipt"),
+        "consumptions": item.consumptions.select_related("acceptance", "reversal"),
+        "acceptances": AcquisitionAcceptance.objects.filter(receipt__item=item).select_related(
+            "receipt", "receipt__reversal"
+        ),
         "operations": item.operations,
         "supply-terms": item.supply_terms,
     }
@@ -719,7 +878,7 @@ def item_detail(request, pk):
         sources["contract-ceiling"] = item.contract.acquisition_ceilings
     if history not in sources:
         raise Http404
-    rows = sources[history].select_related("created_by").order_by("-effective_on", "-created_at")
+    rows = sources[history].select_related("created_by").order_by("-effective_on", "-created_at", "-pk")
 
     # Contract items keep the qualification of the planned source they fulfil.
     qualified = (
@@ -730,7 +889,7 @@ def item_detail(request, pk):
     qualification = [
         (
             AcquisitionItem._meta.get_field(name).verbose_name,
-            f"{qualified.estimated_unit_price} {qualified.currency}"
+            _format_unit_price(qualified.estimated_unit_price, qualified.currency)
             if name == "estimated_unit_price"
             else getattr(qualified, name),
         )
@@ -743,8 +902,11 @@ def item_detail(request, pk):
         "management/acquisition_item_detail.html",
         {
             "item": item,
-            "list_url": reverse("management:acquisition-items")
-            + f"?{_kind(item)}={getattr(item, _kind(item) + '_id')}",
+            "kind": kind,
+            "parent": parent,
+            "parent_url": _parent_url(kind, parent),
+            "can_edit": _can_edit_parent(request.user, kind, parent),
+            "list_url": reverse("management:acquisition-items") + f"?{kind}={parent.pk}",
             "qualification": qualification,
             "summary": summary_data,
             "coverage": execution.coverage(request.user, item),
@@ -766,7 +928,7 @@ def item_detail(request, pk):
             else None,
             "commands": actions,
             "pending": pending,
-            "next_action": _item_next_action(item, summary_data, actions, who_acts, pending),
+            "next_action": _item_next_action(item, summary_data, actions, who_acts, pending, raw_blockers),
             "workflow_steps": (_("Plan"), _("Formalize supply"), _("Receive and accept")),
             "who_acts": who_acts,
             "can_reverse": "reverse" in allowed,
@@ -795,6 +957,7 @@ def item_detail(request, pk):
 
 
 @catalog_view
+@require_http_methods(["GET", "POST"])
 def execution_command(request, pk, operation):
     item = get_object_or_404(service.scoped_items(request.user), pk=pk)
     configs = {
@@ -827,12 +990,18 @@ def execution_command(request, pk, operation):
             _("Declare / revise shared contract ceiling"),
         ),
     }
+    if operation not in (*configs, "reversals", "acceptances") or (
+        operation != "operations" and not item.contract_id
+    ):
+        raise Http404
     cancel = reverse("management:acquisition-item-detail", args=[pk])
     if operation == "reversals":
         with transaction.atomic():
             execution.authorize(request.user, item, "reverse")
         original = get_object_or_404(
-            item.consumptions, pk=request.GET.get("original"), reversal_of__isnull=True
+            item.consumptions.select_related("created_by"),
+            pk=_parse_uuid(request.GET.get("original")),
+            reversal_of__isnull=True,
         )
         form = ReversalForm(request.POST or None)
         if request.method == "POST" and form.is_valid():
@@ -848,12 +1017,16 @@ def execution_command(request, pk, operation):
                 return redirect(cancel + "?history=consumptions")
             except ValidationError as exc:
                 form.add_error(None, exc)
-        return _form(request, form, _("Reverse provisional receipt"), cancel)
+        return _form(
+            request, form, _("Reverse provisional receipt"), cancel, description=_receipt_summary(original)
+        )
     if operation == "acceptances":
         with transaction.atomic():
             execution.authorize(request.user, item, "accept")
         receipt = get_object_or_404(
-            item.consumptions, pk=request.GET.get("receipt"), reversal_of__isnull=True
+            item.consumptions.select_related("created_by"),
+            pk=_parse_uuid(request.GET.get("receipt")),
+            reversal_of__isnull=True,
         )
         form = AcceptanceForm(request.POST or None, instance=AcquisitionAcceptance(receipt=receipt))
         if request.method == "POST" and form.is_valid():
@@ -870,20 +1043,9 @@ def execution_command(request, pk, operation):
             except ValidationError as exc:
                 form.add_error(None, exc)
         # The acceptance covers this whole receipt: say which one it is.
-        received = _(
-            "Provisional receipt of {value0} by {value1}: {value2}{value3}. Evidence: {value4}."
-        ).format(
-            value0=format_date(receipt.effective_on),
-            value1=person_label(receipt.created_by),
-            value2=format_quantity(receipt.quantity, receipt.unit),
-            value3=f" · {format_money(receipt.amount, receipt.currency)}"
-            if receipt.amount is not None
-            else "",
-            value4=receipt.evidence,
+        return _form(
+            request, form, _("Record definitive acceptance"), cancel, description=_receipt_summary(receipt)
         )
-        return _form(request, form, _("Record definitive acceptance"), cancel, description=received)
-    if operation not in configs or (operation != "operations" and not item.contract_id):
-        raise Http404
     form_type, instance, command, capability, title = configs[operation]
     done = {
         "supply-terms": _("Supply conditions recorded."),

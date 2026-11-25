@@ -7,16 +7,15 @@ import hashlib
 import io
 import json
 import unicodedata
-from copy import deepcopy
+from copy import copy, deepcopy
 from datetime import date
-from decimal import Decimal
-from pathlib import Path
+from decimal import Decimal, InvalidOperation
 from tempfile import TemporaryFile
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files import File
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
 from django.utils import timezone
@@ -24,7 +23,7 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, gettext_noop
 
-from core.localization import freeze_text
+from core.localization import freeze_text, percent_lazy
 from core.models import BackgroundJob, CapabilityCode
 from core.module_access import current_availability
 from core.permissions import has_action_capability, scope_queryset
@@ -37,6 +36,7 @@ from governance.acquisition_models import (
     AcquisitionCatalogVersion,
     AcquisitionClassification,
     AcquisitionCompatibility,
+    AcquisitionImportProfile,
     AcquisitionItem,
     AcquisitionItemSource,
     AcquisitionOperation,
@@ -67,6 +67,15 @@ CAPABILITY = "management.acquisition-catalogs.read"
 BATCH_SIZE = 1000
 # Stored untranslated; the version page translates it for its reader.
 NO_DATA_ROWS = gettext_noop("The file has no data rows.")
+REASON_EXACT = gettext_noop("Exact code and description.")
+REASON_INACTIVE = gettext_noop("Exact match is inactive in this version.")
+REASON_NO_MATCH = gettext_noop("No exact code and description match.")
+
+
+def _sanitize_filename(name):
+    base = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    cleaned = "".join(ch for ch in base if ord(ch) >= 32 and ord(ch) != 127).strip()
+    return (cleaned or "catalog.csv")[:255]
 
 
 def normalize(value):
@@ -132,7 +141,8 @@ def validate_profile(mapping):
         if key in result and not isinstance(result[key], str):
             raise ValidationError(_("Column names and format settings must be text."))
     if not isinstance(result.get("nature_values", {}), dict) or any(
-        v not in ("GOODS", "SERVICES") for v in result.get("nature_values", {}).values()
+        not isinstance(k, str) or v not in ("GOODS", "SERVICES")
+        for k, v in result.get("nature_values", {}).items()
     ):
         raise ValidationError(_("Nature mappings must resolve to goods or services."))
     try:
@@ -145,14 +155,14 @@ def validate_profile(mapping):
     if len(result.get("delimiter", ";")) != 1 or result.get("delimiter", ";") in '\r\n"':
         raise ValidationError(_("Choose a single valid delimiter."))
     for field in ("code", "description"):
-        if not isinstance(result.get(field), str) or not result[field]:
+        if not isinstance(result.get(field), str) or not result[field].strip():
             raise ValidationError(_("Map both code and description columns."))
     levels = result.get("levels", [])
     if not isinstance(levels, list) or not 1 <= len(levels) <= 10:
         raise ValidationError(_("Map between one and ten classification levels."))
     for level in levels:
         if not isinstance(level, dict) or any(
-            not isinstance(level.get(k), str) or not level[k] for k in ("label", "code", "name")
+            not isinstance(level.get(k), str) or not level[k].strip() for k in ("label", "code", "name")
         ):
             raise ValidationError(_("Each level needs a label, code column and name column."))
         if type(level.get("strip_decimal_zero", False)) is not bool:
@@ -162,31 +172,45 @@ def validate_profile(mapping):
     if not result.get("nature") and result.get("nature_default") not in ("GOODS", "SERVICES"):
         raise ValidationError(_("Map a nature column or choose goods/services as default."))
     statuses = result.get("status_values", {})
-    if not isinstance(statuses, dict) or any(type(v) is not bool for v in statuses.values()):
+    if not isinstance(statuses, dict) or any(
+        not isinstance(k, str) or type(v) is not bool for k, v in statuses.items()
+    ):
         raise ValidationError(_("Status mappings must contain boolean values."))
     if result.get("status") and not statuses:
         raise ValidationError(_("Map the source status values."))
     if type(result.get("selectable_default", True)) is not bool:
         raise ValidationError(_("The default selection status must be boolean."))
     if not isinstance(result.get("metadata", []), list) or any(
-        not isinstance(x, str) for x in result.get("metadata", [])
+        not isinstance(x, str) or not x.strip() for x in result.get("metadata", [])
     ):
         raise ValidationError(_("Metadata must be a list of column names."))
     return result
 
 
+@transaction.atomic
 def save_profile(actor, profile, values):
     require(actor, "import", shared=True)
+    lock_graph()
+    if not profile._state.adding:
+        profile = AcquisitionImportProfile.objects.select_for_update().get(pk=profile.pk)
     profile.name = values["name"]
     profile.mapping = validate_profile(values["mapping"])
     profile.full_clean()
-    profile.save()
+    try:
+        with transaction.atomic():
+            profile.save()
+    except IntegrityError as exc:
+        raise ValidationError({"name": _("An import profile with this name already exists.")}) from exc
+    record_transition(profile, actor, "ACQUISITION_PROFILE_SAVE")
     return profile
 
 
+@transaction.atomic
 def save_catalog(actor, catalog, values):
     require(actor, "import", shared=True)
+    lock_graph()
     if not catalog._state.adding:
+        catalog = AcquisitionCatalog.objects.select_for_update().get(pk=catalog.pk)
         if (
             values.get("identifier", catalog.identifier) != catalog.identifier
             or values.get("nature", catalog.nature) != catalog.nature
@@ -196,7 +220,12 @@ def save_catalog(actor, catalog, values):
         if key in values:
             setattr(catalog, key, values[key])
     catalog.full_clean()
-    catalog.save()
+    try:
+        with transaction.atomic():
+            catalog.save()
+    except IntegrityError as exc:
+        raise ValidationError({"identifier": _("A catalog with this identifier already exists.")}) from exc
+    record_transition(catalog, actor, "ACQUISITION_CATALOG_SAVE")
     return catalog
 
 
@@ -222,12 +251,13 @@ def upload(actor, catalog, uploaded, profile):
                 profile_hash=hashlib.sha256(json.dumps(mapping, sort_keys=True).encode()).hexdigest(),
             ).first()
             if existing:
+                existing._reused = True
                 return existing
             temporary.seek(0)
             version = AcquisitionCatalogVersion(
                 catalog=catalog,
                 source_hash=digest.hexdigest(),
-                source_name=Path(uploaded.name).name[:255],
+                source_name=_sanitize_filename(uploaded.name),
                 profile_snapshot=mapping,
                 created_by=actor,
             )
@@ -243,6 +273,7 @@ def upload(actor, catalog, uploaded, profile):
             except Exception:
                 version.source_file.delete(save=False)
                 raise
+    version._reused = False
     return version
 
 
@@ -301,44 +332,51 @@ def classification_path_hash(path) -> str:
     return hashlib.sha256(json.dumps(path, ensure_ascii=False).encode()).hexdigest()
 
 
-def _parse_row(row, profile, version, nodes, pending_nodes):
+def _parse_row(row, profile, version, nodes):
     if None in row or any(value is None for value in row.values()):
-        raise ValidationError(_("Row has an incorrect number of columns."))
+        raise ValidationError(gettext_lazy("Row has an incorrect number of columns."))
     code, description = row[profile["code"]], row[profile["description"]]
     if not normalize(code) or not normalize(description):
-        raise ValidationError(_("Code and description are required."))
+        raise ValidationError(gettext_lazy("Code and description are required."))
     if len(normalize(code)) > 255:
-        raise ValidationError(_("Item codes must not exceed 255 characters."))
+        raise ValidationError(gettext_lazy("Item codes must not exceed 255 characters."))
     nature = row[profile["nature"]] if profile.get("nature") else profile["nature_default"]
     nature = profile.get("nature_values", {}).get(nature, nature)
     if nature not in ("GOODS", "SERVICES") or version.catalog.nature not in ("MIXED", nature):
-        raise ValidationError(_("Item nature is incompatible with the catalog."))
+        raise ValidationError(gettext_lazy("Item nature is incompatible with the catalog."))
     selectable = profile.get("selectable_default", True)
     if profile.get("status"):
         status = row[profile["status"]]
         if status not in profile["status_values"]:
-            raise ValidationError(_("Unknown source status: %(status)s") % {"status": status})
+            raise ValidationError(
+                percent_lazy(gettext_lazy("Unknown source status: %(status)s"), status=status)
+            )
         selectable = profile["status_values"][status]
     parent, path = None, []
+    row_nodes = {}
+    saw_blank = False
     for level in profile["levels"]:
         raw_code, name = row[level["code"]], row[level["name"]]
         if not normalize(raw_code) and not normalize(name):
+            saw_blank = True
             continue
+        if saw_blank:
+            raise ValidationError(gettext_lazy("Intermediate classification levels cannot be blank."))
         if not normalize(raw_code) or not normalize(name):
-            raise ValidationError(_("Classification code and name must occur together."))
+            raise ValidationError(gettext_lazy("Classification code and name must occur together."))
         node_code = normalize(raw_code)
         if level.get("strip_decimal_zero") and node_code.endswith(".0"):
             node_code = node_code[:-2]
         path = [*path, node_code]
         path_hash = classification_path_hash(path)
-        node = nodes.get(path_hash)
+        node = nodes.get(path_hash) or row_nodes.get(path_hash)
         if node:
             if (
                 normalize(node.name) != normalize(name)
                 or node.code != raw_code
                 or node.label != level["label"]
             ):
-                raise ValidationError(_("Conflicting classification names or normalized codes."))
+                raise ValidationError(gettext_lazy("Conflicting classification names or normalized codes."))
         else:
             node = AcquisitionClassification(
                 version=version,
@@ -350,12 +388,11 @@ def _parse_row(row, profile, version, nodes, pending_nodes):
                 path=path,
                 path_hash=path_hash,
             )
-            nodes[path_hash] = node
-            pending_nodes.append(node)
+            row_nodes[path_hash] = node
         parent = node
     if parent is None:
-        raise ValidationError(_("At least one classification is required."))
-    return AcquisitionCatalogItem(
+        raise ValidationError(gettext_lazy("At least one classification is required."))
+    item = AcquisitionCatalogItem(
         version=version,
         classification=parent,
         code=code,
@@ -366,6 +403,7 @@ def _parse_row(row, profile, version, nodes, pending_nodes):
         selectable=selectable,
         metadata={key: row[key] for key in profile.get("metadata", [])},
     )
+    return item, row_nodes
 
 
 def import_version(version_id):
@@ -374,7 +412,7 @@ def import_version(version_id):
         return {"state": version.state}
     nodes = {node.path_hash: node for node in AcquisitionClassification.objects.filter(version=version)}
     # Checkpoints and their rows are committed together; a retried job skips completed rows.
-    report = version.report or {"errors": [], "error_count": 0}
+    report = {"errors": [], "error_count": 0, **(version.report or {})}
     try:
         # A profile snapshot taken before a rule was tightened ends the version, not the job.
         profile = validate_profile(version.profile_snapshot)
@@ -392,16 +430,24 @@ def import_version(version_id):
                     if number <= checkpoint:
                         continue
                     try:
-                        item = _parse_row(row, profile, version, nodes, pending_nodes)
+                        item, row_nodes = _parse_row(row, profile, version, nodes)
                         if item.normalized_code in batch_codes:
-                            raise ValidationError(_("Duplicate item code."))
+                            raise ValidationError(gettext_lazy("Duplicate item code."))
+                        nodes.update(row_nodes)
+                        pending_nodes.extend(row_nodes.values())
                         batch_codes.add(item.normalized_code)
                         batch.append(item)
                     except ValidationError as exc:
                         report["error_count"] += 1
                         if len(report["errors"]) < 200:
+                            row_messages = _fatal_messages(exc)
                             report["errors"].append(
-                                {"line": reader.line_num, "field": "row", "message": "; ".join(exc.messages)}
+                                {
+                                    "line": reader.line_num,
+                                    "field": "row",
+                                    "message": "; ".join(str(msg) for msg in row_messages),
+                                    "message_i18n": [freeze_text(msg) for msg in row_messages],
+                                }
                             )
                     if number % BATCH_SIZE == 0:
                         _save_import_batch(version, checkpoint, number, batch, pending_nodes, report)
@@ -438,14 +484,18 @@ def import_version(version_id):
                 )
             ]
         # The text serves old readers; the recipes render in the language of whoever opens the page.
-        AcquisitionCatalogVersion.objects.filter(pk=version.pk).update(
-            state="INVALID",
-            report={
+        with transaction.atomic():
+            lock_graph()
+            current = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
+            if current.state in ("READY", "PUBLISHED", "INVALID"):
+                return {"state": current.state}
+            current.state = "INVALID"
+            current.report = {
                 **report,
                 "fatal": " ".join(str(message) for message in messages),
                 "fatal_i18n": [freeze_text(message) for message in messages],
-            },
-        )
+            }
+            current.save(update_fields=["state", "report", "updated_at"])
         return {"state": "INVALID"}
 
 
@@ -463,11 +513,13 @@ def _save_import_batch(version, expected, number, batch, nodes, report):
         if duplicates:
             report["error_count"] += len(duplicates)
             if len(report["errors"]) < 200:
+                dup_message = gettext_lazy("Duplicate codes in earlier rows.")
                 report["errors"].append(
                     {
                         "line": number + 1,
                         "field": "code",
-                        "message": _("Duplicate codes in earlier rows."),
+                        "message": str(dup_message),
+                        "message_i18n": [freeze_text(dup_message)],
                         "codes": sorted(duplicates)[:10],
                     }
                 )
@@ -495,7 +547,8 @@ def _save_import_batch(version, expected, number, batch, nodes, report):
         current.save(update_fields=["processed_rows", "state", "report", "updated_at"])
 
 
-def compatibility_scope(version):
+def compatibility_scope(version, cutoff_date=None):
+    cutoff = version.cutoff_date if cutoff_date is None else cutoff_date
     operation = AcquisitionOperation.objects.filter(
         item_id=OuterRef("pk"), effective_on__lte=timezone.localdate()
     ).order_by("-effective_on", "-created_at", "-pk")
@@ -503,7 +556,7 @@ def compatibility_scope(version):
         AcquisitionItem.objects.filter(original_item__version__catalog=version.catalog)
         .annotate(current_operation=Subquery(operation.values("status")[:1]))
         .filter(
-            Q(reference_date__gte=version.cutoff_date)
+            Q(reference_date__gte=cutoff)
             | Q(current_operation__in=["OPEN", "SUSPENDED"])
             | Q(current_operation__isnull=True)
             | Q(contract__active=True) & ~Q(contract__status="CLOSED")
@@ -515,10 +568,12 @@ def preview(actor, version):
     require(actor, "publish", shared=True)
     if version.state != "READY":
         raise ValidationError(_("Only validated unpublished versions have a publication preview."))
-    candidates = compatibility_scope(_with_cutoff(version)).exclude(original_item__version=version)
+    candidates = compatibility_scope(version, cutoff_date=_cutoff_date(version.catalog)).exclude(
+        original_item__version=version
+    )
     latest = AcquisitionCompatibility.objects.filter(
         acquisition_id=OuterRef("pk"), target__isnull=False
-    ).order_by("-version__published_at")
+    ).order_by("-version__published_at", "-version_id")
     candidates = candidates.annotate(
         source_code=Coalesce(
             Subquery(latest.values("target__normalized_code")[:1]), "original_item__normalized_code"
@@ -553,7 +608,7 @@ def preview(actor, version):
         .filter(found=True)
         .count(),
         "reclassified": previous.annotate(
-            found=Exists(same_code.exclude(classification__path=OuterRef("classification__path")))
+            found=Exists(same_code.exclude(classification__path_hash=OuterRef("classification__path_hash")))
         )
         .filter(found=True)
         .count(),
@@ -563,11 +618,16 @@ def preview(actor, version):
     }
 
 
-def _with_cutoff(version):
+def _cutoff_date(catalog):
     today = timezone.localdate()
-    year = today.year - version.catalog.history_years
-    version.cutoff_date = date(year, today.month, min(today.day, calendar.monthrange(year, today.month)[1]))
-    return version
+    year = today.year - catalog.history_years
+    return date(year, today.month, min(today.day, calendar.monthrange(year, today.month)[1]))
+
+
+def _with_cutoff(version):
+    cloned = copy(version)
+    cloned.cutoff_date = _cutoff_date(version.catalog)
+    return cloned
 
 
 @transaction.atomic
@@ -578,10 +638,12 @@ def publish(actor, version):
     version = AcquisitionCatalogVersion.objects.select_for_update().get(pk=version.pk)
     if version.state != "READY":
         raise ValidationError(_("Only validated versions can be published."))
+    if not AcquisitionCatalogItem.objects.filter(version=version).exists():
+        raise ValidationError(_("Cannot publish a catalog version without items."))
     if catalog.versions.filter(compatibility_running=True).exists():
         raise ValidationError(_("Wait for the current automatic compatibility job to finish."))
     version.catalog = catalog
-    _with_cutoff(version)
+    version.cutoff_date = _cutoff_date(catalog)
     version.state, version.published_at, version.compatibility_running = "PUBLISHED", timezone.now(), True
     version.save()
     catalog.current_version = version
@@ -600,10 +662,23 @@ def last_reference(acquisition):
     resolved = (
         acquisition.compatibilities.filter(target__isnull=False)
         .select_related("target")
-        .order_by("-version__published_at")
+        .order_by("-version__published_at", "-version_id")
         .first()
     )
     return resolved.target if resolved else acquisition.original_item
+
+
+def _build_compatibility(acquisition, version, source, match):
+    # An inactive match is no equivalent: someone decides it, as for an item without a match.
+    target = match if match and match.selectable else None
+    return AcquisitionCompatibility(
+        acquisition=acquisition,
+        version=version,
+        source=source,
+        target=target,
+        result="AUTOMATIC" if target else "PENDING",
+        reason=REASON_EXACT if target else REASON_INACTIVE if match else REASON_NO_MATCH,
+    )
 
 
 def _compatibility(acquisition, version):
@@ -617,20 +692,10 @@ def _compatibility(acquisition, version):
         .order_by("-selectable", "pk")
         .first()
     )
-    # An inactive match is no equivalent: someone decides it, as for an item without a match.
-    target = match if match and match.selectable else None
-    return AcquisitionCompatibility(
-        acquisition=acquisition,
-        version=version,
-        source=source,
-        target=target,
-        result="AUTOMATIC" if target else "PENDING",
-        reason="Exact code and description."
-        if target
-        else "Exact match is inactive in this version."
-        if match
-        else "No exact code and description match.",
-    )
+    return _build_compatibility(acquisition, version, source, match)
+
+
+_DEFAULT_COMPATIBILITY = _compatibility
 
 
 def reconcile(version_id):
@@ -644,14 +709,58 @@ def reconcile(version_id):
                 return {"processed": version.compatibility_count}
             if catalog.current_version_id != version.pk:
                 raise ValidationError(_("The target catalog version is no longer current."))
-            records = compatibility_scope(version).exclude(original_item__version=version).order_by("pk")
+            records = (
+                compatibility_scope(version)
+                .exclude(original_item__version=version)
+                .exclude(compatibilities__version=version)
+                .order_by("pk")
+            )
             if version.compatibility_cursor:
                 records = records.filter(pk__gt=version.compatibility_cursor)
             batch = list(records.select_related("original_item")[:BATCH_SIZE])
-            for acquisition in batch:
-                if not acquisition.compatibilities.filter(version=version).exists():
-                    _compatibility(acquisition, version).save()
             if batch:
+                if _compatibility is _DEFAULT_COMPATIBILITY:
+                    batch_ids = [acquisition.pk for acquisition in batch]
+                    latest_targets = {}
+                    for link in (
+                        AcquisitionCompatibility.objects.filter(
+                            acquisition_id__in=batch_ids, target__isnull=False
+                        )
+                        .select_related("target")
+                        .order_by("acquisition_id", "-version__published_at", "-version_id")
+                    ):
+                        if link.acquisition_id not in latest_targets:
+                            latest_targets[link.acquisition_id] = link.target
+                    sources = {
+                        acquisition.pk: latest_targets.get(acquisition.pk, acquisition.original_item)
+                        for acquisition in batch
+                    }
+                    codes = {source.normalized_code for source in sources.values()}
+                    matches = {}
+                    for candidate in AcquisitionCatalogItem.objects.filter(
+                        version=version, normalized_code__in=codes
+                    ).order_by("-selectable", "pk"):
+                        matches.setdefault(
+                            (candidate.normalized_code, candidate.normalized_description), candidate
+                        )
+                    rows = [
+                        _build_compatibility(
+                            acquisition,
+                            version,
+                            sources[acquisition.pk],
+                            matches.get(
+                                (
+                                    sources[acquisition.pk].normalized_code,
+                                    sources[acquisition.pk].normalized_description,
+                                )
+                            ),
+                        )
+                        for acquisition in batch
+                    ]
+                    AcquisitionCompatibility.objects.bulk_create(rows, ignore_conflicts=True)
+                else:
+                    for acquisition in batch:
+                        _compatibility(acquisition, version).save()
                 version.compatibility_cursor = batch[-1].pk
                 version.compatibility_count += len(batch)
                 record_transition(
@@ -715,10 +824,11 @@ def scoped_items(actor):
         | Q(lot__contract__in=contracts)
     ).select_related(
         "original_item__version__catalog__current_version",
+        "original_item__classification",
         "contract",
         "action__plan_revision__plan__cycle",
         "need__campaign__foundation__cycle",
-        "lot__procurement",
+        "lot__procurement__demand",
     )
 
 
@@ -755,6 +865,7 @@ def parent_for(actor, kind, pk, *, write=False):
         if write:
             planning_value.require(actor, parent)
             procurement = PlanningProcurement.objects.select_for_update().get(pk=parent.procurement_id)
+            parent = ProcurementLot.objects.select_for_update().select_related("procurement").get(pk=parent.pk)
             if parent.state != "OPEN" or procurement.state not in ("PLANNED", "PREPARATION"):
                 raise ValidationError(_("Organize lot items before supplier selection."))
         return parent
@@ -777,18 +888,29 @@ def parent_for(actor, kind, pk, *, write=False):
 def save_item(actor, item, values):
     require(actor)
     new = item._state.adding
-    original = values.get("original_item") if new else item.original_item
-    kind = (
-        "contract"
-        if values.get("contract", item.contract_id)
-        else "need"
-        if values.get("need", item.need_id)
-        else "lot"
-        if values.get("lot", item.lot_id)
-        else "action"
-    )
     values = dict(values)
     sources = values.pop("sources", None)
+    if new:
+        original = values.get("original_item")
+        if original is None:
+            raise ValidationError(_("Select an eligible item from the current catalog version."))
+        present_parents = [k for k in ("contract", "need", "lot", "action") if values.get(k) is not None]
+        if len(present_parents) != 1:
+            raise ValidationError(_("Select exactly one need, action, lot or contract."))
+        kind = present_parents[0]
+        parent = values[kind]
+    else:
+        original = item.original_item
+        kind = (
+            "contract"
+            if item.contract_id
+            else "need"
+            if item.need_id
+            else "lot"
+            if item.lot_id
+            else "action"
+        )
+        parent = getattr(item, kind)
     if values.get("expense_nature") and (new or values["expense_nature"] != item.expense_nature):
         # Legacy free-text classifications stay readable until someone edits them.
         values["expense_nature"] = normalize_expense_nature(values["expense_nature"])
@@ -801,7 +923,6 @@ def save_item(actor, item, values):
         raise ValidationError(_("Only lot items consolidate planned items."))
     lock_graph()
     catalog = AcquisitionCatalog.objects.select_for_update().get(pk=original.version.catalog_id)
-    parent = values.get(kind) or getattr(item, kind)
     if parent is None:
         raise ValidationError(_("Select exactly one need, action, lot or contract."))
     parent_for(actor, kind, parent.pk, write=True)
@@ -809,6 +930,21 @@ def save_item(actor, item, values):
         raise ValidationError(_("Select an eligible item from the current catalog version."))
     if not new:
         item = scoped_items(actor).select_for_update(of=("self",)).get(pk=item.pk)
+        for field_name in (
+            "original_item",
+            "contract",
+            "action",
+            "need",
+            "lot",
+            "source_item",
+            "planned_item",
+            "predecessor",
+        ):
+            if field_name in values:
+                incoming = values[field_name]
+                incoming_id = incoming.pk if hasattr(incoming, "pk") else incoming
+                if incoming_id != getattr(item, f"{field_name}_id"):
+                    raise ValidationError(_("Acquisition provenance is immutable."))
     planned = values.get("planned_item", item.planned_item)
     if (
         planned
@@ -839,7 +975,15 @@ def save_item(actor, item, values):
         # A lot item's maximum is the consolidated planned quantity, never typed directly.
         values.pop("maximum_state", None)
         values.pop("maximum_quantity", None)
+        if not new and sources is not None and item.sources.exclude(source__in=scoped_items(actor)).exists():
+            raise ValidationError(
+                _("This lot item consolidates planned items outside your access and its sources cannot be replaced.")
+            )
     if kind == "lot" and not new and sources is None and values.get("unit", item.unit) != item.unit:
+        if item.sources.exclude(source__in=scoped_items(actor)).exists():
+            raise ValidationError(
+                _("This lot item consolidates planned items outside your access and its unit cannot be changed.")
+            )
         # A new unit must still match every consolidated planned item.
         sources = [(row.source, row.quantity) for row in item.sources.select_related("source")]
     if kind == "lot" and (new or sources is not None):
@@ -850,7 +994,10 @@ def save_item(actor, item, values):
         sources = _check_sources(
             actor, item, parent, classification, values.get("unit", item.unit), sources or []
         )
-        values.update(maximum_state="DEFINED", maximum_quantity=sum(q for _source, q in sources))
+        total_quantity = sum(q for _source, q in sources)
+        if total_quantity >= Decimal("1e18"):
+            raise ValidationError(_("The consolidated quantity exceeds the allowed limit."))
+        values.update(maximum_state="DEFINED", maximum_quantity=total_quantity)
     for name in (
         *BOUND_FIELDS,
         *QUALIFICATION_FIELDS,
@@ -906,7 +1053,8 @@ def _check_sources(actor, item, lot, classification, unit, sources):
     """Validate planned quantities consolidated into one lot item."""
     if not sources:
         raise ValidationError(_("Link at least one planned item to the lot item."))
-    if not (unit or "").strip():
+    unit = (unit or "").strip()
+    if not unit:
         raise ValidationError({"unit": _("A unit is required for quantities.")})
     allowed = set()
     for action in PlanningAction.objects.filter(procurement_allocations__procurement=lot.procurement_id):
@@ -914,7 +1062,8 @@ def _check_sources(actor, item, lot, classification, unit, sources):
     rows = []
     if len({source.pk for source, _quantity in sources}) != len(sources):
         raise ValidationError(_("Consolidate each planned item only once in the lot item."))
-    for source, quantity in sources:
+    ordered_sources = sorted(sources, key=lambda pair: pair[0].pk)
+    for source, quantity in ordered_sources:
         source = scoped_items(actor).select_for_update(of=("self",)).filter(pk=source.pk).first()
         if not source or not source.action_id:
             raise PermissionDenied(_("The planned source item is not accessible."))
@@ -930,8 +1079,16 @@ def _check_sources(actor, item, lot, classification, unit, sources):
             or source.unit != unit
         ):
             raise ValidationError(_("Consolidate only items with the same current classification and unit."))
-        if quantity is None or not Decimal(quantity).is_finite() or quantity <= 0:
+        try:
+            qty = Decimal(quantity) if quantity is not None else None
+        except (InvalidOperation, ValueError, TypeError) as exc:
+            raise ValidationError(_("Supply a positive quantity for each planned item.")) from exc
+        if qty is None or not qty.is_finite() or qty < Decimal("0.000001"):
             raise ValidationError(_("Supply a positive quantity for each planned item."))
+        if qty != qty.quantize(Decimal("0.000001")):
+            raise ValidationError(_("Use at most six decimal places for consolidated quantities."))
+        if qty >= Decimal("1e18"):
+            raise ValidationError(_("The consolidated quantity exceeds the allowed limit."))
         if source.maximum_state == LimitState.DEFINED:
             committed = (
                 AcquisitionItemSource.objects.filter(
@@ -943,9 +1100,9 @@ def _check_sources(actor, item, lot, classification, unit, sources):
                 .aggregate(total=Sum("quantity"))["total"]
                 or 0
             )
-            if committed + quantity > source.maximum_quantity:
+            if committed + qty > source.maximum_quantity:
                 raise ValidationError(_("The lots exceed the planned maximum quantity of this item."))
-        rows.append((source, quantity))
+        rows.append((source, qty))
     return rows
 
 
@@ -961,8 +1118,18 @@ def resolve(actor, version, acquisition_ids, target, reason):
         raise ValidationError(_("The catalog changed. Refresh before deciding."))
     if target and (target.version_id != version.pk or not target.selectable):
         raise ValidationError(_("Select an eligible replacement in the current version."))
-    records = list(scoped_items(actor).filter(pk__in=set(acquisition_ids)).select_for_update(of=("self",)))
-    if len(records) != len(set(acquisition_ids)):
+    unique_ids = sorted(set(acquisition_ids))
+    preview_records = list(scoped_items(actor).filter(pk__in=unique_ids).order_by("pk"))
+    if len(preview_records) != len(unique_ids):
+        raise PermissionDenied(_("Some acquisition items are not accessible."))
+    contract_ids = sorted({item.contract_id for item in preview_records if item.contract_id})
+    if contract_ids:
+        # Lock parent contracts before items in sorted PK order to match save_item().
+        list(Contract.objects.filter(pk__in=contract_ids).order_by("pk").select_for_update())
+    records = list(
+        scoped_items(actor).filter(pk__in=unique_ids).order_by("pk").select_for_update(of=("self",))
+    )
+    if len(records) != len(unique_ids):
         raise PermissionDenied(_("Some acquisition items are not accessible."))
     results = []
     for item in records:
@@ -1016,6 +1183,8 @@ def resolve(actor, version, acquisition_ids, target, reason):
 
 def attach_current(records):
     records = list(records)
+    if not records:
+        return []
     closed = set(
         AcquisitionOperation.objects.filter(
             item__in=records,
@@ -1029,10 +1198,21 @@ def attach_current(records):
             ),
         ).values_list("item_id", flat=True)
     )
-    decisions = {
-        (row.acquisition_id, row.version_id): row
-        for row in AcquisitionCompatibility.objects.filter(acquisition__in=records).select_related("target")
+    current_version_ids = {
+        item.original_item.version.catalog.current_version_id
+        for item in records
+        if item.original_item.version.catalog.current_version_id
     }
+    decisions = (
+        {
+            (row.acquisition_id, row.version_id): row
+            for row in AcquisitionCompatibility.objects.filter(
+                acquisition__in=records, version_id__in=current_version_ids
+            ).select_related("target__classification")
+        }
+        if current_version_ids
+        else {}
+    )
     for item in records:
         version = item.original_item.version.catalog.current_version_id
         decision = decisions.get((item.pk, version))

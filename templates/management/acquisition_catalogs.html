@@ -11,10 +11,10 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<form method="get" class="panel mb-4">{% scope_fields %}<label for="catalog-search">{% translate 'Search catalogs' %}</label><input class="ui-input" id="catalog-search" name="q" value="{{ q }}"><label for="nature-filter">{% translate 'Nature' %}</label><select class="ui-select" id="nature-filter" name="nature"><option value="">{% translate 'All' %}</option><option value="GOODS" {% if request.GET.nature == 'GOODS' %}selected{% endif %}>{% translate 'Goods' %}</option><option value="SERVICES" {% if request.GET.nature == 'SERVICES' %}selected{% endif %}>{% translate 'Services' %}</option><option value="MIXED" {% if request.GET.nature == 'MIXED' %}selected{% endif %}>{% translate 'Mixed' %}</option></select><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="search" label=_("Search") %}</button></form>
+<form method="get" class="panel mb-4">{% scope_fields %}<label for="catalog-search">{% translate 'Search catalogs' %}</label><input class="ui-input" id="catalog-search" name="q" value="{{ q }}"><label for="nature-filter">{% translate 'Nature' %}</label><select class="ui-select" id="nature-filter" name="nature"><option value="">{% translate 'All' %}</option><option value="GOODS" {% if nature == 'GOODS' %}selected{% endif %}>{% translate 'Goods' %}</option><option value="SERVICES" {% if nature == 'SERVICES' %}selected{% endif %}>{% translate 'Services' %}</option><option value="MIXED" {% if nature == 'MIXED' %}selected{% endif %}>{% translate 'Mixed' %}</option></select><button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>{% if q or nature %} <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-list' %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% endif %}</form>
 <section class="panel">
   <ul>
-    {% for catalog in page %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-catalog-detail' catalog.pk %}{% endscope_link %}">{{ catalog.name }}</a><span>{{ catalog.identifier }} · {{ catalog.get_nature_display }}</span></li>{% empty %}<li>{% if can_import %}{% translate 'No catalogs found. Create a catalog and upload its first version.' %}{% else %}{% translate 'No catalogs found. Ask a governance manager to publish a catalog.' %}{% endif %}</li>{% endfor %}
+    {% for catalog in page %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-catalog-detail' catalog.pk %}{% endscope_link %}">{{ catalog.name }}</a><span>{{ catalog.identifier }} · {{ catalog.get_nature_display }} {% if catalog.current_version %}<span class="ui-badge ui-tone-info">{% translate 'Current version' %}: {{ catalog.current_version.source_name }}</span>{% else %}<span class="ui-badge">{% translate 'No published version' %}</span>{% endif %}</span></li>{% empty %}<li>{% if q or nature %}{% translate 'No catalogs match these filters.' %} <a href="{% scope_link %}{% url 'management:acquisition-catalog-list' %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% elif can_import %}{% translate 'No catalogs found. Create a catalog and upload its first version.' %}{% else %}{% translate 'No catalogs found. Ask a governance manager to publish a catalog.' %}{% endif %}</li>{% endfor %}
   </ul>
   {% include "management/_pagination.html" %}
 </section>
@@ -22,8 +22,9 @@
   <h2>{% translate 'Import profiles' %}</h2>
   <p>{% translate 'Map source columns once and reuse the profile. Each uploaded version preserves the mapping used.' %}</p>
   <ul>
-    {% for profile in profiles %}<li>{{ profile.name }} {% if can_import %}<a href="{% scope_link %}{% url 'management:acquisition-profile-edit' profile.pk %}{% endscope_link %}">{% translate 'Edit mapping' %}</a>{% endif %}</li>{% endfor %}
+    {% for profile in profiles %}<li>{{ profile.name }} {% if can_import %}<a href="{% scope_link %}{% url 'management:acquisition-profile-edit' profile.pk %}{% endscope_link %}">{% translate 'Edit mapping' %}</a>{% endif %}</li>{% empty %}<li>{% translate 'No import profiles registered.' %}</li>{% endfor %}
   </ul>
+  {% include "management/_pagination.html" with page=profiles page_parameter="profiles_page" %}
 </section>
 {% endblock %}
 {% block local_navigation %}{% endblock %}
