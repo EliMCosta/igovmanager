@@ -67,6 +67,7 @@ from governance.services.oversight import (
     continuity_next_action,
     reassign_continuity_plan,
     require_exercisable_plan,
+    require_exercise_lead,
     retire_continuity_plan,
     return_continuity_plan,
     submit_continuity_plan,
@@ -217,32 +218,74 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
     writable = _action_capabilities(CONTINUITY_WRITE_ROLES, action)
     for name in ("service", "process", "product", "application", "configuration_item"):
         if name in form.fields:
-            form.fields[name].queryset = scope_queryset(
-                form.fields[name].queryset, request.user, roles=writable
-            )
+            qs = scope_queryset(form.fields[name].queryset, request.user, roles=writable)
+            if plan and (current_target_id := getattr(plan, f"{name}_id")):
+                qs = (qs | form.fields[name].queryset.model.objects.filter(pk=current_target_id)).distinct()
+            form.fields[name].queryset = qs
     process_context = _process_creation_context(form, request, *CONTINUITY_WRITE_ROLES) if not plan else None
     if request.method == "POST" and form.is_valid():
-        item = form.save(commit=False)
-        item.unit = item.target.unit
-        _check_action_unit(
-            request.user,
-            item.unit_id,
-            action,
-            *CONTINUITY_WRITE_ROLES,
-        )
-        if plan and plan.status == ContinuityPlanStatus.APPROVED and form.changed_data:
-            # approved_by/approved_at stay: the last approval the review compares with (R3-XCUT-01).
-            item.status = ContinuityPlanStatus.REVIEW_REQUIRED
-        item.full_clean()
-        with transaction.atomic():
-            item.save()
-            if was_approved and item.status == ContinuityPlanStatus.REVIEW_REQUIRED:
-                # The detail names what was edited as the reason for the new review.
-                record_transition(
-                    item, request.user, "REVIEW_REQUIRED", metadata={"fields": form.changed_data}
+        try:
+            with transaction.atomic():
+                lock_graph()
+                locked = (
+                    ContinuityPlan.objects.select_for_update(of=("self",)).filter(pk=plan.pk).first()
+                    if plan
+                    else None
                 )
-        messages.success(request, gettext("Continuity plan saved."))
-        return redirect("management:continuity-detail", pk=item.pk)
+                if plan is not None:
+                    if locked is None:
+                        raise ValidationError(gettext("This continuity plan no longer exists."))
+                    _check_action_unit(request.user, locked.unit_id, "update", *CONTINUITY_WRITE_ROLES)
+                    if locked.status not in {
+                        ContinuityPlanStatus.DRAFT,
+                        ContinuityPlanStatus.RETURNED,
+                        ContinuityPlanStatus.REVIEW_REQUIRED,
+                        ContinuityPlanStatus.APPROVED,
+                    }:
+                        raise PermissionDenied(gettext("The plan is not available for change."))
+                    item = form.save(commit=False)
+                    # Keep server-authoritative workflow fields from the locked row.
+                    for attr in (
+                        "status",
+                        "last_review",
+                        "reviewer_id",
+                        "submitted_by_id",
+                        "submitted_at",
+                        "returned_by_id",
+                        "returned_at",
+                        "return_reason",
+                        "approved_by_id",
+                        "approved_at",
+                        "retired_by_id",
+                        "retired_at",
+                        "retire_reason",
+                    ):
+                        setattr(item, attr, getattr(locked, attr))
+                else:
+                    item = form.save(commit=False)
+                item.unit = item.target.unit
+                _check_action_unit(
+                    request.user,
+                    item.unit_id,
+                    action,
+                    *CONTINUITY_WRITE_ROLES,
+                )
+                was_approved = locked is not None and locked.status == ContinuityPlanStatus.APPROVED
+                if was_approved and form.changed_data:
+                    # approved_by/approved_at stay: the last approval the review compares with (R3-XCUT-01).
+                    item.status = ContinuityPlanStatus.REVIEW_REQUIRED
+                item.full_clean()
+                item.save()
+                if was_approved and item.status == ContinuityPlanStatus.REVIEW_REQUIRED:
+                    # The detail names what was edited as the reason for the new review.
+                    record_transition(
+                        item, request.user, "REVIEW_REQUIRED", metadata={"fields": form.changed_data}
+                    )
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(request, gettext("Continuity plan saved."))
+            return redirect("management:continuity-detail", pk=item.pk)
     return render(
         request,
         "management/form.html",
@@ -264,10 +307,10 @@ def continuity_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
 
 
-@login_required
+@navigation_read_required("continuity")
 def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
     plan = get_object_or_404(
-        _scoped(
+        authorized_queryset(
             ContinuityPlan.objects.select_related(
                 "unit",
                 "service",
@@ -282,7 +325,7 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
                 "returned_by",
                 "approved_by",
             ).prefetch_related("exercises__exercise_type", "exercises__led_by"),
-            request,
+            request.user,
         ),
         pk=pk,
     )
@@ -319,12 +362,10 @@ def continuity_detail(request: HttpRequest, pk) -> HttpResponse:
             )
         ),
         exclude_user_ids={request.user.pk, plan.owner_id},
+        approval_action="approve",
     )
     # "Send for review" goes back to the plan's reviewer, else its last approver (R4-XCUT-07).
     workflow["preselected_reviewer_id"] = plan.reviewer_id or plan.approved_by_id
-    workflow["can_submit"] = workflow["can_submit"] and has_action_capability(
-        request.user, CapabilityCode.CONTINUITY_MANAGE, "execute", unit_id=str(plan.unit_id)
-    )
     can_operate = plan.status != ContinuityPlanStatus.RETIRED and any(
         has_action_capability(request.user, role, "update", unit_id=str(plan.unit_id))
         for role in CONTINUITY_WRITE_ROLES
@@ -424,33 +465,45 @@ def continuity_exercise_edit(
         request.POST or None, instance=exercise, plan=plan, initial={"plan_approval": approval}
     )
     if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            lock_graph()
-            plan = ContinuityPlan.objects.select_for_update().get(pk=plan.pk)
-            _check_action_unit(request.user, plan.unit_id, action, *CONTINUITY_WRITE_ROLES)
-            require_exercisable_plan(plan)
-            if (
-                exercise
-                and not plan.exercises.filter(pk=exercise.pk, outcome=ExerciseOutcome.PLANNED).exists()
-            ):
-                raise PermissionDenied(gettext("Only planned exercises can be altered."))
-            current_approval = plan.approved_at.isoformat() if plan.approved_at else ""
-            if "plan_approval" in request.POST and form.cleaned_data["plan_approval"] != current_approval:
-                form.add_error(
-                    None,
-                    gettext("The approved revision changed. Review the plan before scheduling the exercise."),
-                )
-            else:
-                saved = form.save(commit=False)
-                saved.plan = plan
-                saved.full_clean()
-                saved.save()
-                if not exercise and current_approval:
-                    record_transition(
-                        saved, request.user, "PLAN_EXERCISE", metadata={"plan_approved_at": current_approval}
+        try:
+            with transaction.atomic():
+                lock_graph()
+                plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=plan.pk)
+                _check_action_unit(request.user, plan.unit_id, action, *CONTINUITY_WRITE_ROLES)
+                require_exercisable_plan(plan)
+                if exercise is not None:
+                    locked_exercise = (
+                        ContinuityExercise.objects.select_for_update(of=("self",))
+                        .filter(pk=exercise.pk, plan=plan)
+                        .first()
                     )
-                messages.success(request, gettext("Exercise planning saved."))
-                return redirect("management:continuity-detail", pk=plan.pk)
+                    if locked_exercise is None or locked_exercise.outcome != ExerciseOutcome.PLANNED:
+                        raise PermissionDenied(gettext("Only planned exercises can be altered."))
+                current_approval = plan.approved_at.isoformat() if plan.approved_at else ""
+                if "plan_approval" in request.POST and form.cleaned_data["plan_approval"] != current_approval:
+                    form.add_error(
+                        None,
+                        gettext(
+                            "The approved revision changed. Review the plan before scheduling the exercise."
+                        ),
+                    )
+                else:
+                    saved = form.save(commit=False)
+                    saved.plan = plan
+                    require_exercise_lead(plan, saved.led_by)
+                    saved.full_clean()
+                    saved.save()
+                    if not exercise and current_approval:
+                        record_transition(
+                            saved,
+                            request.user,
+                            "PLAN_EXERCISE",
+                            metadata={"plan_approved_at": current_approval},
+                        )
+                    messages.success(request, gettext("Exercise planning saved."))
+                    return redirect("management:continuity-detail", pk=plan.pk)
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
     return render(
         request,
         "management/continuity_exercise_form.html",
@@ -526,6 +579,7 @@ def continuity_exercise_complete(request: HttpRequest, pk) -> HttpResponse:
         "execute",
         *CONTINUITY_WRITE_ROLES,
     )
+    require_exercisable_plan(exercise.plan)
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise PermissionDenied(gettext("The exercise has already been terminated."))
     form = ContinuityExerciseCompletionForm(
@@ -674,7 +728,7 @@ def continuity_approve(request: HttpRequest, pk) -> HttpResponse:
         approve_continuity_plan(plan, request.user)
         messages.success(request, gettext("Plan approved."))
     except ValidationError as exc:
-        messages.error(request, "; ".join(exc.messages))
+        messages.error(request, _error_message(exc))
     return redirect("management:continuity-detail", pk=pk)
 
 

@@ -69,7 +69,10 @@ def require_exercisable_plan(plan) -> None:
 
 def require_exercise_lead(plan, lead) -> None:
     """The lead records the exercise result, which takes execution in the plan's unit."""
-    if lead is not None and not _can_action(lead, CONTINUITY_WRITE_ROLES, "execute", plan.unit_id):
+    if lead is not None and (
+        not getattr(lead, "is_active", False)
+        or not _can_action(lead, CONTINUITY_WRITE_ROLES, "execute", plan.unit_id)
+    ):
         raise ValidationError(
             {"led_by": gettext("Select a lead who can record the exercise result in the plan's unit.")}
         )
@@ -1567,10 +1570,41 @@ def reassign_contract_preparer(
     return review
 
 
+def _lock_continuity_plan(plan: ContinuityPlan, *select_related: str) -> ContinuityPlan:
+    lock_graph()
+    qs = ContinuityPlan.objects.select_for_update(of=("self",))
+    if select_related:
+        qs = qs.select_related(*select_related)
+    locked = qs.filter(pk=plan.pk).first()
+    if locked is None:
+        raise ValidationError(gettext("This continuity plan no longer exists."))
+    return locked
+
+
+def _lock_continuity_exercise(exercise: ContinuityExercise) -> tuple[ContinuityPlan, ContinuityExercise]:
+    lock_graph()
+    # Lock the plan before the exercise so retirement, plan edits, and exercise transitions share one order.
+    plan_id = ContinuityExercise.objects.filter(pk=exercise.pk).values_list("plan_id", flat=True).first()
+    if plan_id is None:
+        raise ValidationError(gettext("This continuity exercise no longer exists."))
+    plan = ContinuityPlan.objects.select_for_update(of=("self",)).filter(pk=plan_id).first()
+    if plan is None:
+        raise ValidationError(gettext("This continuity plan no longer exists."))
+    locked = (
+        ContinuityExercise.objects.select_for_update(of=("self",))
+        .select_related("plan")
+        .filter(pk=exercise.pk, plan_id=plan.pk)
+        .first()
+    )
+    if locked is None:
+        raise ValidationError(gettext("This continuity exercise no longer exists."))
+    locked.plan = plan
+    return plan, locked
+
+
 @transaction.atomic
 def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityPlan:
-    lock_graph()
-    plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("owner").get(pk=plan.pk)
+    plan = _lock_continuity_plan(plan, "owner")
     if plan.status not in {
         ContinuityPlanStatus.DRAFT,
         ContinuityPlanStatus.RETURNED,
@@ -1609,12 +1643,7 @@ def submit_continuity_plan(plan: ContinuityPlan, actor, reviewer) -> ContinuityP
 
 @transaction.atomic
 def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> ContinuityPlan:
-    lock_graph()
-    plan = (
-        ContinuityPlan.objects.select_for_update(of=("self",))
-        .select_related("owner", "reviewer")
-        .get(pk=plan.pk)
-    )
+    plan = _lock_continuity_plan(plan, "owner", "reviewer")
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError(gettext("Only a revision plan can be returned."))
     _require_action(actor, CONTINUITY_REVIEW_ROLES, "review", plan.unit_id)
@@ -1648,12 +1677,7 @@ def return_continuity_plan(plan: ContinuityPlan, actor, *, reason: str) -> Conti
 
 @transaction.atomic
 def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
-    lock_graph()
-    plan = (
-        ContinuityPlan.objects.select_for_update(of=("self",))
-        .select_related("owner", "reviewer")
-        .get(pk=plan.pk)
-    )
+    plan = _lock_continuity_plan(plan, "owner", "reviewer")
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError(gettext("Only one revision plan can be approved."))
     _require_action(actor, CONTINUITY_REVIEW_ROLES, "approve", plan.unit_id)
@@ -1685,8 +1709,7 @@ def approve_continuity_plan(plan: ContinuityPlan, actor) -> ContinuityPlan:
 
 @transaction.atomic
 def reassign_continuity_plan(plan: ContinuityPlan, actor, reviewer, *, reason: str) -> ContinuityPlan:
-    lock_graph()
-    plan = ContinuityPlan.objects.select_for_update(of=("self",)).select_related("reviewer").get(pk=plan.pk)
+    plan = _lock_continuity_plan(plan, "reviewer")
     if plan.status != ContinuityPlanStatus.REVIEW:
         raise ValidationError(gettext("Only a revision plan can be reassigned."))
     if not any(
@@ -1958,15 +1981,12 @@ def complete_continuity_exercise(
     action_due=None,
 ) -> ContinuityExercise:
     # The exercise is a task source: its save takes the task graph lock, which comes before row locks.
-    lock_graph()
-    exercise = (
-        ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
-    )
+    plan, exercise = _lock_continuity_exercise(exercise)
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError(gettext("Only a planned exercise can be completed."))
-    if exercise.plan.status not in EXERCISABLE_PLAN_STATUSES:
+    if plan.status not in EXERCISABLE_PLAN_STATUSES:
         raise ValidationError(gettext("Plan and carry out exercises only on an approved continuity plan."))
-    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "execute", exercise.plan.unit_id):
+    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "execute", plan.unit_id):
         raise ValidationError(gettext("The user cannot complete exercises in this scope."))
     if outcome not in {
         ExerciseOutcome.SUCCESS,
@@ -2000,7 +2020,6 @@ def complete_continuity_exercise(
 
     improvement = continuity_improvement(exercise, actor)
     if outcome in {ExerciseOutcome.PARTIAL, ExerciseOutcome.FAILED}:
-        plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=exercise.plan_id)
         if plan.status == ContinuityPlanStatus.APPROVED:
             plan.status = ContinuityPlanStatus.REVIEW_REQUIRED
             plan.save(update_fields=["status", "updated_at"])
@@ -2049,13 +2068,10 @@ def cancel_continuity_exercise(
     *,
     reason: str,
 ) -> ContinuityExercise:
-    lock_graph()
-    exercise = (
-        ContinuityExercise.objects.select_for_update(of=("self",)).select_related("plan").get(pk=exercise.pk)
-    )
+    plan, exercise = _lock_continuity_exercise(exercise)
     if exercise.outcome != ExerciseOutcome.PLANNED:
         raise ValidationError(gettext("Only a planned exercise can be cancelled."))
-    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", exercise.plan.unit_id):
+    if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", plan.unit_id):
         raise ValidationError(gettext("The user cannot cancel exercises in this scope."))
     reason = reason.strip()
     if not reason:
@@ -2088,8 +2104,7 @@ def retire_continuity_plan(
     *,
     reason: str,
 ) -> ContinuityPlan:
-    lock_graph()
-    plan = ContinuityPlan.objects.select_for_update(of=("self",)).get(pk=plan.pk)
+    plan = _lock_continuity_plan(plan)
     if plan.status == ContinuityPlanStatus.RETIRED:
         raise ValidationError(gettext("The plan's already gone."))
     if not _can_action(actor, CONTINUITY_WRITE_ROLES, "update", plan.unit_id):
@@ -2114,6 +2129,7 @@ def retire_continuity_plan(
             "updated_at",
         ]
     )
+    settle_requests(request_subject(plan))
     record_transition(plan, actor, "RETIRE", metadata={"reason": reason})
     return plan
 

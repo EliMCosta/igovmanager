@@ -138,6 +138,8 @@ class TopologyNode(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
+        self.external_source = (self.external_source or "").strip()
+        self.external_id = (self.external_id or "").strip()
         linked = [
             bool(self.service_id),
             bool(self.product_id),
@@ -176,6 +178,31 @@ class TopologyNode(TimeStampedUUIDModel):
                 )
         if expected and self.kind != expected:
             raise ValidationError({"kind": gettext("The node type does not match the linked object.")})
+        if not self._state.adding and self.pk:
+            previous_kind = TopologyNode.objects.filter(pk=self.pk).values_list("kind", flat=True).first()
+            if previous_kind is not None and previous_kind != self.kind:
+                from governance.services.topology import validate_edge
+
+                for edge in TopologyEdge.objects.filter(
+                    models.Q(source_id=self.pk) | models.Q(target_id=self.pk)
+                ).select_related("source", "target"):
+                    candidate = TopologyEdge(
+                        pk=edge.pk,
+                        source=self if edge.source_id == self.pk else edge.source,
+                        target=self if edge.target_id == self.pk else edge.target,
+                        relation=edge.relation,
+                        notes=edge.notes,
+                    )
+                    try:
+                        validate_edge(candidate)
+                    except ValidationError as exc:
+                        raise ValidationError(
+                            {
+                                "kind": gettext(
+                                    "Cannot change the node type because an existing topology relation would become invalid."
+                                )
+                            }
+                        ) from exc
 
     @property
     def is_canonical(self) -> bool:

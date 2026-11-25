@@ -1,6 +1,7 @@
 """GLPI remains authoritative for incident, request and problem lifecycle."""
 
 import logging
+import time
 from datetime import timedelta
 from urllib.parse import parse_qs, urlencode
 
@@ -424,6 +425,7 @@ def _followup_id(result) -> str:
 
 def send_governance_update(update_id):
     from integrations.glpi import GLPIError, LegacyGLPIClient, close_client
+    from integrations.security import sanitize_connection_error
 
     with transaction.atomic():
         item = (
@@ -436,6 +438,7 @@ def send_governance_update(update_id):
         if (
             not item.record.connection.enabled
             or item.record.connection.direction != SyncDirection.BIDIRECTIONAL
+            or not item.owner.is_active
             or not has_action_capability(
                 item.owner, CapabilityCode.SERVICES_MANAGE, "update", unit_id=str(item.unit_id)
             )
@@ -450,16 +453,17 @@ def send_governance_update(update_id):
         can_send = item.state == "QUEUED"
     client = LegacyGLPIClient(item.record.connection)
     marker = f"[GovTIC:{item.event_key}]"
+    deadline = time.monotonic() + settings.GLPI_SYNC_MAX_SECONDS
     try:
         path = f"{item.record.external_type}/{external_id}/ITILFollowup"
 
         for page in range(settings.GLPI_SYNC_MAX_PAGES):
-            entries = client.list(path, start=page * 200, limit=200)
+            entries = client.list(path, start=page * 200, limit=200, deadline=deadline)
             found = next((entry for entry in entries if marker in str(entry.get("content", ""))), None)
             if found:
                 remote_id = _followup_id(found)
                 item.remote_id, item.state, item.error = remote_id, "SENT", ""
-                item.save()
+                item.save(update_fields=["remote_id", "state", "error", "updated_at"])
                 return {"state": "SENT"}
             if len(entries) < 200:
                 break
@@ -475,18 +479,18 @@ def send_governance_update(update_id):
             "ITILFollowup",
             {
                 "itemtype": item.record.external_type,
-                "items_id": int(item.record.external_id),
+                "items_id": int(external_id),
                 "content": item.content + "\n" + marker,
                 "is_private": 1,
             },
         )
         remote_id = _followup_id(result)
         item.remote_id, item.state, item.error = remote_id, "SENT", ""
-        item.save()
+        item.save(update_fields=["remote_id", "state", "error", "updated_at"])
         return {"state": "SENT"}
     except Exception as exc:
-        OperationalUpdate.objects.filter(pk=item.pk).update(
-            error=str(exc)[:8000],
+        OperationalUpdate.objects.filter(pk=item.pk).exclude(state="SENT").update(
+            error=sanitize_connection_error(item.record.connection, exc),
             updated_at=timezone.now(),
         )
         raise

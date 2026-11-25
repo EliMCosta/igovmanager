@@ -387,6 +387,7 @@ from governance.services.topology import (
     graph_payload,
     impacted_business_services,
     impacted_it_processes,
+    lock_closure,
     scoped_topology_nodes,
 )
 from work.execution_serializers import (
@@ -542,10 +543,10 @@ class ContinuityExerciseCompletionInputSerializer(serializers.Serializer):
     )
     occurred_on = serializers.DateField()
     achieved_rto_hours = serializers.DecimalField(
-        max_digits=8, decimal_places=2, required=False, allow_null=True
+        max_digits=8, decimal_places=2, min_value=0, required=False, allow_null=True
     )
     achieved_rpo_hours = serializers.DecimalField(
-        max_digits=8, decimal_places=2, required=False, allow_null=True
+        max_digits=8, decimal_places=2, min_value=0, required=False, allow_null=True
     )
     findings = serializers.CharField(required=False, allow_blank=True)
     corrective_actions = serializers.CharField(required=False, allow_blank=True)
@@ -3993,29 +3994,44 @@ class ContinuityPlanViewSet(ScopedModelViewSet):
     }
 
     def perform_update(self, serializer):
-        if serializer.instance.status not in {
-            ContinuityPlanStatus.DRAFT,
-            ContinuityPlanStatus.RETURNED,
-            ContinuityPlanStatus.REVIEW_REQUIRED,
-            ContinuityPlanStatus.APPROVED,
-        }:
-            raise PermissionDenied(gettext("The plan is not available for change."))
-        changed = {
-            key: value
-            for key, value in serializer.validated_data.items()
-            if getattr(serializer.instance, key) != value
-        }
-        if serializer.instance.status == "APPROVED" and changed:
-            self._check_write_scope(serializer)
-            plan = serializer.save(status="REVIEW_REQUIRED")
-            record_transition(
-                plan,
-                self.request.user,
-                "REVIEW_REQUIRED",
-                metadata={"fields": sorted(changed)},
+        with transaction.atomic():
+            lock_graph()
+            locked = (
+                ContinuityPlan.objects.select_for_update(of=("self",))
+                .filter(pk=serializer.instance.pk)
+                .first()
             )
-            return
-        super().perform_update(serializer)
+            if locked is None:
+                raise serializers.ValidationError(gettext("This continuity plan no longer exists."))
+            if not any(
+                has_action_capability(self.request.user, role, "update", unit_id=str(locked.unit_id))
+                for role in self.write_roles
+            ):
+                raise PermissionDenied(gettext("The record is outside the scope of your unit."))
+            if locked.status not in {
+                ContinuityPlanStatus.DRAFT,
+                ContinuityPlanStatus.RETURNED,
+                ContinuityPlanStatus.REVIEW_REQUIRED,
+                ContinuityPlanStatus.APPROVED,
+            }:
+                raise PermissionDenied(gettext("The plan is not available for change."))
+            serializer.instance = locked
+            self._check_write_scope(serializer)
+            changed = {
+                key: value
+                for key, value in serializer.validated_data.items()
+                if getattr(locked, key) != value
+            }
+            if locked.status == ContinuityPlanStatus.APPROVED and changed:
+                plan = serializer.save(status=ContinuityPlanStatus.REVIEW_REQUIRED)
+                record_transition(
+                    plan,
+                    self.request.user,
+                    "REVIEW_REQUIRED",
+                    metadata={"fields": sorted(changed)},
+                )
+                return
+            serializer.save()
 
     def perform_destroy(self, instance):
         raise PermissionDenied(gettext("Remove the plan to preserve your history."))
@@ -4137,14 +4153,49 @@ class ContinuityExerciseViewSet(viewsets.ModelViewSet):
             raise PermissionDenied(gettext("An exercise cannot be moved to another plan."))
 
     def perform_create(self, serializer):
-        self._check_plan(serializer)
-        serializer.save()
+        plan_ref = serializer.validated_data.get("plan")
+        if plan_ref is None:
+            raise PermissionDenied(gettext("The plan is beyond your scope."))
+        with transaction.atomic():
+            lock_graph()
+            locked_plan = (
+                ContinuityPlan.objects.select_for_update(of=("self",)).filter(pk=plan_ref.pk).first()
+            )
+            if locked_plan is None:
+                raise PermissionDenied(gettext("The plan is beyond your scope."))
+            serializer.validated_data["plan"] = locked_plan
+            self._check_plan(serializer)
+            saved = serializer.save()
+            if locked_plan.approved_at:
+                record_transition(
+                    saved,
+                    self.request.user,
+                    "PLAN_EXERCISE",
+                    metadata={"plan_approved_at": locked_plan.approved_at.isoformat()},
+                )
 
     def perform_update(self, serializer):
-        if serializer.instance.outcome != ExerciseOutcome.PLANNED:
-            raise PermissionDenied(gettext("Only planned exercises can be altered."))
-        self._check_plan(serializer)
-        serializer.save()
+        with transaction.atomic():
+            lock_graph()
+            locked_plan = (
+                ContinuityPlan.objects.select_for_update(of=("self",))
+                .filter(pk=serializer.instance.plan_id)
+                .first()
+            )
+            if locked_plan is None:
+                raise PermissionDenied(gettext("The plan is beyond your scope."))
+            locked_exercise = (
+                ContinuityExercise.objects.select_for_update(of=("self",))
+                .select_related("plan")
+                .filter(pk=serializer.instance.pk, plan_id=locked_plan.pk)
+                .first()
+            )
+            if locked_exercise is None or locked_exercise.outcome != ExerciseOutcome.PLANNED:
+                raise PermissionDenied(gettext("Only planned exercises can be altered."))
+            locked_exercise.plan = locked_plan
+            serializer.instance = locked_exercise
+            self._check_plan(serializer)
+            serializer.save()
 
     def perform_destroy(self, instance):
         raise PermissionDenied(gettext("Complete or cancel the exercise to preserve your history."))
@@ -4890,12 +4941,53 @@ class TopologyNodeViewSet(ScopedModelViewSet):
             roles = _required_action_capabilities(self, self.request)
         return scoped_topology_nodes(self.request.user, self.queryset.all(), roles=roles)
 
-    def perform_destroy(self, instance):
-        if instance.is_canonical:
-            raise serializers.ValidationError(
-                gettext("A node linked to a record follows that record; change the record instead.")
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            lock_closure()
+            locked = (
+                TopologyNode.objects.select_for_update(of=("self",)).filter(pk=serializer.instance.pk).first()
             )
-        super().perform_destroy(instance)
+            if locked is None:
+                raise serializers.ValidationError(gettext("This topology node no longer exists."))
+            if locked.is_canonical:
+                raise serializers.ValidationError(
+                    gettext("A node linked to a record follows that record; change the record instead.")
+                )
+            if not any(
+                has_action_capability(
+                    self.request.user,
+                    role,
+                    "update",
+                    unit_id=str(locked.unit_id) if locked.unit_id else "",
+                )
+                for role in self.write_roles
+            ):
+                raise PermissionDenied(gettext("The record is outside the scope of your unit."))
+            serializer.instance = locked
+            self._check_write_scope(serializer)
+            serializer.save()
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            lock_closure()
+            locked = TopologyNode.objects.select_for_update(of=("self",)).filter(pk=instance.pk).first()
+            if locked is None:
+                return
+            if locked.is_canonical:
+                raise serializers.ValidationError(
+                    gettext("A node linked to a record follows that record; change the record instead.")
+                )
+            if not any(
+                has_action_capability(
+                    self.request.user,
+                    role,
+                    "delete",
+                    unit_id=str(locked.unit_id) if locked.unit_id else "",
+                )
+                for role in self.write_roles
+            ):
+                raise PermissionDenied(gettext("The record is outside the scope of your unit."))
+            super().perform_destroy(locked)
 
     @extend_schema(parameters=[OpenApiParameter("depth", int, description="1 to 6; 2 by default")])
     @decorators.action(detail=True, methods=["get"])
@@ -5002,12 +5094,62 @@ class TopologyEdgeViewSet(viewsets.ModelViewSet):
                 raise PermissionDenied(gettext("One of the nodes is outside the scope of its unit."))
 
     def perform_create(self, serializer):
-        self._check_node_scope(serializer)
-        serializer.save()
+        with transaction.atomic():
+            lock_closure()
+            self._check_node_scope(serializer)
+            serializer.save()
 
     def perform_update(self, serializer):
-        self._check_node_scope(serializer)
-        serializer.save()
+        with transaction.atomic():
+            lock_closure()
+            locked = (
+                TopologyEdge.objects.select_for_update(of=("self",))
+                .select_related("source", "target")
+                .filter(pk=serializer.instance.pk)
+                .first()
+            )
+            if locked is None:
+                raise serializers.ValidationError(gettext("This topology relationship no longer exists."))
+            serializer.instance = locked
+            self._check_node_scope(serializer)
+            serializer.save()
+
+    def perform_destroy(self, instance):
+        with transaction.atomic():
+            lock_closure()
+            locked = (
+                TopologyEdge.objects.select_for_update(of=("self",))
+                .select_related("source", "target")
+                .filter(pk=instance.pk)
+                .first()
+            )
+            if locked is None:
+                return
+            visible_nodes = scoped_topology_nodes(
+                self.request.user,
+                roles=_required_action_capabilities(self, self.request),
+            )
+            if not (
+                visible_nodes.filter(pk=locked.source_id).exists()
+                and visible_nodes.filter(pk=locked.target_id).exists()
+            ):
+                raise PermissionDenied(gettext("One of the nodes is outside the scope of its unit."))
+            snapshot = {
+                "source": str(locked.source_id),
+                "target": str(locked.target_id),
+                "relation": locked.relation,
+                "notes": locked.notes,
+            }
+            locked_pk = str(locked.pk)
+            locked.delete()
+            AuditEvent.append(
+                action="TOPOLOGY_EDGE_REMOVED",
+                object_type="governance.topologyedge",
+                object_id=locked_pk,
+                actor=self.request.user,
+                source="API",
+                before=snapshot,
+            )
 
 
 class PublicationViewSet(viewsets.ReadOnlyModelViewSet):

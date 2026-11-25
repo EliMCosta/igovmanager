@@ -17,6 +17,8 @@ from core.security_events import security_event
 from integrations.glpi import validate_external_id
 from integrations.models import GLPIConnection, GLPIWebhookSubscription, WebhookEvent
 
+MAX_WEBHOOK_BODY_BYTES = 1024 * 1024
+
 
 @csrf_exempt
 @require_POST
@@ -36,6 +38,9 @@ def glpi_webhook(request: HttpRequest, connection_id, subscription_id=None) -> H
     def rejected(message, reason, status):
         security_event("WEBHOOK_REJECTED", request=request, reason=reason, status=status)
         return JsonResponse({"error": message}, status=status)
+
+    if len(request.body) > MAX_WEBHOOK_BODY_BYTES:
+        return rejected(gettext("Webhook payload exceeds the size limit."), "payload_too_large", 413)
 
     # No GET challenge: it returned HMAC(secret, caller_data) without authentication,
     # creating a signing oracle for this POST endpoint. GLPI 11 does not use it.

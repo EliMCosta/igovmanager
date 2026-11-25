@@ -2617,9 +2617,22 @@ class ChangeAssessmentSerializer(ValidatedModelSerializer):
 class ContinuityPlanSerializer(ValidatedModelSerializer):
     review_overdue = serializers.BooleanField(read_only=True)
 
+    def to_internal_value(self, data):
+        attrs = super().to_internal_value(data)
+        if "unit" not in attrs and self.instance is None:
+            targets = [
+                attrs[field]
+                for field in ("service", "product", "application", "configuration_item", "process")
+                if attrs.get(field) is not None
+            ]
+            if len(targets) == 1:
+                attrs["unit"] = targets[0].unit
+        return attrs
+
     class Meta:
         model = ContinuityPlan
         fields = "__all__"
+        extra_kwargs = {"unit": {"required": False}}
         read_only_fields = [
             "id",
             "created_at",

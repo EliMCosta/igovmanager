@@ -305,7 +305,11 @@ def dispatch_release(payload):
     except (httpx.HTTPError, ValidationError, ssl.SSLError, OSError) as exc:
         with transaction.atomic():
             lock_releases()
-            operation.refresh_from_db()
+            operation = (
+                ReleaseExecution.objects.select_for_update(of=("self", "stage"))
+                .select_related("stage__release")
+                .get(pk=operation.pk)
+            )
             if operation.state == "RUNNING":
                 operation.state = "VERIFYING"
                 failure = (
@@ -314,9 +318,9 @@ def dispatch_release(payload):
                     else gettext_lazy("Communication failure; execution may have been received.")
                 )
                 operation.error = str(failure)
-                operation.save()
+                operation.save(update_fields=["state", "error", "updated_at"])
                 operation.stage.state = "VERIFYING"
-                operation.stage.save()
+                operation.stage.save(update_fields=["state", "updated_at"])
                 event(operation.stage.release, None, "VERIFYING", failure, operation.stage)
     return {"state": operation.state, "operation_id": str(operation.pk)}
 
@@ -544,6 +548,7 @@ def release_callback(request, execution_id):
         if abs(int(time.time()) - int(timestamp)) > 300:
             raise ValueError
     except ValueError:
+        security_event("RELEASE_SIGNATURE_REJECTED", request=request, reason="invalid_timestamp", status=401)
         return JsonResponse({"error": gettext("Timestamp invalid or expired.")}, status=401)
     provided = request.headers.get("X-GovTIC-Signature", "")
     expected = signature(operation.executor.secret, request.body, timestamp)
@@ -614,9 +619,12 @@ def release_artifact(request, execution_id, version_id):
         snapshot = verified_artifact(version, actor=operation.requested_by, request=request)
     except ValidationError:
         return JsonResponse({"error": "Artifact integrity verification failed."}, status=409)
-    return FileResponse(
+    download = FileResponse(
         snapshot,
         as_attachment=True,
         filename=artifact.original_name,
         content_type="application/octet-stream",
     )
+    download["Cache-Control"] = "private, no-store"
+    download["X-Content-Type-Options"] = "nosniff"
+    return download

@@ -80,6 +80,8 @@ def validate_edge(edge: TopologyEdge) -> None:
         raise ValidationError(
             {"relation": gettext("A product can be dependent on a business or technical service.")}
         )
+    if edge.relation not in ALLOWED_RELATIONS:
+        raise ValidationError({"relation": gettext("Select a valid relationship type.")})
     allowed_sources, allowed_targets = ALLOWED_RELATIONS[edge.relation]
     process_service_dependency = (
         edge.relation == RelationKind.DEPENDS_ON
@@ -354,6 +356,7 @@ def set_process_services(
         raise ValidationError(gettext("A linked service is outside the scope of your unit."))
 
     source = process.topology_node
+    lock_closure()
     current = TopologyEdge.objects.filter(
         source=source,
         relation=RelationKind.DEPENDS_ON,

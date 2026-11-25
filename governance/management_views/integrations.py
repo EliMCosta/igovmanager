@@ -109,19 +109,24 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
         unit_id="",
     ):
         raise PermissionDenied
-    connection = get_object_or_404(GLPIConnection, pk=pk) if pk else None
-    form = GLPIConnectionForm(request.POST or None, instance=connection)
-    if request.method == "POST" and form.is_valid():
-        if not has_action_capability(
-            request.user,
-            CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
-            "update" if connection else "create",
-            unit_id="",
-        ):
-            raise PermissionDenied
-        form.save()
-        messages.success(request, gettext("GLPI connection saved."))
-        return redirect("management:integration-list")
+    if request.method == "POST":
+        with transaction.atomic():
+            connection = get_object_or_404(GLPIConnection.objects.select_for_update(), pk=pk) if pk else None
+            form = GLPIConnectionForm(request.POST, instance=connection)
+            if form.is_valid():
+                if not has_action_capability(
+                    request.user,
+                    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+                    "update" if connection else "create",
+                    unit_id="",
+                ):
+                    raise PermissionDenied
+                form.save()
+                messages.success(request, gettext("GLPI connection saved."))
+                return redirect("management:integration-list")
+    else:
+        connection = get_object_or_404(GLPIConnection, pk=pk) if pk else None
+        form = GLPIConnectionForm(instance=connection)
     return render(
         request,
         "management/form.html",
