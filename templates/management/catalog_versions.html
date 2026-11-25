@@ -15,7 +15,7 @@
 {% if version_project_filter %}<div class="ui-alert ui-alert-info mb-4" role="status">{% blocktranslate with project=version_project_filter %}Filtered by project: {{ project }}.{% endblocktranslate %} <a href="{% scope_link %}{{ catalog_versions_url }}{% endscope_link %}">{% translate "Clear filter" %}</a></div>{% endif %}
 {% if catalog_is_guiding_document %}<p>{% translate "Release versions link a document revision to the release workflow. Approving a document revision does not create a release version automatically." %}</p>{% else %}<p>{% translate "These versions belong to the release workflow. Their approval, availability and activation are recorded separately." %}</p>{% endif %}
 <div data-scroll-region class="ui-table-scroll">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover align-middle">
     <thead>
       <tr>
         <th scope="col">{% translate "Version identifier" %}</th>
@@ -28,10 +28,10 @@
 {% for version in version_page %}
 <tr>
   <td data-label="{% translate 'Version identifier' %}">
-    <a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}">{{ version.label }}</a>{% if version.legacy_label %}<small class="block">{% translate "Original identifier" %}: {{ version.legacy_label }}</small>{% endif %}
+    <a class="record-link" href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}">{{ version.label }}</a>{% if version.legacy_label %}<small class="block text-muted">{% translate "Original identifier" %}: {{ version.legacy_label }}</small>{% endif %}
   </td>
   <td data-label="{% translate 'Release phase' %}">{{ version.get_semver_phase_display }}</td>
-  <td data-label="{% translate 'Status' %}">{{ version.get_state_display }}</td>
+  <td data-label="{% translate 'Status' %}"><span class="ui-badge ui-tone-{{ version.state|status_class }}">{{ version.get_state_display }}</span></td>
   <td data-label="{% translate 'Created at' %}">{{ version.created_at|localized_date }}</td>
 </tr>
 {% empty %}

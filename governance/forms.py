@@ -4435,6 +4435,7 @@ class SupplierActionCompletionForm(forms.Form):
     action_responsible = forms.ModelChoiceField(
         label=gettext_lazy("Responsible for the conclusion"),
         queryset=get_user_model().objects.none(),
+        empty_label=gettext_lazy("Select…"),
         widget=forms.Select(attrs={"class": "ui-select"}),
     )
     action_completion_notes = forms.CharField(

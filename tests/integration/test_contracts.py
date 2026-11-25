@@ -271,7 +271,7 @@ def test_contract_term_state_in_list_detail_and_export(
     response = client.get(reverse("management:contract-list"), {"state": state})
     assert response.status_code == 200
     assert list(response.context["page"].object_list) == [contract]
-    assert "<th>Prazo e renovação</th>" in response.content.decode()
+    assert '<th scope="col">Prazo e renovação</th>' in response.content.decode()
     assert f">{label}</span>" in response.content.decode()
     assert "<th>Em renovação</th>" not in response.content.decode()
     detail = client.get(reverse("management:contract-detail", args=[contract.pk]))

@@ -1,5 +1,5 @@
 const { expect } = require('@playwright/test');
-const { submitAndWait } = require('./helpers');
+const { reveal, submitAndWait } = require('./helpers');
 
 async function acquisitionScenario(page, { contractId, suffix = Date.now().toString() }) {
   const csv = (description) => Buffer.from('\ufeffcode;description;nature;active;level_1_code;level_1_name\n001;' + description + ';GOODS;true;01;Equipment\n');
@@ -17,20 +17,21 @@ async function acquisitionScenario(page, { contractId, suffix = Date.now().toStr
     await page.locator('#id_file').setInputFiles({ name: 'catalog.csv', mimeType: 'text/csv', buffer: csv(description) });
     await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
     await expect.poll(async () => { await page.reload(); return page.locator('main').innerText(); }, { timeout: 60000 }).toContain('Ready to publish');
+    page.once('dialog', dialog => dialog.accept());
     await submitAndWait(page, page.getByRole('button', { name: 'Publish version', exact: true }));
     await expect(page.getByRole('heading', { name: 'Published', exact: true })).toBeVisible();
     await expect.poll(async () => { await page.reload(); return page.getByText('Processing in the background.', { exact: false }).count(); }, { timeout: 60000 }).toBe(0);
     return page.url();
   }
   await page.goto('/manage/portfolio/acquisition-catalogs/profiles/new/');
-  await page.locator('#id_name').fill(`Browser profile ${suffix}`);
-  await page.locator('#id_encoding').selectOption('utf-8-sig');
-  await page.locator('#id_code').fill('code');
-  await page.locator('#id_description').fill('description');
-  await page.locator('#id_nature_default').selectOption('GOODS');
-  await page.locator('#id_level_1_label').fill('Group');
-  await page.locator('#id_level_1_code').fill('level_1_code');
-  await page.locator('#id_level_1_name').fill('level_1_name');
+  await (await reveal(page.locator('#id_name'))).fill(`Browser profile ${suffix}`);
+  await (await reveal(page.locator('#id_encoding'))).selectOption('utf-8-sig');
+  await (await reveal(page.locator('#id_code'))).fill('code');
+  await (await reveal(page.locator('#id_description'))).fill('description');
+  await (await reveal(page.locator('#id_nature_default'))).selectOption('GOODS');
+  await (await reveal(page.locator('#id_level_1_label'))).fill('Group');
+  await (await reveal(page.locator('#id_level_1_code'))).fill('level_1_code');
+  await (await reveal(page.locator('#id_level_1_name'))).fill('level_1_name');
   await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }));
   await expect(page).toHaveURL(url => url.pathname === "/manage/portfolio/acquisition-catalogs/");
   await uploadAndPublish(`Original browser item ${suffix}`);

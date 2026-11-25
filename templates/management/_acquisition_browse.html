@@ -1,42 +1,55 @@
 {% load i18n igovmanager %}
-<section class="panel mt-4"><h2>{% translate 'Classification and items' %}</h2>
-<form method="get">{% scope_fields %}<label for="item-search">{% translate 'Search by code or description' %}</label><input class="ui-input" id="item-search" name="q" value="{{ q }}">{% if node %}<input type="hidden" name="classification" value="{{ node.pk }}">{% endif %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>{% if q or node %} <a class="ui-button ui-button-secondary" href="{% scope_link %}{% querystring q=None classification=None page=None nodes_page=None %}{% endscope_link %}">{% translate 'Clear' %}</a>{% endif %}</form>
-{% if node %}
-<p>
-  <strong>{{ node.label }}: {{ node.code|record_code }} — {{ node.name }}</strong> <a href="{% scope_link %}{% querystring classification=node.parent_id page=None nodes_page=None %}{% endscope_link %}">{% translate 'Parent classification' %}</a>
-</p>
-{% endif %}
-{% if nodes %}
-<ul>
-  {% for child in nodes %}<li><a href="{% scope_link %}{% querystring classification=child.pk page=None nodes_page=None %}{% endscope_link %}">{{ child.code|record_code }} — {{ child.name }}</a></li>{% endfor %}
-</ul>
-{% endif %}
-{% include "management/_pagination.html" with page=nodes page_parameter="nodes_page" %}
-<div class="ui-table-scroll operational-table" data-scroll-region>
-  <table class="ui-table">
-    <thead>
-      <tr>
-        <th scope="col">{% translate 'Code' %}</th>
-        <th scope="col">{% translate 'Official description' %}</th>
-        <th scope="col">{% translate 'Nature' %}</th>
-        <th scope="col">{% translate 'Selection' %}</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for item in page %}
-      <tr>
-        <td data-label="{% translate 'Code' %}">{{ item.code|record_code }}</td>
-        <td class="detail-prose" data-label="{% translate 'Official description' %}">{{ item.description }}</td>
-        <td data-label="{% translate 'Nature' %}">{{ item.get_nature_display }}</td>
-        <td data-label="{% translate 'Selection' %}">{{ item.selectable|yesno:_('Eligible,Inactive') }}</td>
-      </tr>
-      {% empty %}
-      <tr>
-        <td colspan="4">{% translate 'No items found.' %}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% include "management/_pagination.html" %}
+<section class="panel mt-4">
+  <h2>{% translate 'Classification and items' %}</h2>
+  <form data-filter-manual method="get" class="filter-toolbar mb-3" aria-label="{% translate 'Filter list' %}">{% scope_fields %}
+    <div class="filter-search">
+      <label class="sr-only" for="item-search">{% translate 'Search by code or description' %}</label>
+      <input class="ui-input" id="item-search" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search by code or description' %}">
+    </div>
+    {% if node %}<input type="hidden" name="classification" value="{{ node.pk }}">{% endif %}
+    <button type="submit" class="ui-button ui-button-secondary filter-apply">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
+    {% if q or node %}<a class="filter-clear" href="{% scope_link %}{% querystring q=None classification=None page=None nodes_page=None %}{% endscope_link %}">{% translate 'Clear' %}</a>{% endif %}
+    <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
+  </form>
+  {% if node %}
+  <p class="mb-3">
+    <strong>{{ node.label }}: {{ node.code|record_code }} — {{ node.name }}</strong>
+    <a class="ms-2" href="{% scope_link %}{% querystring classification=node.parent_id page=None nodes_page=None %}{% endscope_link %}">{% translate 'Parent classification' %}</a>
+  </p>
+  {% endif %}
+  {% if nodes %}
+  <ul class="filter-chips mb-3" aria-label="{% translate 'Classification' %}">
+    {% for child in nodes %}<li class="ui-chip"><a href="{% scope_link %}{% querystring classification=child.pk page=None nodes_page=None %}{% endscope_link %}">{{ child.code|record_code }} — {{ child.name }}</a></li>{% endfor %}
+  </ul>
+  {% include "management/_pagination.html" with page=nodes page_parameter="nodes_page" %}
+  {% endif %}
+  <div class="ui-table-scroll operational-table" data-scroll-region>
+    <table class="ui-table ui-table-hover align-middle">
+      <thead>
+        <tr>
+          <th scope="col">{% translate 'Code' %}</th>
+          <th scope="col">{% translate 'Official description' %}</th>
+          <th scope="col">{% translate 'Nature' %}</th>
+          <th scope="col">{% translate 'Selection' %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in page %}
+        <tr>
+          <td data-label="{% translate 'Code' %}">{{ item.code|record_code }}</td>
+          <td class="detail-prose" data-label="{% translate 'Official description' %}">{{ item.description }}</td>
+          <td data-label="{% translate 'Nature' %}">{{ item.get_nature_display }}</td>
+          <td data-label="{% translate 'Selection' %}">
+            <span class="ui-badge ui-tone-{% if item.selectable %}success{% else %}neutral{% endif %}">{{ item.selectable|yesno:_('Eligible,Inactive') }}</span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4">{% include "management/_empty_state.html" with icon="inbox" title=_("No items found.") variant="compact" %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "management/_pagination.html" %}
 </section>

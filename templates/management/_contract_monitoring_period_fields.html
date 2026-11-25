@@ -2,7 +2,8 @@
 <div class="mt-3">
     <p>{% translate "Choose the period to load its eligible approved measurements." %}</p>
     <button class="ui-button ui-button-secondary" type="submit" name="action" value="load_measurements" formnovalidate>{% include "_action_icon.html" with name="calendar" label=_("Load measurements for the period") %}</button>
-    <p data-measurement-error role="alert" hidden>{% translate "Could not load measurements. Check the period and try again before saving." %}</p>
+    <p data-measurement-error class="ui-alert ui-alert-danger mt-2" role="alert" hidden>{% translate "Could not load measurements. Check the period and try again before saving." %}</p>
+    <p class="sr-only" data-measurement-status role="status" aria-live="polite"></p>
     <div class="ui-alert ui-alert-warning" data-unmeasured-indicators{% if not unmeasured_indicators %} hidden{% endif %}>
       <strong>{% translate "Active indicators without an approved measurement in this period:" %}</strong> <span>{% for item in unmeasured_indicators %}{{ item.code|record_code }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
       {% translate "This notice identifies missing coverage. You can save the draft and review the measurements before submitting." %}

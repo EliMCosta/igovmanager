@@ -503,7 +503,13 @@ def supplier_evaluation_edit(request: HttpRequest, pk=None) -> HttpResponse:
     # The whole field is refreshed, so its explanation follows the chosen supplier.
     contract_field = "[data-field-name=contract]"
     evidence_slot = "#evaluation-evidence-slot"
-    refresh = {"hx-get": scope_url(request, request.path), "hx-trigger": "change", "hx-swap": "outerHTML"}
+    evidence_indicator = "#evaluation-evidence-loading"
+    refresh = {
+        "hx-get": scope_url(request, request.path),
+        "hx-trigger": "change",
+        "hx-swap": "outerHTML",
+        "hx-indicator": evidence_indicator,
+    }
     include = ",".join(
         f"#{form[name].auto_id}" for name in ("supplier", "contract", "unit", "period_start", "period_end")
     )

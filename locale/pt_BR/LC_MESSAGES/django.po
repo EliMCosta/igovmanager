@@ -80407,3 +80407,281 @@ msgstr "Use cada identificador de elemento uma só vez."
 
 msgid "still set as the default process for its kind of record"
 msgstr "ainda definido como o processo padrão para o seu tipo de registro"
+
+msgid "Supplier performance"
+msgstr "Desempenho de fornecedores"
+
+msgid "Invalid catalog nature."
+msgstr "Natureza do catálogo inválida."
+
+msgid "The source file is no longer available."
+msgstr "O arquivo de origem não está mais disponível."
+
+msgid "Classification does not belong to the requested version."
+msgstr "A classificação não pertence à versão solicitada."
+
+msgid "Classification does not belong to the current catalog version."
+msgstr "A classificação não pertence à versão atual do catálogo."
+
+msgid "Use true or false."
+msgstr "Use true ou false."
+
+msgid "Invalid compatibility result."
+msgstr "Resultado de compatibilidade inválido."
+
+msgid "The uploaded file does not appear to be a CSV text file."
+msgstr "O arquivo enviado não parece ser um arquivo de texto CSV."
+
+msgid "Basic columns"
+msgstr "Colunas básicas"
+
+msgid "Nature and status"
+msgstr "Natureza e situação"
+
+msgid "Classification levels (1–3)"
+msgstr "Níveis de classificação (1–3)"
+
+msgid "Additional classification levels (4–10)"
+msgstr "Níveis adicionais de classificação (4–10)"
+
+msgid "Goods and services must use distinct source values."
+msgstr "Bens e serviços devem usar valores de origem distintos."
+
+msgid "Current version must belong to this catalog."
+msgstr "A versão atual deve pertencer a este catálogo."
+
+msgid "Current version must be published."
+msgstr "A versão atual deve estar publicada."
+
+msgid "Supply a finite value."
+msgstr "Informe um valor finito."
+
+msgid "The contents of this need cannot be changed in this state."
+msgstr "O conteúdo desta necessidade não pode ser alterado neste estado."
+
+msgid "Compatibility version must belong to the acquisition's catalog."
+msgstr "A versão de compatibilidade deve pertencer ao catálogo da aquisição."
+
+msgid "Compatibility source must belong to the same catalog."
+msgstr "A origem da compatibilidade deve pertencer ao mesmo catálogo."
+
+msgid "Compatibility target must belong to the target version."
+msgstr "O destino da compatibilidade deve pertencer à versão de destino."
+
+msgid "A target item is required for this compatibility result."
+msgstr "Um item de destino é obrigatório para este resultado de compatibilidade."
+
+msgid "No target item is allowed for this compatibility result."
+msgstr "Não é permitido item de destino para este resultado de compatibilidade."
+
+msgid "Evidence is required."
+msgstr "A evidência é obrigatória."
+
+msgid "This file and import profile were already uploaded; showing the existing version."
+msgstr "Este arquivo e perfil de importação já foram enviados; exibindo a versão existente."
+
+msgid "Select an eligible catalog item before saving."
+msgstr "Selecione um item elegível do catálogo antes de salvar."
+
+msgid "Only the current published catalog version can be reconciled."
+msgstr "Somente a versão publicada atual do catálogo pode ser reconciliada."
+
+msgid "This acquisition item is closed."
+msgstr "Este item de aquisição está encerrado."
+
+msgid "This acquisition item is cancelled."
+msgstr "Este item de aquisição está cancelado."
+
+msgid "Declare the shared contract ceiling before recording receipts"
+msgstr "Declare o teto compartilhado do contrato antes de registrar recebimentos"
+
+msgid "This acquisition item is suspended. Reopen it before recording new receipts."
+msgstr "Este item de aquisição está suspenso. Reabra-o antes de registrar novos recebimentos."
+
+msgid "Renewal decision changed to not renew."
+msgstr "Decisão de renovação alterada para não renovar."
+
+msgid "The supplier is out of your scope."
+msgstr "O fornecedor está fora do seu escopo."
+
+msgid "Record the contract term before starting the renewal flow."
+msgstr "Registre a vigência do contrato antes de iniciar o fluxo de renovação."
+
+msgid "Recorded in the renewal window. Choosing “Renew” requires an approved performance evaluation of this contract from the last 12 months; decisions not to renew may optionally cite one."
+msgstr "Registrada na janela de renovação. Escolher “Renovar” exige uma avaliação de desempenho aprovada deste contrato nos últimos 12 meses; decisões de não renovar podem citar uma opcionalmente."
+
+msgid "Use the change-evaluator action to change the evaluator."
+msgstr "Use a ação de alterar avaliador para mudar o avaliador."
+
+msgid "You cannot manage evaluations in the unit of this contract ({value0})."
+msgstr "Você não pode gerenciar avaliações na unidade deste contrato ({value0})."
+
+msgid "The unit of a contract evaluation cannot be changed."
+msgstr "A unidade de uma avaliação vinculada a contrato não pode ser alterada."
+
+msgid "The acquisition catalogs module is disabled; re-run this job once it is enabled."
+msgstr "O módulo de catálogos de aquisição está desabilitado; execute novamente este trabalho quando ele estiver habilitado."
+
+msgid "supplier: {value0}"
+msgstr "fornecedor: {value0}"
+
+msgid "supplier filter"
+msgstr "filtro de fornecedor"
+
+msgid "contract: {value0}"
+msgstr "contrato: {value0}"
+
+msgid "contract filter"
+msgstr "filtro de contrato"
+
+msgid "Evaluation approved."
+msgstr "Avaliação aprovada."
+
+msgid "Enter a valid tax identifier."
+msgstr "Informe uma identificação fiscal válida."
+
+msgid "Select an active supplier category."
+msgstr "Selecione uma categoria de fornecedor ativa."
+
+msgid "Addenda and administrative changes start at sequence 1."
+msgstr "Aditivos e apostilamentos começam na sequência 1."
+
+msgid "Monitoring records under review cannot be deleted."
+msgstr "Registros de acompanhamento em revisão não podem ser excluídos."
+
+msgid "Definitive acceptance requires a contractual item."
+msgstr "O recebimento definitivo exige um item contratual."
+
+msgid "Reversal requires a contractual item."
+msgstr "O estorno exige um item contratual."
+
+msgid "Exact code and description."
+msgstr "Código e descrição exatos."
+
+msgid "Exact match is inactive in this version."
+msgstr "A correspondência exata está inativa nesta versão."
+
+msgid "No exact code and description match."
+msgstr "Sem correspondência exata de código e descrição."
+
+msgid "An import profile with this name already exists."
+msgstr "Já existe um perfil de importação com este nome."
+
+msgid "A catalog with this identifier already exists."
+msgstr "Já existe um catálogo com este identificador."
+
+msgid "Intermediate classification levels cannot be blank."
+msgstr "Níveis intermediários de classificação não podem ficar em branco."
+
+msgid "Cannot publish a catalog version without items."
+msgstr "Não é possível publicar uma versão do catálogo sem itens."
+
+msgid "This lot item consolidates planned items outside your access and its sources cannot be replaced."
+msgstr "Este item de lote consolida itens planejados fora do seu acesso e suas origens não podem ser substituídas."
+
+msgid "This lot item consolidates planned items outside your access and its unit cannot be changed."
+msgstr "Este item de lote consolida itens planejados fora do seu acesso e sua unidade não pode ser alterada."
+
+msgid "The consolidated quantity exceeds the allowed limit."
+msgstr "A quantidade consolidada excede o limite permitido."
+
+msgid "Use at most six decimal places for consolidated quantities."
+msgstr "Use no máximo seis casas decimais para quantidades consolidadas."
+
+msgid "This monitoring record no longer exists."
+msgstr "Este registro de acompanhamento não existe mais."
+
+msgid "You do not have permission to delete this monitoring record."
+msgstr "Você não tem permissão para excluir este registro de acompanhamento."
+
+msgid "This evaluation no longer exists."
+msgstr "Esta avaliação não existe mais."
+
+msgid "Only an evaluation under review can be returned."
+msgstr "Somente uma avaliação em revisão pode ser devolvida."
+
+msgid "Only an evaluation under review can be approved."
+msgstr "Somente uma avaliação em revisão pode ser aprovada."
+
+msgid "You do not have permission to delete this evaluation."
+msgstr "Você não tem permissão para excluir esta avaliação."
+
+msgid "Only an evaluation under review can be reassigned."
+msgstr "Somente uma avaliação em revisão pode ser reatribuída."
+
+msgid "You do not have the permission to reassign the review."
+msgstr "Você não tem permissão para reatribuir a revisão."
+
+msgid "Environment and audience"
+msgstr "Ambiente e público"
+
+msgid "No versions uploaded yet."
+msgstr "Nenhuma versão enviada ainda."
+
+msgid "Current version"
+msgstr "Versão atual"
+
+msgid "No published version"
+msgstr "Nenhuma versão publicada"
+
+msgid "No catalogs match these filters."
+msgstr "Nenhum catálogo corresponde a estes filtros."
+
+msgid "No import profiles registered."
+msgstr "Nenhum perfil de importação cadastrado."
+
+msgid "This lot item consolidates planned items outside your access. Its consolidated sources cannot be replaced here."
+msgstr "Este item de lote consolida itens planejados fora do seu acesso. Suas origens consolidadas não podem ser substituídas aqui."
+
+msgid "Back to version"
+msgstr "Voltar à versão"
+
+msgid "Show pending only"
+msgstr "Mostrar apenas pendentes"
+
+#, python-format
+msgid "Showing the first %(shown)s of %(total)s errors."
+msgstr "Exibindo os primeiros %(shown)s de %(total)s erros."
+
+msgid "compatibility job still running"
+msgstr "trabalho de compatibilidade ainda em execução"
+
+msgid "Publish this catalog version? Published content becomes immutable and replaces the current catalog version."
+msgstr "Publicar esta versão do catálogo? O conteúdo publicado torna-se imutável e substitui a versão atual do catálogo."
+
+#, python-format
+msgid "Filtered by project: %(project)s."
+msgstr "Filtrado por projeto: %(project)s."
+
+msgid "Clear filter"
+msgstr "Limpar filtro"
+
+msgid "Remove filter Assigned to me"
+msgstr "Remover filtro Atribuído a mim"
+
+msgid "Show all contracts in my scope"
+msgstr "Mostrar todos os contratos do meu escopo"
+
+msgid "Management → Supplier performance"
+msgstr "Gestão → Desempenho de fornecedores"
+
+msgid "Contracts in your scope"
+msgstr "Contratos no seu escopo"
+
+msgid "No evaluations in your scope."
+msgstr "Nenhuma avaliação no seu escopo."
+
+msgid "View evaluations"
+msgstr "Ver avaliações"
+
+msgid "← Back to evaluations"
+msgstr "← Voltar às avaliações"
+
+msgid "No evaluations registered."
+msgstr "Nenhuma avaliação cadastrada."
+
+#, python-format
+msgid "%(count)s eligible measurement loaded."
+msgid_plural "%(count)s eligible measurements loaded."
+msgstr[0] "%(count)s medição elegível carregada."
+msgstr[1] "%(count)s medições elegíveis carregadas."

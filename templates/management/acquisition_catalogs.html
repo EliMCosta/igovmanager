@@ -1,4 +1,4 @@
-{% extends 'management/base.html' %}{% load i18n %}
+{% extends 'management/base.html' %}{% load i18n igovmanager %}
 {% block title %}{% translate 'Acquisition catalogs' %}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
@@ -11,19 +11,100 @@
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<form method="get" class="panel mb-4">{% scope_fields %}<label for="catalog-search">{% translate 'Search catalogs' %}</label><input class="ui-input" id="catalog-search" name="q" value="{{ q }}"><label for="nature-filter">{% translate 'Nature' %}</label><select class="ui-select" id="nature-filter" name="nature"><option value="">{% translate 'All' %}</option><option value="GOODS" {% if nature == 'GOODS' %}selected{% endif %}>{% translate 'Goods' %}</option><option value="SERVICES" {% if nature == 'SERVICES' %}selected{% endif %}>{% translate 'Services' %}</option><option value="MIXED" {% if nature == 'MIXED' %}selected{% endif %}>{% translate 'Mixed' %}</option></select><button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>{% if q or nature %} <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-catalog-list' %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% endif %}</form>
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate 'Filter list' %}">{% scope_fields %}
+  <div class="filter-search">
+    <label class="sr-only" for="catalog-search">{% translate 'Search catalogs' %}</label>
+    <input class="ui-input" id="catalog-search" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search catalogs' %}">
+  </div>
+  <label class="sr-only" for="nature-filter">{% translate 'Nature' %}</label>
+  <select class="ui-select" id="nature-filter" name="nature" aria-label="{% translate 'Nature' %}">
+    <option value="">{% translate 'All' %}</option>
+    <option value="GOODS" {% if nature == 'GOODS' %}selected{% endif %}>{% translate 'Goods' %}</option>
+    <option value="SERVICES" {% if nature == 'SERVICES' %}selected{% endif %}>{% translate 'Services' %}</option>
+    <option value="MIXED" {% if nature == 'MIXED' %}selected{% endif %}>{% translate 'Mixed' %}</option>
+  </select>
+  <button type="submit" class="ui-button ui-button-secondary filter-apply">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
+  {% if q or nature %}<a class="filter-clear" href="{% scope_link %}{% url 'management:acquisition-catalog-list' %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% endif %}
+  <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
+</form>
 <section class="panel">
-  <ul>
-    {% for catalog in page %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-catalog-detail' catalog.pk %}{% endscope_link %}">{{ catalog.name }}</a><span>{{ catalog.identifier }} · {{ catalog.get_nature_display }} {% if catalog.current_version %}<span class="ui-badge ui-tone-info">{% translate 'Current version' %}: {{ catalog.current_version.source_name }}</span>{% else %}<span class="ui-badge">{% translate 'No published version' %}</span>{% endif %}</span></li>{% empty %}<li>{% if q or nature %}{% translate 'No catalogs match these filters.' %} <a href="{% scope_link %}{% url 'management:acquisition-catalog-list' %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% elif can_import %}{% translate 'No catalogs found. Create a catalog and upload its first version.' %}{% else %}{% translate 'No catalogs found. Ask a governance manager to publish a catalog.' %}{% endif %}</li>{% endfor %}
-  </ul>
+  <div class="ui-table-scroll operational-table" data-scroll-region>
+    <table class="ui-table ui-table-hover align-middle">
+      <thead>
+        <tr>
+          <th scope="col">{% translate 'Name' %}</th>
+          <th scope="col">{% translate 'Identifier' %}</th>
+          <th scope="col">{% translate 'Nature' %}</th>
+          <th scope="col">{% translate 'Current version' %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for catalog in page %}
+        <tr>
+          <td data-label="{% translate 'Name' %}">
+            <a class="record-link" href="{% scope_link %}{% url 'management:acquisition-catalog-detail' catalog.pk %}{% endscope_link %}">{{ catalog.name }}</a>
+          </td>
+          <td data-label="{% translate 'Identifier' %}">{{ catalog.identifier|record_code }}</td>
+          <td data-label="{% translate 'Nature' %}"><span class="ui-badge ui-tone-neutral">{{ catalog.get_nature_display }}</span></td>
+          <td data-label="{% translate 'Current version' %}">
+            {% if catalog.current_version %}<span class="ui-badge ui-tone-info">{{ catalog.current_version.source_name }}</span>{% else %}<span class="ui-badge ui-tone-neutral">{% translate 'No published version' %}</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="4">
+            {% url 'management:acquisition-catalog-list' as catalog_list_url %}
+            {% if q or nature %}
+              {% include "management/_empty_state.html" with icon="filter" title=_("No catalogs match these filters.") filtered=True clear_url=catalog_list_url variant="compact" %}
+            {% elif can_import %}
+              {% url 'management:acquisition-catalog-create' as create_catalog_url %}
+              {% include "management/_empty_state.html" with icon="inbox" title=_("No catalogs found. Create a catalog and upload its first version.") action_url=create_catalog_url action_label=_("New catalog") variant="compact" %}
+            {% else %}
+              {% include "management/_empty_state.html" with icon="inbox" title=_("No catalogs found. Ask a governance manager to publish a catalog.") variant="compact" %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% include "management/_pagination.html" %}
 </section>
 <section class="panel mt-4">
-  <h2>{% translate 'Import profiles' %}</h2>
-  <p>{% translate 'Map source columns once and reuse the profile. Each uploaded version preserves the mapping used.' %}</p>
-  <ul>
-    {% for profile in profiles %}<li>{{ profile.name }} {% if can_import %}<a href="{% scope_link %}{% url 'management:acquisition-profile-edit' profile.pk %}{% endscope_link %}">{% translate 'Edit mapping' %}</a>{% endif %}</li>{% empty %}<li>{% translate 'No import profiles registered.' %}</li>{% endfor %}
-  </ul>
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate 'Import profiles' %}</h2>
+      <p class="mb-0 text-sm text-muted">{% translate 'Map source columns once and reuse the profile. Each uploaded version preserves the mapping used.' %}</p>
+    </div>
+  </div>
+  <div class="ui-table-scroll operational-table" data-scroll-region>
+    <table class="ui-table ui-table-hover ui-table-compact align-middle">
+      <thead>
+        <tr>
+          <th scope="col">{% translate 'Profile name' %}</th>
+          {% if can_import %}<th scope="col" class="ui-cell-actions">{% translate 'Actions' %}</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for profile in profiles %}
+        <tr>
+          <td data-label="{% translate 'Profile name' %}">{{ profile.name }}</td>
+          {% if can_import %}
+          <td data-label="{% translate 'Actions' %}" class="ui-cell-actions">
+            <a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-profile-edit' profile.pk %}{% endscope_link %}">{% translate 'Edit mapping' %}</a>
+          </td>
+          {% endif %}
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="{% if can_import %}2{% else %}1{% endif %}">
+            {% include "management/_empty_state.html" with icon="inbox" title=_("No import profiles registered.") variant="compact" %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% include "management/_pagination.html" with page=profiles page_parameter="profiles_page" %}
 </section>
 {% endblock %}

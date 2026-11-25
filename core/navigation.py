@@ -242,7 +242,7 @@ ITEMS = {
     ),
     "supplier-performance": NavigationItem(
         "supplier-performance",
-        gettext_lazy("Performance of suppliers"),
+        gettext_lazy("Supplier performance"),
         "management:supplier-evaluation-list",
         "management",
         icon="supplier-score",

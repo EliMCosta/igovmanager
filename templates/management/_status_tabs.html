@@ -4,7 +4,7 @@
   {% blocktranslate with parameter=status_filter_parameter %}The selected {{ parameter }} is invalid. Choose one of the available statuses.{% endblocktranslate %}
 </div>
 {% endif %}
-<nav class="ui-tabs ui-tabs-line mb-4" aria-label="{% translate 'Filter by status' %}">
+<nav class="ui-tabs ui-tabs-{{ tabs_variant|default:'line' }} mb-4" aria-label="{% translate 'Filter by status' %}">
   {% for tab in status_filter_tabs %}
   <a class="ui-tab{% if tab.active %} active{% endif %}"{% if tab.active %} aria-current="page"{% endif %} href="{% scope_link %}{{ tab.url }}{% endscope_link %}">{{ tab.label }}</a>
   {% endfor %}

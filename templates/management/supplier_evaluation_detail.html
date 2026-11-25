@@ -26,10 +26,10 @@
         <label class="ui-label">{% translate "Reason for reassignment" %}
           <textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea>
         </label>
-        <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
+        <button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
       </form>
     </details>{% endmodule_link %}{% endif %}
-    {% if can_discard %}{% module_link "management:supplier-evaluation-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-delete' evaluation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Discard this draft evaluation?" %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if can_discard %}{% module_link "management:supplier-evaluation-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-delete' evaluation.pk %}{% endscope_link %}" data-destructive>{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Discard this draft evaluation?" %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -48,27 +48,27 @@
     <div class="record-metrics">
       <div>
         <article class="metric-card compact">
-          <span>{% translate "Quality" %}</span><strong>{{ evaluation.quality_score }}</strong>
+          <span>{% translate "Quality" %}</span><strong>{{ evaluation.quality_score }} <small class="text-sm text-muted font-normal">/ 5</small></strong>
         </article>
       </div>
       <div>
         <article class="metric-card compact">
-          <span>{% translate "Deadline compliance" %}</span><strong>{{ evaluation.timeliness_score }}</strong>
+          <span>{% translate "Deadline compliance" %}</span><strong>{{ evaluation.timeliness_score }} <small class="text-sm text-muted font-normal">/ 5</small></strong>
         </article>
       </div>
       <div>
         <article class="metric-card compact">
-          <span>{% translate "Support" context "supplier score" %}</span><strong>{{ evaluation.support_score }}</strong>
+          <span>{% translate "Support" context "supplier score" %}</span><strong>{{ evaluation.support_score }} <small class="text-sm text-muted font-normal">/ 5</small></strong>
         </article>
       </div>
       <div>
         <article class="metric-card compact">
-          <span>{% translate "Compliance" %}</span><strong>{{ evaluation.compliance_score }}</strong>
+          <span>{% translate "Compliance" %}</span><strong>{{ evaluation.compliance_score }} <small class="text-sm text-muted font-normal">/ 5</small></strong>
         </article>
       </div>
       <div>
         <article class="metric-card compact">
-          <span>{% translate "Average" %}</span><strong>{{ evaluation.overall_score }}</strong>
+          <span>{% translate "Average" %}</span><strong>{{ evaluation.overall_score }} <small class="text-sm text-muted font-normal">/ 5</small></strong>
         </article>
       </div>
     </div>
@@ -101,16 +101,14 @@
   </aside>
   <div class="detail-layout-main">
     <section class="panel">
-      <dl class="detail-grid">
-        <div class="detail-field-wide">
-          <dt>{% translate "Findings" %}</dt>
-          <dd class="preline">{{ evaluation.findings }}</dd>
-        </div>
-        <div class="detail-field-wide">
-          <dt>{% translate "Action plan" %}</dt>
-          <dd class="preline">{{ evaluation.action_plan|default:"—" }}</dd>
-        </div>
-      </dl>
+      <div class="detail-section">
+        <h2>{% translate "Findings" %}</h2>
+        <p class="detail-prose preline">{{ evaluation.findings }}</p>
+      </div>
+      <div class="detail-section">
+        <h2>{% translate "Action plan" %}</h2>
+        <p class="detail-prose preline">{{ evaluation.action_plan|default:"—" }}</p>
+      </div>
     </section>
     {% include "management/_supplier_evaluation_evidence.html" %}
     {% if evaluation.action_completed_at %}
@@ -132,7 +130,7 @@
           <div>
             <dt>{% translate "Evidence" %}</dt>
             <dd>
-              {% module_link evaluation.action_evidence_url %}<a href="{% scope_link %}{{ evaluation.action_evidence_url }}{% endscope_link %}" rel="noopener">{% translate "Open evidence" %}</a>{% endmodule_link %}
+              {% module_link evaluation.action_evidence_url %}<a href="{% scope_link %}{{ evaluation.action_evidence_url }}{% endscope_link %}" rel="noopener noreferrer">{% translate "Open evidence" %}</a>{% endmodule_link %}
             </dd>
           </div>
           <div class="detail-field-wide">
@@ -145,7 +143,7 @@
       <section class="panel" id="action-completion" tabindex="-1">
         <h2>{% translate "Conclude action plan" %}</h2>
         <p>{% translate "Log all completion data. The pending item will be closed only after this confirmation." %}</p>
-        {% module_link "management:supplier-evaluation-complete-action" hide %}<form data-track-unsaved method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-complete-action' evaluation.pk %}{% endscope_link %}">{% csrf_token %}{% for field in action_form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}<button class="ui-button ui-button-success" data-confirm="{% translate "Do you confirm the conclusion of this action plan?" %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude plan") %}</button></form>{% endmodule_link %}
+        {% module_link "management:supplier-evaluation-complete-action" hide %}<form data-track-unsaved method="post" action="{% scope_link %}{% url 'management:supplier-evaluation-complete-action' evaluation.pk %}{% endscope_link %}">{% csrf_token %}{% for field in action_form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}<button type="submit" class="ui-button ui-button-success" data-confirm="{% translate "Do you confirm the conclusion of this action plan?" %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Conclude plan") %}</button></form>{% endmodule_link %}
       </section>
     {% endif %}
   </div>

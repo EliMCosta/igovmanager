@@ -40,25 +40,27 @@
   </ul>
 </section>
 {% endif %}
-{% include "management/_status_tabs.html" %}
+{% include "management/_status_tabs.html" with tabs_variant="pills" %}
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-contract-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Contract" %}</th>
-        <th>{% translate "Supplier" %}</th>
-        <th>{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Contract" %}</th>
+        <th scope="col">{% translate "Supplier" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
         {% sort_header "end" _("End of validity") %}
-        <th>{% translate "Term and renewal" %}</th>
+        <th scope="col">{% translate "Term and renewal" %}</th>
         {% sort_header "value" _("Current value") "ui-cell-numeric" %}
       </tr>
     </thead>
     <tbody>
 {% for contract in page %}
 <tr>
-  <td>
+  <td data-label="{% translate "Contract" %}">
     {% module_link "management:contract-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:contract-detail' contract.pk %}{% endscope_link %}">{{ contract.display_number|record_code }}</a>{% endmodule_link %}
+    {% if contract.object %}<small class="block text-muted">{{ contract.object|truncatewords:14 }}</small>{% endif %}
+    {% if contract.supplier.is_blocked and contract.status != 'CLOSED' %}<span class="ui-badge ui-tone-danger mt-1">{% translate "Supplier blocked" %}</span>{% endif %}
   </td>
   <td data-label="{% translate "Supplier" %}">{{ contract.supplier.legal_name }}</td>
   <td data-label="{% translate "Unit" %}">{{ contract.unit.code }}</td>

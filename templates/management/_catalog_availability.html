@@ -2,7 +2,7 @@
 {% if catalog_can_read %}<section class="panel mb-4"><h2>{% translate "Availability by environment and audience" %}</h2>
 <p class="ui-hint">{% translate "A version's approval, availability and activation are recorded separately." %}</p>
 <div data-scroll-region class="ui-table-scroll">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover align-middle">
     <thead>
       <tr>
         <th scope="col">{% translate "Environment and audience" %}</th>
@@ -15,10 +15,10 @@
 <tr>
   <td data-label="{% translate 'Environment and audience' %}">{{ deployment.target_environment }}</td>
   <td data-label="{% translate 'Installed' %}">
-    {% if deployment.installed %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.installed_id %}{% endscope_link %}">{{ deployment.installed.label }}</a>{% else %}—{% endif %}
+    {% if deployment.installed %}<a class="record-link" href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.installed_id %}{% endscope_link %}">{{ deployment.installed.label }}</a>{% else %}—{% endif %}
   </td>
   <td data-label="{% translate 'Available' %}">
-    {% if deployment.available %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.available_id %}{% endscope_link %}">{{ deployment.available.label }}</a>{% else %}—{% endif %}
+    {% if deployment.available %}<a class="record-link" href="{% scope_link %}{% url 'management:release-record' 'versions' deployment.available_id %}{% endscope_link %}">{{ deployment.available.label }}</a>{% else %}—{% endif %}
   </td>
 </tr>
 {% empty %}

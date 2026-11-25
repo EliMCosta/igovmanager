@@ -152,6 +152,42 @@ class UploadForm(CatalogCommandForm):
 
 
 class ProfileForm(CatalogCommandForm):
+    layout_sections = (
+        {
+            "title": _("Basic columns"),
+            "fields": ("name", "encoding", "delimiter", "code", "description", "metadata_columns"),
+        },
+        {
+            "title": _("Nature and status"),
+            "fields": (
+                "nature",
+                "nature_default",
+                "goods_value",
+                "services_value",
+                "status",
+                "active_values",
+                "inactive_values",
+                "selectable_default",
+            ),
+        },
+        {
+            "title": _("Classification levels (1–3)"),
+            "fields": tuple(
+                f"level_{n}_{key}"
+                for n in range(1, 4)
+                for key in ("label", "code", "name", "strip_decimal_zero")
+            ),
+        },
+        {
+            "title": _("Additional classification levels (4–10)"),
+            "secondary": True,
+            "fields": tuple(
+                f"level_{n}_{key}"
+                for n in range(4, 11)
+                for key in ("label", "code", "name", "strip_decimal_zero")
+            ),
+        },
+    )
     name = forms.CharField(label=_("Profile name"), max_length=150)
     encoding = forms.ChoiceField(
         label=_("Encoding"),

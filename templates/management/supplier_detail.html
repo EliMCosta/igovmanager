@@ -10,7 +10,7 @@
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link supplier %}
-    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'SUPPLIER' supplier.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     {% if 'contracts.suppliers.update' in global_capabilities %}{% module_link "management:supplier-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:supplier-edit' supplier.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
@@ -88,26 +88,30 @@
     <details class="panel"{% if contracts|length <= 5 %} open{% endif %}>
       <summary>{% translate "Contracts in your scope" %} ({{ contracts|length }})</summary>
       <div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-compact ui-table-hover align-middle">
           <thead>
             <tr>
-              <th>{% translate "Contract" %}</th>
-              <th>{% translate "Unit" %}</th>
-              <th>{% translate "Duration" %}</th>
+              <th scope="col">{% translate "Contract" %}</th>
+              <th scope="col">{% translate "Unit" %}</th>
+              <th scope="col">{% translate "Duration" %}</th>
+              <th scope="col">{% translate "Status" %}</th>
+              <th scope="col" class="ui-cell-numeric">{% translate "Current value" %}</th>
             </tr>
           </thead>
           <tbody>
             {% for contract in contracts %}
             <tr>
               <td data-label="{% translate "Contract" %}">
-                {% module_link "management:contract-detail" %}<a href="{% scope_link %}{% url 'management:contract-detail' contract.pk %}{% endscope_link %}">{{ contract.display_number|record_code }}</a>{% endmodule_link %}
+                {% module_link "management:contract-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:contract-detail' contract.pk %}{% endscope_link %}">{{ contract.display_number|record_code }}</a>{% endmodule_link %}
               </td>
               <td data-label="{% translate "Unit" %}">{{ contract.unit.code }}</td>
               <td data-label="{% translate "Duration" %}">{{ contract.current_end_date|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
+              <td data-label="{% translate "Status" %}"><span class="ui-badge ui-tone-{{ contract.effective_status|status_class }}">{{ contract.effective_status_label }}</span></td>
+              <td data-label="{% translate "Current value" %}" class="ui-cell-numeric">{{ contract.current_value|money }}</td>
             </tr>
             {% empty %}
             <tr>
-              <td colspan="3">{% translate "No contracts available." %}</td>
+              <td colspan="5">{% translate "No contracts available." %}</td>
             </tr>
             {% endfor %}
           </tbody>
@@ -120,20 +124,20 @@
 <details class="panel"{% if evaluations|length <= 5 %} open{% endif %}>
   <summary>{% translate "Performance evaluations" %} ({{ evaluations|length }}{% if more_evaluations %}+{% endif %})</summary>
   <div data-scroll-region class="ui-table-scroll operational-table mt-3">
-    <table class="ui-table ui-table-compact">
+    <table class="ui-table ui-table-compact ui-table-hover align-middle">
       <thead>
         <tr>
-          <th>{% translate "Period" %}</th>
-          <th>{% translate "Unit" %}</th>
-          <th class="ui-cell-numeric">{% translate "Score" %}</th>
-          <th>{% translate "Status" %}</th>
-          <th>{% translate "Findings" %}</th>
+          <th scope="col">{% translate "Period" %}</th>
+          <th scope="col">{% translate "Unit" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Score" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col">{% translate "Findings" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for item in evaluations %}
         <tr>
-          <td data-label="{% translate "Period" %}">{% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %}</td>
+          <td data-label="{% translate "Period" %}">{% module_link "management:supplier-evaluation-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</a>{% endmodule_link %}</td>
           <td data-label="{% translate "Unit" %}">{{ item.unit.code }}</td>
           <td data-label="{% translate "Score" %}" class="ui-cell-numeric">
             <strong>{{ item.overall_score }}</strong>

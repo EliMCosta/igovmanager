@@ -9,6 +9,7 @@
   const reload = form.querySelector('[name="action"][value="load_measurements"]');
   const error = form.querySelector("[data-measurement-error]");
   const missing = form.querySelector("[data-unmeasured-indicators]");
+  const statusRegion = form.querySelector("[data-measurement-status]");
   const save = form.querySelector('.form-actions-sticky button[type="submit"]');
   const defaultErrorText = error.textContent;
   let controller;
@@ -26,6 +27,10 @@
     controller = current;
     loadingPeriod = targetPeriod;
     measurements.disabled = true;
+    if (reload) {
+      reload.disabled = true;
+      reload.classList.add("is-loading");
+    }
     save.disabled = true;
     measurements.setAttribute("aria-busy", "true");
     error.hidden = true;
@@ -48,8 +53,16 @@
         measurements.add(new Option(item.label, item.value, false, selectedValues.has(item.value)));
       }
       selectedValues = new Set(Array.from(measurements.selectedOptions, option => option.value));
-      missing.querySelector("span").textContent = data.unmeasured_indicators.join(", ");
+      const missingSpan = missing?.querySelector("span");
+      if (missingSpan) missingSpan.textContent = data.unmeasured_indicators.join(", ");
       missing.hidden = !data.unmeasured_indicators.length;
+      if (statusRegion) {
+        const count = data.options.length;
+        const msg = typeof window.ngettext === "function"
+          ? window.ngettext("%(count)s eligible measurement loaded.", "%(count)s eligible measurements loaded.", count).replace("%(count)s", String(count))
+          : `${count} eligible measurements loaded.`;
+        statusRegion.textContent = msg;
+      }
       loadedPeriod = targetPeriod;
     } catch (failure) {
       if (failure.name !== "AbortError") {
@@ -60,6 +73,10 @@
       if (controller === current) {
         loadingPeriod = null;
         measurements.disabled = false;
+        if (reload) {
+          reload.disabled = false;
+          reload.classList.remove("is-loading");
+        }
         save.disabled = submitting;
         measurements.removeAttribute("aria-busy");
       }

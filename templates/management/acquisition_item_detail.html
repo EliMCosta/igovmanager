@@ -1,10 +1,13 @@
-{% extends 'management/base.html' %}{% load i18n %}
-{% load igovmanager %}
-{% block title %}{% translate 'Acquisition item' %}{% endblock %}{% block content %}
+{% extends 'management/base.html' %}{% load i18n igovmanager %}
+{% block title %}{{ item.description }} · {% translate 'Acquisition item' %}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <h1>{{ item.original_item.code|record_code }} — {% translate 'Acquisition item' %}</h1>
-    <p class="page-header-description">{{ item.description }}</p>
+    <span class="page-header-eyebrow">{{ item.original_item.code|record_code }} · {% translate 'Acquisition item' %}</span>
+    <h1>{{ item.description }}</h1>
+    <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ summary.status|status_class }}">{{ summary.status_label }}</span>
+      {% if item.lot %}<a class="ui-chip" href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' item.lot.pk %}{% endscope_link %}">{{ item.lot.procurement }} · {{ item.lot }}</a>{% elif parent_url %}<a class="ui-chip" href="{% scope_link %}{{ parent_url }}{% endscope_link %}">{{ parent }}</a>{% else %}<span class="ui-chip">{{ parent }}</span>{% endif %}
+    </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% if can_edit %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-item-edit' item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}
@@ -18,101 +21,192 @@
     <h2 id="item-delivery-title">{% translate 'Receipt and acceptance' %}</h2>
     <a href="#item-history">{% translate 'View history' %}</a>
   </div>
-  <dl class="detail-grid">
-    <div><dt>{% translate 'Received quantity (provisional)' %}</dt><dd>{{ summary.quantity|quantity_in:summary.unit }}</dd></div>
-    <div><dt>{% translate 'Accepted quantity' %}</dt><dd>{{ summary.accepted_quantity|quantity_in:summary.unit }}</dd></div>
-    <div><dt>{% translate 'Pending acceptance' %}</dt><dd>{{ summary.pending_acceptance|quantity_in:summary.unit }}</dd></div>
-    {% if summary.available_quantity != None %}<div><dt>{% translate 'Available quantity' %}</dt><dd>{{ summary.available_quantity|quantity_in:summary.unit }}</dd></div>{% endif %}
-  </dl>
+  <div class="record-metrics">
+    <div>
+      <article class="metric-card compact">
+        <span>{% translate 'Received quantity (provisional)' %}</span>
+        <strong>{{ summary.quantity|quantity_in:summary.unit }}</strong>
+      </article>
+    </div>
+    <div>
+      <article class="metric-card compact">
+        <span>{% translate 'Accepted quantity' %}</span>
+        <strong>{{ summary.accepted_quantity|quantity_in:summary.unit }}</strong>
+      </article>
+    </div>
+    <div>
+      <article class="metric-card compact">
+        <span>{% translate 'Pending acceptance' %}</span>
+        <strong>{{ summary.pending_acceptance|quantity_in:summary.unit }}</strong>
+      </article>
+    </div>
+    {% if summary.available_quantity != None %}
+    <div>
+      <article class="metric-card compact">
+        <span>{% translate 'Available quantity' %}</span>
+        <strong>{{ summary.available_quantity|quantity_in:summary.unit }}</strong>
+      </article>
+    </div>
+    {% endif %}
+  </div>
 </section>
 {% endif %}
 {% if pending %}<div class="ui-alert ui-alert-info mb-4" role="status" id="item-pending">
   <strong>{% translate "Pending items" %}</strong>
   <ul class="mb-0">{% for issue in pending %}<li>{% if issue.url %}<a href="{% scope_link %}{{ issue.url }}{% endscope_link %}">{{ issue }}</a>{% else %}{{ issue }}{% endif %}</li>{% endfor %}</ul>
 </div>{% endif %}
-<section class="panel mb-4">
-  <h2>{% translate 'Classification and provenance' %}</h2>
-  <p>{% translate 'Original classification' %}: {{ item.original_item }}</p>
-  <p>{% translate 'Current classification' %}: {% if item.current_item %}{{ item.current_item }} · {% endif %}{{ item.compatibility_label }}</p>
-  <p>{% if item.lot %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' item.lot.pk %}{% endscope_link %}">{{ item.lot.procurement }} · {{ item.lot }}</a>{% elif parent_url %}<a href="{% scope_link %}{{ parent_url }}{% endscope_link %}">{{ parent }}</a>{% else %}{{ parent }}{% endif %}</p>
-  {% for row in sources %}
-  <p>{% translate 'Consolidated planned item' %}: <a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code|record_code }} — {{ row.source.action }}</a> · {{ row.quantity|quantity_in:item.unit }}</p>
-  {% endfor %}{% for source in provenance %}
-  <details>
-    <summary>{% translate 'Source acquisition' %}: {{ source.original_item.code|record_code }} — {{ source.description }}</summary>
-    <p>
-      <a href="{% scope_link %}{% url 'management:acquisition-item-detail' source.pk %}{% endscope_link %}">{% translate 'View source acquisition' %}</a>
-    </p>
-    {% include 'management/_acquisition_bounds.html' with bounds=source %}
-  </details>
-  {% endfor %}
-</section>
-{% if qualification %}
-<section class="panel mb-4">
-  <h2>{% translate 'Qualification' %}</h2>
-  <dl>
-    {% for label,value in qualification %}
-    <dt>{{ label }}</dt>
-    <dd>{{ value|linebreaksbr }}</dd>
-    {% endfor %}
-  </dl>
-</section>
-{% endif %}
-<section class="panel mb-4">
-  <h2>{% translate 'Conditions and execution' %}</h2>
-  <p>{% translate 'Operational status' %}: {{ summary.status_label }}</p>
-  {% if item.contract_id %}{% if term %}
-  <p>{% translate 'Formalized supply' %}: {{ term.instrument }} · {{ term.effective_on|localized_date }}</p>
-  {% include 'management/_acquisition_bounds.html' with bounds=term %}{% else %}
-  <p>{% translate 'Supply conditions have not been formalized.' %}</p>
-  {% endif %}
-  <p>{% translate 'Shared contract ceiling' %}: {% if ceiling %}{{ ceiling.get_amount_state_display }}{% if ceiling.maximum_amount != None %} {{ ceiling.maximum_amount|money_in:ceiling.currency }}{% endif %}{% else %}{% translate 'Not provided' context 'contract ceiling' %}{% endif %}
-  </p>
-  {% if summary.available_amount != None %}
-  <p>{% translate 'Available item amount' %}: {{ summary.available_amount|money_in:summary.currency }}</p>
-  {% endif %}{% if summary.shared_available_amount != None %}
-  <p>{% translate 'Available shared contract amount' %}: {{ summary.shared_available_amount|money_in:summary.shared_currency }}</p>
-  {% endif %}{% for currency,amount in summary.amounts.items %}
-  <p>{% translate 'Consumed amount' %}: {{ amount|money_in:currency }}</p>
-  {% endfor %}{% if summary.minimum_unmet %}
-  <p role="status">{% translate 'The stipulated total minimum has not been reached. Closing requires a justification.' %}</p>
-  {% endif %}{% else %}
-  <p>{% translate 'Planning estimates — not a supply commitment.' %}</p>
-  {% include 'management/_acquisition_bounds.html' with bounds=item %}{% endif %}{% if coverage %}
-  <p>{% translate 'Maximum supply coverage (not consumption)' %}: {{ coverage.maximum|quantity_in:coverage.unit }} · {{ coverage.count }} {% translate 'formalized items' %}{% if coverage.partial %} · {% translate 'Partial coverage' %}{% endif %}{% if coverage.not_comparable %} · {% translate 'Some quantities cannot be compared.' %}{% endif %}
-  </p>
-  {% endif %}
-  {% if item.contract_id %}
-  <h3>{% translate 'Who can act' %}</h3>
-  <ul>
-    {% for label,users in who_acts %}<li>{{ label }}: {% for person in users %}{{ person|person_label }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate 'No one yet' %}{% endfor %}</li>{% endfor %}
-  </ul>
-  {% endif %}
-  <div class="flex flex-wrap gap-2">
-    {% for path,label,blocked in commands %}{% if blocked %}<button type="button" class="ui-button ui-button-secondary" disabled aria-describedby="item-pending">{% include "_action_icon.html" with name="next" label=label %}</button><span class="text-sm text-muted">{{ blocked }}</span>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk path %}{% endscope_link %}">{% include "_action_icon.html" with name="next" label=label %}</a>{% endif %}{% endfor %}
+<div class="detail-layout mb-4">
+  <aside class="detail-layout-rail" aria-label="{% translate 'Summary' %}">
+    <section class="panel">
+      <h2>{% translate 'Classification and provenance' %}</h2>
+      <dl class="detail-grid">
+        <div class="detail-field-wide">
+          <dt>{% translate 'Original classification' %}</dt>
+          <dd>{{ item.original_item }}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate 'Current classification' %}</dt>
+          <dd>{% if item.current_item %}{{ item.current_item }} · {% endif %}{{ item.compatibility_label }}{% if item.current_item and not item.current_item.selectable %} <span class="ui-badge ui-tone-neutral">{% translate 'Inactive' %}</span>{% endif %}</dd>
+        </div>
+        <div class="detail-field-wide">
+          <dt>{% translate 'Origin' %}</dt>
+          <dd>{% if item.lot %}<a href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' item.lot.pk %}{% endscope_link %}">{{ item.lot.procurement }} · {{ item.lot }}</a>{% elif parent_url %}<a href="{% scope_link %}{{ parent_url }}{% endscope_link %}">{{ parent }}</a>{% else %}{{ parent }}{% endif %}</dd>
+        </div>
+      </dl>
+      {% if sources %}
+      <div class="detail-section">
+        <h3 class="text-sm">{% translate 'Consolidated planned items' %}</h3>
+        <ul class="text-sm mb-0">
+          {% for row in sources %}
+          <li><a href="{% scope_link %}{% url 'management:acquisition-item-detail' row.source.pk %}{% endscope_link %}">{{ row.source.original_item.code|record_code }} — {{ row.source.action }}</a> · {{ row.quantity|quantity_in:item.unit }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      {% for source in provenance %}
+      <details class="mt-3">
+        <summary>{% translate 'Source acquisition' %}: {{ source.original_item.code|record_code }} — {{ source.description }}</summary>
+        <p class="mt-2">
+          <a href="{% scope_link %}{% url 'management:acquisition-item-detail' source.pk %}{% endscope_link %}">{% translate 'View source acquisition' %}</a>
+        </p>
+        {% include 'management/_acquisition_bounds.html' with bounds=source %}
+      </details>
+      {% endfor %}
+    </section>
+    {% if qualification %}
+    <section class="panel">
+      <h2>{% translate 'Qualification' %}</h2>
+      <dl class="detail-grid">
+        {% for label,value in qualification %}
+        <div class="detail-field-wide">
+          <dt>{{ label }}</dt>
+          <dd class="detail-prose">{{ value|linebreaksbr }}</dd>
+        </div>
+        {% endfor %}
+      </dl>
+    </section>
+    {% endif %}
+  </aside>
+  <div class="detail-layout-main">
+    <section class="panel">
+      <h2>{% translate 'Conditions and execution' %}</h2>
+      <dl class="detail-grid">
+        <div>
+          <dt>{% translate 'Operational status' %}</dt>
+          <dd><span class="ui-badge ui-tone-{{ summary.status|status_class }}">{{ summary.status_label }}</span></dd>
+        </div>
+        {% if item.contract_id %}
+        <div>
+          <dt>{% translate 'Formalized supply' %}</dt>
+          <dd>{% if term %}{{ term.instrument }} · {{ term.effective_on|localized_date }}{% else %}{% translate 'Supply conditions have not been formalized.' %}{% endif %}</dd>
+        </div>
+        <div>
+          <dt>{% translate 'Shared contract ceiling' %}</dt>
+          <dd>{% if ceiling %}{{ ceiling.get_amount_state_display }}{% if ceiling.maximum_amount != None %} {{ ceiling.maximum_amount|money_in:ceiling.currency }}{% endif %}{% else %}{% translate 'Not provided' context 'contract ceiling' %}{% endif %}</dd>
+        </div>
+        {% if summary.available_amount != None %}
+        <div>
+          <dt>{% translate 'Available item amount' %}</dt>
+          <dd>{{ summary.available_amount|money_in:summary.currency }}</dd>
+        </div>
+        {% endif %}
+        {% if summary.shared_available_amount != None %}
+        <div>
+          <dt>{% translate 'Available shared contract amount' %}</dt>
+          <dd>{{ summary.shared_available_amount|money_in:summary.shared_currency }}</dd>
+        </div>
+        {% endif %}
+        {% for currency,amount in summary.amounts.items %}
+        <div>
+          <dt>{% translate 'Consumed amount' %}</dt>
+          <dd>{{ amount|money_in:currency }}</dd>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div class="detail-field-wide">
+          <dt>{% translate 'Stage' %}</dt>
+          <dd>{% translate 'Planning estimates — not a supply commitment.' %}</dd>
+        </div>
+        {% endif %}
+        {% if coverage %}
+        <div class="detail-field-wide">
+          <dt>{% translate 'Maximum supply coverage (not consumption)' %}</dt>
+          <dd>{{ coverage.maximum|quantity_in:coverage.unit }} · {{ coverage.count }} {% translate 'formalized items' %}{% if coverage.partial %} · {% translate 'Partial coverage' %}{% endif %}{% if coverage.not_comparable %} · {% translate 'Some quantities cannot be compared.' %}{% endif %}</dd>
+        </div>
+        {% endif %}
+      </dl>
+      {% if item.contract_id %}
+        {% if term %}{% include 'management/_acquisition_bounds.html' with bounds=term %}{% endif %}
+        {% if summary.minimum_unmet %}
+        <p class="ui-alert ui-alert-warning mt-3" role="status">{% translate 'The stipulated total minimum has not been reached. Closing requires a justification.' %}</p>
+        {% endif %}
+      {% else %}
+        {% include 'management/_acquisition_bounds.html' with bounds=item %}
+      {% endif %}
+      {% if item.contract_id and who_acts %}
+      <div class="detail-section">
+        <h3>{% translate 'Who can act' %}</h3>
+        <dl class="detail-grid detail-grid-compact">
+          {% for label,users in who_acts %}
+          <div>
+            <dt>{{ label }}</dt>
+            <dd>{% for person in users %}{{ person|person_label }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate 'No one yet' %}{% endfor %}</dd>
+          </div>
+          {% endfor %}
+        </dl>
+      </div>
+      {% endif %}
+      {% if commands %}
+      <div class="ui-action-row mt-4">
+        {% for path,label,blocked in commands %}{% if blocked %}<button type="button" class="ui-button ui-button-secondary" disabled aria-describedby="item-pending">{% include "_action_icon.html" with name="next" label=label %}</button><span class="text-sm text-muted">{{ blocked }}</span>{% else %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk path %}{% endscope_link %}">{% include "_action_icon.html" with name="next" label=label %}</a>{% endif %}{% endfor %}
+      </div>
+      {% endif %}
+    </section>
+    {% if related %}
+    <section class="panel">
+      <h2>{% translate 'Derived acquisitions and revisions' %}</h2>
+      <ul>
+        {% for child in related %}<li class="person-row"><a class="record-link" href="{% scope_link %}{% url 'management:acquisition-item-detail' child.pk %}{% endscope_link %}">{{ child.original_item.code|record_code }} — {{ child.description }}</a><span class="text-sm text-muted">{% if child.contract %}{{ child.contract }}{% elif child.action %}{{ child.action }}{% elif child.need %}{{ child.need }}{% elif child.lot %}{{ child.lot }}{% endif %}</span></li>{% endfor %}
+      </ul>
+      {% include "management/_pagination.html" with page=related page_parameter="related_page" %}
+    </section>
+    {% endif %}
   </div>
-</section>
-{% if related %}
-<section class="panel mb-4">
-  <h2>{% translate 'Derived acquisitions and revisions' %}</h2>
-  <ul>
-    {% for child in related %}<li><a href="{% scope_link %}{% url 'management:acquisition-item-detail' child.pk %}{% endscope_link %}">{{ child.original_item.code|record_code }} — {{ child.description }}</a> {% if child.contract %}{{ child.contract }}{% elif child.action %}{{ child.action }}{% elif child.need %}{{ child.need }}{% elif child.lot %}{{ child.lot }}{% endif %}</li>{% endfor %}
-  </ul>
-  {% include "management/_pagination.html" with page=related page_parameter="related_page" %}
-</section>
-{% endif %}
+</div>
 <section class="panel" aria-labelledby="item-history">
-  <h2 id="item-history" tabindex="-1">{% translate 'History' %}</h2>
-  <form method="get" class="filter-toolbar">{% scope_fields %}<label for="history-kind">{% translate 'Record type' %}</label><select class="ui-select" name="history" id="history-kind">{% for kind,label in histories %}<option value="{{ kind }}" {% if history == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Show") %}</button></form>
+  <div class="panel-heading">
+    <h2 id="item-history" tabindex="-1">{% translate 'History' %}</h2>
+  </div>
+  <form method="get" class="filter-toolbar mb-3">{% scope_fields %}<label class="ui-label mb-0" for="history-kind">{% translate 'Record type' %}</label><select class="ui-select" name="history" id="history-kind">{% for kind,label in histories %}<option value="{{ kind }}" {% if history == kind %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Show") %}</button></form>
   <div class="ui-table-scroll operational-table" data-scroll-region>
-    <table class="ui-table">
+    <table class="ui-table ui-table-hover align-middle">
       <thead>
         <tr>
           <th scope="col">{{ date_label }}</th>
           <th scope="col">{% translate 'Record' %}</th>
           <th scope="col">{% translate 'Reason / evidence' %}</th>
           <th scope="col">{% translate 'Author' %}</th>
-          <th scope="col">{% translate 'Actions' %}</th>
+          <th scope="col" class="ui-cell-actions">{% translate 'Actions' %}</th>
         </tr>
       </thead>
       <tbody>
@@ -120,23 +214,23 @@
         <tr>
           <td data-label="{{ date_label }}">{{ record.effective_on|localized_date }}</td>
           <td data-label="{% translate 'Record' %}">
-            {% if history == 'consumptions' %}{% if record.reversal_of_id %}{% translate 'Reversal' %}{% elif record.reversal %}{% translate 'Reversed' %}{% else %}{% translate 'Provisional receipt' %}{% if record.acceptance %} · {% translate 'Accepted' %} {{ record.acceptance.effective_on|localized_date }}{% endif %}{% endif %} · {{ record.quantity|quantity_in:record.unit }} · {{ record.amount|money_in:record.currency }}
-            {% elif history == 'acceptances' %}{% translate 'Definitive acceptance' %} · {{ record.receipt.quantity|quantity_in:record.receipt.unit }} · {% translate 'Provisional receipt' %} {{ record.receipt.effective_on|localized_date }}{% if record.receipt.reversal %} · {% translate 'Reversed' %}{% endif %}
-            {% elif history == 'operations' %}{{ record.get_status_display }}
+            {% if history == 'consumptions' %}{% if record.reversal_of_id %}<span class="ui-badge ui-tone-warning">{% translate 'Reversal' %}</span>{% elif record.reversal %}<span class="ui-badge ui-tone-neutral">{% translate 'Reversed' %}</span>{% else %}<span class="ui-badge ui-tone-info">{% translate 'Provisional receipt' %}</span>{% if record.acceptance %} · <span class="ui-badge ui-tone-success">{% translate 'Accepted' %} {{ record.acceptance.effective_on|localized_date }}</span>{% endif %}{% endif %} · {{ record.quantity|quantity_in:record.unit }} · {{ record.amount|money_in:record.currency }}
+            {% elif history == 'acceptances' %}<span class="ui-badge ui-tone-success">{% translate 'Definitive acceptance' %}</span> · {{ record.receipt.quantity|quantity_in:record.receipt.unit }} · {% translate 'Provisional receipt' %} {{ record.receipt.effective_on|localized_date }}{% if record.receipt.reversal %} · <span class="ui-badge ui-tone-neutral">{% translate 'Reversed' %}</span>{% endif %}
+            {% elif history == 'operations' %}<span class="ui-badge ui-tone-{{ record.status|status_class }}">{{ record.get_status_display }}</span>
             {% elif history == 'supply-terms' %}{% include 'management/_acquisition_bounds.html' with bounds=record %}
             {% else %}{{ record.get_amount_state_display }}{% if record.maximum_amount != None %} {{ record.maximum_amount|money_in:record.currency }}{% endif %}
             {% endif %}
           </td>
-          <td data-label="{% translate 'Reason / evidence' %}">{{ record.reason }}{% if record.evidence %}<p>{{ record.evidence }}</p>{% endif %}
+          <td data-label="{% translate 'Reason / evidence' %}">{{ record.reason }}{% if record.evidence %}<p class="mb-0 mt-1 text-sm text-muted">{{ record.evidence }}</p>{% endif %}
           </td>
           <td data-label="{% translate 'Author' %}">{{ record.created_by|person_label }}</td>
-          <td data-label="{% translate 'Actions' %}">
-            {% if history == 'consumptions' and not record.reversal_of_id and not record.reversal %}{% if can_accept and not record.acceptance and record.created_by_id != request.user.pk %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'acceptances' %}?receipt={{ record.pk }}{% endscope_link %}">{% translate 'Record acceptance' %}</a> {% endif %}{% if can_reverse %}<a href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'reversals' %}?original={{ record.pk }}{% endscope_link %}">{% translate 'Reverse' %}</a>{% endif %}{% endif %}
+          <td data-label="{% translate 'Actions' %}" class="ui-cell-actions">
+            {% if history == 'consumptions' and not record.reversal_of_id and not record.reversal %}{% if can_accept and not record.acceptance and record.created_by_id != request.user.pk %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'acceptances' %}?receipt={{ record.pk }}{% endscope_link %}">{% translate 'Record acceptance' %}</a> {% endif %}{% if can_reverse %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-execution-command' item.pk 'reversals' %}?original={{ record.pk }}{% endscope_link %}">{% translate 'Reverse' %}</a>{% endif %}{% endif %}
           </td>
         </tr>
         {% empty %}
         <tr>
-          <td colspan="5">{% translate 'No records.' %}</td>
+          <td colspan="5">{% include "management/_empty_state.html" with icon="inbox" title=_("No records.") variant="compact" %}</td>
         </tr>
         {% endfor %}
       </tbody>

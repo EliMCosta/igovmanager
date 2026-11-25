@@ -1,8 +1,8 @@
-{% extends 'management/base.html' %}{% load i18n %}
-{% load igovmanager %}
+{% extends 'management/base.html' %}{% load i18n igovmanager %}
 {% block title %}{% translate 'Reconcile classifications' %}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ version.catalog.identifier|record_code }} · {{ version.source_name }}</span>
     <h1>{% translate 'Reconcile classifications' %}</h1>
     <div class="detail-header-meta">
       <span class="ui-chip">{{ version.catalog.name }}</span>
@@ -15,16 +15,52 @@
   </div>
 </header>
 {% if not is_current %}<div class="ui-alert ui-alert-warning mb-4" role="status">{% translate 'Only the current published catalog version can be reconciled.' %}</div>{% endif %}
-{% if error %}<div class="ui-alert ui-alert-danger" role="alert">{{ error }}</div>{% endif %}
-<form method="get" class="panel mb-4">{% scope_fields %}<label for="code">{% translate 'Original code' %}</label><input class="ui-input" id="code" name="code" value="{{ code }}"><label for="replacement">{% translate 'Search replacement code or description' %}</label><input class="ui-input" id="replacement" name="q" value="{{ q }}">{% if show_all %}<input type="hidden" name="all" value="1">{% endif %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>{% if code or q or show_all %} <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-resolve' version.pk %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% endif %}</form>
-<form method="post" class="panel">{% csrf_token %}
-<fieldset>
-  <legend>{% translate 'Select acquisitions to reconcile' %}</legend>{% for item in page %}<label class="person-row"><input class="ui-choice" type="checkbox" name="acquisitions" value="{{ item.pk }}" {% if item.pk|stringformat:"s" in selected_ids %}checked{% endif %}><span>{{ item.original_item.code|record_code }} — {{ item.original_item.description }}<br>{% if item.action %}{{ item.action }}{% elif item.need %}{{ item.need }}{% elif item.lot %}{{ item.lot }}{% else %}{{ item.contract }}{% endif %} · {{ item.reference_date|localized_date }} · {{ item.compatibility_label }}</span></label>{% empty %}
-  <p>{% translate 'No pending acquisitions found.' %}</p>
-  {% endfor %}
-</fieldset>
-{% include "management/_pagination.html" %}
-<label for="target">{% translate 'Replacement in the current version' %}</label><select class="ui-select max-w-full" id="target" name="target"><option value="">{% translate 'No equivalent' %}</option>{% for target in targets %}<option value="{{ target.pk }}" {% if target.pk|stringformat:"s" == request.POST.target %}selected{% endif %}>{{ target.code }} — {{ target.description|truncatechars:160 }}</option>{% endfor %}</select>
-{% include "management/_pagination.html" with page=targets page_parameter="targets_page" %}
-<label for="reason">{% translate 'Justification' %}</label><textarea class="ui-input" id="reason" name="reason" required>{{ reason }}</textarea><p>{% translate 'The decision applies to selected acquisitions only. Original classifications remain unchanged.' %}</p>
-<button type="submit" class="ui-button ui-button-primary" {% if not page or not is_current %}disabled{% endif %}>{% include "_action_icon.html" with name="check" label=_("Record decision") %}</button></form>{% endblock %}
+{% if error %}<div class="ui-alert ui-alert-danger mb-4" role="alert">{{ error }}</div>{% endif %}
+<form data-filter-manual method="get" class="filter-toolbar mb-4" aria-label="{% translate 'Filter list' %}">{% scope_fields %}
+  <div class="filter-search">
+    <label class="sr-only" for="code">{% translate 'Original code' %}</label>
+    <input class="ui-input" id="code" type="search" name="code" value="{{ code }}" placeholder="{% translate 'Original code' %}">
+  </div>
+  <div class="filter-search">
+    <label class="sr-only" for="replacement">{% translate 'Search replacement code or description' %}</label>
+    <input class="ui-input" id="replacement" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search replacement code or description' %}">
+  </div>
+  {% if show_all %}<input type="hidden" name="all" value="1">{% endif %}
+  <button type="submit" class="ui-button ui-button-secondary filter-apply">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
+  {% if code or q or show_all %}<a class="filter-clear" href="{% scope_link %}{% url 'management:acquisition-resolve' version.pk %}{% endscope_link %}">{% translate 'Clear filters' %}</a>{% endif %}
+  <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
+</form>
+<form method="post" class="panel form-panel">{% csrf_token %}
+  <fieldset class="form-fields-block">
+    <legend>{% translate 'Select acquisitions to reconcile' %}</legend>
+    {% for item in page %}
+    <label class="person-row">
+      <input class="ui-choice" type="checkbox" name="acquisitions" value="{{ item.pk }}" {% if item.pk|stringformat:"s" in selected_ids %}checked{% endif %}>
+      <span>{{ item.original_item.code|record_code }} — {{ item.original_item.description }}<br>{% if item.action %}{{ item.action }}{% elif item.need %}{{ item.need }}{% elif item.lot %}{{ item.lot }}{% else %}{{ item.contract }}{% endif %} · {{ item.reference_date|localized_date }} · {{ item.compatibility_label }}</span>
+    </label>
+    {% empty %}
+    {% include "management/_empty_state.html" with icon="inbox" title=_("No pending acquisitions found.") variant="compact" %}
+    {% endfor %}
+  </fieldset>
+  {% include "management/_pagination.html" %}
+  <div class="form-fields-block">
+    <div class="mb-3">
+      <label class="ui-label" for="target">{% translate 'Replacement in the current version' %}</label>
+      <select class="ui-select max-w-full" id="target" name="target">
+        <option value="">{% translate 'No equivalent' %}</option>
+        {% for target in targets %}<option value="{{ target.pk }}" {% if target.pk|stringformat:"s" == request.POST.target %}selected{% endif %}>{{ target.code }} — {{ target.description|truncatechars:160 }}</option>{% endfor %}
+      </select>
+    </div>
+    {% include "management/_pagination.html" with page=targets page_parameter="targets_page" %}
+    <div class="mb-3">
+      <label class="ui-label" for="reason">{% translate 'Justification' %}</label>
+      <textarea class="ui-input" id="reason" name="reason" rows="3" required>{{ reason }}</textarea>
+    </div>
+    <p class="text-sm text-muted mb-0">{% translate 'The decision applies to selected acquisitions only. Original classifications remain unchanged.' %}</p>
+  </div>
+  <div class="form-actions-sticky">
+    <button type="submit" class="ui-button ui-button-primary" {% if not page or not is_current %}disabled{% endif %}>{% include "_action_icon.html" with name="check" label=_("Record decision") %}</button>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:acquisition-version' version.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to version") %}</a>
+  </div>
+</form>
+{% endblock %}

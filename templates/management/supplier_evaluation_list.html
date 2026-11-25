@@ -16,22 +16,22 @@
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-supplier-evaluation-list-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-supplier-evaluation-list-heading">
     <thead>
       <tr>
         {% sort_header "supplier" _("Supplier") %}
-        <th>{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
         {% sort_header "period" _("Period") %}
-        <th class="ui-cell-numeric">{% translate "Average" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Average" %}</th>
         {% sort_header "status" _("Status") %}
-        <th>{% translate "Next in charge" %}</th>
+        <th scope="col">{% translate "Next in charge" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for item in page %}
       <tr>
         <td data-label="{% translate "Supplier" %}">
-          {% module_link "management:supplier-evaluation-detail" %}<a href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{{ item.supplier.legal_name }}</a>{% endmodule_link %}
+          {% module_link "management:supplier-evaluation-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:supplier-evaluation-detail' item.pk %}{% endscope_link %}">{{ item.supplier.legal_name }}</a>{% endmodule_link %}
         </td>
         <td data-label="{% translate "Unit" %}">{{ item.unit.code }}</td>
         <td data-label="{% translate "Period" %}">{% blocktranslate with start=item.period_start|date:"SHORT_DATE_FORMAT" end=item.period_end|date:"SHORT_DATE_FORMAT" %}{{ start }} to {{ end }}{% endblocktranslate %}</td>

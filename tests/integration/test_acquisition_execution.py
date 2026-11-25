@@ -717,7 +717,11 @@ def test_item_page_names_who_can_act(client, actor, manager, user_factory, unit,
     url = reverse("management:acquisition-item-detail", args=[item.pk])
 
     def names(label):
-        return re.search(rf"{label}: ([^<]*)<", client.get(url).content.decode()).group(1).strip()
+        return (
+            re.search(rf"<dt>{label}</dt>\s*<dd>([^<]*)</dd>", client.get(url).content.decode())
+            .group(1)
+            .strip()
+        )
 
     assert names("Provisional receipt") == "No one yet"
     user_factory(role=Role.CONTRACT_INSPECTOR, unit=unit, username="rita.reviewer")
@@ -803,7 +807,9 @@ def test_adding_an_item_confirms_it_and_explains_the_base_date(client, actor, ca
     page = client.get(url).content.decode()
     assert "Date the price and quantities refer to." in page
     # The search for a source acquisition is a labelled field, not a bare input.
-    assert re.search(r'<label for="planned-search">[^<]+</label><input[^>]*id="planned-search"', page)
+    assert re.search(
+        r'<label[^>]*for="planned-search"[^>]*>[^<]+</label>\s*<input[^>]*id="planned-search"', page
+    )
     response = client.post(url, {"description": "Support hours", "reference_date": "2026-01-10"}, follow=True)
     assert response.status_code == 200
     assert "Item added." in response.content.decode()
@@ -911,8 +917,11 @@ def test_the_item_page_and_receipt_form_say_what_each_record_is(client, reviewer
     client.force_login(manager)
     html = client.get(detail).content.decode()
     # The ceiling is masculine in Portuguese; the classification names the item before its status.
-    assert "Teto compartilhado do contrato: Não informado" in html
-    assert f"Classificação atual: {item.original_item} · A versão original é a atual" in html
+    assert re.search(r"<dt>Teto compartilhado do contrato</dt>\s*<dd>Não informado</dd>", html)
+    assert re.search(
+        rf"<dt>Classificação atual</dt>\s*<dd>{re.escape(str(item.original_item))} · A versão original é a atual",
+        html,
+    )
     formalize(manager, item, instrument)
     # The receipt form says which item it is for and what it may still take (free-text units carry no plural).
     client.force_login(reviewer)

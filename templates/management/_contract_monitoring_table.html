@@ -1,18 +1,18 @@
 {% load i18n igovmanager %}
   <p class="ui-hint">{% translate "SLA attainment is the share of active indicator weights whose linked measurements all meet the target. It is not the measured availability. Missing measurements do not establish a measured zero." %}</p>
   <div data-scroll-region class="ui-table-scroll operational-table operational-table--wide contract-monitoring-table">
-    <table class="ui-table align-middle">
+    <table class="ui-table ui-table-hover align-middle">
       <thead>
         <tr>
-          <th>{% translate "Period" %}</th>
-          <th>{% translate "Prepared by" %}</th>
-          <th class="ui-cell-numeric">{% translate "Gross value" %}</th>
-          <th class="ui-cell-numeric">{% translate "Deduction" %}</th>
-          <th class="ui-cell-numeric">{% translate "Accepted value" %}</th>
-          <th>{% translate "Recommendation" %}</th>
-          <th class="ui-cell-numeric">{% translate "Weighted targets met" %}</th>
-          <th>{% translate "Status" %}</th>
-          <th>{% translate "Actions" %}</th>
+          <th scope="col">{% translate "Period" %}</th>
+          <th scope="col">{% translate "Prepared by" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Gross value" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Deduction" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Accepted value" %}</th>
+          <th scope="col">{% translate "Recommendation" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Weighted targets met" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col" class="ui-cell-actions">{% translate "Actions" %}</th>
         </tr>
       </thead>
       <tbody>

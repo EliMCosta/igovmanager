@@ -1,11 +1,10 @@
-{% extends 'management/base.html' %}{% load i18n %}
-{% load igovmanager %}
+{% extends 'management/base.html' %}{% load i18n igovmanager %}
 {% block title %}{{ catalog.name }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ catalog.identifier|record_code }} · {% translate 'Acquisition catalog' %}</span>
     <h1>{{ catalog.name }}</h1>
     <div class="detail-header-meta">
-      <span class="ui-chip">{{ catalog.identifier }}</span>
       <span class="ui-chip">{{ catalog.get_nature_display }}</span>
       {% if catalog.source %}<span class="ui-chip">{{ catalog.source }}</span>{% endif %}
     </div>
@@ -18,9 +17,41 @@
 </header>
 <section class="panel">
   <h2>{% translate 'Versions' %}</h2>
-  <ul>
-    {% for version in versions %}<li class="person-row"><a href="{% scope_link %}{% url 'management:acquisition-version' version.pk %}{% endscope_link %}">{{ version.source_name }} · {{ version.created_at|localized_date }}</a><span>{{ version.get_state_display }}{% if version.pk == catalog.current_version_id %} · {% translate 'Current' %}{% endif %}</span></li>{% empty %}<li>{% if can_import %}{% translate 'Upload the first catalog version.' %}{% else %}{% translate 'No versions uploaded yet.' %}{% endif %}</li>{% endfor %}
-  </ul>
+  <div class="ui-table-scroll operational-table" data-scroll-region>
+    <table class="ui-table ui-table-hover ui-table-compact align-middle">
+      <thead>
+        <tr>
+          <th scope="col">{% translate 'Version' %}</th>
+          <th scope="col">{% translate 'Created at' %}</th>
+          <th scope="col">{% translate 'Status' %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for version in versions %}
+        <tr>
+          <td data-label="{% translate 'Version' %}">
+            <a class="record-link" href="{% scope_link %}{% url 'management:acquisition-version' version.pk %}{% endscope_link %}">{{ version.source_name }}</a>
+          </td>
+          <td data-label="{% translate 'Created at' %}">{{ version.created_at|localized_date }}</td>
+          <td data-label="{% translate 'Status' %}">
+            <span class="ui-badge ui-tone-{{ version.state|status_class }}">{{ version.get_state_display }}</span>
+            {% if version.pk == catalog.current_version_id %}<span class="ui-badge ui-tone-info">{% translate 'Current' %}</span>{% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="3">
+            {% if can_import %}
+              {% include "management/_empty_state.html" with icon="inbox" title=_("Upload the first catalog version.") variant="compact" %}
+            {% else %}
+              {% include "management/_empty_state.html" with icon="inbox" title=_("No versions uploaded yet.") variant="compact" %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
   {% include "management/_pagination.html" with page=versions page_parameter="versions_page" %}
 </section>
 {% if catalog.current_version %}{% include 'management/_acquisition_browse.html' %}{% endif %}{% endblock %}

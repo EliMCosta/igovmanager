@@ -1134,3 +1134,186 @@ msgstr "Use each element id once."
 
 msgid "still set as the default process for its kind of record"
 msgstr "still set as the default process for its kind of record"
+
+msgid "Recognized"
+msgstr "Recognised"
+
+msgid "Formalized supply"
+msgstr "Formalised supply"
+
+msgid "Supply conditions have not been formalized."
+msgstr "Supply conditions have not been formalised."
+
+msgid "formalized items"
+msgstr "formalised items"
+
+msgid "No eligible items found. Publish a catalog version first."
+msgstr "No eligible items found. Publish a catalogue version first."
+
+msgid "No eligible items found. Ask a governance manager to publish a catalog."
+msgstr "No eligible items found. Ask a governance manager to publish a catalogue."
+
+msgid "No catalog items available within your access."
+msgstr "No catalogue items available within your access."
+
+msgid "Acquisition catalogs"
+msgstr "Acquisition catalogues"
+
+msgid "Acquisition catalog"
+msgstr "Acquisition catalogue"
+
+msgid "New catalog"
+msgstr "New catalogue"
+
+msgid "Catalog version"
+msgstr "Catalogue version"
+
+msgid "Catalog item"
+msgstr "Catalogue item"
+
+msgid "Search catalogs"
+msgstr "Search catalogues"
+
+msgid "No catalogs match these filters."
+msgstr "No catalogues match these filters."
+
+msgid "No catalogs found. Create a catalog and upload its first version."
+msgstr "No catalogues found. Create a catalogue and upload its first version."
+
+msgid "No catalogs found. Ask a governance manager to publish a catalog."
+msgstr "No catalogues found. Ask a governance manager to publish a catalogue."
+
+msgid "Upload the first catalog version."
+msgstr "Upload the first catalogue version."
+
+msgid "Upload catalog version"
+msgstr "Upload catalogue version"
+
+msgid "An authorized queue operator can inspect and retry this job."
+msgstr "An authorised queue operator can inspect and retry this job."
+
+msgid "Publish this catalog version? Published content becomes immutable and replaces the current catalog version."
+msgstr "Publish this catalogue version? Published content becomes immutable and replaces the current catalogue version."
+
+msgid "Use the approved performance evaluation and existing documents in the renewal tasks. Confirm the legal reviewer and signatory before starting. Completing the tasks does not extend the term: register the formalized addendum afterwards."
+msgstr "Use the approved performance evaluation and existing documents in the renewal tasks. Confirm the legal reviewer and signatory before starting. Completing the tasks does not extend the term: register the formalised addendum afterwards."
+
+msgid "Expected accrual per month: recognized obligations replace the contract's monthly rate or an adjusted month."
+msgstr "Expected accrual per month: recognised obligations replace the contract's monthly rate or an adjusted month."
+
+msgid "Record recognized obligation"
+msgstr "Record recognised obligation"
+
+msgid "Accepted amount recognized"
+msgstr "Accepted amount recognised"
+
+msgid "Invalid catalog nature."
+msgstr "Invalid catalogue nature."
+
+msgid "Classification does not belong to the current catalog version."
+msgstr "Classification does not belong to the current catalogue version."
+
+msgid "Name the organization or system that supplies this catalog."
+msgstr "Name the organisation or system that supplies this catalogue."
+
+msgid "Choose whether the catalog classifies goods, services, or both."
+msgstr "Choose whether the catalogue classifies goods, services, or both."
+
+msgid "Years of historical acquisition items considered when checking compatibility with a published catalog version."
+msgstr "Years of historical acquisition items considered when checking compatibility with a published catalogue version."
+
+msgid "Current version must belong to this catalog."
+msgstr "Current version must belong to this catalogue."
+
+msgid "Published catalog content is immutable."
+msgstr "Published catalogue content is immutable."
+
+msgid "Compatibility version must belong to the acquisition's catalog."
+msgstr "Compatibility version must belong to the acquisition's catalogue."
+
+msgid "Compatibility source must belong to the same catalog."
+msgstr "Compatibility source must belong to the same catalogue."
+
+msgid "Select an eligible catalog item before saving."
+msgstr "Select an eligible catalogue item before saving."
+
+msgid "Only the current published catalog version can be reconciled."
+msgstr "Only the current published catalogue version can be reconciled."
+
+msgid "Use planning bounds as reference until contracted or formalized"
+msgstr "Use planning bounds as reference until contracted or formalised"
+
+msgid "Formalize supply conditions before recording receipts"
+msgstr "Formalise supply conditions before recording receipts"
+
+msgid "Formalize / revise supply conditions"
+msgstr "Formalise / revise supply conditions"
+
+msgid "Formalize supply"
+msgstr "Formalise supply"
+
+msgid "The acquisition catalogs module is disabled; re-run this job once it is enabled."
+msgstr "The acquisition catalogues module is disabled; re-run this job once it is enabled."
+
+msgid "A catalog with this identifier already exists."
+msgstr "A catalogue with this identifier already exists."
+
+msgid "Cannot publish a catalog version without items."
+msgstr "Cannot publish a catalogue version without items."
+
+msgid "Formalization requires a signed instrument."
+msgstr "Formalisation requires a signed instrument."
+
+msgid "Formalize the supply conditions before recording consumption."
+msgstr "Formalise the supply conditions before recording consumption."
+
+msgid "Acquisition catalogs are disabled."
+msgstr "Acquisition catalogues are disabled."
+
+msgid "You do not have permission for this catalog operation."
+msgstr "You do not have permission for this catalogue operation."
+
+msgid "Catalog identity and nature cannot change."
+msgstr "Catalogue identity and nature cannot change."
+
+msgid "The catalog exceeds the configured upload limit."
+msgstr "The catalogue exceeds the configured upload limit."
+
+msgid "The catalog file is empty."
+msgstr "The catalogue file is empty."
+
+msgid "Item nature is incompatible with the catalog."
+msgstr "Item nature is incompatible with the catalogue."
+
+msgid "The target catalog version is no longer current."
+msgstr "The target catalogue version is no longer current."
+
+msgid "Select an eligible item from the current catalog version."
+msgstr "Select an eligible item from the current catalogue version."
+
+msgid "The catalog changed. Refresh before deciding."
+msgstr "The catalogue changed. Refresh before deciding."
+
+msgid "The acquisition belongs to another catalog."
+msgstr "The acquisition belongs to another catalogue."
+
+msgid "Formalize the renewal instrument"
+msgstr "Formalise the renewal instrument"
+
+msgid "You cannot edit this project's catalog links."
+msgstr "You cannot edit this project's catalogue links."
+
+msgid "Recognized obligation"
+msgstr "Recognised obligation"
+
+msgid "Recognized obligations"
+msgstr "Recognised obligations"
+
+msgid "Recognized, not paid"
+msgstr "Recognised, not paid"
+
+msgid "Committed, not recognized"
+msgstr "Committed, not recognised"
+
+msgid "All authorized contracts"
+msgstr "All authorised contracts"

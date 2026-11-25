@@ -76,11 +76,11 @@ def catalog_view(fn):
     return wrapped
 
 
-def _form(request, form, title, cancel, description=""):
+def _form(request, form, title, cancel, description="", **extra):
     return render(
         request,
         "management/form.html",
-        {"form": form, "title": title, "cancel_url": cancel, "description": description},
+        {"form": form, "title": title, "cancel_url": cancel, "description": description, **extra},
     )
 
 
@@ -159,7 +159,13 @@ def catalog_edit(request, pk=None):
             return redirect("management:acquisition-catalog-detail", pk=catalog.pk)
         except ValidationError as exc:
             form.add_error(None, exc)
-    return _form(request, form, _("Acquisition catalog"), reverse("management:acquisition-catalog-list"))
+    return _form(
+        request,
+        form,
+        _("Acquisition catalog"),
+        reverse("management:acquisition-catalog-list"),
+        catalog=catalog if pk else None,
+    )
 
 
 @catalog_view
@@ -242,6 +248,7 @@ def upload(request, pk):
         form,
         _("Upload catalog version"),
         reverse("management:acquisition-catalog-detail", args=[pk]),
+        catalog=catalog,
     )
 
 
@@ -415,6 +422,20 @@ def items(request):
     for record in page.object_list:
         record.operation_label = AcquisitionOperation.Status(record.operational_status).label
         record.visible_origin = origins.get(record.source_item_id or record.planned_item_id)
+    views_list = [
+        ("planning", _("In planning")),
+        ("planned", pgettext("acquisition item view", "Planned")),
+        ("procuring", _("In procurement")),
+        ("contracted", pgettext("acquisition item view", "Contracted")),
+        ("consumed", _("Received (provisional)")),
+        ("accepted", _("With definitive acceptance")),
+        ("supplied", _("Supplied")),
+        ("suspended", _("Suspended")),
+        ("cancelled", pgettext("acquisition item view", "Cancelled")),
+        ("closed", pgettext("acquisition item view", "Closed")),
+    ]
+    selected_view = request.GET.get("view", "")
+    clear_filter_url = reverse("management:acquisition-items") + (f"?{kind}={parent.pk}" if parent else "")
     return render(
         request,
         "management/acquisition_items.html",
@@ -426,19 +447,10 @@ def items(request):
             "can_edit": bool(parent) and _can_edit_parent(request.user, kind, parent),
             "totals": execution.totals(queryset),
             "q": query,
-            "selected_view": request.GET.get("view", ""),
-            "views": [
-                ("planning", _("In planning")),
-                ("planned", pgettext("acquisition item view", "Planned")),
-                ("procuring", _("In procurement")),
-                ("contracted", pgettext("acquisition item view", "Contracted")),
-                ("consumed", _("Received (provisional)")),
-                ("accepted", _("With definitive acceptance")),
-                ("supplied", _("Supplied")),
-                ("suspended", _("Suspended")),
-                ("cancelled", pgettext("acquisition item view", "Cancelled")),
-                ("closed", pgettext("acquisition item view", "Closed")),
-            ],
+            "selected_view": selected_view,
+            "selected_view_label": dict(views_list).get(selected_view, ""),
+            "clear_filter_url": clear_filter_url,
+            "views": views_list,
         },
     )
 
@@ -1046,7 +1058,12 @@ def execution_command(request, pk, operation):
             except ValidationError as exc:
                 form.add_error(None, exc)
         return _form(
-            request, form, _("Reverse provisional receipt"), cancel, description=_receipt_summary(original)
+            request,
+            form,
+            _("Reverse provisional receipt"),
+            cancel,
+            description=_receipt_summary(original),
+            item=item,
         )
     if operation == "acceptances":
         with transaction.atomic():
@@ -1072,7 +1089,12 @@ def execution_command(request, pk, operation):
                 form.add_error(None, exc)
         # The acceptance covers this whole receipt: say which one it is.
         return _form(
-            request, form, _("Record definitive acceptance"), cancel, description=_receipt_summary(receipt)
+            request,
+            form,
+            _("Record definitive acceptance"),
+            cancel,
+            description=_receipt_summary(receipt),
+            item=item,
         )
     form_type, instance, command, capability, title = configs[operation]
     done = {
@@ -1097,6 +1119,7 @@ def execution_command(request, pk, operation):
         title,
         cancel,
         description=_receipt_context(item) if operation == "consumptions" else "",
+        item=item,
     )
 
 

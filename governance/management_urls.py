@@ -4504,6 +4504,8 @@ urlpatterns += [
         acquisitions.catalog_edit,
         name="acquisition-catalog-create",
         item="acquisition-catalogs",
+        label=gettext_lazy("New catalog"),
+        label_source="title",
     ),
     nav_path(
         "portfolio/acquisition-catalogs/template/",
@@ -4516,36 +4518,70 @@ urlpatterns += [
         acquisitions.profile_edit,
         name="acquisition-profile-create",
         item="acquisition-catalogs",
+        label=gettext_lazy("New import profile"),
+        label_source="title",
     ),
     nav_path(
         "portfolio/acquisition-catalogs/profiles/<uuid:pk>/edit/",
         acquisitions.profile_edit,
         name="acquisition-profile-edit",
         item="acquisition-catalogs",
+        label=gettext_lazy("Import profile"),
+        label_source="title",
     ),
     nav_path(
         "portfolio/acquisition-catalogs/<uuid:pk>/",
         acquisitions.catalog_detail,
         name="acquisition-catalog-detail",
         item="acquisition-catalogs",
+        label=gettext_lazy("Acquisition catalog"),
+        label_source="catalog.name",
     ),
     nav_path(
         "portfolio/acquisition-catalogs/<uuid:pk>/edit/",
         acquisitions.catalog_edit,
         name="acquisition-catalog-edit",
         item="acquisition-catalogs",
+        label=gettext_lazy("Settings"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Acquisition catalog"),
+                url_name="management:acquisition-catalog-detail",
+                label_source="catalog.name",
+                url_arg_sources=("catalog.pk",),
+            ),
+        ),
     ),
     nav_path(
         "portfolio/acquisition-catalogs/<uuid:pk>/upload/",
         acquisitions.upload,
         name="acquisition-upload",
         item="acquisition-catalogs",
+        label=gettext_lazy("Upload catalog version"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Acquisition catalog"),
+                url_name="management:acquisition-catalog-detail",
+                label_source="catalog.name",
+                url_arg_sources=("catalog.pk",),
+            ),
+        ),
     ),
     nav_path(
         "portfolio/acquisition-catalogs/versions/<uuid:pk>/",
         acquisitions.version_detail,
         name="acquisition-version",
         item="acquisition-catalogs",
+        label=gettext_lazy("Catalog version"),
+        label_source="version.source_name",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Acquisition catalog"),
+                url_name="management:acquisition-catalog-detail",
+                label_source="version.catalog.name",
+                url_arg_sources=("version.catalog_id",),
+            ),
+        ),
     ),
     nav_path(
         "portfolio/acquisition-catalogs/versions/<uuid:pk>/download/",
@@ -4558,18 +4594,45 @@ urlpatterns += [
         acquisitions.resolve,
         name="acquisition-resolve",
         item="acquisition-catalogs",
+        label=gettext_lazy("Reconcile classifications"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Acquisition catalog"),
+                url_name="management:acquisition-catalog-detail",
+                label_source="version.catalog.name",
+                url_arg_sources=("version.catalog_id",),
+            ),
+            BreadcrumbSpec(
+                gettext_lazy("Catalog version"),
+                url_name="management:acquisition-version",
+                label_source="version.source_name",
+                url_arg_sources=("version.pk",),
+            ),
+        ),
     ),
     nav_path(
         "portfolio/acquisition-items/<uuid:pk>/",
         acquisitions.item_detail,
         name="acquisition-item-detail",
         item="acquisition-items",
+        label=gettext_lazy("Acquisition item"),
+        label_source="item.description",
     ),
     nav_path(
         "portfolio/acquisition-items/<uuid:pk>/<str:operation>/record/",
         acquisitions.execution_command,
         name="acquisition-execution-command",
         item="acquisition-items",
+        label=gettext_lazy("Acquisition item"),
+        label_source="title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Acquisition item"),
+                url_name="management:acquisition-item-detail",
+                label_source="item.description",
+                url_arg_sources=("item.pk",),
+            ),
+        ),
     ),
     nav_path(
         "portfolio/acquisition-items/", acquisitions.items, name="acquisition-items", item="acquisition-items"
@@ -4579,12 +4642,22 @@ urlpatterns += [
         acquisitions.item_edit,
         name="acquisition-item-edit",
         item="acquisition-items",
+        label=gettext_lazy("Add item"),
     ),
     nav_path(
         "portfolio/acquisition-items/<uuid:pk>/edit/",
         acquisitions.item_edit,
         name="acquisition-item-edit",
         item="acquisition-items",
+        label=gettext_lazy("Edit"),
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Acquisition item"),
+                url_name="management:acquisition-item-detail",
+                label_source="item.description",
+                url_arg_sources=("item.pk",),
+            ),
+        ),
     ),
 ]
 

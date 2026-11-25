@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load i18n %}
+{% load i18n static %}
 {% load igovmanager %}
 {% block title %}{% translate "Contract execution monitoring" %}{% endblock %}
 {% block content %}
@@ -69,19 +69,31 @@
       </div>
     </div>
   </details>
+  {% if mine or filtered %}
+  <ul class="filter-chips" aria-label="{% translate "Active filters" %}">
+    {% if mine %}
+    <li class="ui-chip" data-filter-param="mine"><strong>{% translate "Assigned to me" %}</strong><a class="ui-chip-remove" href="{% scope_link %}{% querystring mine='0' page=None %}{% endscope_link %}" aria-label="{% translate 'Remove filter Assigned to me' %}" title="{% translate 'Remove filter Assigned to me' %}"><svg class="icon icon-sm" aria-hidden="true"><use href="{% static 'img/icons.svg' %}#close"></use></svg></a></li>
+    {% endif %}
+    {% for value, label in state_choices %}{% filter_option_selected "state" value as selected_option %}{% if selected_option %}{% include "management/_filter_chip.html" with label=_("Status") value=label param="state" param_value=value %}{% endif %}{% endfor %}
+    {% for unit in units %}{% filter_option_selected "unit" unit.pk as selected_option %}{% if selected_option %}{% include "management/_filter_chip.html" with label=_("Unit") value=unit.code param="unit" param_value=unit.pk %}{% endif %}{% endfor %}
+    {% for contract in contracts %}{% filter_option_selected "contract" contract.pk as selected_option %}{% if selected_option %}{% include "management/_filter_chip.html" with label=_("Contract") value=contract.display_number param="contract" param_value=contract.pk %}{% endif %}{% endfor %}
+    {% if selected_month %}{% include "management/_filter_chip.html" with label=_("Reference month") value=selected_month param="month" %}{% endif %}
+  </ul>
+  {% endif %}
+  <span class="filter-result-count"><strong>{{ page.paginator.count }}</strong> {% blocktranslate count count=page.paginator.count %}result{% plural %}results{% endblocktranslate %}</span>
 </form>
 
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-contract-review-list-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-contract-review-list-heading">
     <thead>
       <tr>
         {% sort_header "period" _("Period") %}
         {% sort_header "contract" _("Contract") %}
         {% sort_header "unit" _("Unit") %}
-        <th>{% translate "Responsible" %}</th>
-        <th class="ui-cell-numeric">{% translate "Accepted value" %}</th>
+        <th scope="col">{% translate "Responsible" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Accepted value" %}</th>
         {% sort_header "status" _("Status") %}
-        <th class="ui-cell-actions">{% translate "Actions" %}</th>
+        <th scope="col" class="ui-cell-actions">{% translate "Actions" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -114,7 +126,7 @@
       {% empty %}
         <tr>
           <td colspan="7">
-            {% if filtered %}{% include "management/_empty_state.html" with icon="filter" title=_("No monitoring record matches the selected filters.") filtered=True variant="compact" %}{% elif mine %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring records assigned to you yet.") variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring records yet.") variant="compact" %}{% endif %}
+            {% if filtered %}{% include "management/_empty_state.html" with icon="filter" title=_("No monitoring record matches the selected filters.") filtered=True variant="compact" %}{% elif mine %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring records assigned to you yet.") variant="compact" %}<p class="text-center mt-2 mb-0"><a class="ui-button ui-button-secondary" href="{% scope_link %}{% querystring mine='0' page=None %}{% endscope_link %}">{% translate "Show all contracts in my scope" %}</a></p>{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No monitoring records yet.") variant="compact" %}{% endif %}
           </td>
         </tr>
       {% endfor %}
