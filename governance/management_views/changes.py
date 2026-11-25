@@ -290,32 +290,33 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
     from governance.services.service_management import visible
 
     form.fields["policy"].queryset = visible(request.user, ChangePolicy)
-    if (
+    hidden_policy = bool(
         change
         and change.policy_id
         and not form.fields["policy"].queryset.filter(pk=change.policy_id).exists()
-    ):
-        form.fields["policy"].queryset = ChangePolicy.objects.filter(pk=change.policy_id)
-        form.fields["policy"].disabled = True
-    approved = form.fields["policy"].queryset.filter(
-        approved_by__isnull=False, revoked_at__isnull=True, valid_until__gt=timezone.now()
     )
-    if change:
-        approved = approved.filter(unit_id=change.unit_id)
-    form.fields["policy"].help_text = format_html(
-        "{} {}",
-        format_html(
-            gettext("Required for a standard change. Policies are kept in {link}."),
-            link=format_html(
-                '<a href="{}">{}</a>',
-                reverse("management:service-management-list", args=["policies"]),
-                gettext("Service management › Change policies"),
+    if hidden_policy:
+        del form.fields["policy"]
+    else:
+        approved = form.fields["policy"].queryset.filter(
+            approved_by__isnull=False, revoked_at__isnull=True, valid_until__gt=timezone.now()
+        )
+        if change:
+            approved = approved.filter(unit_id=change.unit_id)
+        form.fields["policy"].help_text = format_html(
+            "{} {}",
+            format_html(
+                gettext("Required for a standard change. Policies are kept in {link}."),
+                link=format_html(
+                    '<a href="{}">{}</a>',
+                    reverse("management:service-management-list", args=["policies"]),
+                    gettext("Service management › Change policies"),
+                ),
             ),
-        ),
-        ""
-        if approved.exists()
-        else gettext("No approved policy is available yet; a policy needs independent approval."),
-    )
+            ""
+            if approved.exists()
+            else gettext("No approved policy is available yet; a policy needs independent approval."),
+        )
     form.fields["target_nodes"].queryset = scoped_topology_nodes(
         request.user, roles=(CapabilityCode.CHANGES_MANAGE,)
     )
@@ -336,6 +337,8 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
                         raise PermissionDenied(
                             gettext("Replan the change before changing the scope or window.")
                         )
+                    if hidden_policy:
+                        form.instance.policy_id = locked_change.policy_id
                 _check_action_unit(
                     request.user,
                     form.cleaned_data["unit"].pk,

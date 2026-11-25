@@ -250,7 +250,9 @@ class ContractPerformanceReview(TimeStampedUUIDModel):
 
     def delete(self, *args: Any, **kwargs: Any):
         current_state = (
-            type(self).objects.filter(pk=self.pk).values_list("state", flat=True).first() if self.pk else None
+            type(self).objects.filter(pk=self.pk).values_list("state", flat=True).first()
+            if self.pk
+            else None
         ) or self.state
         if current_state == MeasurementState.APPROVED:
             raise ValidationError(gettext("Approved monitoring records cannot be deleted."))

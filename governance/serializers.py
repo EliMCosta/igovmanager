@@ -1327,7 +1327,9 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         contracts = authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)
         visible_unit_ids = {str(uid) for uid in contracts.values_list("unit_id", flat=True).distinct()}
         reviews = visible_contract_reviews(
-            ContractPerformanceReview.objects.filter(contract__in=contracts, state=MeasurementState.APPROVED),
+            ContractPerformanceReview.objects.filter(
+                contract__in=contracts, state=MeasurementState.APPROVED
+            ),
             user,
             visible_unit_ids,
         )
@@ -2584,10 +2586,7 @@ class ChangeAssessmentSerializer(ValidatedModelSerializer):
         request = self.context.get("request")
         user = getattr(request, "user", None)
         if user is not None and user.is_authenticated and "policy" in fields:
-            policies = visible(user, ChangePolicy)
-            if self.instance is not None and getattr(self.instance, "policy_id", None):
-                policies = (policies | ChangePolicy.objects.filter(pk=self.instance.policy_id)).distinct()
-            fields["policy"].queryset = policies
+            fields["policy"].queryset = visible(user, ChangePolicy)
         return fields
 
     def to_internal_value(self, data):
@@ -2604,15 +2603,31 @@ class ChangeAssessmentSerializer(ValidatedModelSerializer):
             and not visible(user, ChangePolicy).filter(pk=self.instance.policy_id).exists()
         ):
             attrs = super().to_internal_value(data)
-            if "policy" in attrs and getattr(attrs["policy"], "pk", None) != self.instance.policy_id:
+            if (
+                "policy" in attrs
+                and attrs["policy"] is not None
+                and attrs["policy"].pk != self.instance.policy_id
+            ):
                 raise exceptions.PermissionDenied(gettext("The policy is out of your scope."))
-            if not self.partial and "policy" not in attrs:
+            if "policy" not in attrs or attrs["policy"] is None:
                 attrs["policy"] = self.instance.policy
             return attrs
         return super().to_internal_value(data)
 
     def to_representation(self, instance):
+        from governance.service_management_models import ChangePolicy
+        from governance.services.service_management import visible
+
         data = super().to_representation(instance)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if (
+            user is not None
+            and user.is_authenticated
+            and instance.policy_id
+            and not visible(user, ChangePolicy).filter(pk=instance.policy_id).exists()
+        ):
+            data["policy"] = None
         # The complete authorization context may include dependent units. Its
         # digest and decision remain public within the change's authorized scope.
         data["authorization_snapshot"] = {

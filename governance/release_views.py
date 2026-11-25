@@ -271,6 +271,8 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
             if instance and instance.change_id and not field.queryset.filter(pk=instance.change_id).exists():
                 field.queryset = field.queryset.none()
                 field.disabled = True
+                field.required = False
+                form.initial["change"] = None
             else:
                 field.queryset = field.queryset.filter(
                     Q(status__in=["DRAFT", "RETURNED", "ASSESSED", "APPROVED"])

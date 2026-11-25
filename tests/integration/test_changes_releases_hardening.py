@@ -425,6 +425,129 @@ def test_change_policy_scoped_on_api_create_and_preserved_when_unreadable(
     assert resp.status_code == 400
     assert "policy" in resp.json()["error"]["detail"]
 
+    # Simulate a stored policy outside the caller's visible(user, ChangePolicy) scope
+    # (e.g., restricted visibility or active unit scope mismatch) while another policy is visible.
+    policy = make_policy(s, unit, mode="OBSERVE")
+    visible_other_policy = ChangePolicy.objects.create(
+        title="Visible Alternate Policy",
+        unit=unit,
+        owner=s["actor"],
+        code="POL-ALT-1",
+        revision=1,
+        mode="OBSERVE",
+        valid_from=timezone.now() - timedelta(days=1),
+        valid_until=timezone.now() + timedelta(days=30),
+        max_risk_score=10,
+        max_duration_minutes=60,
+        max_uses=5,
+        preconditions="Check",
+        test_plan="Test",
+        rollback_plan="Rollback",
+        review_due=timezone.localdate() + timedelta(days=30),
+    )
+    change = _make_draft_change(
+        unit,
+        s["actor"],
+        title="Standard change",
+        description="Standard change description",
+        operational_class="STANDARD",
+        policy=policy,
+        precondition_evidence="Backup",
+        test_evidence="Passed",
+    )
+    change_editor_role = _role_with(
+        "CHG_EDIT_NO_POL",
+        [
+            "governance.changes.read",
+            "governance.changes.update",
+            "portfolio.products.read",
+            "portfolio.services.read",
+            "portfolio.applications.read",
+            "portfolio.configuration_items.read",
+        ],
+    )
+    editor = user_factory(role=None)
+    RoleAssignment.objects.create(user=editor, role=change_editor_role, unit=unit)
+    client.force_login(editor)
+
+    visible_only_alt = ChangePolicy.objects.filter(pk=visible_other_policy.pk)
+    with patch("governance.services.service_management.visible", return_value=visible_only_alt):
+        # API GET redacts unreadable policy UUID to None.
+        api_url = f"/api/v1/management/changes/{change.pk}/"
+        got = client.get(api_url)
+        assert got.status_code == 200
+        payload = got.json()
+        assert payload["policy"] is None
+
+        # API PUT echoing policy=None (as returned by GET) succeeds and preserves stored policy.
+        put_body = {
+            "external_reference": payload["external_reference"],
+            "title": "Updated via API PUT",
+            "description": payload["description"],
+            "operational_class": "STANDARD",
+            "policy": None,
+            "precondition_evidence": payload["precondition_evidence"],
+            "test_evidence": payload["test_evidence"],
+            "emergency_reason": "",
+            "review_due": None,
+            "glpi_url": "",
+            "unit": payload["unit"],
+            "owner": payload["owner"],
+            "requester": payload["requester"],
+            "change_type": payload["change_type"],
+            "planned_start": payload["planned_start"],
+            "planned_end": payload["planned_end"],
+            "likelihood": payload["likelihood"],
+            "target_nodes": payload["target_nodes"],
+        }
+        put_resp = client.put(api_url, put_body, content_type="application/json")
+        assert put_resp.status_code == 200, put_resp.content
+        assert put_resp.json()["policy"] is None
+        change.refresh_from_db()
+        assert change.title == "Updated via API PUT"
+        assert change.policy_id == policy.pk
+
+        # API PATCH omitting policy preserves stored policy.
+        patch_resp = client.patch(
+            api_url, {"title": "Updated via API PATCH"}, content_type="application/json"
+        )
+        assert patch_resp.status_code == 200, patch_resp.content
+        change.refresh_from_db()
+        assert change.title == "Updated via API PATCH"
+        assert change.policy_id == policy.pk
+
+        # API PATCH attempting to replace an unreadable policy with another visible policy is refused (403).
+        replace_resp = client.patch(
+            api_url, {"policy": str(visible_other_policy.pk)}, content_type="application/json"
+        )
+        assert replace_resp.status_code == 403
+        change.refresh_from_db()
+        assert change.policy_id == policy.pk
+
+        # HTML GET hides policy field completely (no policy code or title leaked).
+        html_url = reverse("management:change-edit", args=[change.pk])
+        html_get = client.get(html_url)
+        assert html_get.status_code == 200
+        assert "policy" not in html_get.context["form"].fields
+        html_body = html_get.content.decode()
+        assert policy.code not in html_body
+        assert policy.title not in html_body
+
+        # HTML POST succeeds, updates title, and preserves stored policy.
+        form = html_get.context["form"]
+        post_data = {}
+        for name in form.fields:
+            value = form[name].value()
+            if hasattr(value, "strftime"):
+                value = value.strftime("%Y-%m-%dT%H:%M")
+            post_data[name] = "" if value is None else value
+        post_data["title"] = "Updated via HTML POST"
+        html_post = client.post(html_url, post_data)
+        assert html_post.status_code == 302, getattr(html_post.context.get("form"), "errors", None)
+        change.refresh_from_db()
+        assert change.title == "Updated via HTML POST"
+        assert change.policy_id == policy.pk
+
 
 # ---------------------------------------------------------------------------
 # Releases hardening tests
@@ -686,7 +809,29 @@ def test_release_edit_preserves_hidden_m2m_relations_and_stage_hidden_change(
     stage_edit_url = reverse("management:release-edit", args=["stages", s["stage"].pk])
     get_form = client.get(stage_edit_url)
     assert get_form.status_code == 200
-    assert get_form.context["form"].fields["change"].disabled is True
+    stage_form = get_form.context["form"]
+    assert stage_form.fields["change"].disabled is True
+    assert stage_form.initial["change"] is None
+    assert change.title not in get_form.content.decode()
+
+    stage_post_data = {}
+    for name in stage_form.fields:
+        if stage_form.fields[name].disabled:
+            continue
+        value = stage_form[name].value()
+        if hasattr(value, "strftime"):
+            value = value.strftime("%Y-%m-%dT%H:%M")
+        if isinstance(value, bool):
+            if value:
+                stage_post_data[name] = "on"
+            continue
+        stage_post_data[name] = "" if value is None else value
+    stage_post_data["title"] = "HTML Updated Stage Title"
+    post_stage = client.post(stage_edit_url, stage_post_data)
+    assert post_stage.status_code == 302, getattr(post_stage.context.get("form"), "errors", None)
+    s["stage"].refresh_from_db()
+    assert s["stage"].title == "HTML Updated Stage Title"
+    assert s["stage"].change_id == change.pk
 
 
 def test_release_executor_api_put_preserves_secret_blocks_unit_drift_and_clears_manual_secret(
