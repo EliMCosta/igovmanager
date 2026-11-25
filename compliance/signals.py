@@ -71,9 +71,31 @@ def _ensure_draft(instance) -> None:
 @receiver(m2m_changed, sender=ProgramControl.services.through)
 @receiver(m2m_changed, sender=ProgramControl.processes.through)
 @receiver(m2m_changed, sender=ProgramControl.contracts.through)
-def protect_active_baseline_relations(sender, instance, action, **kwargs) -> None:
-    if action in {"pre_add", "pre_remove", "pre_clear"}:
+def protect_active_baseline_relations(sender, instance, action, reverse, pk_set, **kwargs) -> None:
+    if action not in {"pre_add", "pre_remove", "pre_clear"}:
+        return
+    if not reverse:
         _ensure_draft(instance)
+        return
+    if sender is BaselineRequirementSnapshot.controls.through:
+        owners = (
+            BaselineRequirementSnapshot.objects.filter(pk__in=pk_set)
+            if pk_set is not None
+            else BaselineRequirementSnapshot.objects.filter(controls=instance)
+        )
+    else:
+        field = {
+            ProgramControl.services.through: "services",
+            ProgramControl.processes.through: "processes",
+            ProgramControl.contracts.through: "contracts",
+        }[sender]
+        owners = (
+            ProgramControl.objects.filter(pk__in=pk_set)
+            if pk_set is not None
+            else ProgramControl.objects.filter(**{field: instance})
+        )
+    for owner in owners:
+        _ensure_draft(owner)
 
 
 @receiver(m2m_changed, sender=SCFEvidenceRequest.controls.through)

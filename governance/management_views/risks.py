@@ -244,6 +244,7 @@ def risk_list(request: HttpRequest) -> HttpResponse:
             {
                 "departmental": gettext("management exclusively departmental"),
                 "institutional": gettext("organizational program"),
+                "enterprise": gettext("Enterprise risk matrix (COSO ERM)"),
             }.get(management_scope),
             gettext("search: “{value0}”").format(value0=f"{query}") if query else None,
             labels.get(focus),

@@ -1192,9 +1192,9 @@ def record_detail(request, kind="releases", pk=None):
                 raise Http404 from exc
             other = get_object_or_404(context["comparison_choices"], pk=request.GET["other"])
             context["comparison"] = [
-                (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), other.content[key], value)
+                (FIELD_LABELS.get(key, key.replace("_", " ").capitalize()), other.content.get(key), value)
                 for key, value in obj.content.items()
-                if other.content[key] != value
+                if other.content.get(key) != value
             ]
             context["compared"] = other
 
@@ -1513,12 +1513,15 @@ def version_download(request, pk):
         snapshot = verified_artifact(version, actor=request.user, request=request)
     except ValidationError:
         return HttpResponse("Artifact integrity verification failed.", status=409)
-    return FileResponse(
+    response = FileResponse(
         snapshot,
         as_attachment=True,
         filename=version.original_name or Path(version.file.name).name or "artifact",
         content_type="application/octet-stream",
     )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @login_required

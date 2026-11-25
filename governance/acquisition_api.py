@@ -256,12 +256,15 @@ class VersionViewSet(ReadViewSet):
             stream = version.source_file.open("rb")
         except (FileNotFoundError, ValueError) as exc:
             raise Http404(gettext("The source file is no longer available.")) from exc
-        return FileResponse(
+        result = FileResponse(
             stream,
             as_attachment=True,
             filename=version.source_name,
             content_type="text/csv",
         )
+        result["X-Content-Type-Options"] = "nosniff"
+        result["Cache-Control"] = "private, no-store"
+        return result
 
     @extend_schema(responses=AcquisitionPreviewSerializer)
     @decorators.action(detail=True)

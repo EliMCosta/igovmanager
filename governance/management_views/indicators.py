@@ -507,9 +507,8 @@ def indicator_detail(request: HttpRequest, pk) -> HttpResponse:
             "indicator": indicator.pk,
             "title": f"{indicator.code} · {latest.result_label} · {localized_date(latest.period_start)}–"
             f"{localized_date(latest.period_end)}",
-            "owner": indicator.owner_id,
         }
-        for name in ("unit", "service", "process"):
+        for name in ("owner", "unit", "service", "process"):
             if getattr(indicator, f"{name}_id"):
                 query[name] = getattr(indicator, f"{name}_id")
         improvement_url = (

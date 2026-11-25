@@ -119,7 +119,9 @@ def sync_contract_node(sender, instance: Contract, raw=False, **kwargs) -> None:
 
 
 @receiver(post_save, sender=Supplier)
-def sync_supplier_node(sender, instance: Supplier, **kwargs) -> None:
+def sync_supplier_node(sender, instance: Supplier, raw: bool = False, **kwargs) -> None:
+    if raw:
+        return
     TopologyNode.objects.update_or_create(
         supplier=instance,
         defaults={
@@ -221,12 +223,22 @@ def protect_approved_review_measurements(
 
 @receiver(m2m_changed, sender=GuidingDocumentRevision.controls.through)
 def protect_guiding_document_control_mapping(
-    sender, instance: GuidingDocumentRevision, action: str, **kwargs
+    sender, instance, action: str, reverse: bool, pk_set, **kwargs
 ) -> None:
     if action not in {"pre_add", "pre_remove", "pre_clear"}:
         return
-    state = GuidingDocumentRevision.objects.values_list("state", flat=True).get(pk=instance.pk)
-    if state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}:
+    revisions = GuidingDocumentRevision.objects.all()
+    if reverse:
+        revisions = (
+            revisions.filter(controls=instance) if pk_set is None else revisions.filter(pk__in=pk_set)
+        )
+    else:
+        revisions = revisions.filter(pk=instance.pk)
+    states = revisions.select_for_update().values_list("state", flat=True)
+    if any(
+        state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}
+        for state in states
+    ):
         raise ValidationError(gettext("The SCF mapping of a submitted review is unchangeable."))
 
 

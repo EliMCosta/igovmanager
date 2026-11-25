@@ -352,6 +352,8 @@ def diagram_response(user, key):
         raise Http404
     response = HttpResponse(xml, content_type="application/xml")
     response["Content-Disposition"] = f'attachment; filename="{entry["code"]}.bpmn"'
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -373,6 +375,8 @@ def snapshot_diagram_response(user, pk):
         raise Http404
     response = HttpResponse(xml, content_type="application/xml")
     response["Content-Disposition"] = f'attachment; filename="process-{process.pk}.bpmn"'
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
     return response
 
 

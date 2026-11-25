@@ -241,6 +241,14 @@ class PlanningManagementReview(TimeStampedUUIDModel):
     def clean(self):
         if self.period_id and self.action_id and self.period.plan_revision_id != self.action.plan_revision_id:
             raise ValidationError(gettext("The action must be part of the accompanying review."))
+        if not self._state.adding:
+            previous = (
+                PlanningManagementReview.objects.filter(pk=self.pk)
+                .values_list("period_id", "action_id")
+                .first()
+            )
+            if previous and previous != (self.period_id, self.action_id):
+                raise ValidationError(gettext("An analysis cannot change action or period."))
 
     @transaction.atomic
     def save(self, *args, **kwargs):

@@ -4348,7 +4348,6 @@ urlpatterns = [
         settings.email_settings,
         name="email-settings",
         item="settings-email",
-        list_destination=True,
     ),
     nav_path(
         "settings/email/test/",

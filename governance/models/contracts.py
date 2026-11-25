@@ -859,7 +859,12 @@ class ContractInstrument(TimeStampedUUIDModel):
             raise ValidationError({"end_date": gettext("The end date cannot precede the start date.")})
         if self.instrument_type == InstrumentType.ORIGINAL and self.sequence != 0:
             raise ValidationError({"sequence": gettext("The original contract must have a zero sequence.")})
-        if self.instrument_type != InstrumentType.ORIGINAL and self.sequence < 1:
+        if (
+            self.instrument_type
+            and self.instrument_type != InstrumentType.ORIGINAL
+            and self.sequence is not None
+            and self.sequence < 1
+        ):
             raise ValidationError(
                 {"sequence": gettext("Addenda and administrative changes start at sequence 1.")}
             )

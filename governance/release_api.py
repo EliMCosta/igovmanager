@@ -680,12 +680,15 @@ class VersionViewSet(ReleaseResourceViewSet):
             raise ValidationError(gettext("This version has no file."))
         from governance.services.artifacts import verified_artifact
 
-        return FileResponse(
+        response = FileResponse(
             run(verified_artifact, version=version, actor=request.user, request=request),
             as_attachment=True,
             filename=version.original_name or Path(version.file.name).name or "artifact",
             content_type="application/octet-stream",
         )
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     @extend_schema(responses=GraphSerializer)
     @action(detail=True, methods=["get"])

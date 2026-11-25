@@ -3130,11 +3130,14 @@ def planning_monitoring_update(request: HttpRequest, period_pk, kind: str, pk=No
     if kind == "action" and item is None and request.method == "GET" and request.GET.get("target"):
         from governance.services.planning_value import execution_evidence, linked_project_progress
 
-        target = (
-            monitoring_targets(period, kind, request.user, editable_only=True, action=permission_action)
-            .filter(pk=request.GET["target"])
-            .first()
-        )
+        try:
+            target = (
+                monitoring_targets(period, kind, request.user, editable_only=True, action=permission_action)
+                .filter(pk=request.GET["target"])
+                .first()
+            )
+        except ValidationError:
+            target = None
         if target:
             evidence = execution_evidence(request.user, target)
             from work.execution import has_nonproject_execution

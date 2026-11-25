@@ -537,9 +537,13 @@ def export(request):
             )
         result = HttpResponse(output.getvalue(), content_type="text/csv; charset=utf-8")
         result["Content-Disposition"] = 'attachment; filename="architecture.csv"'
+        result["X-Content-Type-Options"] = "nosniff"
+        result["Cache-Control"] = "private, no-store"
         return result
     result = JsonResponse(service.repository(request.user))
     result["Content-Disposition"] = 'attachment; filename="architecture.json"'
+    result["X-Content-Type-Options"] = "nosniff"
+    result["Cache-Control"] = "private, no-store"
     return result
 
 

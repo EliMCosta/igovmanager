@@ -355,7 +355,10 @@ def guiding_document_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if source_id:
         from compliance.models import SCFReferenceSource
 
-        source = get_object_or_404(SCFReferenceSource, pk=source_id)
+        try:
+            source = get_object_or_404(SCFReferenceSource, pk=source_id)
+        except ValidationError as exc:
+            raise BadRequest(gettext("Invalid reference source.")) from exc
         initial = {
             "code": source.key[:80],
             "kind": "FRAMEWORK",
@@ -700,6 +703,7 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
 @require_POST
 def guiding_document_revision_submit(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _guiding_document_for_user(request, revision.document_id)
     try:
         reviewer = _posted_reviewer(
             request,
@@ -719,6 +723,7 @@ def guiding_document_revision_submit(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def guiding_document_revision_return(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _guiding_document_for_user(request, revision.document_id)
     try:
         return_revision(revision, request.user, reason=_posted_reason(request))
     except (ValidationError, PermissionDenied) as exc:
@@ -732,6 +737,7 @@ def guiding_document_revision_return(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def guiding_document_revision_approve(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _guiding_document_for_user(request, revision.document_id)
     try:
         approve_revision(revision, request.user)
     except (ValidationError, PermissionDenied) as exc:
@@ -745,6 +751,7 @@ def guiding_document_revision_approve(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def guiding_document_revision_reassign(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _guiding_document_for_user(request, revision.document_id)
     _check_action_unit(
         request.user,
         revision.document.unit_id,
@@ -769,6 +776,7 @@ def guiding_document_revision_reassign(request: HttpRequest, pk) -> HttpResponse
 @require_POST
 def guiding_document_revision_discard(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _guiding_document_for_user(request, revision.document_id)
     try:
         discard_revision(revision, request.user)
     except (ValidationError, ProtectedError) as exc:
@@ -787,6 +795,7 @@ def guiding_document_revision_discard(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def guiding_document_revision_revoke(request: HttpRequest, pk) -> HttpResponse:
     revision = get_object_or_404(GuidingDocumentRevision.objects.select_related("document"), pk=pk)
+    _guiding_document_for_user(request, revision.document_id)
     try:
         revoke_revision(revision, request.user, reason=_posted_reason(request))
     except (ValidationError, PermissionDenied) as exc:
@@ -817,6 +826,7 @@ def guiding_document_revision_download(request: HttpRequest, pk) -> HttpResponse
         True, revision.original_name or f"{revision.document.code}.pdf"
     )
     response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
     return response
 
 

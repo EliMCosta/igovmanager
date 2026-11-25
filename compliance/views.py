@@ -3327,6 +3327,7 @@ def evidence_download(request: HttpRequest, pk) -> HttpResponse:
     )
     response["Content-Disposition"] = content_disposition_header(True, evidence.original_name)
     response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -3682,6 +3683,7 @@ def external_audit_diligence_artifact_download(request: HttpRequest, pk) -> Http
     )
     response["Content-Disposition"] = content_disposition_header(True, artifact.original_name)
     response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -4024,6 +4026,8 @@ def external_report_download(request: HttpRequest, pk) -> HttpResponse:
     report = _external_report_for_user(request, pk)
     if not can_export_program(request.user, report.program):
         raise PermissionDenied
+    if not report.file:
+        raise Http404
     AuditEvent.append(
         action="DOWNLOAD",
         object_type="compliance.externalauditreport",
@@ -4035,6 +4039,7 @@ def external_report_download(request: HttpRequest, pk) -> HttpResponse:
     response = FileResponse(report.file.open("rb"), content_type=report.mime_type)
     response["Content-Disposition"] = content_disposition_header(True, report.original_name)
     response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
     return response
 
 
@@ -4914,4 +4919,5 @@ def report_download(request: HttpRequest, pk) -> HttpResponse:
     response = FileResponse(report.file.open("rb"), content_type=content_type)
     response["Content-Disposition"] = content_disposition_header(True, report.filename)
     response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
     return response

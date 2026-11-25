@@ -3,7 +3,7 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.utils.http import content_disposition_header
 from django.utils.translation import gettext
@@ -1008,6 +1008,7 @@ class EvidenceViewSet(
         )
         response["Content-Disposition"] = content_disposition_header(True, evidence.original_name)
         response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
         return response
 
 
@@ -1168,6 +1169,7 @@ class ExternalAuditDiligenceArtifactViewSet(
         )
         response["Content-Disposition"] = content_disposition_header(True, artifact.original_name)
         response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
         return response
 
 
@@ -1322,7 +1324,9 @@ class ExternalAuditReportViewSet(
             visible_findings = with_finding_status(
                 report.findings.filter(pk__in=scoped_findings(request.user).values("pk"))
             )
-            return Response(FindingSerializer(visible_findings, many=True).data)
+            return Response(
+                FindingSerializer(visible_findings, many=True, context=self.get_serializer_context()).data
+            )
         if not can_register_external_report(request.user, report.program, action="create"):
             raise PermissionDenied
         serializer = ExternalFindingInputSerializer(data=request.data)
@@ -1335,13 +1339,18 @@ class ExternalAuditReportViewSet(
             )
         except DjangoValidationError as exc:
             _translate_validation(exc)
-        return Response(FindingSerializer(finding).data, status=status.HTTP_201_CREATED)
+        return Response(
+            FindingSerializer(finding, context=self.get_serializer_context()).data,
+            status=status.HTTP_201_CREATED,
+        )
 
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):
         report = self.get_object()
         if not can_export_program(request.user, report.program):
             raise PermissionDenied
+        if not report.file:
+            raise Http404
         AuditEvent.append(
             action="DOWNLOAD",
             object_type="compliance.externalauditreport",
@@ -1353,6 +1362,7 @@ class ExternalAuditReportViewSet(
         response = FileResponse(report.file.open("rb"), content_type=report.mime_type)
         response["Content-Disposition"] = content_disposition_header(True, report.original_name)
         response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
         return response
 
 
@@ -1760,6 +1770,7 @@ class ReportViewSet(
         response = FileResponse(report.file.open("rb"), content_type=content_type)
         response["Content-Disposition"] = content_disposition_header(True, report.filename)
         response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
         return response
 
 
