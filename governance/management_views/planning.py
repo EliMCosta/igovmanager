@@ -1971,11 +1971,26 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
                 )
                 ensure_need_campaign_collecting(locked_campaign, need=locked_need)
                 ensure_need_contributor(request.user, locked_campaign, item.unit)
-                if locked_need is not None and locked_need.state not in {
-                    PlanningNeedState.DRAFT,
-                    PlanningNeedState.RETURNED,
-                }:
-                    raise PermissionDenied(gettext("The need is not editable by you."))
+                if locked_need is not None:
+                    if locked_need.state not in {
+                        PlanningNeedState.DRAFT,
+                        PlanningNeedState.RETURNED,
+                    }:
+                        raise PermissionDenied(gettext("The need is not editable by you."))
+                    for field in (
+                        "state",
+                        "requester_id",
+                        "submitted_at",
+                        "decided_by_id",
+                        "decided_at",
+                        "decision_reason",
+                        "merged_into_id",
+                        "manual_rank",
+                        "rank_override_reason",
+                        "inventory_item_id",
+                        "solution_snapshot",
+                    ):
+                        setattr(item, field, getattr(locked_need, field))
                 item.save()
                 form.save_m2m()
         except (ValidationError, PermissionDenied) as exc:

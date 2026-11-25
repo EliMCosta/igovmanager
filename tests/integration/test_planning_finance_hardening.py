@@ -331,13 +331,12 @@ def test_finance_import_scopes_supplier_lookup_to_user_visible_suppliers(unit, o
     )
     _make_contract(other_unit, "HIDDEN-C", supplier=hidden_supplier)
     actor = _grant_caps(
-        user_factory(username="unit_importer", unit=unit),
+        user_factory(role=None, username="unit_importer", unit=unit),
         [
             _cap(CapabilityCode.BUDGET_MANAGE, "read"),
             _cap(CapabilityCode.BUDGET_MANAGE, "create"),
             _cap(CapabilityCode.FINANCIAL_EXECUTE, "read"),
             _cap(CapabilityCode.FINANCIAL_EXECUTE, "create"),
-            _cap(CapabilityCode.SUPPLIERS_MANAGE, "read"),
         ],
         unit=unit,
     )
@@ -345,19 +344,21 @@ def test_finance_import_scopes_supplier_lookup_to_user_visible_suppliers(unit, o
         fiscal_year=YEAR, unit=unit, code="DOT-IMP", name="Import", initial_amount=Decimal("1000")
     )
     visible_pks = set(finance.suppliers_for(actor).values_list("pk", flat=True))
-    if hidden_supplier.pk not in visible_pks:
-        _, errors = finance_imports._build(
-            "forecast",
+    assert hidden_supplier.pk not in visible_pks
+    with pytest.raises(ValidationError, match="Supplier not found"):
+        finance_imports._build(
+            actor,
             {
-                "period": f"{YEAR}-06-01",
+                "entry_type": "COMMITMENT",
+                "reference": "NE-IMP-1",
+                "occurred_on": f"{YEAR}-06-01",
                 "amount": "150",
-                "appropriation_code": appropriation.code,
+                "appropriation": appropriation.code,
                 "supplier_tax_id": hidden_supplier.tax_id,
                 "description": "Attempt cross-unit supplier",
             },
-            actor,
+            set(),
         )
-        assert any("supplier" in err.lower() for err in errors)
 
 
 # ---------------------------------------------------------------------------
@@ -635,7 +636,7 @@ def test_solution_derive_blocks_cross_cycle_target_revision(client, planning_cas
 
     resp = client.post(
         reverse("management:planning-solution-derive", args=[solution.pk]),
-        {"target_revision": str(other_rev.pk)},
+        {"revision": str(other_rev.pk)},
     )
     assert resp.status_code == 404
 
@@ -911,3 +912,60 @@ def test_governance_decision_blocks_closed_edits_and_deletes_in_api_and_web(clie
     )
     cancel_decision(decision2, manager, reason="Superseded")
     assert api.delete(f"/api/v1/governance/decisions/{decision2.pk}/").status_code == 403
+
+
+def test_planning_need_edit_preserves_locked_server_fields_under_concurrent_return(
+    client, planning_case, monkeypatch
+):
+    manager, approver, _, foundation, need, _, _ = planning_case
+    m.PlanningNeedCampaign.objects.filter(foundation=foundation).update(
+        state=m.PlanningNeedCampaignState.OPEN
+    )
+    m.PlanningNeed.objects.filter(pk=need.pk).update(
+        state=m.PlanningNeedState.DRAFT,
+        requester=manager,
+        submitted_at=None,
+        decided_by=None,
+        decided_at=None,
+        decision_reason="",
+    )
+    need.refresh_from_db()
+
+    # Simulate a concurrent submit + return happening after the view loaded `need` and before select_for_update.
+    original_lock = m.PlanningNeed.objects.select_for_update
+    submitted_ts = timezone.now() - timedelta(minutes=5)
+    decided_ts = timezone.now() - timedelta(minutes=1)
+
+    def _simulate_concurrent_return(*args, **kwargs):
+        m.PlanningNeed.objects.filter(pk=need.pk).update(
+            state=m.PlanningNeedState.RETURNED,
+            submitted_at=submitted_ts,
+            decided_by=approver,
+            decided_at=decided_ts,
+            decision_reason="Clarify scope before resubmission.",
+        )
+        return original_lock(*args, **kwargs)
+
+    monkeypatch.setattr(m.PlanningNeed.objects, "select_for_update", _simulate_concurrent_return)
+    client.force_login(manager)
+    resp = client.post(
+        reverse("management:planning-need-edit", args=[need.campaign_id, need.pk]),
+        {
+            "code": need.code,
+            "unit": str(need.unit_id),
+            "category": need.category,
+            "title": "Updated need title",
+            "description": need.description,
+            "justification": need.justification,
+            "expected_outcome": need.expected_outcome,
+            "visibility": need.visibility,
+        },
+    )
+    assert resp.status_code == 302
+    need.refresh_from_db()
+    assert need.title == "Updated need title"
+    assert need.state == m.PlanningNeedState.RETURNED
+    assert need.submitted_at == submitted_ts
+    assert need.decided_by_id == approver.pk
+    assert need.decided_at == decided_ts
+    assert need.decision_reason == "Clarify scope before resubmission."
