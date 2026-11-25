@@ -134,8 +134,11 @@ def _validate_queued_execution(operation, *, resolve_dns=False):
 
     for item in operation.payload.get("items", []):
         if item.get("version_id"):
+            version = ItemVersion.objects.filter(pk=item["version_id"]).first()
+            if version is None:
+                raise ValidationError(gettext("Artifact unavailable."))
             check_artifact(
-                ItemVersion.objects.get(pk=item["version_id"]),
+                version,
                 actor=operation.requested_by,
                 automatic=True,
             )
@@ -618,7 +621,9 @@ def release_artifact(request, execution_id, version_id):
             "RELEASE_SIGNATURE_REJECTED", request=request, reason="invalid_signature_or_timestamp", status=401
         )
         return JsonResponse({"error": gettext("Invalid signature.")}, status=401)
-    version = ItemVersion.objects.get(pk=version_id)
+    version = ItemVersion.objects.filter(pk=version_id).first()
+    if version is None:
+        return JsonResponse({"error": gettext("Artifact unavailable.")}, status=404)
     artifact = version.guiding_revision if version.guiding_revision_id else version
     if not artifact.file:
         return JsonResponse({"error": gettext("This version has no file.")}, status=404)

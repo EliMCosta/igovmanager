@@ -89,5 +89,9 @@ def visible_jobs(user):
 
     if has_action_capability(user, CapabilityCode.JOBS_VIEW, "read", unit_id=""):
         return BackgroundJob.objects.all()
-    # Integration settings holders follow their synchronizations without reading the rest of the queue.
-    return BackgroundJob.objects.filter(job_type__startswith="glpi.")
+    if has_action_capability(
+        user, CapabilityCode.SETTINGS_INTEGRATIONS_VIEW, "read", unit_id=""
+    ) or has_action_capability(user, CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE, "read", unit_id=""):
+        # Integration settings holders follow their synchronizations without reading the rest of the queue.
+        return BackgroundJob.objects.filter(job_type__startswith="glpi.")
+    return BackgroundJob.objects.none()

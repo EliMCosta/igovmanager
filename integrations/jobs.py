@@ -250,12 +250,12 @@ def sync_connection(payload: dict) -> dict:
                     invalidate = getattr(legacy_counter, "_invalidate_item_list", None)
                     if callable(invalidate):
                         invalidate(item_type)
+            if failed and not processed:
+                raise GLPIError(gettext("No GLPI record could be synchronized."))
             if connection.operational_unit_id and operational_complete:
                 _verify_sync_lease()
                 connection.operational_synced_at = started_at
                 connection.save(update_fields=["operational_synced_at", "updated_at"])
-            if failed and not processed:
-                raise GLPIError(gettext("No GLPI record could be synchronized."))
             failed += retry_failed
             if time.monotonic() >= deadline:
                 raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
@@ -272,12 +272,13 @@ def sync_connection(payload: dict) -> dict:
                 raise GLPIError("; ".join(resource_errors))
             _verify_sync_lease()
             connection.last_sync_at = timezone.now()
-            connection.last_error = "; ".join(
+            raw_error = "; ".join(
                 [gettext("{value0} GLPI records failed; see the mappings in error.").format(value0=failed)]
                 + push_errors
                 if failed
                 else []
-            )[:8000]
+            )
+            connection.last_error = sanitize_connection_error(connection, raw_error) if raw_error else ""
             connection.save(update_fields=["last_sync_at", "last_error", "updated_at"])
         except SyncLeaseLostError:
             raise
