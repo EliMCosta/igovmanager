@@ -435,7 +435,7 @@ def decide_change(
         if meeting_date > timezone.localdate():
             raise ValidationError(gettext("The meeting date cannot be in the future."))
         if minutes_url := minutes_url.strip():
-            URLValidator()(minutes_url)
+            URLValidator(schemes=["http", "https"])(minutes_url)
         # A change can be decided again after a return or a stale approval: number its deliberations.
         # Manual or deleted decisions leave gaps and collisions in the prefix: take the next unused suffix.
         base = change.external_reference[:50].upper()
@@ -546,6 +546,20 @@ def close_change(change, actor, *, outcome, notes):
         and change.release_stages.filter(required=True).exclude(state="ACCEPTED").exists()
     ):
         raise ValidationError(gettext("Complete all mandatory release stages before closing the change."))
+    if outcome == ChangeStatus.IMPLEMENTED:
+        from governance.services.service_management import authorization_blockers
+
+        if blockers := authorization_blockers(change, actor):
+            raise ValidationError(blockers)
+    if outcome in {ChangeStatus.CANCELLED, ChangeStatus.RETURNED}:
+        from integrations.release_models import ReleaseExecution
+
+        if ReleaseExecution.objects.filter(
+            stage__change=change, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+        ).exists():
+            raise ValidationError(
+                gettext("Wait for confirmation of pending executions before changing the change status.")
+            )
     change.status = outcome
     if outcome == ChangeStatus.RETURNED:
         change.returned_by = actor
@@ -1231,7 +1245,9 @@ def review_measurement_errors(review, period_start, period_end, measurements) ->
     return _review_measurement_conflicts(review, period_start, period_end, measurements)
 
 
-def _lock_contract_review(review: ContractPerformanceReview, *select_related: str) -> ContractPerformanceReview:
+def _lock_contract_review(
+    review: ContractPerformanceReview, *select_related: str
+) -> ContractPerformanceReview:
     """Lock the contract before its monitoring record (canonical order) and refresh from the DB."""
     lock_graph()
     Contract.objects.select_for_update().filter(pk=review.contract_id).first()

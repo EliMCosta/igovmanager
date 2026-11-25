@@ -1327,9 +1327,7 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         contracts = authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)
         visible_unit_ids = {str(uid) for uid in contracts.values_list("unit_id", flat=True).distinct()}
         reviews = visible_contract_reviews(
-            ContractPerformanceReview.objects.filter(
-                contract__in=contracts, state=MeasurementState.APPROVED
-            ),
+            ContractPerformanceReview.objects.filter(contract__in=contracts, state=MeasurementState.APPROVED),
             user,
             visible_unit_ids,
         )
@@ -2578,6 +2576,41 @@ class IndicatorMeasurementSerializer(ValidatedModelSerializer):
 
 
 class ChangeAssessmentSerializer(ValidatedModelSerializer):
+    def get_fields(self):
+        from governance.service_management_models import ChangePolicy
+        from governance.services.service_management import visible
+
+        fields = super().get_fields()
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated and "policy" in fields:
+            policies = visible(user, ChangePolicy)
+            if self.instance is not None and getattr(self.instance, "policy_id", None):
+                policies = (policies | ChangePolicy.objects.filter(pk=self.instance.policy_id)).distinct()
+            fields["policy"].queryset = policies
+        return fields
+
+    def to_internal_value(self, data):
+        from governance.service_management_models import ChangePolicy
+        from governance.services.service_management import visible
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if (
+            self.instance is not None
+            and self.instance.policy_id
+            and user is not None
+            and user.is_authenticated
+            and not visible(user, ChangePolicy).filter(pk=self.instance.policy_id).exists()
+        ):
+            attrs = super().to_internal_value(data)
+            if "policy" in attrs and getattr(attrs["policy"], "pk", None) != self.instance.policy_id:
+                raise exceptions.PermissionDenied(gettext("The policy is out of your scope."))
+            if not self.partial and "policy" not in attrs:
+                attrs["policy"] = self.instance.policy
+            return attrs
+        return super().to_internal_value(data)
+
     def to_representation(self, instance):
         data = super().to_representation(instance)
         # The complete authorization context may include dependent units. Its
@@ -2609,6 +2642,7 @@ class ChangeAssessmentSerializer(ValidatedModelSerializer):
             "returned_at",
             "return_reason",
             "decision_notes",
+            "implementation_notes",
             "risk_score",
             "risk_level",
         ]

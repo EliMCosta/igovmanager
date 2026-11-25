@@ -2,6 +2,7 @@
 
 import json
 from datetime import timedelta
+from pathlib import Path
 from uuid import UUID
 
 from django import forms
@@ -267,10 +268,14 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
             # A stage carries out a change in preparation, under decision or approved; its own change
             # stays (XCUT-11). Drafts are offered so every stage is planned before the one decision
             # (R4-XCUT-01); each option says where its change stands.
-            field.queryset = field.queryset.filter(
-                Q(status__in=["DRAFT", "RETURNED", "ASSESSED", "APPROVED"])
-                | Q(pk=getattr(instance, "change_id", None))
-            )
+            if instance and instance.change_id and not field.queryset.filter(pk=instance.change_id).exists():
+                field.queryset = field.queryset.none()
+                field.disabled = True
+            else:
+                field.queryset = field.queryset.filter(
+                    Q(status__in=["DRAFT", "RETURNED", "ASSESSED", "APPROVED"])
+                    | Q(pk=getattr(instance, "change_id", None))
+                )
             field.label_from_instance = lambda change: f"{change} ({change.get_status_display()})"
             # Choosing an approved change widens its authorized scope: the form says so on the spot
             # (static/js/form-sections.js), as it does on re-display (R4-XCUT-02).
@@ -415,6 +420,15 @@ def edit_record(request, kind, pk=None):
     if not _can_write(request.user, model, "update" if pk else "create"):
         raise PermissionDenied
     instance = get_object_or_404(api.scoped(request.user, model), pk=pk) if pk else None
+    if instance is not None:
+        if not _can_write(request.user, model, "update", str(api.unit_of(instance) or "")):
+            raise PermissionDenied
+        if model in {VersionProject, ReleaseDelivery}:
+            from work.permissions import can_manage_project
+
+            project = instance.project if model is VersionProject else instance.contribution.project
+            if not can_manage_project(request.user, project):
+                raise PermissionDenied
     # Validation copies the posted change onto the instance: what the stage carried until now.
     stored_change = str(getattr(instance, "change_id", None) or "")
     initial = {name: request.GET[name] for name in serializer_class.Meta.fields if name in request.GET}
@@ -737,7 +751,11 @@ def version_edit(request, pk=None):
                 from core.audit import json_value
 
                 if version:
+                    services.lock_releases()
+                    version = ItemVersion.objects.select_for_update().get(pk=version.pk)
                     services.require_version(request.user, version, "update")
+                    if version.state != ItemVersion.State.DRAFT:
+                        raise PermissionDenied
                     version.label, version.notes, version.content, version.url = (
                         values["label"],
                         values["notes"],
@@ -1212,7 +1230,14 @@ def record_detail(request, kind="releases", pk=None):
             if context["catalog_create_url"]
             else ""
         )
-        context["new_project_url"] = reverse("management:release-project-create", args=[obj.pk])
+        context["new_project_url"] = (
+            reverse("management:release-project-create", args=[obj.pk])
+            if has_action_capability(
+                request.user, services.VERSION_CAP, "update", unit_id=str(obj.unit_id or "")
+            )
+            and has_action_capability(request.user, "portfolio.projects.manage", "create")
+            else ""
+        )
         can_download = has_action_capability(
             request.user, services.VERSION_CAP, "export", unit_id=str(obj.unit_id or "")
         )
@@ -1394,11 +1419,18 @@ def record_action(request, kind, pk, operation):
     }
     try:
         if kind == "targets" and operation == "confirm":
-            version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=request.POST.get("version"))
+            services.require(request.user, services.EXECUTE_CAP, "execute", obj.unit_id)
+            version_raw = request.POST.get("version") or ""
+            try:
+                version_pk = UUID(version_raw)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError(gettext_lazy("Select a valid version.")) from exc
+            version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=version_pk)
             services.confirm_baseline(
                 actor=request.user, target=obj, version=version, notes=request.POST.get("notes", "")
             )
         elif kind == "releases" and operation == "reassign-owner":
+            services.require(request.user, services.RELEASE_CAP, "reassign", obj.unit_id)
             try:
                 assignee = get_object_or_404(
                     get_user_model().objects.filter(is_active=True), pk=request.POST.get("assignee")
@@ -1420,6 +1452,14 @@ def record_action(request, kind, pk, operation):
             elif operation in {"activate", "deactivate"}:
                 kwargs["action"] = operation.upper()
             elif operation == "confirm-result":
+                unit_id = str(obj.unit_id or "")
+                if not (
+                    has_action_capability(request.user, services.EXECUTE_CAP, "execute", unit_id=unit_id)
+                    or has_action_capability(request.user, services.ROLLBACK_CAP, "execute", unit_id=unit_id)
+                ):
+                    raise PermissionDenied(
+                        gettext("You do not have this permission in the scope of the registration.")
+                    )
                 # resolve_execution refuses any other result.
                 kwargs["status"] = request.POST.get("result", "")
                 kwargs["performed_by"] = request.POST.get("performed_by", "")
@@ -1474,7 +1514,7 @@ def version_download(request, pk):
     return FileResponse(
         snapshot,
         as_attachment=True,
-        filename=version.original_name,
+        filename=version.original_name or Path(version.file.name).name or "artifact",
         content_type="application/octet-stream",
     )
 
@@ -1485,6 +1525,9 @@ def project_create(request, pk):
     from work.services import create_project
 
     version = get_object_or_404(api.scoped(request.user, ItemVersion), pk=pk)
+    services.require_version(request.user, version, "update")
+    if not has_action_capability(request.user, "portfolio.projects.manage", "create"):
+        raise PermissionDenied
     catalog_context = version_context(request, version)
     form = ProjectForm(request.POST or None, actor=request.user)
     if request.method == "POST" and form.is_valid():

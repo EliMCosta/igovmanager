@@ -3804,6 +3804,16 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         return response.Response(self.get_serializer(measurement).data)
 
 
+class _ChangeCancelPermission(permissions.BasePermission):
+    """Allow execute-capable callers or update-capable owners/requesters (checked per-object in cancel)."""
+
+    def has_permission(self, request, view):
+        return any(
+            has_action_capability(request.user, CapabilityCode.CHANGES_MANAGE, action)
+            for action in ("execute", "update")
+        )
+
+
 class ChangeAssessmentViewSet(ScopedModelViewSet):
     @decorators.action(detail=True, methods=["post"], url_path="authorize-standard")
     def authorize_standard(self, request, pk=None):
@@ -3838,7 +3848,47 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
         "return_item": (CapabilityCode.CHANGES_REVIEW,),
         "approve": (CapabilityCode.CHANGES_REVIEW,),
         "reject": (CapabilityCode.CHANGES_REVIEW,),
+        "reassign": (CapabilityCode.CHANGES_REVIEW,),
     }
+
+    def get_permissions(self):
+        if self.action == "cancel":
+            return [_ChangeCancelPermission()]
+        return super().get_permissions()
+
+    def get_queryset(self):
+        if self.action == "cancel":
+            roles = tuple(
+                dict.fromkeys(
+                    candidate
+                    for action in ("execute", "update")
+                    for candidate in action_capability_candidates(CapabilityCode.CHANGES_MANAGE, action)
+                )
+            )
+            return scope_queryset(
+                super(ScopedModelViewSet, self).get_queryset(),
+                self.request.user,
+                self.unit_field,
+                roles=roles,
+            )
+        queryset = super().get_queryset()
+        if self.action in {"update", "partial_update", "destroy"}:
+            return queryset.select_for_update(of=("self",))
+        return queryset
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        from governance.services.releases import lock_releases
+
+        lock_releases()
+        return super().update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        from governance.services.releases import lock_releases
+
+        lock_releases()
+        return super().destroy(request, *args, **kwargs)
 
     def _check_targets(self, serializer):
         targets = serializer.validated_data.get("target_nodes")
@@ -3895,13 +3945,17 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
             unit_id=str(change.unit_id),
         ):
             raise PermissionDenied(gettext("The decision requires the role of governance manager."))
+        raw_meeting_date = str(request.data.get("meeting_date") or "").strip()
         try:
+            meeting_date = parse_date(raw_meeting_date) if raw_meeting_date else None
+            if raw_meeting_date and meeting_date is None:
+                raise ValueError("Invalid meeting date.")
             change = decide_change(
                 change,
                 request.user,
                 approve=approve,
                 notes=str(request.data.get("notes") or ""),
-                meeting_date=parse_date(str(request.data.get("meeting_date") or "")),
+                meeting_date=meeting_date,
                 minutes_url=str(request.data.get("minutes_url") or ""),
             )
         except ValueError as exc:
@@ -3948,7 +4002,20 @@ class ChangeAssessmentViewSet(ScopedModelViewSet):
 
     @decorators.action(detail=True, methods=["post"])
     def cancel(self, request, pk=None):
-        return self._close(request, ChangeStatus.CANCELLED)
+        from governance.services.oversight import own_withdrawal
+
+        change = self.get_object()
+        required_action = (
+            "update" if own_withdrawal(change, request.user, ChangeStatus.CANCELLED) else "execute"
+        )
+        if not has_action_capability(
+            request.user,
+            CapabilityCode.CHANGES_MANAGE,
+            required_action,
+            unit_id=str(change.unit_id),
+        ):
+            raise PermissionDenied(gettext("You do not have permission to cancel this change."))
+        return self._close(request, ChangeStatus.CANCELLED, change=change)
 
     @decorators.action(detail=True, methods=["post"])
     def replan(self, request, pk=None):

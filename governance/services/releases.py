@@ -465,6 +465,10 @@ def protect_release_edit(release):
     old = Release.objects.filter(pk=release.pk).first()
     if not old:
         return
+    if old.unit_id != release.unit_id and release.stages.exists():
+        raise ValidationError(
+            {"unit": gettext("Remove or recreate stages before changing the release unit.")}
+        )
     frozen = (
         "code",
         "title",
@@ -1473,22 +1477,43 @@ def schedule_releases():
         .select_related("release__approved_by")
     ):
         if stage.planned_end <= now:
-            expired = gettext_lazy("Window expired; replan the stage.")
-            stage.state, stage.blocker, stage.blocker_i18n = "BLOCKED", str(expired), freeze_text(expired)
-            stage.save()
+            with transaction.atomic():
+                lock_releases()
+                locked = ReleaseStage.objects.select_for_update().select_related("release").get(pk=stage.pk)
+                if (
+                    locked.release.state not in {"APPROVED", "RUNNING"}
+                    or locked.state not in {"PLANNED", "BLOCKED"}
+                    or locked.planned_end > now
+                ):
+                    continue
+                expired = gettext_lazy("Window expired; replan the stage.")
+                expired_text = str(expired)
+                if locked.state == "BLOCKED" and locked.blocker == expired_text:
+                    continue
+                locked.state, locked.blocker, locked.blocker_i18n = (
+                    "BLOCKED",
+                    expired_text,
+                    freeze_text(expired),
+                )
+                locked.save()
             continue
         try:
             start_execution(actor=stage.release.approved_by, stage=stage)
         except (ValidationError, PermissionDenied) as exc:
-            stage.refresh_from_db()
-            if stage.state not in {"PLANNED", "BLOCKED"}:
-                continue
-            blocker = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
-            if blocker != stage.blocker:
-                recipe = refusal_recipe(exc)
-                stage.state, stage.blocker, stage.blocker_i18n = "BLOCKED", blocker, recipe
-                stage.save()
-                event(stage.release, None, "BLOCKED", thaw_text(recipe, blocker), stage)
+            with transaction.atomic():
+                lock_releases()
+                locked = ReleaseStage.objects.select_for_update().select_related("release").get(pk=stage.pk)
+                if locked.release.state not in {"APPROVED", "RUNNING"} or locked.state not in {
+                    "PLANNED",
+                    "BLOCKED",
+                }:
+                    continue
+                blocker = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+                if blocker != locked.blocker or locked.state != "BLOCKED":
+                    recipe = refusal_recipe(exc)
+                    locked.state, locked.blocker, locked.blocker_i18n = "BLOCKED", blocker, recipe
+                    locked.save()
+                    event(locked.release, None, "BLOCKED", thaw_text(recipe, blocker), locked)
     for operation in ReleaseExecution.objects.filter(state="RUNNING", deadline__lte=now):
         with transaction.atomic():
             lock_releases()

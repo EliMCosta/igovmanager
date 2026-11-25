@@ -6,6 +6,7 @@ import json
 import ssl
 import time
 from datetime import timedelta
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
@@ -127,6 +128,8 @@ def _validate_queued_execution(operation, *, resolve_dns=False):
         "execute",
         stage.unit_id,
     )
+    if operation.executor.manual:
+        raise ValidationError(gettext("Manual executors are confirmed by people, not dispatched."))
     validate_endpoint(operation.executor.endpoint, resolve=resolve_dns)
 
     for item in operation.payload.get("items", []):
@@ -461,12 +464,14 @@ def resolve_execution(*, actor, stage, status, notes, performed_by="", performed
     if status not in {"SUCCEEDED", "FAILED"} or not notes.strip():
         raise ValidationError(gettext("Enter the confirmed result and its evidence."))
     operation = (
-        ReleaseExecution.objects.select_related("stage__release", "stage__target", "executor")
+        ReleaseExecution.objects.select_for_update(of=("self", "stage", "stage__release"))
+        .select_related("stage__release", "stage__target", "executor")
         .filter(stage=stage, state="VERIFYING")
         .first()
     )
     if not operation:
         raise ValidationError(gettext("There is no execution awaiting confirmation for this stage."))
+    stage = operation.stage
     require(
         actor,
         EXECUTE_CAP if operation.action in {"DEPLOY", "ACTIVATE"} else ROLLBACK_CAP,
@@ -544,6 +549,9 @@ def release_callback(request, execution_id):
         if abs(int(time.time()) - int(timestamp)) > 300:
             raise ValueError
     except ValueError:
+        security_event(
+            "RELEASE_SIGNATURE_REJECTED", request=request, reason="invalid_signature_or_timestamp", status=401
+        )
         return JsonResponse({"error": gettext("Timestamp invalid or expired.")}, status=401)
     provided = request.headers.get("X-GovTIC-Signature", "")
     expected = signature(operation.executor.secret, request.body, timestamp)
@@ -617,6 +625,6 @@ def release_artifact(request, execution_id, version_id):
     return FileResponse(
         snapshot,
         as_attachment=True,
-        filename=artifact.original_name,
+        filename=artifact.original_name or Path(artifact.file.name).name or "artifact",
         content_type="application/octet-stream",
     )
