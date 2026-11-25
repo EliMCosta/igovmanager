@@ -1,12 +1,14 @@
 {% extends 'management/base.html' %}
-{% load i18n %}{% block content %}
+{% load i18n %}
+{% block title %}{% translate "Analyze need for control adjustment" %}{% endblock %}
+{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ finding.display_title }}</span>
     <h1>{% translate "Analyze need for control adjustment" %}</h1>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% module_link "compliance:finding-detail" %}<a href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{% translate "Back to finding" %}</a>{% endmodule_link %}
+    {% module_link "compliance:finding-detail" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:finding-detail' finding.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to finding") %}</a>{% endmodule_link %}
   </div>
 </header>
 <section class="panel">
@@ -17,7 +19,7 @@
   <p>{% translate "Action:" %} {{ disposition.action.title }}</p>
   {% endif %}{% if disposition.baseline %}{% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' disposition.baseline_id %}{% endscope_link %}">{% translate "Review of the planning" %}</a>{% endmodule_link %}{% endif %}{% else %}
   <p>{% translate "Correction and review require an action with a person responsible and a deadline. Keeping the plan as is requires a justification." %}</p>
-  <form data-disposition-form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% translate "Registration destination" %}</button></form>{% endif %}
+  <form data-disposition-form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button type="submit" class="ui-button ui-button-primary">{% translate "Registration destination" %}</button></form>{% endif %}
 </section>
 {% endblock %}
 

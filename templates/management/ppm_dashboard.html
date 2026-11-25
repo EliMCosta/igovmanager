@@ -223,7 +223,7 @@
   <div class="border-b py-2">
     <strong>{{ rel.source_title }}</strong> — {{ rel.label }} — <strong>{{ rel.target_title }}</strong> <span class="ui-badge ui-tone-light">{{ rel.origin }}</span>{% if rel.outside %} · {% translate "Outside the current filter or page" %}{% endif %}{% if rel.pending %} · {% translate "Predecessor pending" %}{% endif %}{% if rel.conflict %} · {% translate "Deadline conflict" %}{% endif %}{% if rel.review %} · {% translate "Cancelled predecessor: review relationship" %}{% endif %}
     <p>{{ rel.justification }}</p>
-    {% if can_manage and rel.origin_code == "MANAGEMENT" and rel.source == subject_row.key or can_manage and rel.origin_code == "MANAGEMENT" and rel.target == subject_row.key %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'remove-relation' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="relation" value="{{ rel.id }}"><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% blocktranslate with value0=rel.source_title value1=rel.target_title %}Remove the relationship between {{ value0 }} and {{ value1 }}? Its alerts will no longer be displayed.{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Remove relation") %}</button></form>{% endif %}
+    {% if can_manage and rel.origin_code == "MANAGEMENT" and rel.source == subject_row.key or can_manage and rel.origin_code == "MANAGEMENT" and rel.target == subject_row.key %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'remove-relation' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="relation" value="{{ rel.id }}"><button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% blocktranslate with value0=rel.source_title value1=rel.target_title %}Remove the relationship between {{ value0 }} and {{ value1 }}? Its alerts will no longer be displayed.{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Remove relation") %}</button></form>{% endif %}
   </div>
   {% empty %}
   <p>{% translate "No relation visible in this selection." %}</p>
@@ -242,7 +242,7 @@
 </section>
 <section class="panel mb-4" id="ppm-reports">
   <h2>{% translate "Executive report" %}</h2>
-  {% if can_manage %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'report' %}?{{ action_query }}{% endscope_link %}" class="ppm-form" data-track-unsaved {% if report_form.is_bound %}data-ppm-unsaved{% endif %}>{% csrf_token %}{% include "management/_form_fields.html" with form=report_form %}<button class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Publish report") %}</button></form>{% endif %}{% for report in reports %}
+  {% if can_manage %}<form method="post" action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'report' %}?{{ action_query }}{% endscope_link %}" class="ppm-form" data-track-unsaved {% if report_form.is_bound %}data-ppm-unsaved{% endif %}>{% csrf_token %}{% include "management/_form_fields.html" with form=report_form %}<button type="submit" class="ui-button ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Publish report") %}</button></form>{% endif %}{% for report in reports %}
   <article class="border-t mt-4 pt-4">
     <strong>{{ report.health_label }}</strong> · {{ report.author }} · {{ report.date_label }}<p>{{ report.comment|linebreaksbr }}</p>
     {% if report.next_steps %}
@@ -266,9 +266,9 @@
       type="search"
       data-ppm-search="ppm-child"
       placeholder="{% translate "Enter part of the name" %}"><label class="ui-label" for="ppm-child">{% translate "Project or program" %}</label><select class="ui-select" name="child" id="ppm-child" required><option value="">{% translate "Select a record" %}</option>{% for value,label in association_choices %}<option value="{{ value }}"
-      {% if value == posted_action.child or association_choices|length == 1 %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Associate") %}</button></form>{% endif %}{% for link in memberships %}<form class="mt-2"
+      {% if value == posted_action.child or association_choices|length == 1 %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="link" label=_("Associate") %}</button></form>{% endif %}{% for link in memberships %}<form class="mt-2"
       method="post"
-      action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'dissociate' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="membership" value="{{ link.pk }}">{{ link.child }} <button class="ui-button ui-button-small ui-button-destructive"
+      action="{% scope_link %}{% url 'management:ppm-action' kind subject.pk 'dissociate' %}?{{ action_query }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="membership" value="{{ link.pk }}">{{ link.child }} <button type="submit" class="ui-button ui-button-small ui-button-destructive"
       data-confirm="{% blocktranslate with value0=link.child value1=subject %}Unlink {{ value0 }} from {{ value1 }}? Indicators will be recalculated.{% endblocktranslate %}">{% include "_action_icon.html" with name="unlink" label=_("Dissociate") %}</button></form>{% endfor %}
 </section>
 {% endif %}
@@ -284,7 +284,7 @@
   </p>
   <p>
     <label class="ui-label" for="ppm-justification">{% translate "Reason" %}</label><textarea class="ui-input" id="ppm-justification" name="justification" required rows="2">{{ posted_action.justification }}</textarea></p>
-  <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Add relation") %}</button></form>
+  <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Add relation") %}</button></form>
 </section>
 {% endif %}{% endif %}
 <section class="panel mb-4">

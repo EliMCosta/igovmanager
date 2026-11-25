@@ -13,7 +13,7 @@
     <h2>{% translate "Simulate schedule" %}</h2>
   </div>
   <p class="text-muted mb-4">{% translate "Review changes before applying. Tasks initiated, closed and external remain fixed." %}</p>
-  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Simulate") %}</button></form>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=form %}<button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="search" label=_("Simulate") %}</button></form>
 </section>
 {% if simulation %}
 <section class="panel">
@@ -60,7 +60,7 @@
     {% for conflict in simulation.conflicts %}<li>{{ conflict }}</li>{% endfor %}
   </ul>
 </div>
-{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button class="ui-button ui-button-primary" data-confirm="{% translate "Apply the simulated schedule changes to this project?" %}">{% include "_action_icon.html" with name="check" label=_("Apply schedule") %}</button></form>{% endif %}
+{% else %}<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ simulation.token }}"><button type="submit" class="ui-button ui-button-primary" data-confirm="{% translate "Apply the simulated schedule changes to this project?" %}">{% include "_action_icon.html" with name="check" label=_("Apply schedule") %}</button></form>{% endif %}
 </section>
 {% endif %}
 {% module_link "management:project-workspace" hide %}<a class="ui-button ui-button-secondary my-4" href="{% scope_link %}{% url 'management:project-workspace' project.pk project.default_work_view %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Return to tasks") %}</a>{% endmodule_link %}{% endblock %}

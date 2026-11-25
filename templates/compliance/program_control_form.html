@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
-{% load i18n %}{% load static %}{% static 'img/icons.svg' as icon_sprite %}{% block title %}{{ title }}{% endblock %}{% block content %}
+{% load static %}{% static 'img/icons.svg' as icon_sprite %}{% block title %}{{ title }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ item.baseline.program.code|record_code }} · {{ item.control.code|record_code }}</span>
@@ -16,7 +16,7 @@
       <h2>{% translate "Control settings" %}</h2>
       <form method="post" novalidate>{% csrf_token %}{% include "management/_form_errors.html" %}{% include "management/_form_sections.html" %}
       <div class="form-actions-sticky">
-        <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save configuration") %}</button>{% module_link cancel_url hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}" title="{% translate "Back" %}" aria-label="{% translate "Back" %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% endmodule_link %}
+        <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save configuration") %}</button>{% module_link cancel_url hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}" title="{% translate "Back" %}" aria-label="{% translate "Back" %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% endmodule_link %}
       </div>
       </form>
     </section>
@@ -28,14 +28,14 @@
     <p class="text-sm text-muted">{% translate "It is mandatory to maintain at least one R and exactly one A. The operational manager is always an R." %}</p>
     {% for assignment in item.responsibilities.all %}
     <div class="person-row">
-      <span><strong>{{ assignment.get_responsibility_display }} ({{ assignment.responsibility }})</strong><br>{{ assignment.user.get_full_name|default:assignment.user.username }}</span>{% if assignment.responsibility != 'R' or assignment.user_id != item.owner_id %}{% module_link "compliance:control-responsibility-remove" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:control-responsibility-remove' assignment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the removal of this responsibility?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
+      <span><strong>{{ assignment.get_responsibility_display }} ({{ assignment.responsibility }})</strong><br>{{ assignment.user.get_full_name|default:assignment.user.username }}</span>{% if assignment.responsibility != 'R' or assignment.user_id != item.owner_id %}{% module_link "compliance:control-responsibility-remove" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:control-responsibility-remove' assignment.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the removal of this responsibility?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
     </div>
     {% empty %}
     <p class="text-danger">{% translate "No responsibility assigned." %}</p>
     {% endfor %}
     <hr>
       <h3 class="text-sm">{% translate "Add responsibility" %}</h3>
-      {% module_link "compliance:control-responsibility-add" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:control-responsibility-add' item.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=responsibility_form %}<button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Add") %}</button></form>{% endmodule_link %}
+      {% module_link "compliance:control-responsibility-add" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:control-responsibility-add' item.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=responsibility_form %}<button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Add") %}</button></form>{% endmodule_link %}
     </section>
   </div>
 </div>

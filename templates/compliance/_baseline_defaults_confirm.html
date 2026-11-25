@@ -16,7 +16,7 @@
 {% else %}
 <div class="ui-table-scroll mb-4">
 <table class="ui-table">
-  <thead><tr><th>{% translate "Control" %}</th><th>{% translate "Field" %}</th><th>{% translate "Before" context "audit value" %}</th><th>{% translate "After" context "audit value" %}</th></tr></thead>
+  <thead><tr><th scope="col">{% translate "Control" %}</th><th scope="col">{% translate "Field" %}</th><th scope="col">{% translate "Before" context "audit value" %}</th><th scope="col">{% translate "After" context "audit value" %}</th></tr></thead>
   <tbody>
     {% for control, field, before, after in changes %}<tr><td data-label="{% translate "Control" %}">{{ control }}</td><td data-label="{% translate "Field" %}">{{ field }}</td><td data-label="{% translate "Before" context "audit value" %}">{{ before }}</td><td data-label="{% translate "After" context "audit value" %}">{{ after }}</td></tr>{% endfor %}
   </tbody>

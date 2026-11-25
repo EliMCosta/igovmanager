@@ -165,9 +165,11 @@
   <p class="ui-hint mb-3">{% translate "Verify your saved configuration by delivering a test message to an inbox you control." %}</p>
   <form method="post" action="{% scope_link %}{% url 'management:email-settings-test' %}{% endscope_link %}" class="email-test-form">
     {% csrf_token %}
+    {% include "management/_form_errors.html" with form=test_form %}
     <div class="email-test-field">
       <label class="ui-label" for="{{ test_form.recipient_email.id_for_label }}">{{ test_form.recipient_email.label }}</label>
       {{ test_form.recipient_email }}
+      {% if test_form.recipient_email.errors %}<div class="ui-error block" id="{{ test_form.recipient_email.auto_id }}_error">{% for error in test_form.recipient_email.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
     </div>
     <button type="submit" class="ui-button ui-button-secondary"{% if transport_disabled %} disabled{% endif %}>{% include "_action_icon.html" with name="check" label=_("Send test e-mail") %}</button>
   </form>

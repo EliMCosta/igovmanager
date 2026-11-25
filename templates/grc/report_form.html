@@ -1,6 +1,7 @@
 {% extends 'management/base.html' %}
 {% load i18n %}
 {% load static %}
+{% block title %}{{ title|default:_("Prepare periodic report") }}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -35,7 +36,7 @@
 {{ risk_columns|json_script:'risk-column-data' }}
 {{ performance_columns|json_script:'performance-column-data' }}
 {{ defaults|json_script:'default-column-data' }}
-<script src="{% static 'js/grc-reports.js' %}" defer></script>
 {% endblock %}
 
+{% block scripts %}<script src="{% static 'js/grc-reports.js' %}" defer></script>{% endblock %}
 {% block local_navigation %}{% endblock %}

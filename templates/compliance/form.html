@@ -35,7 +35,7 @@
     <h2 id="campaign-preview-title" class="text-base">{% translate "Campaign eligibility and control assignments" %}</h2>
     <p>{% translate "Preview eligibility and optionally override the first-line assessor or second-line reviewer per control. Controls left on default follow the baseline control configuration or the campaign default reviewer." %}</p>
     <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table">
-      <thead><tr><th>{% translate "Control" %}</th><th>{% translate "Selected" %}</th><th>{% translate "Situation" %}</th><th>{% translate "First-line assessor" %}</th><th>{% translate "Second-line reviewer" %}</th></tr></thead>
+      <thead><tr><th scope="col">{% translate "Control" %}</th><th scope="col">{% translate "Selected" %}</th><th scope="col">{% translate "Situation" %}</th><th scope="col">{% translate "First-line assessor" %}</th><th scope="col">{% translate "Second-line reviewer" %}</th></tr></thead>
       <tbody>{% for row in campaign_preview %}<tr>
         <td data-label="{% translate "Control" %}">{{ row.code }}</td>
         <td data-label="{% translate "Selected" %}">{% if row.selected %}{% translate "Yes" %}{% else %}{% translate "No" %}{% endif %}</td>

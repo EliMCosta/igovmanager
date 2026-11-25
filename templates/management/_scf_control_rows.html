@@ -1,7 +1,7 @@
 {% load i18n igovmanager %}
 <div class="panel ui-table-scroll operational-table" data-scroll-region><table class="ui-table ui-table-compact">
 <caption class="sr-only">{% translate "SCF source control ratings" %}</caption>
-<thead><tr><th>{% translate "Control" %}</th><th>{% translate "Title" %}</th><th>{% translate "Source rating" %}</th></tr></thead>
+<thead><tr><th scope="col">{% translate "Control" %}</th><th scope="col">{% translate "Title" %}</th><th scope="col">{% translate "Source rating" %}</th></tr></thead>
 <tbody>{% for row in page %}<tr><td data-label="{% translate 'Control' %}">{% if row.url %}<a class="record-link" href="{% scope_link %}{{ row.url }}{% endscope_link %}">{{ row.code|record_code }}</a>{% else %}{{ row.code|record_code }}{% endif %}</td><td data-label="{% translate 'Title' %}" lang="en">{{ row.title }}</td><td data-label="{% translate 'Source rating' %}" lang="en">{{ row.likelihood }}</td></tr>
 {% empty %}<tr><td colspan="3">{% translate "No source ratings found." %}</td></tr>{% endfor %}</tbody></table></div>
 {% include "management/_pagination.html" %}

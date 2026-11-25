@@ -52,15 +52,19 @@
     const updatedMetrics = doc.querySelector("[data-work-metrics]");
     if (metrics && updatedMetrics) {
       window.GovActionUI?.dispose(metrics);
+      metrics.dispatchEvent(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: metrics } }));
       metrics.replaceWith(updatedMetrics);
       window.GovActionUI?.initialize(updatedMetrics);
+      updatedMetrics.dispatchEvent(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: updatedMetrics } }));
     }
     const scroll = GovKanban.scrollState(root.querySelector(".project-board"));
     window.GovActionUI?.dispose(root);
+    root.dispatchEvent(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: root } }));
     root.replaceWith(replacement);
     root = replacement;
     initialize();
     window.GovActionUI?.initialize(root);
+    root.dispatchEvent(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: root } }));
     GovKanban.restoreScroll(root.querySelector(".project-board"), scroll);
   }
   async function save(form, data, revert) {
@@ -99,7 +103,8 @@
       revert?.();
       // fetch rejects with a TypeError whose message is the browser's raw English text.
       announce(error instanceof TypeError ? gettext("Connection failure. Refresh the board before trying again.") : error.message, true);
-      root.querySelector("[data-work-refresh]").hidden = false;
+      const refreshButton = root.querySelector("[data-work-refresh]");
+      if (refreshButton) refreshButton.hidden = false;
     } finally {
       card?.removeAttribute("aria-busy");
       setBusy(false);
@@ -110,9 +115,12 @@
     if (root.dataset.workBoard === "tasks") {
       const select = form.elements.target_status || form.elements.namedItem("action");
       const required = form.elements.target_status ? select.selectedOptions[0]?.dataset.reasonRequired === "true" : reasons.has(select.value);
-      form.querySelector("[data-work-reason]").hidden = !form.elements.target_status && !required;
-      form.elements.justification.required = required;
-      form.elements.justification.disabled = !form.elements.target_status && !required;
+      const reasonBox = form.querySelector("[data-work-reason]");
+      if (reasonBox) reasonBox.hidden = !form.elements.target_status && !required;
+      if (form.elements.justification) {
+        form.elements.justification.required = required;
+        form.elements.justification.disabled = !form.elements.target_status && !required;
+      }
     } else {
       const destination = form.elements.destination.value;
       for (const option of form.elements.before.options) {

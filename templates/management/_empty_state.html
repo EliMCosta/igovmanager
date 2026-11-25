@@ -12,7 +12,7 @@ Standard empty state. Params:
 {% static 'img/icons.svg' as icon_sprite %}
 <div class="empty-state{% if variant == 'error' %} empty-state-error{% endif %}{% if variant == 'compact' %} empty-state-compact{% endif %}">
   <div class="empty-state-content">
-    <span class="empty-state-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#{{ icon|default:'inbox' }}"></use></svg></span>
+    <span class="empty-state-icon" aria-hidden="true"><svg class="icon icon-lg" aria-hidden="true"><use href="{{ icon_sprite }}#{{ icon|default:'inbox' }}"></use></svg></span>
     <h2 class="empty-state-title">{{ title }}</h2>
     {% if filtered %}<p>{% translate "Adjust or clear the filters to see more results." %}</p>{% elif message %}<p>{{ message }}</p>{% endif %}
     {% if actor_hint and not action_url and not filtered %}<p class="empty-state-hint">{{ actor_hint }}</p>{% endif %}

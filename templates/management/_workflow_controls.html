@@ -21,7 +21,7 @@
               {% endfor %}
             </select>
           </label>
-          <button class="ui-button ui-button-small ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="send" label=submit_confirmation_label|default:_("Send for review") %}</button>
+          <button type="submit" class="ui-button ui-button-small ui-button-primary" data-action-keep>{% include "_action_icon.html" with name="send" label=submit_confirmation_label|default:_("Send for review") %}</button>
         </form>
       </details>
     {% elif workflow.submit_blocked and submit_url %}
@@ -32,7 +32,7 @@
       <form method="post" action="{% scope_link %}{{ approve_url }}{% endscope_link %}">
         {% csrf_token %}
         {% if return_to_list %}<input type="hidden" name="return_to" value="list">{% endif %}
-        <button class="ui-button ui-button-small ui-button-success" data-action-keep data-confirm="{{ approve_confirmation|default:_("Do you confirm the approval of this item?") }}">{% include "_action_icon.html" with name="check" label=approve_label|default:_("Approve") %}</button>
+        <button type="submit" class="ui-button ui-button-small ui-button-success" data-action-keep data-confirm="{{ approve_confirmation|default:_("Do you confirm the approval of this item?") }}">{% include "_action_icon.html" with name="check" label=approve_label|default:_("Approve") %}</button>
       </form>
       {% endif %}
       {% if return_url %}
@@ -44,7 +44,7 @@
             <label class="ui-label">{% translate "Reason for return" %}
               <textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea>
             </label>
-            <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm return") %}</button>
+            <button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm return") %}</button>
           </form>
         </details>
       {% endif %}
@@ -66,7 +66,7 @@
           <label class="ui-label">{% translate "Reason for reassignment" %}
             <textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea>
           </label>
-          <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
+          <button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
         </form>
       </details>
     {% endif %}
@@ -87,7 +87,7 @@
           <label class="ui-label">{% translate "Reason for reassignment" %}
             <textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea>
           </label>
-          <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
+          <button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
         </form>
       </details>
     {% endif %}

@@ -25,12 +25,12 @@
     <thead>
       <tr>
         {% sort_header "program" _("Program") %}
-        <th>{% translate "Campaign" %}</th>
-        <th>{% translate "Format" %}</th>
+        <th scope="col">{% translate "Campaign" %}</th>
+        <th scope="col">{% translate "Format" %}</th>
         {% sort_header "status" _("Status") %}
-        <th>{% translate "Requested by" %}</th>
+        <th scope="col">{% translate "Requested by" %}</th>
         {% sort_header "date" _("Date") "ui-cell-numeric" %}
-        <th class="ui-cell-actions">
+        <th scope="col" class="ui-cell-actions">
         </th>
       </tr>
     </thead>

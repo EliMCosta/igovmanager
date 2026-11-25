@@ -4,13 +4,13 @@
   <table class="ui-table ui-table-sticky">
     <thead>
       <tr>
-        <th>{{ origin_heading }}</th>
+        <th scope="col">{{ origin_heading }}</th>
         {% sort_header "severity" _("Finding") %}
-        <th>{% translate "Owner" %}</th>
+        <th scope="col">{% translate "Owner" %}</th>
         {% if show_response_due %}{% sort_header "response_due" _("Reply deadline") "ui-cell-numeric" %}{% endif %}
-        <th class="ui-cell-numeric">{% translate "Finding deadline" %}</th>
-        <th>{% translate "Actions" %}</th>
-        <th>{% translate "Risk recording" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Finding deadline" %}</th>
+        <th scope="col">{% translate "Actions" %}</th>
+        <th scope="col">{% translate "Risk recording" %}</th>
       </tr>
     </thead>
     <tbody>

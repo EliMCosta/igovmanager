@@ -19,7 +19,7 @@
 <p class="text-muted">{% blocktranslate count count=page.paginator.count %}{{ count }} reference{% plural %}{{ count }} references{% endblocktranslate %}</p>
 <div class="panel ui-table-scroll operational-table" data-scroll-region><table class="ui-table ui-table-compact">
   <caption class="sr-only">{% if kind == 'risks' %}{% translate "SCF risk catalog" %}{% else %}{% translate "SCF threat catalog" %}{% endif %}</caption>
-  <thead><tr><th>{% translate "Code" %}</th><th>{% translate "Title" %}</th><th>{% translate "Grouping" %}</th><th>{% translate "Edition" %}</th></tr></thead>
+  <thead><tr><th scope="col">{% translate "Code" %}</th><th scope="col">{% translate "Title" %}</th><th scope="col">{% translate "Grouping" %}</th><th scope="col">{% translate "Edition" %}</th></tr></thead>
   <tbody>{% for item in page %}<tr>
     <td data-label="{% translate 'Code' %}"><a class="record-link" href="{% scope_link %}{% url 'management:scf-reference-detail' kind item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a></td>
     <td data-label="{% translate 'Title' %}" lang="en">{{ item.title }}</td>

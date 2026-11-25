@@ -89,7 +89,7 @@
             <p>{{ snapshot.payload.object|truncatewords:24 }}</p>
             <p>{% translate "Duration until" %} {{ snapshot.payload.end_date|localized_date }}</p>
           {% endif %}
-          <span class="card-link">{% if resource_type == "SERVICE" %}{% translate "Availability and how to request" %}{% else %}{% translate "View details" %}{% endif %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
+          <span class="card-link">{% if resource_type == "SERVICE" %}{% translate "Availability and how to request" %}{% else %}{% translate "View details" %}{% endif %} <span class="card-link-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
         </div>
       </a>
     </div>
@@ -97,7 +97,7 @@
     <div class="col-span-12">
       <div class="empty-state">
         <div class="empty-state-content">
-          <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#search"></use></svg></span>
+          <span class="empty-state-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#search"></use></svg></span>
           {% if empty_plan_catalog %}
           <p class="mb-1 font-semibold">{% translate "No ICT plans have been published yet." %}</p>
           <p class="mb-0 text-sm"><a href="{% url 'public:guiding-documents' %}">{% translate "Browse guiding documents" %}</a></p>

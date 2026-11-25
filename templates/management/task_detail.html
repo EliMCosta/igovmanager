@@ -11,15 +11,6 @@
 {% if flow_next_steps %}<div class="ui-alert ui-alert-info mb-4" role="status" id="flow-next-step"><strong>{% translate "Next step:" %}</strong> {% for step in flow_next_steps %}<a href="{% scope_link %}{% url 'management:task-detail' step.task_id %}{% endscope_link %}">{{ step.title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}
 {% if flow_completed_next %}<div class="ui-alert ui-alert-info mb-4" role="status" id="flow-completed-next"><strong>{% translate "Flow completed." %}</strong> {% blocktranslate with subject=flow_completed_next.subject %}Next for {{ subject }}:{% endblocktranslate %} <a href="{% scope_link %}{{ flow_completed_next.url }}{% endscope_link %}">{{ flow_completed_next.action|default:_("Open the record") }}</a></div>{% endif %}
 {% if mitigation_wait %}<div class="ui-alert ui-alert-warning mb-4" role="status">{{ mitigation_wait }}</div>{% endif %}
-{% if planning_context %}
-<aside class="panel mb-4">
-  <h2>{% translate "Planning authorization" %}</h2>
-  {% for row in planning_context %}
-  <p>{{ row.action.code|record_code }} · {% if row.authorized %}{% translate "Authorized" %}{% else %}{% module_link row.url hide %}<a href="{{ row.url }}">{% translate "Review planning coverage" %}</a>{% endmodule_link %}{% endif %}
-  </p>
-  {% endfor %}
-</aside>
-{% endif %}
 {% static 'img/icons.svg' as icon_sprite %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -41,6 +32,15 @@
     {% if source_url and not process_step %}{% module_link source_url hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{{ source_url }}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Open at source") %}</a>{% endmodule_link %}{% endif %}
   </div>
 </header>
+{% if planning_context %}
+<aside class="panel mb-4" aria-labelledby="task-planning-authorization-title">
+  <h2 id="task-planning-authorization-title">{% translate "Planning authorization" %}</h2>
+  {% for row in planning_context %}
+  <p>{{ row.action.code|record_code }} · {% if row.authorized %}{% translate "Authorized" %}{% else %}{% module_link row.url hide %}<a href="{{ row.url }}">{% translate "Review planning coverage" %}</a>{% endmodule_link %}{% endif %}
+  </p>
+  {% endfor %}
+</aside>
+{% endif %}
 {% include "management/_renewal_task_context.html" %}
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% if task.status == 'DONE' %}
@@ -110,9 +110,9 @@
           {% endmodule_link %}{% endif %}
         {% endif %}
         {% if can_assign and not task.is_terminal %}{% module_link "management:task-assign" hide %}
-        <details class="workflow-action task-action" data-secondary-action>
+        <details class="workflow-action task-action" data-secondary-action{% if assignment_form.errors %} open{% endif %}>
           <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Assign") %}</summary>
-          <form method="post" action="{% scope_link %}{% url 'management:task-assign' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}{% include "management/_form_field.html" with field=assignment_form.assignee %}{% include "management/_form_field.html" with field=assignment_form.reason %}<button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="assign" label=_("Assign responsible") %}</button></form>
+          <form method="post" action="{% scope_link %}{% url 'management:task-assign' task.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}{% include "management/_form_errors.html" with form=assignment_form %}{% include "management/_form_field.html" with field=assignment_form.assignee %}{% include "management/_form_field.html" with field=assignment_form.reason %}<button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="assign" label=_("Assign responsible") %}</button></form>
         </details>
         {% endmodule_link %}{% endif %}{% if not task.project_id and can_cancel and not task.is_terminal and not task.source_managed %}{% module_link "management:task-transition" hide %}
         <details class="workflow-action task-action" data-secondary-action data-destructive>
@@ -270,7 +270,7 @@
             data-confirm="{% translate "Remove this attachment?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") action_context=attachment.original_name %}</button></form>{% endmodule_link %}{% endif %}</span></li>{% endif %}{% empty %}<li class="ui-list-item text-muted">{% translate "No attachments." %}</li>{% endfor %}
       </ul>
 {% if share_target_tasks %}<div class="mt-3"><h3 class="text-sm">{% translate "Share evidence with another task" %}</h3><p class="ui-hint">{% translate "The recipient gets an identical copy with its origin and SHA-256 recorded; this grants no access to this task." %}</p>{% for attachment in task.attachments.all %}{% if attachment.available %}{% module_link "management:task-attachment-share" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-attachment-share' task.pk attachment.pk %}{% endscope_link %}" class="flex gap-2 flex-wrap items-center mb-2">{% csrf_token %}<span>{{ attachment.original_name }}</span><label class="sr-only" for="share-target-{{ attachment.pk }}">{% translate "Target task" %}</label><select class="ui-select" id="share-target-{{ attachment.pk }}" name="target_task" required><option value="">{% translate "Select…" %}</option>{% for target in share_target_tasks %}<option value="{{ target.pk }}">{{ target.display_title }}</option>{% endfor %}</select><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% include "_action_icon.html" with name="send" label=_("Share") %}</button></form>{% endmodule_link %}{% endif %}{% endfor %}</div>{% endif %}
-            {% if can_create_content %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2">{% csrf_token %}{{ attachment_form.file }}<button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="upload" label=_("Attach") %}</button></form>{% endmodule_link %}{% endif %}
+            {% if can_create_content %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2 items-center flex-wrap">{% csrf_token %}<label class="sr-only" for="{{ attachment_form.file.id_for_label }}">{{ attachment_form.file.label }}</label>{{ attachment_form.file }}<button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="upload" label=_("Attach") %}</button></form>{% endmodule_link %}{% endif %}
     </section>{% endif %}
 
     <section class="panel">
@@ -296,12 +296,12 @@
                     data-confirm="{% translate "Remove this attachment?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") action_context=attachment.original_name %}</button></form>{% endmodule_link %}{% endif %}</span>
               </div>
               {% endif %}{% endfor %}
-              {% if comment.can_attach %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2 mt-2">{% csrf_token %}<input type="hidden" name="comment" value="{{ comment.pk }}">{{ attachment_form.file }}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% include "_action_icon.html" with name="upload" label=_("Attach to comment") %}</button></form>{% endmodule_link %}{% endif %}
+              {% if comment.can_attach %}{% module_link "management:task-attachment-add" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:task-attachment-add' task.pk %}{% endscope_link %}" class="flex gap-2 items-center flex-wrap mt-2">{% csrf_token %}<input type="hidden" name="comment" value="{{ comment.pk }}"><label class="sr-only" for="comment-attachment-{{ comment.pk }}">{% translate "Attach to comment" %}</label><input id="comment-attachment-{{ comment.pk }}" type="file" name="file" class="ui-input" required><button class="ui-button ui-button-small ui-button-secondary" type="submit">{% include "_action_icon.html" with name="upload" label=_("Attach to comment") %}</button></form>{% endmodule_link %}{% endif %}
             </div>
           </article>
         {% empty %}<p class="text-muted">{% translate "No comments yet." %}</p>{% endfor %}
       </div>
-      {% if can_comment %}{% module_link "management:task-comment" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-comment' task.pk %}{% endscope_link %}">{% csrf_token %}{{ comment_form.body }}<button class="ui-button ui-button-primary mt-2" type="submit">{% include "_action_icon.html" with name="comment" label=_("Comment") %}</button></form>{% endmodule_link %}{% endif %}
+      {% if can_comment %}{% module_link "management:task-comment" hide %}<form method="post" action="{% scope_link %}{% url 'management:task-comment' task.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_errors.html" with form=comment_form %}<label class="sr-only" for="{{ comment_form.body.id_for_label }}">{{ comment_form.body.label }}</label>{{ comment_form.body }}{% if comment_form.body.errors %}<div class="ui-error block" id="{{ comment_form.body.auto_id }}_error">{% for error in comment_form.body.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}<button class="ui-button ui-button-primary mt-2" type="submit">{% include "_action_icon.html" with name="comment" label=_("Comment") %}</button></form>{% endmodule_link %}{% endif %}
     </section>
 
     <section class="panel">

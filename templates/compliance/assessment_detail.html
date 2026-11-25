@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load compliance_lifecycle i18n igovmanager static %}
-{% load i18n %}{% block title %}{% translate "Evaluation" %} {{ assessment.program_control.control.code }}{% endblock %}{% block content %}
+{% block title %}{% translate "Evaluation" %} {{ assessment.program_control.control.code }}{% endblock %}{% block content %}
 {% archive_notice assessment %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -12,7 +12,7 @@
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link assessment %}
-    {% if assessment.state == 'APPROVED' and can_export %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if assessment.state == 'APPROVED' and can_export %}{% module_link "compliance:assessment-rta" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:assessment-rta' assessment.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary" title="{% translate "Export RTA" %}" aria-label="{% translate "Export RTA" %}">{% include "_action_icon.html" with name="download" label=_("Export RTA") %}</button></form>{% endmodule_link %}{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -34,7 +34,7 @@
       {% csrf_token %}
       <label class="ui-label" for="withdraw-assessment-reason">{% translate "Reason for withdrawal" %}</label>
       <textarea class="ui-input mb-2" id="withdraw-assessment-reason" name="reason" rows="3" required></textarea>
-      <button class="ui-button ui-button-destructive" data-confirm="{% translate "Withdraw this assessment from review?" %}">{% include "_action_icon.html" with name="delete" label=_("Withdraw") %}</button>
+      <button type="submit" class="ui-button ui-button-destructive" data-confirm="{% translate "Withdraw this assessment from review?" %}">{% include "_action_icon.html" with name="delete" label=_("Withdraw") %}</button>
     </form>
   </details>
   {% endmodule_link %}{% endif %}
@@ -122,7 +122,7 @@
 <details class="mb-4">
   <summary>{% translate "Adjust this assessment's tests" %}</summary>
   <p class="text-sm text-muted">{% translate "Add an approved procedure if the assessment needs another test." %}</p>
-{% if test_form.fields.test.queryset.exists %}{% module_link "compliance:assessment-add-test" hide %}<form class="mb-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-add-test' assessment.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=test_form %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Add test") %}</button></form>{% endmodule_link %}{% else %}
+{% if test_form.fields.test.queryset.exists %}{% module_link "compliance:assessment-add-test" hide %}<form class="mb-4" method="post" action="{% scope_link %}{% url 'compliance:assessment-add-test' assessment.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=test_form %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Add test") %}</button></form>{% endmodule_link %}{% else %}
 <p>{% translate "No additional approved tests are available for this control." %}</p>
 {% endif %}
 {% endif %}
@@ -171,14 +171,14 @@
       <strong>{{ item.title }}</strong> {% include "compliance/_evidence_validity.html" %}<br><small>{{ item.get_kind_display }} {% translate "· SHA-256" %} <code>{{ item.sha256|slice:":12" }}…</code>{% if item.shared_with_descendants %} {% translate "· shareable" %}{% else %} {% translate "· restricted" %}{% endif %}{% if item.supersedes %} {% translate "· supersedes" %} {{ item.supersedes.title }}{% endif %}</small><br>{% if item.file %}{% if item.pk in downloadable_evidence %}{% module_link "compliance:evidence-download" %}<a href="{% scope_link %}{% url 'compliance:evidence-download' item.pk %}{% endscope_link %}">{% translate "Download" %} {{ item.original_name }}</a>{% endmodule_link %}{% else %}{{ item.original_name }}{% endif %}{% else %}{% module_link item.access_url %}<a href="{% scope_link %}{{ item.access_url }}{% endscope_link %}"
           rel="external">{% translate "Open link" %}</a>{% endmodule_link %}{% endif %}{% if can_execute %}{% module_link "compliance:evidence-remove" hide %}<form class="inline ms-2"
           method="post"
-          action="{% scope_link %}{% url 'compliance:evidence-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0"
+          action="{% scope_link %}{% url 'compliance:evidence-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-quiet text-danger p-0"
           data-confirm="{% translate "Do you confirm the permanent deletion of this evidence?" %}">{% include "_action_icon.html" with name="delete" label=_("Delete") %}</button></form>{% endmodule_link %}{% endif %}
     </div>
     {% empty %}
     <p>{% translate "No evidence." %}</p>
     {% endfor %}{% if can_execute %}
     <hr>
-      {% module_link "compliance:evidence-upload" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'compliance:evidence-upload' assessment.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=evidence_form %}<button class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Add evidence") %}</button></form>{% endmodule_link %}{% endif %}
+      {% module_link "compliance:evidence-upload" hide %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'compliance:evidence-upload' assessment.pk %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=evidence_form %}<button type="submit" class="ui-button ui-button-small ui-button-primary">{% include "_action_icon.html" with name="add" label=_("Add evidence") %}</button></form>{% endmodule_link %}{% endif %}
       </div>
     </details>
     {% endwith %}
@@ -215,13 +215,13 @@
     <p>{% translate "Finder's owner:" %} <strong>{{ assessment.program_control|assignee:"owner" }}</strong>{% translate ". The linked risks will be transferred automatically. The owner can also register the actions." %}</p>
     {% for field in review_form %}{% if field.name != 'notes' %}{% include "management/_form_field.html" with field_class="mb-2" %}{% endif %}{% endfor %}
   </details>
-  {% endif %}<p>{% translate "Validate the assessment, preserving its technical result:" %} <strong>{{ assessment.get_result_display }}</strong></p><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate assessment") %}</button> <button class="ui-button ui-button-secondary" type="submit" name="next" value="1">{% include "_action_icon.html" with name="check" label=_("Validate and open next") %}</button></form>{% endmodule_link %}{% endif %}
+  {% endif %}<p>{% translate "Validate the assessment, preserving its technical result:" %} <strong>{{ assessment.get_result_display }}</strong></p><button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate assessment") %}</button> <button class="ui-button ui-button-secondary" type="submit" name="next" value="1">{% include "_action_icon.html" with name="check" label=_("Validate and open next") %}</button></form>{% endmodule_link %}{% endif %}
   {% if can_review %}{% module_link "compliance:assessment-review" hide %}
   <details class="mt-3"{% if return_form.errors %} open{% endif %}>
     <summary class="ui-button ui-button-secondary">{% translate "Return for correction" %}</summary>
     <form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:assessment-review' assessment.pk 'return' %}{% endscope_link %}">
       {% csrf_token %}{% include "management/_form_fields.html" with form=return_form %}
-      <button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return") %}</button>
+      <button type="submit" class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return") %}</button>
     </form>
   </details>
   {% endmodule_link %}{% endif %}
@@ -240,7 +240,7 @@
 <p>{% translate "After you submit it, the assessment goes to the second line's conformity review." %}</p>
 {% if submission_blocked %}
 <p id="submission-blocked" role="status">{% translate "Resolve the items listed under Next action before submitting." %}</p>
-{% endif %}<button class="ui-button ui-button-primary" {% if submission_blocked %}disabled aria-describedby="submission-blocked"{% endif %} data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit evaluation") %}</button></form>{% endmodule_link %}{% endif %}
+{% endif %}<button type="submit" class="ui-button ui-button-primary" {% if submission_blocked %}disabled aria-describedby="submission-blocked"{% endif %} data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit evaluation") %}</button></form>{% endmodule_link %}{% endif %}
 
 
   </div>

@@ -20,11 +20,11 @@
     <table class="ui-table">
       <thead>
         <tr>
-          <th>{% translate "Career position" %}</th>
-          <th>{% translate "Commissioned function" %}</th>
-          <th>{% translate "Positions" %}</th>
-          <th>{% translate "Filled" %}</th>
-          <th>{% translate "Vacancies" %}</th>
+          <th scope="col">{% translate "Career position" %}</th>
+          <th scope="col">{% translate "Commissioned function" %}</th>
+          <th scope="col">{% translate "Positions" %}</th>
+          <th scope="col">{% translate "Filled" %}</th>
+          <th scope="col">{% translate "Vacancies" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -52,13 +52,13 @@
     <table class="ui-table">
       <thead>
         <tr>
-          <th>{% translate "Career position" %}</th>
-          <th>{% translate "Commissioned function" %}</th>
-          <th>{% translate "Leadership" %}</th>
-          <th>{% translate "Occupant" %}</th>
-          <th>{% translate "Default roles" %}</th>
-          <th>{% translate "Status" %}</th>
-          <th class="ui-cell-actions">
+          <th scope="col">{% translate "Career position" %}</th>
+          <th scope="col">{% translate "Commissioned function" %}</th>
+          <th scope="col">{% translate "Leadership" %}</th>
+          <th scope="col">{% translate "Occupant" %}</th>
+          <th scope="col">{% translate "Default roles" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col" class="ui-cell-actions">
             <span class="sr-only">{% translate "Actions" %}</span>
           </th>
         </tr>
@@ -79,7 +79,7 @@
           </td>
           <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.active|yesno:_("Active,Inactive") }}</td>
           <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
-            {% if can_update %}<a class="me-2" href="{% scope_link %}{% url 'management:position-edit' unit.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% if item.occupant %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:position-vacate' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet p-0" data-confirm="{% translate "Vacate this position? The occupant loses the roles granted by it." %}">{% include "_action_icon.html" with name="assign" label=_("Vacate") %}</button></form>{% endif %}{% endif %}{% if can_delete and not item.occupant %} <form class="inline" method="post" action="{% scope_link %}{% url 'management:position-delete' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this vacant position?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endif %}
+            {% if can_update %}<a class="me-2" href="{% scope_link %}{% url 'management:position-edit' unit.pk item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% if item.occupant %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:position-vacate' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-quiet p-0" data-confirm="{% translate "Vacate this position? The occupant loses the roles granted by it." %}">{% include "_action_icon.html" with name="assign" label=_("Vacate") %}</button></form>{% endif %}{% endif %}{% if can_delete and not item.occupant %} <form class="inline" method="post" action="{% scope_link %}{% url 'management:position-delete' unit.pk item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% translate "Remove this vacant position?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endif %}
           </td>
         </tr>
         {% empty %}

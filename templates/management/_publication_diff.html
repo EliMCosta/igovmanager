@@ -3,15 +3,15 @@
   <table class="ui-table ui-table-compact">
     <thead>
       <tr>
-        <th>{% translate "Field" %}</th>
-        <th>{{ before_label }}</th>
-        <th>{{ after_label|default:_("Draft") }}</th>
+        <th scope="col">{% translate "Field" %}</th>
+        <th scope="col">{{ before_label }}</th>
+        <th scope="col">{{ after_label|default:_("Draft") }}</th>
       </tr>
     </thead>
     <tbody>
       {% for item in rows %}
       <tr>
-        <th>{{ item.field }}</th>
+        <th scope="row">{{ item.field }}</th>
         <td>{{ item.before|default:"—" }}</td>
         <td>{{ item.after|default:"—" }}</td>
       </tr>

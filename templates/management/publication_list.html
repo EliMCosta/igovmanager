@@ -16,9 +16,9 @@
     <thead>
       <tr>
         {% sort_header "title" _("Title") %}
-        <th>{% translate "Type" %}</th>
+        <th scope="col">{% translate "Type" %}</th>
         {% sort_header "status" _("Status") %}
-        <th>{% translate "Last editor" %}</th>
+        <th scope="col">{% translate "Last editor" %}</th>
         {% sort_header "updated" _("Last updated") "ui-cell-numeric" %}
       </tr>
     </thead>

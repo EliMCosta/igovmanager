@@ -29,12 +29,12 @@
     <thead>
       <tr>
         {% sort_header "control" _("Control") %}
-        <th>{% translate "Campaign" %}</th>
+        <th scope="col">{% translate "Campaign" %}</th>
         {% sort_header "executor" _("Assessor") %}{% sort_header "due" _("Deadline") "ui-cell-numeric" %}
-        <th>{% translate "Next step" %}</th>
-        <th>{% translate "Result" %}</th>
+        <th scope="col">{% translate "Next step" %}</th>
+        <th scope="col">{% translate "Result" %}</th>
         {% sort_header "status" _("Status") %}
-        <th class="ui-cell-actions">{% translate "Actions" %}</th>
+        <th scope="col" class="ui-cell-actions">{% translate "Actions" %}</th>
       </tr>
     </thead>
     <tbody>

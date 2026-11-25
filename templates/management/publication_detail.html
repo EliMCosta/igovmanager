@@ -74,7 +74,7 @@
 {% if source_changed and not show_return or source_changed and not workflow.can_submit %}
 <div class="ui-alert ui-alert-warning" role="status">
   <strong>{% translate "Source changed since this draft was prepared." %}</strong>
-  {% if can_update_draft %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' publication.resource_type publication.resource_id %}{% endscope_link %}" class="inline">{% csrf_token %}<button class="ui-button ui-button-secondary ui-button-small">{% include "_action_icon.html" with name="save" label=_("Update draft") %}</button></form>{% endmodule_link %}{% endif %}
+  {% if can_update_draft %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' publication.resource_type publication.resource_id %}{% endscope_link %}" class="inline">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary ui-button-small">{% include "_action_icon.html" with name="save" label=_("Update draft") %}</button></form>{% endmodule_link %}{% endif %}
 </div>
 {% endif %}
 {% if show_return %}
@@ -92,7 +92,7 @@
     <li>
       {% if source_changed %}
         {% translate "Source changed since this draft was prepared." %}
-        {% if can_update_draft %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' publication.resource_type publication.resource_id %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary ui-button-small">{% include "_action_icon.html" with name="save" label=_("Update draft") %}</button></form>{% endmodule_link %}{% endif %}
+        {% if can_update_draft %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' publication.resource_type publication.resource_id %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary ui-button-small">{% include "_action_icon.html" with name="save" label=_("Update draft") %}</button></form>{% endmodule_link %}{% endif %}
       {% elif publication.state == 'DRAFT' %}
         {% translate "Draft refreshed. Check the public preview before resubmitting." %}
       {% else %}{% translate "Check the public preview for the requested corrections." %}{% endif %}
@@ -135,7 +135,7 @@
       {% if workflow.can_edit %}
         <form data-track-unsaved method="post" class="mt-4">{% csrf_token %}{% for field in form %}{% include "management/_form_field.html" with field_class="mb-3" %}{% endfor %}
         <div class="form-actions-sticky">
-          <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save title") %}</button>
+          <button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save title") %}</button>
         </div>
         </form>
       {% endif %}

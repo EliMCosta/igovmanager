@@ -9,7 +9,7 @@
     <input type="hidden" name="action" value="return">
     <input type="hidden" name="referral" value="{{ referral.pk }}">
     {% include "management/_form_fields.html" with form=return_form %}
-    <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record the decision received") %}</button>
+    <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record the decision received") %}</button>
   </form>
 </details>
 {% endif %}

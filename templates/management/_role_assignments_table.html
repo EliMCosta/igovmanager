@@ -3,10 +3,10 @@
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "Role" %}</th>
-        <th>{% translate "Scope" %}</th>
-        <th>{% translate "Origin" %}</th>
-        {% if not read_only %}<th><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
+        <th scope="col">{% translate "Role" %}</th>
+        <th scope="col">{% translate "Scope" %}</th>
+        <th scope="col">{% translate "Origin" %}</th>
+        {% if not read_only %}<th scope="col"><span class="sr-only">{% translate "Actions" %}</span></th>{% endif %}
       </tr>
     </thead>
     <tbody>
@@ -20,7 +20,7 @@
           {% if updated_assignment == item.pk|stringformat:"s" %}<small class="block"><span class="ui-badge ui-tone-success">{% translate "Just updated" %}</span> {{ item.updated_at|date:"SHORT_DATETIME_FORMAT" }}</small>{% endif %}
         </td>
         {% if not read_only %}<td class="ui-cell-actions">
-          {% if item.source == 'LOCAL' and can_update_assignment %}<a class="me-2" href="{% scope_link %}{% url 'management:role-assignment-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if item.source == 'LOCAL' and can_delete_assignment %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:role-assignment-delete' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% blocktranslate with person=item.user|person_label role=item.role.display_name scope=item.unit|default:_('Global') %}Remove the assignment of {{ role }} to {{ person }} in {{ scope }}?{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Remove assignment") %}</button></form>{% elif item.source != 'LOCAL' %}<span class="text-muted">{% translate "Read only" %}</span>{% endif %}
+          {% if item.source == 'LOCAL' and can_update_assignment %}<a class="me-2" href="{% scope_link %}{% url 'management:role-assignment-edit' item.pk %}{% endscope_link %}">{% translate "Edit" %}</a>{% endif %}{% if item.source == 'LOCAL' and can_delete_assignment %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:role-assignment-delete' item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-quiet text-danger p-0" data-confirm="{% blocktranslate with person=item.user|person_label role=item.role.display_name scope=item.unit|default:_('Global') %}Remove the assignment of {{ role }} to {{ person }} in {{ scope }}?{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Remove assignment") %}</button></form>{% elif item.source != 'LOCAL' %}<span class="text-muted">{% translate "Read only" %}</span>{% endif %}
         </td>{% endif %}
       </tr>
       {% empty %}

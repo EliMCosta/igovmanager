@@ -24,10 +24,10 @@
     <thead>
       <tr>
         {% sort_header "reference" _("Reference") %}{% sort_header "company" _("Company") %}
-        <th>{% translate "Program" %}</th>
+        <th scope="col">{% translate "Program" %}</th>
         {% sort_header "start" _("Start") "ui-cell-numeric" %}
-        <th class="ui-cell-numeric">{% translate "Audit requests" %}</th>
-        <th class="ui-cell-numeric">{% translate "Reports" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Audit requests" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Reports" %}</th>
         {% sort_header "status" _("Status") %}
       </tr>
     </thead>

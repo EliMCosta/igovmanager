@@ -1143,6 +1143,15 @@ dd {
   object-fit: contain;
 }
 
+.login-context-title {
+  margin: var(--gov-space-3) 0 var(--gov-space-2);
+  font-size: var(--gov-text-xl);
+  font-weight: var(--gov-font-bold);
+  line-height: var(--gov-leading-tight);
+  letter-spacing: var(--gov-tracking-tight);
+  color: var(--gov-ink);
+}
+
 .login-context-note {
   display: flex;
   gap: var(--gov-space-2);

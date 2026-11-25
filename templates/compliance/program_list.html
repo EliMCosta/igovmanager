@@ -27,10 +27,10 @@
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}{% sort_header "name" _("Program") %}
-        <th>{% translate "Scope" %}</th>
-        <th>{% translate "Baseline" %}</th>
+        <th scope="col">{% translate "Scope" %}</th>
+        <th scope="col">{% translate "Baseline" %}</th>
         {% sort_header "status" _("Status") %}
-        <th class="ui-cell-actions">{% translate "Actions" %}</th>
+        <th scope="col" class="ui-cell-actions">{% translate "Actions" %}</th>
       </tr>
     </thead>
     <tbody>

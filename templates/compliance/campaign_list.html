@@ -33,9 +33,9 @@
     <thead>
       <tr>
         {% sort_header "name" _("Campaign") %}{% sort_header "program" _("Program") %}
-        <th>{% translate "Baseline" %}</th>
+        <th scope="col">{% translate "Baseline" %}</th>
         {% sort_header "due" _("Deadline") "ui-cell-numeric" %}
-        <th class="ui-cell-numeric">{% translate "Evaluations" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Evaluations" %}</th>
         {% sort_header "status" _("Status") %}
       </tr>
     </thead>

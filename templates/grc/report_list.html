@@ -1,6 +1,6 @@
 {% extends 'management/base.html' %}
 {% load i18n igovmanager %}
-{% load i18n %}{% block title %}{% translate "Periodic reports" %}{% endblock %}{% block content %}
+{% block title %}{% translate "Periodic reports" %}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Risks" %}</span>
@@ -46,17 +46,17 @@
   <table class="ui-table" aria-labelledby="grc-report-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Type/consignee" %}</th>
-        <th>{% translate "Period" %}</th>
-        <th>{% translate "Reference date" %}</th>
-        <th>{% translate "Status" %}</th>
-        <th>{% translate "Deadline" %}</th>
+        <th scope="col">{% translate "Type/consignee" %}</th>
+        <th scope="col">{% translate "Period" %}</th>
+        <th scope="col">{% translate "Reference date" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% translate "Deadline" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for report in reports %}
       <tr>
-        <td>
+        <td data-label="{% translate "Type/consignee" %}">
           {% module_link "management:grc-report-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:grc-report-detail' report.pk %}{% endscope_link %}">{{ report.get_kind_display }} · {{ report.recipients }}</a>{% endmodule_link %}<small class="block">{% translate "Version" %} {{ report.version }}</small>
         </td>
         <td data-label="{% translate "Period" %}">{{ report.period_start|date:"SHORT_DATE_FORMAT" }} — {{ report.period_end|date:"SHORT_DATE_FORMAT" }}</td>

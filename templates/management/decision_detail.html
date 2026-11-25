@@ -46,7 +46,7 @@
 {% if can_propose_need or can_edit %}
 <details class="panel mb-4">
   <summary>{% translate "Other options for this decision" %}</summary>
-  {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<p class="ui-hint">{% translate "Register as a demand when this decision needs planning triage. The demand does not mark the decision implemented." %}</p><form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
+  {% if can_propose_need %}{% module_link 'management:planning-value-refer' hide %}<p class="ui-hint">{% translate "Register as a demand when this decision needs planning triage. The demand does not mark the decision implemented." %}</p><form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'decision' decision.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
 {% if can_edit %}
   {% module_link "management:decision-cancel" hide %}<details class="mt-3" data-destructive>
     <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel decision") %}</summary>

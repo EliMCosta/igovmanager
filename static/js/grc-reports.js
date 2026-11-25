@@ -13,20 +13,29 @@
     const isRisk = kind.value === "RISKS";
     for (const name of ["filter_status", "filter_unit", "filter_owner"]) {
       const field = form.querySelector(`[name=${name}]`);
-      field.closest('[data-field-name]').hidden = !isRisk; field.disabled = !isRisk;
+      if (!field) continue;
+      const wrapper = field.closest('[data-field-name]');
+      if (wrapper) wrapper.hidden = !isRisk;
+      field.disabled = !isRisk;
       const disclosure = field.closest('details');
       if (disclosure) disclosure.hidden = !isRisk;
     }
     const unit = form.querySelector("[name=unit]");
-    unit.closest('[data-field-name]').hidden = isRisk; unit.disabled = isRisk;
+    if (unit) {
+      const unitWrapper = unit.closest('[data-field-name]');
+      if (unitWrapper) unitWrapper.hidden = isRisk;
+      unit.disabled = isRisk;
+    }
     const cadence = form.querySelector("[name=cadence]");
-    if (!isRisk) cadence.value = "QUARTERLY";
-    [...cadence.options].forEach(option => { option.disabled = !isRisk && option.value !== "QUARTERLY"; });
+    if (cadence) {
+      if (!isRisk) cadence.value = "QUARTERLY";
+      [...cadence.options].forEach(option => { option.disabled = !isRisk && option.value !== "QUARTERLY"; });
+    }
     const choices = kind.value === 'RISKS' ? risk : performance;
     selected = selected.filter(key => choices.some(([id]) => id === key));
     input.value = selected.join(',');
     const warning = document.getElementById('restricted-column-warning');
-    warning.hidden = !selected.some(key => warning.dataset.columns.split(',').includes(key));
+    if (warning) warning.hidden = !selected.some(key => warning.dataset.columns.split(',').includes(key));
     container.replaceChildren();
     const ordered = [...selected.map(key => choices.find(([id]) => id === key)), ...choices.filter(([key]) => !selected.includes(key))];
     for (const [key, title] of ordered) {

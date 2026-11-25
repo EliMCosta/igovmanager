@@ -49,11 +49,11 @@
           <table class="ui-table ui-table-compact">
             <thead>
               <tr>
-                <th>{% translate "Review" context "noun" %}</th>
-                <th>SCF</th>
-                <th>{% translate "Parent revision" %}</th>
-                <th class="ui-cell-numeric">{% translate "Controls" %}</th>
-                <th>{% translate "Status" %}</th>
+                <th scope="col">{% translate "Review" context "noun" %}</th>
+                <th scope="col">SCF</th>
+                <th scope="col">{% translate "Parent revision" %}</th>
+                <th scope="col" class="ui-cell-numeric">{% translate "Controls" %}</th>
+                <th scope="col">{% translate "Status" %}</th>
               </tr>
             </thead>
             <tbody>
@@ -102,17 +102,17 @@
         {% if item.status == 'REQUESTED' and can_decide_exceptions %}
         <div class="mt-2">
           {# One form: notes typed before approving are kept with the approval; rejecting requires them. #}
-          {% module_link "compliance:exception-decide" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-decision-notes-{{ item.pk }}">{% translate "Decision notes" %}</label><textarea class="ui-input mb-2" id="exception-decision-notes-{{ item.pk }}" name="notes" rows="2" required aria-describedby="exception-decision-hint-{{ item.pk }}"></textarea><small class="ui-hint block mb-2" id="exception-decision-hint-{{ item.pk }}">{% translate "Required to reject; optional to approve." %}</small><button class="ui-button ui-button-small ui-button-success" formaction="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'approve' %}{% endscope_link %}" formnovalidate data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve") %}</button> <button class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="reject" label=_("Reject") %}</button></form>{% endmodule_link %}
+          {% module_link "compliance:exception-decide" hide %}<form method="post" action="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'reject' %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-decision-notes-{{ item.pk }}">{% translate "Decision notes" %}</label><textarea class="ui-input mb-2" id="exception-decision-notes-{{ item.pk }}" name="notes" rows="2" required aria-describedby="exception-decision-hint-{{ item.pk }}"></textarea><small class="ui-hint block mb-2" id="exception-decision-hint-{{ item.pk }}">{% translate "Required to reject; optional to approve." %}</small><button type="submit" class="ui-button ui-button-small ui-button-success" formaction="{% scope_link %}{% url 'compliance:exception-decide' item.pk 'approve' %}{% endscope_link %}" formnovalidate data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve") %}</button> <button type="submit" class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="reject" label=_("Reject") %}</button></form>{% endmodule_link %}
         </div>
         {% endif %}{% if item.status == 'REQUESTED' and item.requested_by == request.user %}
         <details class="sensitive-action mt-2">
           <summary class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Withdraw request") %}</summary>
-          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm withdrawing this exception request?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>{% endmodule_link %}
+          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button type="submit" class="ui-button ui-button-small ui-button-danger" data-confirm="{% translate "Do you confirm withdrawing this exception request?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>{% endmodule_link %}
         </details>
         {% elif item.status == 'APPROVED' and can_decide_exceptions %}
         <details class="sensitive-action mt-2">
           <summary class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="reject" label=_("Revoke exception") %}</summary>
-          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button class="ui-button ui-button-small ui-button-danger" data-confirm="{% if item.renewed_by %}{% blocktranslate with date=item.renewed_by.valid_until|date:"SHORT_DATE_FORMAT" %}Do you confirm revoking this exception? Its renewal until {{ date }} will also be revoked.{% endblocktranslate %}{% else %}{% translate "Do you confirm revoking this exception?" %}{% endif %}">{% include "_action_icon.html" with name="reject" label=_("Confirm revocation") %}</button></form>{% endmodule_link %}
+          {% module_link "compliance:exception-revoke" hide %}<form class="mt-2" method="post" action="{% scope_link %}{% url 'compliance:exception-revoke' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="exception-revoke-reason-{{ item.pk }}">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input mb-2" id="exception-revoke-reason-{{ item.pk }}" name="reason" rows="3" required></textarea><button type="submit" class="ui-button ui-button-small ui-button-danger" data-confirm="{% if item.renewed_by %}{% blocktranslate with date=item.renewed_by.valid_until|date:"SHORT_DATE_FORMAT" %}Do you confirm revoking this exception? Its renewal until {{ date }} will also be revoked.{% endblocktranslate %}{% else %}{% translate "Do you confirm revoking this exception?" %}{% endif %}">{% include "_action_icon.html" with name="reject" label=_("Confirm revocation") %}</button></form>{% endmodule_link %}
         </details>
         {% endif %}
       </div>
@@ -130,7 +130,7 @@
       <details class="sensitive-action">
         <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="archive" label=_("Archive program") %}</summary>
         <ul class="mt-4">{% for label, count in archive_impact %}{% if count %}<li>{{ label }}: {{ count }}</li>{% endif %}{% endfor %}</ul>
-        {% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program and its records will become read only. Their historical status will be preserved." %}">{% include "_action_icon.html" with name="archive" label=_("Confirm archive") %}</button></form>{% endmodule_link %}
+        {% module_link "compliance:program-archive" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'compliance:program-archive' program.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="program-archive-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="program-archive-reason" name="reason" rows="3" required></textarea><button type="submit" class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "The program and its records will become read only. Their historical status will be preserved." %}">{% include "_action_icon.html" with name="archive" label=_("Confirm archive") %}</button></form>{% endmodule_link %}
       </details>
     </details>
     {% endif %}

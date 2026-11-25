@@ -25,7 +25,7 @@
         <p class="text-sm text-muted">{% blocktranslate count count=open_count %}{{ count }} open assessment will be removed from the campaign with this reason.{% plural %}{{ count }} open assessments will be removed from the campaign with this reason.{% endblocktranslate %}</p>
         <label class="ui-label" for="campaign-close-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label>
         <textarea class="ui-input" id="campaign-close-reason" name="reason" rows="3" required></textarea>
-        <button class="ui-button ui-button-primary ui-button-small mt-4">{% include "_action_icon.html" with name="archive" label=_("Close campaign") %}</button>
+        <button type="submit" class="ui-button ui-button-primary ui-button-small mt-4">{% include "_action_icon.html" with name="archive" label=_("Close campaign") %}</button>
       </form>{% endmodule_link %}
     </details>
   {% endif %}
@@ -36,7 +36,7 @@
         {% csrf_token %}
         <label class="ui-label" for="campaign-cancel-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label>
         <textarea class="ui-input" id="campaign-cancel-reason" name="reason" rows="3" required></textarea>
-        <button class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "Open reviews will be preserved for history only. Can you confirm the cancellation?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm cancellation") %}</button>
+        <button type="submit" class="ui-button ui-button-danger ui-button-small mt-4" data-confirm="{% translate "Open reviews will be preserved for history only. Can you confirm the cancellation?" %}">{% include "_action_icon.html" with name="delete" label=_("Confirm cancellation") %}</button>
       </form>{% endmodule_link %}
     </details>
   {% endif %}
@@ -81,13 +81,13 @@
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "Control" %}</th>
-        <th>{% translate "Next step" %}</th>
-        <th>{% translate "Next in charge" %}</th>
-        <th>{% translate "Deadline" %}</th>
-        <th>{% translate "Result" %}</th>
-        <th>{% translate "Status" %}</th>
-        <th>
+        <th scope="col">{% translate "Control" %}</th>
+        <th scope="col">{% translate "Next step" %}</th>
+        <th scope="col">{% translate "Next in charge" %}</th>
+        <th scope="col">{% translate "Deadline" %}</th>
+        <th scope="col">{% translate "Result" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">
           <span class="sr-only">{% translate "Actions" %}</span>
         </th>
       </tr>
@@ -113,7 +113,7 @@
           {% if can_manage and item.state != 'APPROVED' and item.state != 'REMOVED' %}{% module_link "compliance:assessment-remove" hide %}
           <details>
             <summary class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</summary>
-            <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:assessment-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="remove-reason-{{ item.pk }}">{% translate "Reason for removal" %}</label><input class="ui-input" id="remove-reason-{{ item.pk }}" name="reason" required maxlength="500"><button class="ui-button ui-button-small ui-button-destructive mt-2" data-confirm="{% translate "Remove this assessment from the campaign?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove from campaign") %}</button></form>
+            <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:assessment-remove' item.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="remove-reason-{{ item.pk }}">{% translate "Reason for removal" %}</label><input class="ui-input" id="remove-reason-{{ item.pk }}" name="reason" required maxlength="500"><button type="submit" class="ui-button ui-button-small ui-button-destructive mt-2" data-confirm="{% translate "Remove this assessment from the campaign?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove from campaign") %}</button></form>
           </details>
           {% endmodule_link %}{% endif %}
           </details>

@@ -19,15 +19,15 @@
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}
-        <th>{% translate "Risk" %}</th>
-        <th>{% translate "Category" %}</th>
-        <th>{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Risk" %}</th>
+        <th scope="col">{% translate "Category" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
         {% sort_header "owner" _("Owner") %}
-        <th>{% translate "Inherent" %}</th>
-        <th>{% translate "Residual" %}</th>
+        <th scope="col">{% translate "Inherent" %}</th>
+        <th scope="col">{% translate "Residual" %}</th>
         {% translate "Priority" as priority_label %}{% sort_header "priority" priority_label "ui-cell-numeric" %}
         {% translate "Reassess risk by" as review_label %}{% sort_header "review" review_label "ui-cell-numeric" %}
-        <th>{% translate "Status" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
       </tr>
     </thead>
     <tbody>

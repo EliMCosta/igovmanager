@@ -83,7 +83,7 @@
       if (loading) return;
       loading = true;
       const error = form.querySelector("[data-language-error]");
-      error.hidden = true;
+      if (error) error.hidden = true;
       try {
         const response = await fetch(form.dataset.csrfUrl, { credentials: "same-origin", cache: "no-store" });
         if (!response.ok) throw new Error("CSRF token request failed");
@@ -94,7 +94,7 @@
         form.append(input);
         form.requestSubmit(event.submitter);
       } catch {
-        error.hidden = false;
+        if (error) error.hidden = false;
       } finally {
         loading = false;
       }
@@ -225,25 +225,36 @@
     }
   });
 
-  const projectApproach = document.querySelector('select[name="approach"]');
-  const projectManagerRole = document.querySelector('select[name="manager_role"]');
-  if (projectApproach && projectManagerRole) {
-    const updateManagerRoles = () => {
-      const scrum = projectApproach.value === "SCRUM";
-      for (const option of projectManagerRole.options) {
-        const allowed = scrum
-          ? ["SCRUM_MASTER", "TECHNICAL_LEAD"].includes(option.value)
-          : option.value === "PROJECT_MANAGER";
-        option.hidden = !allowed;
-        option.disabled = !allowed;
-      }
-      if (projectManagerRole.selectedOptions[0]?.disabled) {
-        projectManagerRole.value = scrum ? "SCRUM_MASTER" : "PROJECT_MANAGER";
-      }
-    };
-    projectApproach.addEventListener("change", updateManagerRoles);
-    updateManagerRoles();
-  }
+  const withinRoot = (root, selector) => [
+    ...(root.matches?.(selector) ? [root] : []),
+    ...(root.querySelectorAll ? root.querySelectorAll(selector) : []),
+  ];
+  const initializeFormBehaviors = (root = document) => {
+    withinRoot(root, 'select[name="approach"]').forEach((projectApproach) => {
+      if (projectApproach.dataset.approachBound) return;
+      const projectManagerRole = projectApproach.form?.elements?.manager_role
+        || document.querySelector('select[name="manager_role"]');
+      if (!projectManagerRole) return;
+      projectApproach.dataset.approachBound = "true";
+      const updateManagerRoles = () => {
+        const scrum = projectApproach.value === "SCRUM";
+        for (const option of projectManagerRole.options) {
+          const allowed = scrum
+            ? ["SCRUM_MASTER", "TECHNICAL_LEAD"].includes(option.value)
+            : option.value === "PROJECT_MANAGER";
+          option.hidden = !allowed;
+          option.disabled = !allowed;
+        }
+        if (projectManagerRole.selectedOptions[0]?.disabled) {
+          projectManagerRole.value = scrum ? "SCRUM_MASTER" : "PROJECT_MANAGER";
+        }
+      };
+      projectApproach.addEventListener("change", updateManagerRoles);
+      updateManagerRoles();
+    });
+  };
+  initializeFormBehaviors();
+  document.addEventListener("htmx:load", (event) => initializeFormBehaviors(event.detail.elt));
 
   // Resize observers measure during layout. Batch their DOM writes into the next frame so changing
   // tab controls or sticky offsets cannot start another delivery in the same layout pass.
@@ -1023,100 +1034,114 @@
     }
   });
 
-  document.querySelectorAll("[data-glpi-form]").forEach((form) => {
-    const version = form.querySelector("[data-glpi-version]");
-    if (!version) return;
-    const updateCredentials = () => {
-      form.dataset.version = version.value;
-      const modern = new Set([
-        "api_version",
-        "client_id",
-        "client_secret",
-        "oauth_username",
-        "oauth_password",
-      ]);
-      form.querySelectorAll("[data-field-name]").forEach((wrapper) => {
-        const hidden = version.value === "10" && modern.has(wrapper.dataset.fieldName);
-        wrapper.hidden = hidden;
-        wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
-          input.disabled = hidden;
+  const initializeDynamicFormRules = (root = document) => {
+    withinRoot(root, "[data-glpi-form]").forEach((form) => {
+      if (form.dataset.glpiBound) return;
+      const version = form.querySelector("[data-glpi-version]");
+      if (!version) return;
+      form.dataset.glpiBound = "true";
+      const updateCredentials = () => {
+        form.dataset.version = version.value;
+        const modern = new Set([
+          "api_version",
+          "client_id",
+          "client_secret",
+          "oauth_username",
+          "oauth_password",
+        ]);
+        form.querySelectorAll("[data-field-name]").forEach((wrapper) => {
+          const hidden = version.value === "10" && modern.has(wrapper.dataset.fieldName);
+          wrapper.hidden = hidden;
+          wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
+            input.disabled = hidden;
+          });
         });
-      });
-    };
-    version.addEventListener("change", updateCredentials);
-    updateCredentials();
-  });
+      };
+      version.addEventListener("change", updateCredentials);
+      updateCredentials();
+    });
 
-  document.querySelectorAll("[data-measurement-months]").forEach((start) => {
-    const end = start.form?.elements.period_end;
-    const partial = start.form?.elements.initial_partial;
-    if (!end) return;
-    const update = () => {
-      if (!start.value || partial?.checked) return;
-      const [year, month, day] = start.value.split("-").map(Number);
-      const months = Number(start.dataset.measurementMonths);
-      const lastDay = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
-      const finish = new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay)));
-      if (finish.getUTCDate() === day) finish.setUTCDate(finish.getUTCDate() - 1);
-      end.value = finish.toISOString().slice(0, 10);
-      end.dispatchEvent(new Event("change", { bubbles: true }));
-    };
-    start.addEventListener("change", update);
-    partial?.addEventListener("change", update);
-  });
+    withinRoot(root, "[data-measurement-months]").forEach((start) => {
+      if (start.dataset.measurementBound) return;
+      const end = start.form?.elements.period_end;
+      const partial = start.form?.elements.initial_partial;
+      if (!end) return;
+      start.dataset.measurementBound = "true";
+      const update = () => {
+        if (!start.value || partial?.checked) return;
+        const [year, month, day] = start.value.split("-").map(Number);
+        const months = Number(start.dataset.measurementMonths);
+        const lastDay = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
+        const finish = new Date(Date.UTC(year, month - 1 + months, Math.min(day, lastDay)));
+        if (finish.getUTCDate() === day) finish.setUTCDate(finish.getUTCDate() - 1);
+        end.value = finish.toISOString().slice(0, 10);
+        end.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      start.addEventListener("change", update);
+      partial?.addEventListener("change", update);
+    });
 
-  // A checkbox that makes other fields irrelevant hides them (a manual executor has no endpoint or secret);
-  // a select does so for the value in data-hides-when (an organizational plan has no unit),
-  // or per value with "value:name" entries (a referral route shows only the fields it uses).
-  document.querySelectorAll("[data-hides-fields]").forEach((box) => {
-    const rules = box.dataset.hidesFields.split(" ").map((entry) => entry.split(":"));
-    const names = rules.map((rule) => rule.at(-1));
-    const update = () => {
-      const all = "hidesWhen" in box.dataset ? box.value === box.dataset.hidesWhen : box.checked;
-      const hidden = rules.filter((rule) => (rule.length > 1 ? box.value === rule[0] : all)).map((rule) => rule.at(-1));
-      box.form?.querySelectorAll("[data-field-name]").forEach((wrapper) => {
-        if (!names.includes(wrapper.dataset.fieldName)) return;
-        const hide = hidden.includes(wrapper.dataset.fieldName);
-        wrapper.hidden = hide;
-        wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
-          input.disabled = hide;
+    // A checkbox that makes other fields irrelevant hides them (a manual executor has no endpoint or secret);
+    // a select does so for the value in data-hides-when (an organizational plan has no unit),
+    // or per value with "value:name" entries (a referral route shows only the fields it uses).
+    withinRoot(root, "[data-hides-fields]").forEach((box) => {
+      if (box.dataset.hidesBound) return;
+      box.dataset.hidesBound = "true";
+      const rules = box.dataset.hidesFields.split(" ").map((entry) => entry.split(":"));
+      const names = rules.map((rule) => rule.at(-1));
+      const update = () => {
+        const all = "hidesWhen" in box.dataset ? box.value === box.dataset.hidesWhen : box.checked;
+        const hidden = rules.filter((rule) => (rule.length > 1 ? box.value === rule[0] : all)).map((rule) => rule.at(-1));
+        box.form?.querySelectorAll("[data-field-name]").forEach((wrapper) => {
+          if (!names.includes(wrapper.dataset.fieldName)) return;
+          const hide = hidden.includes(wrapper.dataset.fieldName);
+          wrapper.hidden = hide;
+          wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
+            input.disabled = hide;
+          });
         });
-      });
-    };
-    box.addEventListener("change", update);
-    update();
-  });
+      };
+      box.addEventListener("change", update);
+      update();
+    });
 
-  // A field mandatory only in some cases carries its rule (see field_presentation): any one token is enough.
-  // "name=value" | "name" (set) | "name~" (changed since the page loaded). The server still validates.
-  document.querySelectorAll("[data-required-when]").forEach((box) => {
-    const form = box.closest("form");
-    const mark = box.querySelector("[data-required-mark]");
-    if (!form || !mark) return;
-    const control = box.querySelector("input:not([type=hidden]), select, textarea");
-    const read = (name) => {
-      const field = form.elements[name];
-      return !field ? "" : field.type === "checkbox" ? (field.checked ? field.value : "") : field.value;
-    };
-    const tokens = box.dataset.requiredWhen.trim().split(/\s+/).map((token) => token.match(/^([^=~]+)(~|=(.*))?$/));
-    // A refused form reloads with the posted values; the server then sends the record's own values.
-    const baseline = JSON.parse(box.dataset.requiredInitial || "{}");
-    const initial = Object.fromEntries(tokens.map(([, name]) => [name, name in baseline ? baseline[name] : read(name)]));
-    // The section menu entry of a tab whose only mandatory fields are conditional carries its own mark.
-    const heading = box.closest(".form-section")?.querySelector(":scope > h2[id], :scope > summary[id]");
-    const tab = heading && form.querySelector(`[data-form-sections-nav] a[href="#${CSS.escape(heading.id)}"] [data-required-mark]`);
-    const update = () => {
-      const required = tokens.some(([, name, rule, value]) =>
-        rule === "~" ? read(name) !== initial[name] : rule ? read(name) === value : read(name) !== "");
-      // A field the server just refused stays marked, even when its rule compares with the reloaded values.
-      mark.hidden = !(required || box.querySelector(".ui-error"));
-      control?.setAttribute("aria-required", String(required));
-      if (tab) tab.hidden = ![...heading.closest(".form-section").querySelectorAll("[data-required-mark]")].some((item) => !item.hidden);
-    };
-    form.addEventListener("input", update);
-    form.addEventListener("change", update);
-    update();
-  });
+    // A field mandatory only in some cases carries its rule (see field_presentation): any one token is enough.
+    // "name=value" | "name" (set) | "name~" (changed since the page loaded). The server still validates.
+    withinRoot(root, "[data-required-when]").forEach((box) => {
+      if (box.dataset.requiredWhenBound) return;
+      const form = box.closest("form");
+      const mark = box.querySelector("[data-required-mark]");
+      if (!form || !mark) return;
+      box.dataset.requiredWhenBound = "true";
+      const control = box.querySelector("input:not([type=hidden]), select, textarea");
+      const read = (name) => {
+        const field = form.elements[name];
+        return !field ? "" : field.type === "checkbox" ? (field.checked ? field.value : "") : field.value;
+      };
+      const tokens = box.dataset.requiredWhen.trim().split(/\s+/).map((token) => token.match(/^([^=~]+)(~|=(.*))?$/));
+      // A refused form reloads with the posted values; the server then sends the record's own values.
+      const baseline = JSON.parse(box.dataset.requiredInitial || "{}");
+      const initial = Object.fromEntries(tokens.map(([, name]) => [name, name in baseline ? baseline[name] : read(name)]));
+      // The section menu entry of a tab whose only mandatory fields are conditional carries its own mark.
+      const heading = box.closest(".form-section")?.querySelector(":scope > h2[id], :scope > summary[id]");
+      const tab = heading && form.querySelector(`[data-form-sections-nav] a[href="#${CSS.escape(heading.id)}"] [data-required-mark]`);
+      const update = () => {
+        const required = tokens.some(([, name, rule, value]) =>
+          rule === "~" ? read(name) !== initial[name] : rule ? read(name) === value : read(name) !== "");
+        // A field the server just refused stays marked, even when its rule compares with the reloaded values.
+        mark.hidden = !(required || box.querySelector(".ui-error"));
+        control?.setAttribute("aria-required", String(required));
+        if (tab) tab.hidden = ![...heading.closest(".form-section").querySelectorAll("[data-required-mark]")].some((item) => !item.hidden);
+      };
+      form.addEventListener("input", update);
+      form.addEventListener("change", update);
+      update();
+    });
+
+    withinRoot(root, "[data-formset-add]").forEach((button) => { button.hidden = false; });
+  };
+  initializeDynamicFormRules();
+  document.addEventListener("htmx:load", (event) => initializeDynamicFormRules(event.detail.elt));
 
   // Toast notifications. Server responses can trigger one via the HTMX
   // header HX-Trigger: {"govticToast": {"message": "…", "tone": "success"}}
@@ -1190,12 +1215,16 @@
     const message = gettext("Unable to complete the request. Try again.");
     const loading = event.detail?.target?.querySelector?.(".notification-drawer-loading");
     if (loading) loading.textContent = message;
-    // Polling retries every few seconds; one toast per outage is enough.
-    if (Date.now() - lastRequestError > 15000) showToast(message, "error");
-    lastRequestError = Date.now();
+    // Polling retries every few seconds; one toast per outage window is enough.
+    const now = Date.now();
+    if (now - lastRequestError > 15000) {
+      showToast(message, "error");
+      lastRequestError = now;
+    }
   };
   document.body.addEventListener("htmx:responseError", requestFailed);
   document.body.addEventListener("htmx:sendError", requestFailed);
+  document.body.addEventListener("htmx:timeout", requestFailed);
   document.body.addEventListener("govticToast", (event) => {
     const detail = event.detail || {};
     if (typeof detail === "string") showToast(detail);
@@ -1264,7 +1293,6 @@ function syncResponsibilityPerformers(form) {
 
 // <button data-formset-add="prefix"> adds a row to that formset: a copy of its <template data-formset-empty>
 // (the empty form, __prefix__ the next index, __number__ its row number) before the button.
-document.querySelectorAll("[data-formset-add]").forEach((button) => { button.hidden = false; });
 document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-formset-add]");
   const prefix = button?.dataset.formsetAdd;
@@ -1278,6 +1306,10 @@ document.addEventListener("click", (event) => {
   button.before(...added);
   total.value = index + 1;
   syncResponsibilityPerformers(button.form);
+  added.forEach((element) => {
+    window.htmx?.process?.(element);
+    element.dispatchEvent(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: element } }));
+  });
   added[0]?.querySelector("input:not([type=hidden]), select, textarea")?.focus();
 });
 for (const eventName of ["input", "change"]) {
