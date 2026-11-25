@@ -3622,6 +3622,16 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
     read_roles = (CapabilityCode.INDICATORS_MANAGE, CapabilityCode.INDICATORS_REVIEW)
     write_roles = (CapabilityCode.INDICATORS_MANAGE,)
 
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        if self.action in {"update", "partial_update"}:
+            return queryset.select_for_update(of=("self",))
+        return queryset
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
     def perform_update(self, serializer):
         protected = {
             "unit",
@@ -3640,7 +3650,7 @@ class PerformanceIndicatorViewSet(ScopedModelViewSet):
             "periodicity",
             "calculation_method",
         }
-        current = self.get_object()
+        current = serializer.instance
         if current.measurements.filter(state=MeasurementState.APPROVED).exists() and protected & set(
             serializer.validated_data
         ):
@@ -3668,6 +3678,7 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
     action_write_roles = {
         "return_item": (CapabilityCode.INDICATORS_REVIEW,),
         "approve": (CapabilityCode.INDICATORS_REVIEW,),
+        "reassign": (CapabilityCode.INDICATORS_REVIEW,),
     }
 
     def get_queryset(self):
@@ -3685,7 +3696,15 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             "indicator__unit_id",
             roles=roles,
         )
-        return visible_indicator_measurements(queryset, self.request.user)
+        queryset = visible_indicator_measurements(queryset, self.request.user)
+        if self.action in {"update", "partial_update"}:
+            return queryset.select_for_update(of=("self",))
+        return queryset
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        lock_graph()
+        return super().update(request, *args, **kwargs)
 
     def _check_indicator(self, serializer):
         indicator = serializer.validated_data.get("indicator")

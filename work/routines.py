@@ -161,15 +161,15 @@ def save_routine(actor, values, *, routine=None, schedule_values=None):
     routine.save()
     for field, values_ in (("services", services), ("processes", processes)):
         if values_ is not None:
-            ids = {item.pk for item in values_}
-            if scope_queryset(getattr(routine, field).model.objects.filter(pk__in=ids), actor).count() != len(
-                ids
-            ):
+            relation = getattr(routine, field)
+            items = list(values_)
+            visible = scope_queryset(relation.model.objects.all(), actor)
+            requested = {item.pk for item in items}
+            if requested - set(visible.filter(pk__in=requested).values_list("pk", flat=True)):
                 raise PermissionDenied(_("The execution item is outside the authorized scope."))
-    if services is not None:
-        routine.services.set(services)
-    if processes is not None:
-        routine.processes.set(processes)
+            # Preserve links outside the editor's read scope instead of silently deleting them.
+            relation.remove(*relation.filter(pk__in=visible.values("pk")).exclude(pk__in=requested))
+            relation.add(*items)
     if schedule_values:
         schedule = RoutineSchedule(routine=routine, created_by=actor, **schedule_values)
         if routine.state != "DRAFT" and schedule.effective_from <= today_for(routine):

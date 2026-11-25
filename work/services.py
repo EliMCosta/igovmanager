@@ -1207,11 +1207,18 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     for field, value in changes.items():
         if field in editable:
             setattr(task, field, value)
-    if (task.project_id, task.unit_id) != (
-        previous_project_id,
-        previous_unit_id,
-    ) and not _can_create_task_for(actor, project=task.project, unit=task.unit):
-        raise PermissionDenied(gettext("You cannot move this task to that scope."))
+    if (task.project_id, task.unit_id) != (previous_project_id, previous_unit_id):
+        if not _can_create_task_for(actor, project=task.project, unit=task.unit):
+            raise PermissionDenied(gettext("You cannot move this task to that scope."))
+        if task.project_id and task.project.status in TERMINAL_PROJECT_STATUSES:
+            raise ValidationError(gettext("Tasks cannot be moved to a closed project."))
+        if (
+            previous_project_id
+            and previous_project_id != task.project_id
+            and Project.objects.filter(pk=previous_project_id, status__in=TERMINAL_PROJECT_STATUSES).exists()
+        ):
+            raise ValidationError(gettext("Tasks cannot be moved out of a closed project."))
+        _require_assignable(task)
     from .project_services import is_group, rollup
 
     dates_changed = any(
@@ -1339,6 +1346,8 @@ def return_task_to_pool(*, actor, task: Task, justification: str) -> Task:
         raise ValidationError(gettext("Completed tasks cannot return to the pool."))
     if not (task.required_role_id or task.required_capability_id):
         raise ValidationError(gettext("This task has no task pool role registered."))
+    if not task.assignee_id:
+        raise ValidationError(gettext("This task is already in the task pool."))
     if task.assignee_id != actor.pk and not can_reassign_task(actor, task):
         raise PermissionDenied(gettext("You can't return this task."))
     from .project_services import guard_execution_reset
@@ -2062,25 +2071,30 @@ def share_attachment(*, actor, attachment: TaskAttachment, target_task: Task) ->
         task=target,
         upload=ContentFile(content, name=attachment.original_name),
     )
-    if shared.sha256 != attachment.sha256:
-        raise ValidationError(gettext("The shared copy does not match the original evidence."))
-    comment = add_comment(
-        actor=actor,
-        task=target,
-        body=gettext(
-            'Evidence shared from task "%(source)s" by %(person)s: %(name)s (SHA-256 %(hash)s). '
-            "The copy attached to this comment is identical to the original; sharing it grants no "
-            "access to the source task."
+    try:
+        if shared.sha256 != attachment.sha256:
+            raise ValidationError(gettext("The shared copy does not match the original evidence."))
+        comment = add_comment(
+            actor=actor,
+            task=target,
+            body=gettext(
+                'Evidence shared from task "%(source)s" by %(person)s: %(name)s (SHA-256 %(hash)s). '
+                "The copy attached to this comment is identical to the original; sharing it grants no "
+                "access to the source task."
+            )
+            % {
+                "source": _task_message(source),
+                "person": person_label(actor),
+                "name": attachment.original_name,
+                "hash": attachment.sha256,
+            },
         )
-        % {
-            "source": _task_message(source),
-            "person": person_label(actor),
-            "name": attachment.original_name,
-            "hash": attachment.sha256,
-        },
-    )
-    shared.comment = comment
-    shared.save(update_fields=["comment", "updated_at"])
+        shared.comment = comment
+        shared.save(update_fields=["comment", "updated_at"])
+    except Exception:
+        if shared.file:
+            shared.file.storage.delete(shared.file.name)
+        raise
     if target.assignee_id and target.assignee_id != actor.pk:
         _notify(
             target.assignee,
@@ -2144,13 +2158,13 @@ def configure_pool_policy(
     lock_graph()
     if not can_configure_pools(actor, _scope_value(getattr(unit, "pk", unit))):
         raise PermissionDenied(gettext("You cannot configure task pools in this scope."))
+    if bool(required_role) == bool(required_capability):
+        raise ValidationError(gettext("Select exactly a role or permission."))
     lookup = {"unit": unit}
     if required_role:
         lookup["required_role"] = required_role
-    elif required_capability:
-        lookup["required_capability"] = required_capability
     else:
-        raise ValidationError(gettext("Select a role or a permission."))
+        lookup["required_capability"] = required_capability
     policy, _ = TaskPoolPolicy.objects.select_for_update().get_or_create(
         **lookup,
         defaults={"configured_by": actor, "self_claim_enabled": self_claim_enabled},
@@ -2442,9 +2456,7 @@ def _due_soon_title(days: int):
 
 def _emit_field_deadline_alerts(*, field: str, today) -> int:
     sent = 0
-    user_lead_days = dict(
-        NotificationUserSettings.objects.values_list("user_id", "task_due_soon_days")
-    )
+    user_lead_days = dict(NotificationUserSettings.objects.values_list("user_id", "task_due_soon_days"))
     active_lead_days = set(user_lead_days.values()) | {DEFAULT_TASK_DUE_SOON_DAYS}
     target_dates = {today + timedelta(days=days) for days in active_lead_days} | {
         today,

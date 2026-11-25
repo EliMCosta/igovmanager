@@ -7,7 +7,12 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from core.models import CapabilityCode
-from core.permissions import scope_queryset
+from core.permissions import (
+    action_capability_candidates,
+    globally_scoped,
+    permitted_unit_ids,
+    scope_queryset,
+)
 
 from . import routines
 from .execution_serializers import RoutinePreviewSerializer
@@ -91,12 +96,16 @@ class RoutineSerializer(serializers.ModelSerializer):
         if request is None or not request.user.is_authenticated:
             return fields
         actor = request.user
-        fields["unit"].queryset = scope_queryset(
-            fields["unit"].queryset.filter(active=True),
-            actor,
-            field="pk",
-            capability=CapabilityCode.TASKS_MANAGE,
-        )
+        instance = self.instance if isinstance(self.instance, Routine) else None
+        action_name = "update" if instance is not None else "create"
+        unit_caps = action_capability_candidates(CapabilityCode.TASKS_MANAGE, action_name)
+        units_qs = fields["unit"].queryset.filter(active=True)
+        if not globally_scoped(actor, unit_caps):
+            allowed_units = set(permitted_unit_ids(actor, unit_caps))
+            if instance is not None and instance.unit_id:
+                allowed_units.add(str(instance.unit_id))
+            units_qs = units_qs.filter(pk__in=allowed_units)
+        fields["unit"].queryset = units_qs
         for name in ("services", "processes"):
             field = fields[name].child_relation
             field.queryset = scope_queryset(field.queryset, actor)
@@ -171,6 +180,10 @@ class RoutineViewSet(viewsets.ModelViewSet):
         return routines.visible_routines(self.request.user).prefetch_related(
             "schedules", "services", "processes"
         )
+
+    def update(self, request, *args, **kwargs):
+        routines.require(request.user, self.get_object())
+        return super().update(request, *args, **kwargs)
 
     @extend_schema(responses=RoutinePreviewSerializer)
     @action(detail=True, methods=["get"])

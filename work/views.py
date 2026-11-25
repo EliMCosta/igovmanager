@@ -1806,6 +1806,8 @@ def task_bulk(request: HttpRequest) -> HttpResponse:
         if action == "claim":
             claim_task(actor=request.user, task=task)
         elif action == "assign":
+            if not can_reassign_task(request.user, task):
+                raise PermissionDenied(gettext("You can't assign this task."))
             if not task_assignee_queryset(task).filter(pk=assignee.pk).exists():
                 raise ValidationError(gettext("This person can't be assigned to this task."))
             assign_task(actor=request.user, task=task, assignee=assignee, reason=reason)
@@ -1886,14 +1888,18 @@ def task_comment(request: HttpRequest, pk) -> HttpResponse:
     task = _task_for_user(request.user, pk)
     form = CommentForm(request.POST)
     if form.is_valid():
-        comment = add_comment(actor=request.user, task=task, body=form.cleaned_data["body"])
-        messages.success(request, gettext("Comment added."))
-        if comment.unnotified_mentions:
-            messages.warning(
-                request,
-                gettext("Not notified (unknown user or no access to this task): %(names)s")
-                % {"names": ", ".join(f"@{name}" for name in comment.unnotified_mentions)},
-            )
+        try:
+            comment = add_comment(actor=request.user, task=task, body=form.cleaned_data["body"])
+        except ValidationError as exc:
+            messages.error(request, _validation_text(exc))
+        else:
+            messages.success(request, gettext("Comment added."))
+            if comment.unnotified_mentions:
+                messages.warning(
+                    request,
+                    gettext("Not notified (unknown user or no access to this task): %(names)s")
+                    % {"names": ", ".join(f"@{name}" for name in comment.unnotified_mentions)},
+                )
     else:
         messages.error(request, gettext("Write a comment."))
     if request.headers.get("X-Project-Dialog") == "1":

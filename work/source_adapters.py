@@ -60,6 +60,9 @@ REASSIGNMENT_SERVICES = {
     ),
     ("governance.changeassessment", "decision_reviewer"): "governance.services.oversight.reassign_change",
     ("governance.continuityplan", "reviewer"): "governance.services.oversight.reassign_continuity_plan",
+    ("governance.supplierevaluation", "evaluator"): (
+        "governance.services.oversight.reassign_supplier_evaluator"
+    ),
     ("governance.supplierevaluation", "reviewer"): (
         "governance.services.oversight.reassign_supplier_evaluation"
     ),

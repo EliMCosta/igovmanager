@@ -209,6 +209,21 @@ def edit(request, kind, pk=None):
     obj = get_object_or_404(services.visible(request.user, model), pk=pk) if pk else None
     if not obj and kind in {"operations", "reviews"}:
         raise PermissionDenied
+    if obj and (
+        kind
+        in {
+            "reviews",
+            "observations",
+            "capacity-observations",
+            "capability",
+            "configuration-observations",
+        }
+        or (
+            request.method == "POST"
+            and (getattr(obj, "approved_at", None) or getattr(obj, "effective", False))
+        )
+    ):
+        raise PermissionDenied
     if not has_action_capability(
         request.user,
         services.CAPABILITIES[model],
@@ -325,6 +340,27 @@ def edit(request, kind, pk=None):
                     ]
                     + ([format_time(exercise.updated_at)] if exercise.outcome != "PLANNED" else [])
                 )
+    # Preserve existing foreign-key links outside the editor's read scope instead of silently wiping them.
+    hidden_relations = set()
+    if obj is not None:
+        for model_field in model._meta.fields:
+            if (
+                isinstance(model_field, models.ForeignKey)
+                and model_field.name in form.fields
+                and model_field.name not in {"unit", "owner"}
+            ):
+                current_pk = getattr(obj, model_field.attname)
+                if (
+                    current_pk is not None
+                    and not form.fields[model_field.name].queryset.filter(pk=current_pk).exists()
+                ):
+                    hidden_relations.add(model_field.name)
+                    form.initial[model_field.name] = None
+                    form.fields[model_field.name].disabled = True
+                    form.fields[model_field.name].required = False
+                    form.fields[model_field.name].help_text = _(
+                        "You cannot read this linked record, so it stays linked and cannot be changed here."
+                    )
     # The unit owns the record, so offer only units where the action is allowed.
     _limit_form_units(form, request.user, services.CAPABILITIES[model], action="update" if obj else "create")
     if kind == "improvements" and "owner" in form.fields:
@@ -413,8 +449,11 @@ def edit(request, kind, pk=None):
             if isinstance(value, models.Model)
             else value
             for name, value in form.cleaned_data.items()
+            if name not in hidden_relations
         }
-        serializer = serializer_class(obj, data=data, context={"request": request})
+        serializer = serializer_class(
+            obj, data=data, partial=bool(hidden_relations), context={"request": request}
+        )
         try:
             serializer.is_valid(raise_exception=True)
             record = serializer.save()
@@ -474,22 +513,32 @@ def detail(request, kind, pk):
     allowed = []
     for key, label in actions:
         try:
-            services.require(
-                request.user,
-                obj,
-                "review"
-                if key == "verify"
-                else "update"
-                if key in {"correlate", "create-task", "prepare-contract-review"}
-                else "approve",
-            )
+            if key == "prepare-contract-review":
+                services.require(request.user, obj, "read")
+                if not has_action_capability(
+                    request.user,
+                    CapabilityCode.CONTRACTS_INSPECT,
+                    "create",
+                    unit_id=str(obj.unit_id),
+                ):
+                    raise PermissionDenied
+            else:
+                services.require(
+                    request.user,
+                    obj,
+                    "review"
+                    if key == "verify"
+                    else "update"
+                    if key in {"correlate", "create-task"}
+                    else "approve",
+                )
             allowed.append((key, label))
         except PermissionDenied:
             pass
     allowed = owner_actions + allowed
     posted_action = request.POST.get("operation") if request.method == "POST" else None
     needs_review_fields = (
-        posted_action in {"verify", "revoke", "correlate", "prepare-contract-review"}
+        posted_action in {"verify", "revoke", "correlate", "prepare-contract-review", "record-action"}
         if request.method == "POST"
         else any(
             key in {"verify", "revoke", "correlate", "prepare-contract-review"} for key, label in allowed
@@ -506,7 +555,7 @@ def detail(request, kind, pk):
             choices=[("true", _("Effective")), ("false", _("Further improvement required"))],
             required=(posted_action == "verify") if request.method == "POST" else True,
         )
-    if kind == "agreements" and obj.approved_at and obj.contract_id:
+    if kind == "agreements" and "prepare-contract-review" in dict(allowed):
         from governance.models import AcceptanceRecommendation
 
         action_form.fields["reference_month"] = forms.DateField(

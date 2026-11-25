@@ -19,7 +19,13 @@ from core.list_filters import (
 )
 from core.localization import organization_settings
 from core.models import CapabilityCode
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import (
+    action_capability_candidates,
+    globally_scoped,
+    has_action_capability,
+    permitted_unit_ids,
+    scope_queryset,
+)
 from governance.forms import StyledModelForm
 
 from . import routines
@@ -63,12 +69,15 @@ class RoutineForm(StyledModelForm):
         self.custom_field_names = add_preset_fields(self, template, stored)
         if actor is None:
             return
-        self.fields["unit"].queryset = scope_queryset(
-            self.fields["unit"].queryset.filter(active=True),
-            actor,
-            field="pk",
-            capability=CapabilityCode.TASKS_MANAGE,
-        )
+        action = "update" if self.instance.pk else "create"
+        unit_caps = action_capability_candidates(CapabilityCode.TASKS_MANAGE, action)
+        units_qs = self.fields["unit"].queryset.filter(active=True)
+        if not globally_scoped(actor, unit_caps):
+            allowed_units = set(permitted_unit_ids(actor, unit_caps))
+            if self.instance.pk and self.instance.unit_id:
+                allowed_units.add(str(self.instance.unit_id))
+            units_qs = units_qs.filter(pk__in=allowed_units)
+        self.fields["unit"].queryset = units_qs
         for name in ("services", "processes"):
             self.fields[name].queryset = scope_queryset(self.fields[name].queryset, actor)
         # The owner must create tasks in the unit (routines.save); the generated tasks need
