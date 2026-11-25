@@ -618,6 +618,8 @@ def permitted_unit_ids(
 
 
 def _assigned_unit_ids(user, role_values, *, capability) -> set[str]:
+    if not user.is_authenticated:
+        return set()
     if globally_scoped(user, role_values, capability=capability):
         return set()
     queryset = RoleAssignment.objects.filter(user=user, unit__isnull=False, role__active=True)
@@ -634,6 +636,11 @@ def _assigned_unit_ids(user, role_values, *, capability) -> set[str]:
             effective_roles = _effective_capabilities(user, role_values)
             if not effective_roles:
                 return set()
+            if any(not is_configuration_capability(value) for value in effective_roles):
+                queryset = queryset.exclude(role_id=Role.ADMIN)
+            cached = _snapshot_unit_ids(user, effective_roles)
+            if cached is not None:
+                return cached
             queryset = queryset.filter(role__capabilities__code__in=effective_roles)
         else:
             queryset = queryset.filter(role_id__in=role_values).exclude(role_id=Role.ADMIN)

@@ -8,7 +8,7 @@ import ssl
 from dataclasses import dataclass, field
 from email.utils import formataddr, parseaddr
 from functools import partial
-from smtplib import SMTP, SMTP_SSL, SMTPRecipientsRefused, SMTPResponseException
+from smtplib import SMTP, SMTP_SSL, SMTPException, SMTPRecipientsRefused, SMTPResponseException
 from typing import Any
 from urllib.parse import urlencode
 
@@ -335,6 +335,8 @@ def _deliver_django(config, email, *, connection=None) -> DeliveryResult:
     except SMTPResponseException as exc:
         permanent = 500 <= exc.smtp_code < 600 and exc.smtp_code not in {535, 530, 534}
         raise EmailDeliveryError(str(exc), permanent=permanent) from exc
+    except (SMTPException, OSError, ssl.SSLError) as exc:
+        raise EmailDeliveryError(str(exc), permanent=False) from exc
 
     if sent != 1:
         raise EmailDeliveryError(gettext("The e-mail server did not confirm sending the message."))

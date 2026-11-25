@@ -405,6 +405,8 @@ def institutional_field(model, field):
             current = current._meta.get_field(name).related_model
         except (FieldDoesNotExist, AttributeError):
             return False
+        if current is None:
+            return False
     return current._meta.label_lower in INSTITUTIONAL_MODELS
 
 

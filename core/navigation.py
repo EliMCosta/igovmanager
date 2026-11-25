@@ -1316,18 +1316,28 @@ def management_navigation_state(
         if route_name == item.url_name:
             _remember_list_query(request, item.url_name)
     else:
+        availability = getattr(request, "module_availability", None)
         # A page reached from elsewhere (a task, a notification) may sit under a list its reader
-        # cannot open: name the list without linking to a refusal.
+        # cannot open or a disabled sibling module: name the list without linking to a refusal.
+        item_enabled = availability is None or availability.route_enabled(item.url_name)
         breadcrumbs.append(
             {
                 "label": item.label,
                 **(
-                    {"url": list_url(request, item.url_name)} if navigation_readable(item.key, allows) else {}
+                    {"url": list_url(request, item.url_name)}
+                    if item_enabled and navigation_readable(item.key, allows)
+                    else {}
                 ),
             }
         )
         for parent_label, parent_url_name in owner.parents:
-            breadcrumbs.append({"label": parent_label, "url": list_url(request, parent_url_name)})
+            parent_enabled = availability is None or availability.route_enabled(parent_url_name)
+            breadcrumbs.append(
+                {
+                    "label": parent_label,
+                    **({"url": list_url(request, parent_url_name)} if parent_enabled else {}),
+                }
+            )
         for parent in owner.context_parents:
             breadcrumbs.append(
                 {

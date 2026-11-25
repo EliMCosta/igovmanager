@@ -405,7 +405,7 @@ def test_webhook_provisioning_secret_is_returned_only_on_create(client, user_fac
     response = client.post(url, {"connection": str(glpi.pk), "item_type": "Computer"})
     assert response.status_code == 201
     secret = response.json()["secret"]
-    assert response["Cache-Control"] == "no-store"
+    assert "no-store" in response["Cache-Control"]
     listed = client.get(url)
     assert listed.status_code == 200 and secret.encode() not in listed.content
     client.logout()

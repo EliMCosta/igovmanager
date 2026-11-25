@@ -272,6 +272,7 @@ class TotpEnforcementMiddleware:
     def _allowed_path(request: HttpRequest) -> bool:
         return request.path in {
             reverse("session-status"),
+            reverse("csrf-token"),
             reverse("health"),
             reverse("set-language"),
             reverse("javascript-catalog"),
@@ -281,6 +282,14 @@ class TotpEnforcementMiddleware:
             reverse("totp-setup-qr"),
             reverse("organization-logo"),
         }
+
+    @staticmethod
+    def _redirect_response(request: HttpRequest, location: str) -> HttpResponse:
+        if request.headers.get("HX-Request"):
+            response = HttpResponse(status=204)
+            response["HX-Redirect"] = location
+            return response
+        return redirect(location)
 
     def _blocked_response(
         self,
@@ -292,7 +301,7 @@ class TotpEnforcementMiddleware:
         if credential_exists and is_totp_verified(request, request.user):
             return None
 
-        is_api = request.path.startswith("/api/")
+        is_api = request.path.startswith("/api/") or request.path == MCP_PATH
         if credential_exists:
             next_url = self._safe_target(request, target)
             auth_logout(request)
@@ -305,7 +314,7 @@ class TotpEnforcementMiddleware:
             login_url = reverse("login")
             if next_url:
                 login_url = f"{login_url}?{urlencode({'next': next_url})}"
-            return redirect(login_url)
+            return self._redirect_response(request, login_url)
 
         if not enrollment_authorizations(request.user).exists():
             auth_logout(request)
@@ -315,7 +324,7 @@ class TotpEnforcementMiddleware:
                     status=403,
                 )
             messages.error(request, gettext("An administrator must reset the account before MFA enrollment."))
-            return redirect("login")
+            return self._redirect_response(request, reverse("login"))
 
         if is_api:
             return JsonResponse(
@@ -324,7 +333,7 @@ class TotpEnforcementMiddleware:
             )
         if next_url := self._safe_target(request, target):
             request.session.setdefault(MFA_ENROLLMENT_NEXT_SESSION_KEY, next_url)
-        return redirect("totp-setup")
+        return self._redirect_response(request, reverse("totp-setup"))
 
     @staticmethod
     def _safe_target(request: HttpRequest, target: str | None) -> str:

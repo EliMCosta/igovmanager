@@ -8,7 +8,7 @@ from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import transaction
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.middleware.csrf import get_token
@@ -142,6 +142,24 @@ def password_change(request: HttpRequest) -> HttpResponse:
     return render(request, template, {"form": form, "forced": forced})
 
 
+def _pending_totp_secret(request: HttpRequest, authorization) -> str | None:
+    pending = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
+    if (
+        not authorization
+        or not isinstance(pending, dict)
+        or pending.get("authorization") != str(authorization.pk)
+    ):
+        return None
+    raw_secret = pending.get("secret")
+    if not isinstance(raw_secret, str) or not raw_secret:
+        return None
+    try:
+        return decrypt(raw_secret)
+    except ImproperlyConfigured:
+        request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
+        return None
+
+
 @login_required
 @never_cache
 @require_http_methods(["GET", "POST"])
@@ -160,12 +178,7 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
         messages.error(request, gettext("An administrator must reset the account before MFA enrollment."))
         return redirect("login")
 
-    pending = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
-    secret = (
-        decrypt(pending["secret"])
-        if isinstance(pending, dict) and pending.get("authorization") == str(authorization.pk)
-        else None
-    )
+    secret = _pending_totp_secret(request, authorization)
     if request.method == "POST" and not secret:
         messages.error(request, gettext("The setup session has expired. Scan the new QR code."))
         return redirect("totp-setup")
@@ -259,14 +272,7 @@ def totp_setup_qr(request: HttpRequest) -> HttpResponse:
     ):
         raise PermissionDenied
     authorization = enrollment_authorizations(request.user).first()
-    pending = request.session.get(MFA_ENROLLMENT_SECRET_SESSION_KEY)
-    secret = (
-        decrypt(pending["secret"])
-        if authorization
-        and isinstance(pending, dict)
-        and pending.get("authorization") == str(authorization.pk)
-        else None
-    )
+    secret = _pending_totp_secret(request, authorization)
     if not secret:
         return HttpResponse(
             gettext("The setup session has expired."),
@@ -288,7 +294,10 @@ def organization_logo(request: HttpRequest) -> FileResponse:
     logo = GovernanceSettings.load().logo
     if not logo:
         raise Http404
-    return FileResponse(logo.open("rb"))
+    try:
+        return FileResponse(logo.open("rb"))
+    except FileNotFoundError as exc:
+        raise Http404 from exc
 
 
 @require_GET
@@ -362,7 +371,10 @@ def set_language(request: HttpRequest) -> HttpResponse:
     if language not in {"default", *dict(settings.LANGUAGES)}:
         return HttpResponseBadRequest(gettext("Unsupported language."))
     if request.user.is_authenticated:
-        UserIdentity.objects.filter(user=request.user).update(preferred_language=language)
+        UserIdentity.objects.update_or_create(
+            user=request.user,
+            defaults={"preferred_language": language},
+        )
     target = request.POST.get("next", "/")
     if not url_has_allowed_host_and_scheme(
         target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
@@ -388,5 +400,5 @@ def set_display_preferences(request: HttpRequest) -> HttpResponse:
     changes = {name: request.POST[name] for name in choices if name in request.POST}
     if not changes or any(value not in choices[name] for name, value in changes.items()):
         return HttpResponseBadRequest(gettext("Unsupported preference."))
-    UserIdentity.objects.filter(user=request.user).update(**changes)
+    UserIdentity.objects.update_or_create(user=request.user, defaults=changes)
     return HttpResponse(status=204)

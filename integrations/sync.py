@@ -548,16 +548,19 @@ def push_unmapped(
         except SyncLeaseLostError:
             raise
         except Exception as exc:
+            from integrations.security import sanitize_connection_error
+
             # One refused supplier must not stop the others; a record GLPI created keeps its mapping.
             logger.warning("GLPI supplier %s failed to push", supplier.pk, exc_info=True)
+            safe_error = sanitize_connection_error(connection, exc)
             existing = ExternalMapping.objects.filter(
                 connection=connection, entity_type=ExternalEntityType.SUPPLIER, local_id=supplier.pk
             )
             if not existing.exists():
-                unmapped_errors.append(f"{supplier.legal_name}: {exc}")
+                unmapped_errors.append(f"{supplier.legal_name}: {safe_error}")
             else:
                 existing.exclude(state__in=[SyncState.SYNCED, SyncState.CONFLICT]).update(
-                    state=SyncState.ERROR, last_error=str(exc)[:8000], updated_at=timezone.now()
+                    state=SyncState.ERROR, last_error=safe_error, updated_at=timezone.now()
                 )
             failed += 1
             continue
