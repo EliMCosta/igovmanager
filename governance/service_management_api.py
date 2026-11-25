@@ -166,7 +166,19 @@ class ManagementSerializer(serializers.ModelSerializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         for field in instance._meta.many_to_many:
-            for value in attrs.get(field.name, []):
+            if field.name in attrs:
+                retained = list(attrs[field.name])
+                if self.instance is not None:
+                    visible = related_queryset(actor, field.related_model)
+                    retained = [
+                        *getattr(self.instance, field.name).exclude(pk__in=visible.values("pk")),
+                        *retained,
+                    ]
+            elif self.instance is not None:
+                retained = list(getattr(self.instance, field.name).all())
+            else:
+                retained = []
+            for value in retained:
                 if str(getattr(value, "unit_id", "")) != str(instance.unit_id):
                     raise serializers.ValidationError({field.name: _("Select records from the same unit.")})
         return attrs
@@ -197,12 +209,19 @@ class ManagementSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(_("Approved revisions are immutable."))
         if getattr(instance, "effective", False):
             raise serializers.ValidationError(_("Verified improvements are immutable."))
+        target_unit_id = getattr(validated_data.get("unit"), "pk", instance.unit_id)
         for field in instance._meta.many_to_many:
             if field.name in validated_data:
                 visible = related_queryset(actor, field.related_model)
                 hidden = list(getattr(instance, field.name).exclude(pk__in=visible.values("pk")))
                 if hidden:
                     validated_data[field.name] = [*hidden, *validated_data[field.name]]
+                retained = validated_data[field.name]
+            else:
+                retained = list(getattr(instance, field.name).all())
+            for value in retained:
+                if str(getattr(value, "unit_id", "")) != str(target_unit_id):
+                    raise serializers.ValidationError({field.name: _("Select records from the same unit.")})
         if isinstance(instance, OperationalRecord):
             from integrations.operations import evaluate_rules, import_service_measurement, refer_to_change
 

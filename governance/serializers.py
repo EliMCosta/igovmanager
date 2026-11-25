@@ -1327,7 +1327,9 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         contracts = authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)
         visible_unit_ids = {str(uid) for uid in contracts.values_list("unit_id", flat=True).distinct()}
         reviews = visible_contract_reviews(
-            ContractPerformanceReview.objects.filter(contract__in=contracts, state=MeasurementState.APPROVED),
+            ContractPerformanceReview.objects.filter(
+                contract__in=contracts, state=MeasurementState.APPROVED
+            ),
             user,
             visible_unit_ids,
         )

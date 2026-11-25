@@ -3690,16 +3690,17 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             )
         else:
             roles = _required_action_capabilities(self, self.request)
+        base_queryset = super().get_queryset()
         queryset = scope_queryset(
-            super().get_queryset(),
+            base_queryset,
             self.request.user,
             "indicator__unit_id",
             roles=roles,
         )
-        queryset = visible_indicator_measurements(queryset, self.request.user)
+        visible = visible_indicator_measurements(queryset, self.request.user)
         if self.action in {"update", "partial_update"}:
-            return queryset.select_for_update(of=("self",))
-        return queryset
+            return base_queryset.filter(pk__in=visible.values("pk")).select_for_update(of=("self",))
+        return visible
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):

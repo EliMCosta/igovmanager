@@ -16,6 +16,7 @@ from core.models import (
     Role,
     RoleAssignment,
 )
+from governance.api import IndicatorMeasurementViewSet
 from governance.models import (
     AcceptanceRecommendation,
     Contract,
@@ -27,14 +28,17 @@ from governance.models import (
     IndicatorPeriodicity,
     MeasurementState,
     PerformanceIndicator,
+    Product,
     ReferenceValueKind,
     Service,
     ServiceType,
     Supplier,
     SupplierEvaluation,
+    TopologyNode,
 )
 from governance.service_management_models import (
     CapacityMetric,
+    ChangePolicy,
     ServiceAgreement,
     ServiceImprovement,
 )
@@ -293,6 +297,109 @@ def test_service_management_edit_and_api_put_preserve_unreadable_relations(
     assert improvement.project_id == project.pk
 
 
+def test_service_management_m2m_blocks_cross_unit_drift_with_hidden_and_omitted_links(
+    client, release_setup, unit, other_unit, user_factory
+):
+    s = release_setup
+    node_a = TopologyNode.objects.get(product=s["new"].product)
+    prod_b = Product.objects.create(
+        name="Other Unit Product",
+        description="Product in other unit",
+        purpose="Serve other unit",
+        unit=other_unit,
+        owner=s["actor"],
+        expected_results="Digital service",
+    )
+    node_b = TopologyNode.objects.get(product=prod_b)
+    policy = ChangePolicy.objects.create(
+        title="Draft policy",
+        unit=unit,
+        owner=s["actor"],
+        code="DRAFT-M2M",
+        revision=1,
+        valid_from=timezone.now() - timedelta(days=1),
+        valid_until=timezone.now() + timedelta(days=30),
+        max_risk_score=10,
+        max_duration_minutes=60,
+        max_uses=1,
+        preconditions="Backup verified",
+        test_plan="Health check",
+        rollback_plan="Restore snapshot",
+        review_due=timezone.localdate() + timedelta(days=20),
+    )
+    policy.allowed_nodes.add(node_a)
+
+    # Editor can manage changes in both units, but can read topology ONLY in other_unit (node_a is hidden).
+    chg_role = _role_with_codes("CHG_EDIT_BOTH", {"governance.changes.read", "governance.changes.update"})
+    topo_role = _role_with_codes("TOPO_READ_ONLY", {"portfolio.topology.read"})
+    hidden_editor = user_factory(role=None)
+    RoleAssignment.objects.create(user=hidden_editor, role=chg_role, unit=unit)
+    RoleAssignment.objects.create(user=hidden_editor, role=chg_role, unit=other_unit)
+    RoleAssignment.objects.create(user=hidden_editor, role=topo_role, unit=other_unit)
+
+    api_url = f"/api/v1/management/service-management/policies/{policy.pk}/"
+    client.force_login(hidden_editor)
+    fetched = client.get(api_url)
+    assert fetched.status_code == 200
+    assert fetched.json()["allowed_nodes"] == []  # node_a is redacted
+
+    # 1. Moving an existing policy to another unit (passing node_b or omitting allowed_nodes) is rejected.
+    hidden_move = client.patch(
+        api_url,
+        {"unit": str(other_unit.pk), "allowed_nodes": [str(node_b.pk)]},
+        content_type="application/json",
+    )
+    assert hidden_move.status_code == 400
+    policy.refresh_from_db()
+    assert policy.unit_id == unit.pk
+    assert list(policy.allowed_nodes.values_list("pk", flat=True)) == [node_a.pk]
+
+    omitted_move = client.patch(api_url, {"unit": str(other_unit.pk)}, content_type="application/json")
+    assert omitted_move.status_code == 400
+    policy.refresh_from_db()
+    assert policy.unit_id == unit.pk
+    assert list(policy.allowed_nodes.values_list("pk", flat=True)) == [node_a.pk]
+
+    # 2. Submitting a cross-unit node while staying in unit is rejected on allowed_nodes.
+    cross_node = client.patch(
+        api_url,
+        {"allowed_nodes": [str(node_b.pk)]},
+        content_type="application/json",
+    )
+    assert cross_node.status_code == 400
+    assert "allowed_nodes" in cross_node.json()["error"]["detail"]
+    policy.refresh_from_db()
+    assert list(policy.allowed_nodes.values_list("pk", flat=True)) == [node_a.pk]
+
+    # 3. Updating title in the same unit preserves hidden node_a cleanly.
+    same_unit = client.patch(api_url, {"title": "Draft policy updated"}, content_type="application/json")
+    assert same_unit.status_code == 200, same_unit.content
+    policy.refresh_from_db()
+    assert policy.title == "Draft policy updated"
+    assert list(policy.allowed_nodes.values_list("pk", flat=True)) == [node_a.pk]
+
+    # 4. If a retained hidden or omitted M2M link is cross-unit (e.g. unit drift), both omitted PATCH
+    #    and explicit M2M PATCH reject re-attaching the mismatched hidden node.
+    ChangePolicy.allowed_nodes.through.objects.create(changepolicy=policy, topologynode=node_b)
+    unit_a_only_editor = user_factory(role=None)
+    RoleAssignment.objects.create(user=unit_a_only_editor, role=chg_role, unit=unit)
+    RoleAssignment.objects.create(user=unit_a_only_editor, role=topo_role, unit=unit)
+    client.force_login(unit_a_only_editor)
+    assert client.get(api_url).json()["allowed_nodes"] == [str(node_a.pk)]  # node_b is hidden
+
+    omitted_drift = client.patch(api_url, {"title": "Drift omitted"}, content_type="application/json")
+    assert omitted_drift.status_code == 400
+    assert "allowed_nodes" in omitted_drift.json()["error"]["detail"]
+
+    explicit_drift = client.patch(
+        api_url,
+        {"title": "Drift explicit", "allowed_nodes": [str(node_a.pk)]},
+        content_type="application/json",
+    )
+    assert explicit_drift.status_code == 400
+    assert "allowed_nodes" in explicit_drift.json()["error"]["detail"]
+
+
 def test_service_management_policy_double_revocation_and_inactive_owner_fallback(
     release_setup, unit, user_factory
 ):
@@ -518,6 +625,40 @@ def test_indicator_measurement_blocks_indicator_drift_non_contract_deduction_and
     assert refused_post(stale_post)
     measurement.refresh_from_db()
     assert measurement.state == MeasurementState.REVIEW
+
+
+def test_indicator_measurement_update_queryset_avoids_distinct_for_update(client, rf, unit, user_factory):
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    indicator = _make_indicator(unit, author, code="IND-PG-LOCK")
+    plan_execution(indicator=indicator)
+    start, end = _last_closed_month()
+    measurement = IndicatorMeasurement.objects.create(
+        indicator=indicator,
+        period_start=start,
+        period_end=end,
+        actual_value=Decimal("91.00"),
+        measured_by=author,
+    )
+
+    request = rf.patch(f"/api/v1/management/measurements/{measurement.pk}/")
+    request.user = author
+    viewset = IndicatorMeasurementViewSet()
+    viewset.request = request
+    viewset.action = "partial_update"
+    qs = viewset.get_queryset()
+    assert qs.query.distinct is False
+    assert qs.query.select_for_update is True
+    assert qs.query.select_for_update_of == ("self",)
+
+    client.force_login(author)
+    resp = client.patch(
+        f"/api/v1/management/measurements/{measurement.pk}/",
+        {"actual_value": "93.50"},
+        content_type="application/json",
+    )
+    assert resp.status_code == 200, resp.content
+    measurement.refresh_from_db()
+    assert measurement.actual_value == Decimal("93.50")
 
 
 def test_indicator_measurement_discard_enforces_unit_delete_capability_and_active_owner(
