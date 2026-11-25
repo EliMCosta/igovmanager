@@ -195,13 +195,14 @@ def save_record(actor, instance, values):
         raise ValidationError(_("Unsupported fields."))
     for name, value in values.items():
         field = instance._meta.get_field(name)
-        if not adding and name == "demand" and value.pk != instance.demand_id:
+        if not adding and name == "demand" and getattr(value, "pk", None) != instance.demand_id:
             raise ValidationError(_("The parent demand is immutable."))
-        if not adding and name == "procurement" and value.pk != instance.procurement_id:
+        if not adding and name == "procurement" and getattr(value, "pk", None) != instance.procurement_id:
             raise ValidationError(_("The parent procurement is immutable."))
-        if name == "owner" and value.pk != (actor.pk if adding else instance.owner_id):
-            unit_id = values["unit"].pk if "unit" in values else instance.unit_id
-            if not has_action_capability(
+        if name == "owner" and getattr(value, "pk", None) != (actor.pk if adding else instance.owner_id):
+            unit_value = values["unit"] if "unit" in values else instance.unit
+            unit_id = getattr(unit_value, "pk", None)
+            if not unit_id or not has_action_capability(
                 actor,
                 CapabilityCode.PLANNING_MANAGE,
                 "assign" if adding else "reassign",
@@ -1130,8 +1131,11 @@ def can_refer(actor, source, field):
         return False
     if field == "source_improvement" and source.effective is True:
         return False  # a verified improvement has nothing left to ask planning for
+    unit_id = source.program.unit_id if field == "source_finding" else getattr(source, "unit_id", None)
+    if unit_id is None:
+        return False
     return any(
-        has_action_capability(actor, capability, "create", unit_id=str(source.unit_id))
+        has_action_capability(actor, capability, "create", unit_id=str(unit_id))
         for capability in (CapabilityCode.PLANNING_MANAGE, CapabilityCode.PLANNING_CONTRIBUTE)
     )
 
@@ -1166,7 +1170,10 @@ def refer_source(actor, kind, pk):
     source = queryset.select_for_update().get(pk=pk)
     subject = source.demand or source.benefit if kind == "result" else source
     unit = subject.program.unit if kind == "finding" else subject.unit
-    owner = getattr(subject, "owner", None) or actor
+    if unit is None:
+        raise ValidationError(_("A demand requires an organizational unit."))
+    source_owner = getattr(subject, "owner", None)
+    owner = source_owner if source_owner is not None and source_owner.is_active else actor
     title = str(getattr(subject, "title", "") or subject)
     # Contracts renew repeatedly, so a closed demand does not stand for the next renewal.
     closed = {"state__in": ["SATISFIED", "WITHDRAWN"]} if kind == "contract" else {}

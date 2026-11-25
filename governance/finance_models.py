@@ -116,14 +116,23 @@ class BudgetAppropriation(TimeStampedUUIDModel):
                         )
                     }
                 )
-            # Its unit scopes the expenses charged to it.
+            # Its unit scopes the expenses, forecasts and credit movements charged to it.
             if (
                 previous is not None
                 and previous["unit_id"] != self.unit_id
-                and self.financial_entries.exists()
+                and (
+                    self.financial_entries.exists()
+                    or self.forecasts.exists()
+                    or self.movements.exists()
+                    or self.incoming_transfers.exists()
+                )
             ):
                 raise ValidationError(
-                    {"unit": gettext("An appropriation with entries cannot change its unit.")}
+                    {
+                        "unit": gettext(
+                            "An appropriation with entries, forecasts or movements cannot change its unit."
+                        )
+                    }
                 )
             if self.initial_amount + self.movement_total() < self.committed():
                 raise ValidationError(
@@ -193,6 +202,10 @@ class BudgetMovement(TimeStampedUUIDModel):
     def clean(self) -> None:
         if self.amount is not None and self.amount <= 0:
             raise ValidationError({"amount": gettext("Enter a positive amount.")})
+        if self.reference is not None and not self.reference.strip():
+            raise ValidationError({"reference": gettext("Enter the reference for the budget movement.")})
+        if self.reason is not None and not self.reason.strip():
+            raise ValidationError({"reason": gettext("Explain why the credit is moved.")})
         if self.kind == MovementKind.TRANSFER:
             if not self.target_id:
                 raise ValidationError(
@@ -200,7 +213,7 @@ class BudgetMovement(TimeStampedUUIDModel):
                 )
             if self.target_id == self.appropriation_id:
                 raise ValidationError({"target": gettext("Transfer to a different appropriation.")})
-            if self.target.fiscal_year != self.appropriation.fiscal_year:
+            if self.appropriation_id and self.target.fiscal_year != self.appropriation.fiscal_year:
                 raise ValidationError({"target": gettext("Transfer within the same fiscal year.")})
         elif self.target_id:
             raise ValidationError({"target": gettext("Only a transfer has a receiving appropriation.")})

@@ -29,6 +29,7 @@ from governance.services.finance import (
     in_force_items,
     items_within,
     ledger_appropriations_for,
+    suppliers_for,
 )
 from governance.services.imports import ImportLimitExceeded, _check_import_time, bounded_import
 
@@ -171,7 +172,7 @@ def _build(user, data: dict[str, str], hidden_actions: set) -> m.FinancialEntry:
             raise PermissionDenied(gettext("The contract is outside the scope of your unit."))
         entry.contract = contract
     elif tax_id := data.get("supplier_tax_id", ""):
-        suppliers = list(m.Supplier.objects.filter(tax_id=tax_id)[:2])
+        suppliers = list(suppliers_for(user).filter(tax_id=tax_id)[:2])
         if not suppliers:
             raise ValidationError(gettext("Supplier not found: {value0}.").format(value0=tax_id))
         if len(suppliers) > 1:

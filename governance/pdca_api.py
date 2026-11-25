@@ -248,7 +248,21 @@ class PlanningReviewViewSet(PlanningActionAccessMixin, viewsets.ModelViewSet):
     ).order_by("-created_at", "pk")
     serializer_class = ReviewSerializer
 
+    @transaction.atomic
     def _save(self, serializer):
+        from work.project_services import lock_graph
+
+        lock_graph()
+        if serializer.instance is not None:
+            period_id = m.PlanningManagementReview.objects.values_list("period_id", flat=True).get(
+                pk=serializer.instance.pk
+            )
+            m.PlanningMonitoringPeriod.objects.select_for_update().get(pk=period_id)
+            serializer.instance = (
+                m.PlanningManagementReview.objects.select_for_update(of=("self",))
+                .select_related("period__plan_revision__plan__cycle", "action")
+                .get(pk=serializer.instance.pk)
+            )
         action_item = serializer.validated_data.get("action") or serializer.instance.action
         period = serializer.validated_data.get("period") or serializer.instance.period
         self.check_action(action_item)
@@ -316,7 +330,19 @@ class PlanningImprovementViewSet(PlanningActionAccessMixin, viewsets.ModelViewSe
     @transaction.atomic
     def _save(self, serializer):
         from work.permissions import task_queryset_for_user
+        from work.project_services import lock_graph
 
+        lock_graph()
+        if serializer.instance is not None:
+            period_id = m.PlanningImprovement.objects.values_list("review__period_id", flat=True).get(
+                pk=serializer.instance.pk
+            )
+            m.PlanningMonitoringPeriod.objects.select_for_update().get(pk=period_id)
+            serializer.instance = (
+                m.PlanningImprovement.objects.select_for_update(of=("self",))
+                .select_related("review__action__plan_revision__plan__cycle", "task", "owner")
+                .get(pk=serializer.instance.pk)
+            )
         review = serializer.validated_data.get("review") or serializer.instance.review
         self.check_action(review.action)
         ensure_cycle_monitor(self.request.user, review.action.plan_revision.plan.cycle)

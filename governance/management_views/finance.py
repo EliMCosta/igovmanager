@@ -30,6 +30,7 @@ from core.models import AuditEvent, CapabilityCode
 from core.module_access import availability_for_request
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability, scope_queryset
+from governance.finance_models import month_start
 from governance.forms import (
     BudgetAppropriationForm,
     BudgetMovementForm,
@@ -52,7 +53,12 @@ from governance.services import finance
 from governance.services.contracts import scoped_suppliers
 from governance.services.exports import _xlsx
 from governance.services.finance_imports import COLUMNS, import_entries
-from governance.services.financial_access import WRITE_ROLES, can_write_entry, require_entry_permission
+from governance.services.financial_access import (
+    WRITE_ROLES,
+    can_write_entry,
+    has_entry_target,
+    require_entry_permission,
+)
 from governance.services.planning_access import hidden_action_ids
 
 BUDGET = CapabilityCode.BUDGET_MANAGE
@@ -546,6 +552,8 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
     if not any(has_action_capability(request.user, role, action) for role in WRITE_ROLES):
         raise PermissionDenied
+    if pk:
+        require_entry_permission(request.user, entry, action)
     appropriations = finance.ledger_appropriations_for(request.user, action)
     initial = None if pk else {"occurred_on": timezone.localdate()}
     if not pk and (original := request.GET.get("reversal_of", "").strip()):
@@ -573,6 +581,8 @@ def entry_edit(request: HttpRequest, pk=None) -> HttpResponse:
             return _review_direct_entry(request, entry, form)
         try:
             with transaction.atomic():
+                if has_entry_target(entry):
+                    require_entry_permission(request.user, entry, action)
                 entry.full_clean()
                 if entry.appropriation_id:
                     require_entry_permission(request.user, entry, action)
@@ -812,6 +822,7 @@ def forecast_edit(request: HttpRequest, pk=None) -> HttpResponse:
     action = "update" if pk else "create"
     if pk:
         forecast = get_object_or_404(finance.forecasts_for(request.user, action), pk=pk)
+        _check_action_unit(request.user, _forecast_unit(forecast), action, BUDGET)
     else:
         forecast = FinancialForecast()
         if contract_pk := request.GET.get("contract") or request.POST.get("contract"):
@@ -819,18 +830,21 @@ def forecast_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 forecast.contract = get_object_or_404(finance.contracts_for(request.user), pk=contract_pk)
             except ValidationError as exc:
                 raise PermissionDenied from exc
+            _check_action_unit(request.user, forecast.contract.unit_id, action, BUDGET)
     if not _can(request.user, action):
         raise PermissionDenied
     initial = {}
     if period := request.GET.get("period", ""):
         try:
-            initial["period"] = date.fromisoformat(period)
+            initial["period"] = month_start(date.fromisoformat(period))
         except ValueError:
             pass
     if forecast.contract_id and initial.get("period") and not pk:
-        existing = FinancialForecast.objects.filter(
-            contract=forecast.contract, period=initial["period"]
-        ).first()
+        existing = (
+            finance.forecasts_for(request.user, "update")
+            .filter(contract=forecast.contract, period=initial["period"])
+            .first()
+        )
         if existing is not None:
             return redirect(
                 reverse("management:finance-forecast-edit", args=[existing.pk])

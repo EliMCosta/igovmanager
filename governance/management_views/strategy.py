@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import (
     Q,
 )
@@ -636,8 +637,24 @@ def decision_edit(request: HttpRequest, pk=None) -> HttpResponse:
     )
     _limit_linked_choices(form, request, *GOVERNANCE_WRITE_ROLES)
     if request.method == "POST" and form.is_valid():
+        _check_action_unit(
+            request.user,
+            form.cleaned_data["unit"].pk,
+            action,
+            *GOVERNANCE_WRITE_ROLES,
+        )
         try:
-            item = form.save()
+            with transaction.atomic():
+                if decision is not None:
+                    from work.project_services import lock_graph
+
+                    lock_graph()
+                    locked = GovernanceDecision.objects.select_for_update().get(pk=decision.pk)
+                    if locked.status in DECISION_CLOSED_STATUSES:
+                        raise PermissionDenied(
+                            gettext("Implemented or cancelled decisions are closed records.")
+                        )
+                item = form.save()
         except DjangoValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:

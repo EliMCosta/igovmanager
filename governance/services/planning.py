@@ -2389,6 +2389,7 @@ def campaign_open_issue(campaign: PlanningNeedCampaign) -> str:
 
 @transaction.atomic
 def open_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCampaign:
+    lock_graph()
     campaign = (
         PlanningNeedCampaign.objects.select_for_update(of=("self",))
         .select_related("foundation__cycle")
@@ -2442,6 +2443,7 @@ def extend_need_campaign(
     campaign: PlanningNeedCampaign, actor, *, ends_on, reason: str
 ) -> PlanningNeedCampaign:
     """Push the collection deadline of an open campaign, with a recorded justification."""
+    lock_graph()
     campaign = (
         PlanningNeedCampaign.objects.select_for_update(of=("self",))
         .select_related("foundation__cycle")
@@ -2504,6 +2506,7 @@ def can_submit_need_for(actor, need: PlanningNeed, *, coordinated=False) -> bool
 
 @transaction.atomic
 def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCampaign:
+    lock_graph()
     campaign = (
         PlanningNeedCampaign.objects.select_for_update(of=("self",))
         .select_related("foundation__cycle")
@@ -2535,6 +2538,7 @@ def close_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCa
 
 @transaction.atomic
 def submit_need(need: PlanningNeed, actor) -> PlanningNeed:
+    lock_graph()
     campaign_id = PlanningNeed.objects.values_list("campaign_id", flat=True).get(pk=need.pk)
     PlanningNeedCampaign.objects.select_for_update().get(pk=campaign_id)
     need = (
@@ -2620,6 +2624,7 @@ def triage_need(
     reason: str = "",
     merged_into: PlanningNeed | None = None,
 ) -> PlanningNeed:
+    lock_graph()
     campaign_id = PlanningNeed.objects.values_list("campaign_id", flat=True).get(pk=need.pk)
     PlanningNeedCampaign.objects.select_for_update().get(pk=campaign_id)
     need = (
@@ -2884,6 +2889,7 @@ def override_need_rank(
 
 @timed_transaction("planning.consolidation")
 def consolidate_need_campaign(campaign: PlanningNeedCampaign, actor) -> PlanningNeedCampaign:
+    lock_graph()
     campaign = (
         PlanningNeedCampaign.objects.select_for_update(of=("self",))
         .select_related("foundation__cycle")

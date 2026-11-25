@@ -2379,11 +2379,16 @@ class DirectFinancialEntryForm(FinancialEntryForm):
         self.fields["supplier"].queryset = suppliers.order_by("legal_name")
         self.fields["description"].required = True
         self._limit_appropriations(appropriations)
-        self.fields["reversal_of"].queryset = FinancialEntry.objects.filter(
+        reversals = FinancialEntry.objects.filter(
             contract__isnull=True,
             appropriation__in=appropriations,
             entry_type__in=["COMMITMENT", "SETTLEMENT", "PAYMENT"],
         ).exclude(pk=self.instance.pk)
+        if not self.instance._state.adding and self.instance.reversal_of_id:
+            reversals = (
+                reversals | FinancialEntry.objects.filter(pk=self.instance.reversal_of_id)
+            ).distinct()
+        self.fields["reversal_of"].queryset = reversals
         from governance.services.finance import items_within
 
         items = items_within(

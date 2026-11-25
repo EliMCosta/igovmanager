@@ -167,11 +167,14 @@ def save_handover(actor, instance, values):
 @transaction.atomic
 def accept_handover(actor, instance):
     arch.lock()
+    lock_graph()
     instance = (
         m.PlanningOperationalHandover.objects.select_for_update()
         .select_related("action__plan_revision__plan__cycle")
         .get(pk=instance.pk)
     )
+    if instance.accepted_at:
+        raise ValidationError(_("An accepted handover and its action identity are immutable."))
     if not related(actor, type(instance)).filter(pk=instance.pk).exists() or instance.owner_id != actor.pk:
         raise PermissionDenied(_("The operational owner must accept the handover."))
     if instance.service_id:
@@ -245,6 +248,7 @@ def configure_authority(actor, plan, body):
 @transaction.atomic
 def create_tactical_plan(actor, cycle, code, title, body, unit):
     arch.lock()
+    lock_graph()
     cycle = m.PlanningCycle.objects.select_for_update().get(pk=cycle.pk)
     planning_access.ensure_cycle_manager(actor, cycle, action="create")
     if (
@@ -567,6 +571,7 @@ def unconsolidated():
 @transaction.atomic
 def complete_assessment(actor, item):
     arch.lock()
+    lock_graph()
     item = (
         m.PlanningSolutionAssessment.objects.select_for_update()
         .select_related("plan_revision__plan__cycle")
@@ -1016,7 +1021,7 @@ def save_allocation(actor, instance, values):
     if set(values) - set(arch.editable_fields(type(instance))):
         raise ValidationError(_("Unsupported fields."))
     for name, value in values.items():
-        if not adding and name == "procurement" and value.pk != instance.procurement_id:
+        if not adding and name == "procurement" and getattr(value, "pk", None) != instance.procurement_id:
             raise ValidationError(_("The parent procurement is immutable."))
     apply_scoped_values(actor, instance, values, related)
     # The procurement the caller loaded may predate a selection committed while this waited for the lock.
@@ -1034,7 +1039,13 @@ def save_allocation(actor, instance, values):
 def delete_allocation(actor, instance):
     """A wrong allocation goes away while the procurement still prepares; after selection it is preserved."""
     arch.lock()
+    lock_graph()
+    procurement_id = m.PlanningProcurementAllocation.objects.values_list("procurement_id", flat=True).get(
+        pk=instance.pk
+    )
+    procurement = m.PlanningProcurement.objects.select_for_update().get(pk=procurement_id)
     instance = m.PlanningProcurementAllocation.objects.select_for_update().get(pk=instance.pk)
+    instance.procurement = procurement
 
     require(actor, instance.procurement, "update")
     if instance.procurement.state not in {"PLANNED", "PREPARATION"}:
@@ -1052,6 +1063,7 @@ def can_triage(actor, demand):
 @transaction.atomic
 def triage(actor, demand, disposition, reason, *, service=None, project=None):
     arch.lock()
+    lock_graph()
 
     demand = m.PlanningDemand.objects.select_for_update().get(pk=demand.pk)
     require(actor, demand)

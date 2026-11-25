@@ -1076,7 +1076,7 @@ def _planning_overview(*, access, selected_scope, today, user):
         planning_overview.append(
             {
                 "label": gettext("Demands awaiting triage"),
-                "value": awaiting_triage(visible_demands(user)).count(),
+                "value": apply_analysis_scope(awaiting_triage(visible_demands(user)), selected_scope).count(),
                 "url": reverse("management:planning-value-list", args=["needs"]) + "?triage=PENDING",
             }
         )
@@ -1085,14 +1085,17 @@ def _planning_overview(*, access, selected_scope, today, user):
     return pdca_attention, planning_overview, visible_cycles
 
 
-def _planning_execution(user, cycles, *, today, readable) -> dict | None:
+def _planning_execution(user, cycles, *, selected_scope, today, readable) -> dict | None:
     """The plan execution panel; with finance on, the year's ledger commitments beside the reported figure."""
     panel = planning_execution_panel(user, cycles, today=today)
     finance_url = reverse("management:finance")
     if panel and readable(finance_url):
         from governance.services import finance
 
-        rows = finance.appropriation_rows(finance.appropriations_for(user).filter(fiscal_year=today.year))
+        appropriations = apply_analysis_scope(
+            finance.appropriations_for(user).filter(fiscal_year=today.year), selected_scope
+        )
+        rows = finance.appropriation_rows(appropriations)
         panel["ledger_committed"] = finance.position_totals(rows)["committed"]
         panel["finance_url"] = finance_url
     return panel
@@ -1838,17 +1841,30 @@ def _overview_extra_kpis(
     if current_availability().enabled("finance") and has_action_capability(
         user, CapabilityCode.BUDGET_MANAGE, "update"
     ):
-        from core.permissions import unit_tree
+        from core.models import OrganizationUnit
         from governance.services import finance
 
         finance_alerts = finance.alerts(user, today.year)
-        if selected_unit is not None:
-            selected = unit_tree().descendant_ids({str(selected_unit.pk)})
+        updatable_units = CapabilityGrants(user).units(CapabilityCode.BUDGET_MANAGE, "update")
+        if updatable_units is not None:
             finance_alerts = [
                 alert
                 for alert in finance_alerts
-                if alert["unit_id"] is None or str(alert["unit_id"]) in selected
+                if alert["unit_id"] is None or str(alert["unit_id"]) in updatable_units
             ]
+        scope = collection_scope(selected_unit)
+        if scope is not None and scope.unit_ids is not None:
+            finance_alerts = [
+                alert
+                for alert in finance_alerts
+                if alert["unit_id"] is None or str(alert["unit_id"]) in scope.unit_ids
+            ]
+        missing_unit_ids = {
+            alert["unit_id"]
+            for alert in finance_alerts
+            if alert["object"] is None and alert["unit_id"] is not None
+        }
+        alert_units = OrganizationUnit.objects.in_bulk(missing_unit_ids) if missing_unit_ids else {}
         states = {
             "appropriation": gettext("Planned above authorized"),
             "commitment": gettext("Commitment short of the projection"),
@@ -1856,12 +1872,13 @@ def _overview_extra_kpis(
         }
         for index, alert in enumerate(finance_alerts):
             target = alert["object"]
+            alert_unit = getattr(target, "unit", None) or alert_units.get(alert["unit_id"])
             priorities.append(
                 _priority_item(
                     identity=f"{alert['kind']}:{getattr(target, 'pk', index)}",
                     domain="finance",
                     title=alert["message"],
-                    unit=getattr(target, "unit", None),
+                    unit=alert_unit,
                     state=states[alert["kind"]],
                     url=reverse("management:finance-appropriation-detail", args=[target.pk])
                     if alert["kind"] == "appropriation"
@@ -2210,7 +2227,9 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         if section == "management" and readable(reverse("management:planning-list"))
         else [],
         "planning_shortcut": section == "governance" and readable(reverse("management:planning-list")),
-        "planning_execution": _planning_execution(user, visible_cycles, today=today, readable=readable)
+        "planning_execution": _planning_execution(
+            user, visible_cycles, selected_scope=selected_scope, today=today, readable=readable
+        )
         if section == "management" and readable(reverse("management:planning-list"))
         else None,
         "generated_at": timezone.localtime(),
