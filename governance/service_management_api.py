@@ -1,5 +1,6 @@
 """Scoped service-management interfaces shared with server-rendered forms."""
 
+from copy import copy
 from uuid import uuid4
 
 from django.contrib.auth import get_user_model
@@ -116,7 +117,25 @@ class ManagementSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         actor = self.context["request"].user
-        instance = self.instance or self.Meta.model()
+        instance = copy(self.instance) if self.instance is not None else self.Meta.model()
+        if self.instance is not None:
+            for field in self.instance._meta.fields:
+                if not field.is_relation or field.name in {"unit", "owner"}:
+                    continue
+                current_pk = getattr(self.instance, field.attname)
+                if current_pk is None:
+                    continue
+                if related_queryset(actor, field.related_model).filter(pk=current_pk).exists():
+                    continue
+                if field.name in attrs:
+                    submitted = attrs[field.name]
+                    if submitted is None:
+                        # Echoing a redacted null on PUT preserves the existing unreadable relation.
+                        attrs.pop(field.name)
+                    elif getattr(submitted, "pk", submitted) != current_pk:
+                        raise serializers.ValidationError(
+                            {field.name: _("You cannot change a linked record outside your access.")}
+                        )
         for name, value in attrs.items():
             if not isinstance(value, list):
                 setattr(instance, name, value)
@@ -136,6 +155,8 @@ class ManagementSerializer(serializers.ModelSerializer):
             )
         if self.instance and getattr(instance, "approved_at", None):
             raise serializers.ValidationError(_("Approved revisions are immutable."))
+        if self.instance and getattr(instance, "effective", False):
+            raise serializers.ValidationError(_("Verified improvements are immutable."))
         if isinstance(instance, m.ServiceImprovement) and not instance.source_key:
             instance.source_key = f"manual:{uuid4()}"
             attrs["source_key"] = instance.source_key
@@ -145,7 +166,19 @@ class ManagementSerializer(serializers.ModelSerializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.messages) from exc
         for field in instance._meta.many_to_many:
-            for value in attrs.get(field.name, []):
+            if field.name in attrs:
+                retained = list(attrs[field.name])
+                if self.instance is not None:
+                    visible = related_queryset(actor, field.related_model)
+                    retained = [
+                        *getattr(self.instance, field.name).exclude(pk__in=visible.values("pk")),
+                        *retained,
+                    ]
+            elif self.instance is not None:
+                retained = list(getattr(self.instance, field.name).all())
+            else:
+                retained = []
+            for value in retained:
                 if str(getattr(value, "unit_id", "")) != str(instance.unit_id):
                     raise serializers.ValidationError({field.name: _("Select records from the same unit.")})
         return attrs
@@ -170,7 +203,25 @@ class ManagementSerializer(serializers.ModelSerializer):
 
     @transaction.atomic
     def update(self, instance, validated_data):
+        actor = self.context["request"].user
         instance = type(instance).objects.select_for_update().get(pk=instance.pk)
+        if getattr(instance, "approved_at", None):
+            raise serializers.ValidationError(_("Approved revisions are immutable."))
+        if getattr(instance, "effective", False):
+            raise serializers.ValidationError(_("Verified improvements are immutable."))
+        target_unit_id = getattr(validated_data.get("unit"), "pk", instance.unit_id)
+        for field in instance._meta.many_to_many:
+            if field.name in validated_data:
+                visible = related_queryset(actor, field.related_model)
+                hidden = list(getattr(instance, field.name).exclude(pk__in=visible.values("pk")))
+                if hidden:
+                    validated_data[field.name] = [*hidden, *validated_data[field.name]]
+                retained = validated_data[field.name]
+            else:
+                retained = list(getattr(instance, field.name).all())
+            for value in retained:
+                if str(getattr(value, "unit_id", "")) != str(target_unit_id):
+                    raise serializers.ValidationError({field.name: _("Select records from the same unit.")})
         if isinstance(instance, OperationalRecord):
             from integrations.operations import evaluate_rules, import_service_measurement, refer_to_change
 
@@ -184,9 +235,7 @@ class ManagementSerializer(serializers.ModelSerializer):
                 instance.correlation_confirmed, instance.correlation_notes = False, ""
             instance = run(super().update, instance=instance, validated_data=validated_data)
             if change:
-                instance = run(
-                    refer_to_change, actor=self.context["request"].user, record=instance, change=change
-                )
+                instance = run(refer_to_change, actor=actor, record=instance, change=change)
             run(evaluate_rules, record=instance)
             run(import_service_measurement, record=instance)
             return instance

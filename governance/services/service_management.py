@@ -4,7 +4,7 @@ import hashlib
 import json
 import statistics
 from datetime import UTC, datetime, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -402,6 +402,8 @@ def revoke_policy(*, actor, record, notes):
     lock_releases()
     record = ChangePolicy.objects.select_for_update().get(pk=record.pk)
     require(actor, record, "approve")
+    if record.revoked_at:
+        raise ValidationError(_("This policy is already revoked."))
     if not notes.strip() or not record.approved_at:
         raise ValidationError(_("Revocation requires an approved policy and a reason."))
     record.revoked_at = timezone.now()
@@ -775,6 +777,7 @@ def ingest_observation(*, actor, values):
         )
     )
     if breach:
+        improvement_owner = agreement.owner if agreement.owner.is_active else record.owner
         open_improvement(
             source_key=f"observation:{record.pk}",
             actor=actor,
@@ -783,7 +786,7 @@ def ingest_observation(*, actor, values):
                     :220
                 ],
                 "unit": record.unit,
-                "owner": agreement.owner,
+                "owner": improvement_owner,
                 "service": agreement.service,
                 "observation": record,
                 "due_date": timezone.localdate() + timedelta(days=7),
@@ -835,6 +838,7 @@ def forecast_capacity(metric):
 
 @transaction.atomic
 def ingest_capacity(*, actor, values):
+    lock_graph()
     metric = CapacityMetric.objects.select_for_update().get(pk=values["metric"].pk)
     record = CapacityObservation(**values)
     require(actor, record, "create")
@@ -847,7 +851,17 @@ def ingest_capacity(*, actor, values):
             raise ValidationError(_("This source event was already received with different content."))
         return prior
     record.capacity = metric.capacity
-    record.utilization = round(record.value / metric.capacity * 100, 2)
+    try:
+        utilization = (record.value / metric.capacity * Decimal("100")).quantize(
+            Decimal("0.01"), rounding=ROUND_HALF_UP
+        )
+    except (ArithmeticError, InvalidOperation) as exc:
+        raise ValidationError(
+            {"value": _("The observed value exceeds the representable utilization range.")}
+        ) from exc
+    if utilization > Decimal("9999999.99"):
+        raise ValidationError({"value": _("The observed value exceeds the representable utilization range.")})
+    record.utilization = utilization
     record.save()
     if record.utilization >= metric.critical_percent:
         title, priority = _("Capacity at critical level"), "HIGH"
@@ -864,13 +878,14 @@ def ingest_capacity(*, actor, values):
             capacity_observation__metric=metric, effective__isnull=True
         ).first()
         if not open_item:
+            improvement_owner = metric.owner if metric.owner.is_active else record.owner
             open_improvement(
                 source_key=f"capacity:{record.pk}",
                 actor=actor,
                 defaults={
                     "title": title,
                     "unit": record.unit,
-                    "owner": metric.owner,
+                    "owner": improvement_owner,
                     "service": metric.service,
                     "capacity_observation": record,
                     "priority": priority,

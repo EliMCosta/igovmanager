@@ -485,6 +485,14 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 raise ValidationError(
                     gettext("Organizational target indicators should have a strategic management level.")
                 )
+        if self.owner_id and not self.owner.is_active:
+            stored_owner_id = (
+                PerformanceIndicator.objects.filter(pk=self.pk).values_list("owner_id", flat=True).first()
+                if not self._state.adding and self.pk
+                else None
+            )
+            if self._state.adding or stored_owner_id != self.owner_id:
+                raise ValidationError({"owner": gettext("Select an active owner.")})
         if self.direction == IndicatorDirection.EXACT and self.warning_value is not None:
             raise ValidationError(
                 {"warning_value": gettext("Accurate value indicators do not use a range of attention.")}
@@ -574,6 +582,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             ).encode()
         ).hexdigest()
 
+    @transaction.atomic
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
         update_fields = kwargs.get("update_fields")
@@ -586,7 +595,8 @@ class PerformanceIndicator(TimeStampedUUIDModel):
             }
             requested_attnames = {attname_by_field.get(field, field) for field in update_fields}
         previous = (
-            PerformanceIndicator.objects.filter(pk=self.pk)
+            PerformanceIndicator.objects.select_for_update()
+            .filter(pk=self.pk)
             .values(
                 "unit_id",
                 "service_id",
@@ -605,7 +615,7 @@ class PerformanceIndicator(TimeStampedUUIDModel):
                 "calculation_method",
             )
             .first()
-            if self.pk
+            if self.pk and not self._state.adding
             else None
         )
         if previous and self.measurements.filter(state=MeasurementState.APPROVED).exists():
@@ -754,6 +764,23 @@ class IndicatorMeasurement(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
+        if not self._state.adding and self.pk:
+            stored_indicator_id = (
+                IndicatorMeasurement.objects.filter(pk=self.pk).values_list("indicator_id", flat=True).first()
+            )
+            if stored_indicator_id and stored_indicator_id != self.indicator_id:
+                raise ValidationError(
+                    {"indicator": gettext("The indicator of an existing measurement cannot be changed.")}
+                )
+        if (
+            self.deduction_amount
+            and self.deduction_amount > 0
+            and self.indicator_id
+            and not self.indicator.contract_id
+        ):
+            raise ValidationError(
+                {"deduction_amount": gettext("Deductions apply only to contract indicators.")}
+            )
         if self.initial_partial:
             if self.source_monitoring_period_id:
                 raise ValidationError(

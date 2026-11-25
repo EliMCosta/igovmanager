@@ -2552,6 +2552,14 @@ class IndicatorMeasurementSerializer(ValidatedModelSerializer):
     def validate(self, attrs):
         if self.instance is None:
             attrs["measured_by"] = self.context["request"].user
+        elif (
+            "indicator" in attrs
+            and attrs["indicator"] is not None
+            and attrs["indicator"].pk != self.instance.indicator_id
+        ):
+            raise serializers.ValidationError(
+                {"indicator": gettext("The indicator of an existing measurement cannot be changed.")}
+            )
         return super().validate(attrs)
 
     class Meta:

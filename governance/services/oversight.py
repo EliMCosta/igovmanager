@@ -735,6 +735,7 @@ def return_measurement(measurement: IndicatorMeasurement, actor, *, reason: str)
     measurement.returned_at = timezone.now()
     measurement.return_reason = reason
     measurement.save(update_fields=["state", "returned_by", "returned_at", "return_reason", "updated_at"])
+    settle_requests(request_subject(measurement), recipient_id=actor.pk)
     notify(
         measurement.measured_by,
         key=f"measurement-returned:{measurement.pk}:{measurement.returned_at.isoformat()}",
@@ -774,6 +775,7 @@ def approve_measurement(measurement: IndicatorMeasurement, actor) -> IndicatorMe
     measurement.approved_at = timezone.now()
     measurement.full_clean()
     measurement.save(update_fields=["state", "approved_by", "approved_at", "updated_at"])
+    settle_requests(request_subject(measurement))
     notify(
         measurement.measured_by,
         key=f"measurement-approved:{measurement.pk}",
@@ -860,7 +862,14 @@ def discard_measurement(measurement: IndicatorMeasurement, actor) -> None:
     from work.reconciliation import reconcile_responsibilities
 
     lock_graph()
-    measurement = IndicatorMeasurement.objects.select_for_update(of=("self",)).get(pk=measurement.pk)
+    measurement = (
+        IndicatorMeasurement.objects.select_for_update(of=("self",))
+        .select_related("indicator")
+        .get(pk=measurement.pk)
+    )
+    unit_scope = "" if measurement.indicator.unit_id is None else str(measurement.indicator.unit_id)
+    if not has_action_capability(actor, CapabilityCode.INDICATORS_MANAGE, "delete", unit_id=unit_scope):
+        raise PermissionDenied(gettext("You do not have permission to delete this measurement."))
     if measurement.source_monitoring_period_id:
         raise PermissionDenied(gettext("Planning measurements are managed by the period of origin."))
     if measurement.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
@@ -1114,6 +1123,8 @@ def reassign_measurement(
         raise ValidationError(gettext("Select a different reviewer from the current one."))
     measurement.reviewer = reviewer
     measurement.save(update_fields=["reviewer", "updated_at"])
+    if previous_id:
+        settle_requests(request_subject(measurement), recipient_id=previous_id)
     notify(
         reviewer,
         key=f"measurement-reassigned:{measurement.pk}:{measurement.updated_at.isoformat()}:{reviewer.pk}",
@@ -1844,6 +1855,8 @@ def approve_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> Suppli
 @transaction.atomic
 def discard_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> None:
     """The assigned evaluator discards a draft or returned evaluation; submitted ones stay as history."""
+    from work.reconciliation import reconcile_responsibilities
+
     evaluation = _lock_supplier_evaluation(evaluation)
     if not has_action_capability(
         actor, CapabilityCode.SUPPLIER_EVALUATIONS_MANAGE, "delete", unit_id=str(evaluation.unit_id)
@@ -1855,6 +1868,7 @@ def discard_supplier_evaluation(evaluation: SupplierEvaluation, actor) -> None:
         raise PermissionDenied(gettext("Only the assigned evaluator can delete the evaluation."))
     record_transition(evaluation, actor, "DISCARD")
     evaluation.delete()
+    reconcile_responsibilities({actor.pk})
 
 
 @transaction.atomic

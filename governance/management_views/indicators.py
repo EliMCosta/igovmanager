@@ -80,6 +80,7 @@ from governance.services.planning_value import can_refer
 from governance.services.risk_planning import coverage_request_panel
 from governance.services.service_management import visible as service_visible
 from work.project_configuration import planning_gate
+from work.project_services import lock_graph
 
 INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
 
@@ -347,37 +348,41 @@ def indicator_edit(request: HttpRequest, pk=None) -> HttpResponse:
             action,
             *INDICATOR_WRITE_ROLES,
         )
-        if indicator and indicator.measurements.filter(state=MeasurementState.APPROVED).exists():
-            protected = {
-                "unit",
-                "service",
-                "product",
-                "application",
-                "configuration_item",
-                "process",
-                "contract",
-                "objective",
-                "institutional_objective",
-                "direction",
-                "target_value",
-                "warning_value",
-                "unit_of_measure",
-                "periodicity",
-                "calculation_method",
-            }
-            if protected & set(form.changed_data):
-                form.add_error(
-                    None,
-                    gettext(
-                        "The definition of an indicator with approved measurements is immutable; disable it and create a new version."
-                    ),
-                )
+        protected = {
+            "unit",
+            "service",
+            "product",
+            "application",
+            "configuration_item",
+            "process",
+            "contract",
+            "objective",
+            "institutional_objective",
+            "direction",
+            "target_value",
+            "warning_value",
+            "unit_of_measure",
+            "periodicity",
+            "calculation_method",
+        }
+        with transaction.atomic():
+            if indicator:
+                locked = PerformanceIndicator.objects.select_for_update().get(pk=indicator.pk)
+                if locked.measurements.filter(state=MeasurementState.APPROVED).exists() and (
+                    protected & set(form.changed_data)
+                ):
+                    form.add_error(
+                        None,
+                        gettext(
+                            "The definition of an indicator with approved measurements is immutable; disable it and create a new version."
+                        ),
+                    )
+                    item = None
+                else:
+                    item = form.save()
             else:
                 item = form.save()
-                messages.success(request, gettext("Indicator saved."))
-                return redirect("management:indicator-detail", pk=item.pk)
-        else:
-            item = form.save()
+        if item is not None:
             messages.success(request, gettext("Indicator saved."))
             return redirect("management:indicator-detail", pk=item.pk)
     return render(
@@ -608,38 +613,66 @@ def measurement_create(request: HttpRequest, pk, measurement_pk=None) -> HttpRes
         measurement and measurement.state == MeasurementState.RETURNED and measurement.reviewer_id
     )
     if request.method == "POST" and form.is_valid():
-        saved = form.save(commit=False)
-        saved.indicator = indicator
-        if measurement is None:
-            saved.measured_by = request.user
         try:
             with transaction.atomic():
+                lock_graph()
                 PerformanceIndicator.objects.select_for_update().get(pk=indicator.pk)
-                saved.full_clean()
-                saved.save()
+                if measurement is not None:
+                    # Lock and re-verify state under lock so a concurrent submission cannot be overwritten back to draft.
+                    locked = get_object_or_404(
+                        IndicatorMeasurement.objects.select_for_update(of=("self",)),
+                        pk=measurement.pk,
+                        indicator=indicator,
+                    )
+                    if locked.source_monitoring_period_id:
+                        raise PermissionDenied(
+                            gettext("Measurements originated in the planning are edited in the period.")
+                        )
+                    if locked.state not in {MeasurementState.DRAFT, MeasurementState.RETURNED}:
+                        raise PermissionDenied(gettext("Only editable measurements can be changed."))
+                    if locked.measured_by_id != request.user.pk:
+                        raise PermissionDenied(
+                            gettext("Only those who recorded the measurement can change it.")
+                        )
+                    form.instance = locked
+                    form.full_clean()
+                    if not form.is_valid():
+                        saved = None
+                    else:
+                        saved = form.save(commit=False)
+                        saved.indicator = indicator
+                        saved.full_clean()
+                        saved.save()
+                else:
+                    saved = form.save(commit=False)
+                    saved.indicator = indicator
+                    saved.measured_by = request.user
+                    saved.full_clean()
+                    saved.save()
         except ValidationError as exc:
             form.add_error(None, "; ".join(exc.messages))
         else:
-            if resubmit and request.POST.get("resubmit"):
-                # The same submission the detail row runs, to the reviewer who returned it.
-                try:
-                    submit_measurement(saved, request.user, saved.reviewer)
-                except ValidationError as exc:
-                    messages.warning(
-                        request,
-                        gettext("Measurement saved as editable draft, but not resubmitted: %(reason)s")
-                        % {"reason": _error_message(exc)},
-                    )
+            if saved is not None:
+                if resubmit and request.POST.get("resubmit"):
+                    # The same submission the detail row runs, to the reviewer who returned it.
+                    try:
+                        submit_measurement(saved, request.user, saved.reviewer)
+                    except ValidationError as exc:
+                        messages.warning(
+                            request,
+                            gettext("Measurement saved as editable draft, but not resubmitted: %(reason)s")
+                            % {"reason": _error_message(exc)},
+                        )
+                    else:
+                        messages.success(
+                            request,
+                            gettext("Measurement saved and resubmitted to %(reviewer)s.")
+                            % {"reviewer": person_label(saved.reviewer)},
+                        )
                 else:
-                    messages.success(
-                        request,
-                        gettext("Measurement saved and resubmitted to %(reviewer)s.")
-                        % {"reviewer": person_label(saved.reviewer)},
-                    )
-            else:
-                messages.success(request, gettext("Measurement saved as editable draft."))
-            return redirect("management:indicator-detail", pk=indicator.pk)
-    gate = planning_gate(indicator, request.user)
+                    messages.success(request, gettext("Measurement saved as editable draft."))
+                return redirect("management:indicator-detail", pk=indicator.pk)
+    gate = planning_gate(indicator, request.user) if indicator.active else None
     return render(
         request,
         "management/form.html",
