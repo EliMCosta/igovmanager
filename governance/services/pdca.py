@@ -1122,12 +1122,20 @@ def verify_improvement(*, actor, improvement, verification):
     from core.review import record_transition, request_subject, settle_requests
     from governance.services.planning import ensure_cycle_monitor
 
+    # Same lock order as PlanningImprovement.save(): graph -> monitoring period -> improvement.
+    lock_graph()
+    period_id = m.PlanningImprovement.objects.values_list("review__period_id", flat=True).get(
+        pk=improvement.pk
+    )
+    m.PlanningMonitoringPeriod.objects.select_for_update().get(pk=period_id)
     item = (
         m.PlanningImprovement.objects.select_for_update(of=("self",))
         .select_related("review__period__plan_revision__plan__cycle", "task")
         .get(pk=improvement.pk)
     )
     ensure_cycle_monitor(actor, item.review.period.plan_revision.plan.cycle)
+    if item.completed_at:
+        raise ValidationError(gettext("Check complete is unchangeable."))
     if item.review.period.state != "APPROVED":
         raise ValidationError(gettext("The verification requires approved deliberation of the monitoring."))
     if actor.pk == item.owner_id:

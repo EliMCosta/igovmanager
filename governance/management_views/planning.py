@@ -1961,10 +1961,23 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
         if need is None:
             item.requester = request.user
         try:
-            ensure_need_campaign_collecting(campaign, need=need)
-            ensure_need_contributor(request.user, campaign, item.unit)
-            item.save()
-            form.save_m2m()
+            with transaction.atomic():
+                from work.project_services import lock_graph
+
+                lock_graph()
+                locked_campaign = PlanningNeedCampaign.objects.select_for_update().get(pk=campaign.pk)
+                locked_need = (
+                    PlanningNeed.objects.select_for_update().get(pk=need.pk) if need is not None else None
+                )
+                ensure_need_campaign_collecting(locked_campaign, need=locked_need)
+                ensure_need_contributor(request.user, locked_campaign, item.unit)
+                if locked_need is not None and locked_need.state not in {
+                    PlanningNeedState.DRAFT,
+                    PlanningNeedState.RETURNED,
+                }:
+                    raise PermissionDenied(gettext("The need is not editable by you."))
+                item.save()
+                form.save_m2m()
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
         else:
@@ -2005,11 +2018,16 @@ def planning_need_action(request: HttpRequest, pk, action: str) -> HttpResponse:
                 "merge": PlanningNeedState.MERGED,
                 "reject": PlanningNeedState.REJECTED,
             }
-            merged = (
-                get_object_or_404(PlanningNeed, pk=request.POST.get("merged_into"))
-                if action == "merge"
-                else None
-            )
+            if action == "merge":
+                merge_candidates = PlanningNeed.objects.filter(campaign=need.campaign)
+                if not can_view_cycle(request.user, cycle, restricted=True):
+                    merge_candidates = merge_candidates.exclude(visibility=PlanningVisibility.RESTRICTED)
+                merged_id = request.POST.get("merged_into")
+                if not merged_id:
+                    raise ValidationError(gettext("Enter the destination need for consolidation."))
+                merged = get_object_or_404(merge_candidates, pk=merged_id)
+            else:
+                merged = None
             triage_need(
                 need,
                 request.user,

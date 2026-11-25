@@ -414,9 +414,15 @@ def baseline_create(request, pk):
         program__in=scoped_programs(request.user), state="ACTIVE", program__unit__isnull=True
     )
     if request.method == "POST" and form.is_valid():
+        from work.project_services import lock_graph
+
         values = form.cleaned_data.copy()
         try:
             with transaction.atomic():
+                lock_graph()
+                locked_revision = m.ICTPlanRevision.objects.select_for_update().get(pk=revision.pk)
+                if locked_revision.state not in {"DRAFT", "RETURNED"}:
+                    raise ValidationError(gettext("The review is not under preparation."))
                 baseline, warnings = create_next_baseline(
                     values.pop("program"),
                     values.pop("release"),
@@ -424,7 +430,7 @@ def baseline_create(request, pk):
                     parent_revision=values.pop("parent_revision"),
                 )
                 m.PlanningManagementCommitment.objects.create(
-                    plan_revision=revision, baseline=baseline, **values
+                    plan_revision=locked_revision, baseline=baseline, **values
                 )
         except ValidationError as exc:
             form.add_error(None, exc)

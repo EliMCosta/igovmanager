@@ -215,6 +215,14 @@ def edit(request, kind, pk=None):
             if kind == "lots":
                 return redirect(url("procurements", instance.procurement_id))
             return redirect(url(kind, instance.pk))
+    else:
+        create_caps = (
+            (CapabilityCode.PLANNING_MANAGE, CapabilityCode.PLANNING_CONTRIBUTE)
+            if kind == "needs"
+            else (CapabilityCode.PLANNING_MANAGE,)
+        )
+        if not any(has_action_capability(request.user, cap, "create") for cap in create_caps):
+            raise PermissionDenied
     fields = [
         f.name
         for f in model._meta.fields
@@ -286,11 +294,18 @@ def edit(request, kind, pk=None):
                 instance.plan_revision = revision
                 initial["plan_revision"] = revision.pk
                 if not pk:
+                    from governance.services import planning_access
                     from governance.services.planning_workspace import cycle_url
 
                     parent_url = cycle_url(
                         revision.plan.cycle, "plan", revision=revision, section="solutions"
                     )
+                    planning_access.team(request.user, revision, action="create")
+                    try:
+                        planning_access.editable(revision)
+                    except ValidationError as exc:
+                        messages.error(request, " ".join(exc.messages))
+                        return redirect(parent_url)
         if kind == "options" and not pk:
             solution = get_object_or_404(
                 services.visible(request.user, m.PlanningSolution), pk=request.GET.get("solution")
@@ -298,6 +313,11 @@ def edit(request, kind, pk=None):
             instance.solution = solution
             initial["solution"] = solution.pk
             parent_url = url("solutions", solution.pk)
+            try:
+                services.require(request.user, instance, "create")
+            except ValidationError as exc:
+                messages.error(request, " ".join(exc.messages))
+                return redirect(parent_url)
     except ValidationError as exc:  # a malformed id in the query
         raise Http404 from exc
     if kind == "procurements" and not pk:
@@ -641,9 +661,9 @@ def detail(request, kind, pk):
 
         context.update(
             options=record.options.all(),
-            procurements=m.PlanningProcurement.objects.filter(
-                Q(demand=record) | Q(participating_demands=record)
-            ).distinct(),
+            procurements=services.visible(request.user, m.PlanningProcurement)
+            .filter(Q(demand=record) | Q(participating_demands=record))
+            .distinct(),
             trace=services.traceability(request.user, record),
             reviews=services.visible(request.user, m.PlanningResultReview).filter(demand=record),
             can_control=editable,

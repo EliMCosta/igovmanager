@@ -526,6 +526,10 @@ def allocation_delete(request, procurement_pk, pk):
 @login_required
 def allocation(request, procurement_pk, pk=None):
     procurement = get_object_or_404(service.related(request.user, m.PlanningProcurement), pk=procurement_pk)
+    service.require(request.user, procurement, "update")
+    if procurement.state not in {"PLANNED", "PREPARATION"}:
+        messages.error(request, _("Preserve the authorized allocation after supplier selection."))
+        return redirect("management:planning-value-detail", kind="procurements", pk=procurement.pk)
     model = m.PlanningProcurementAllocation
     item = get_object_or_404(model, pk=pk, procurement=procurement) if pk else model(procurement=procurement)
     form_class = forms.modelform_factory(model, form=StyledModelForm, fields=arch.editable_fields(model))

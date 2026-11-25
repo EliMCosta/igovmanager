@@ -13,7 +13,7 @@ from rest_framework.permissions import SAFE_METHODS, IsAuthenticated
 from rest_framework.response import Response
 
 from core.api import navigation_read
-from core.models import CapabilityCode
+from core.models import CapabilityCode, OrganizationUnit
 from core.permissions import authorized_queryset, has_action_capability
 from governance.api import ScopedModelViewSet, _request_action
 from governance.management_views.finance import finance_year, readable_contracts
@@ -22,6 +22,7 @@ from governance.models import (
     BudgetMovement,
     Contract,
     FinancialEntry,
+    FinancialEntryType,
     FinancialForecast,
     PlanningBudgetItem,
     Supplier,
@@ -57,9 +58,15 @@ class _AppropriationListSerializer(serializers.ListSerializer):
         return super().to_representation(appropriations)
 
 
-class BudgetAppropriationSerializer(_ModelErrors, ValidatedModelSerializer):
+class BudgetAppropriationSerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedModelSerializer):
     authorized = serializers.SerializerMethodField()
     available = serializers.SerializerMethodField()
+
+    def scoped_relations(self, user, action):
+        units = OrganizationUnit.objects.filter(active=True)
+        if isinstance(self.instance, BudgetAppropriation) and self.instance.unit_id:
+            units = (units | OrganizationUnit.objects.filter(pk=self.instance.unit_id)).distinct()
+        return {"unit": units}
 
     class Meta:
         model = BudgetAppropriation
@@ -122,13 +129,35 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
 
     def scoped_relations(self, user, action):
         appropriations = finance.ledger_appropriations_for(user, action)
-        suppliers = finance.suppliers_for(
-            user, include=self.instance.supplier_id if isinstance(self.instance, FinancialEntry) else None
+        is_existing = isinstance(self.instance, FinancialEntry) and self.instance.pk is not None
+        if is_existing and self.instance.appropriation_id:
+            appropriations = (
+                appropriations | BudgetAppropriation.objects.filter(pk=self.instance.appropriation_id)
+            ).distinct()
+        suppliers = finance.suppliers_for(user, include=self.instance.supplier_id if is_existing else None)
+        reversals = finance.entries_for(user, action).filter(
+            contract__isnull=True,
+            entry_type__in=[
+                FinancialEntryType.COMMITMENT,
+                FinancialEntryType.SETTLEMENT,
+                FinancialEntryType.PAYMENT,
+            ],
         )
+        if is_existing:
+            reversals = reversals.exclude(pk=self.instance.pk)
+            if self.instance.reversal_of_id:
+                reversals = (
+                    reversals | FinancialEntry.objects.filter(pk=self.instance.reversal_of_id)
+                ).distinct()
+        budget_items = finance.items_within(PlanningBudgetItem.objects.all(), appropriations)
+        if is_existing and self.instance.budget_item_id:
+            budget_items = (
+                budget_items | PlanningBudgetItem.objects.filter(pk=self.instance.budget_item_id)
+            ).distinct()
         return {
             "appropriation": appropriations,
-            "reversal_of": finance.entries_for(user, action),
-            "budget_item": finance.items_within(PlanningBudgetItem.objects.all(), appropriations),
+            "reversal_of": reversals,
+            "budget_item": budget_items,
             "supplier": suppliers,
         }
 
@@ -139,9 +168,13 @@ class DirectEntrySerializer(_ModelErrors, WriteScopedRelationsMixin, ValidatedMo
         extra_kwargs = {"fiscal_year": {"required": False}}
 
     def validate(self, attrs):
-        # Like the form: a blank fiscal year follows the entry date or what the entry charges.
-        if not attrs.get("fiscal_year") and attrs.get("occurred_on"):
-            attrs["fiscal_year"] = finance.blank_fiscal_year(attrs)
+        # Like the form: a blank fiscal year on creation follows the entry date or what the entry charges;
+        # on PUT/PATCH of a recorded entry, keep the stored fiscal year instead of recomputing it.
+        if not attrs.get("fiscal_year"):
+            if self.instance is not None:
+                attrs["fiscal_year"] = self.instance.fiscal_year
+            elif attrs.get("occurred_on"):
+                attrs["fiscal_year"] = finance.blank_fiscal_year(attrs)
         from governance.services.financial_access import has_entry_target, require_entry_permission
 
         values = (

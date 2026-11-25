@@ -157,7 +157,12 @@ def detail(request, pk):
 def derive(request, pk):
     solution = get_object_or_404(planning_solutions.visible(request.user), pk=pk)
     try:
-        target = get_object_or_404(m.ICTPlanRevision, pk=request.POST.get("revision"))
+        target = get_object_or_404(
+            m.ICTPlanRevision.objects.filter(
+                plan__cycle__in=planning_access.scoped_planning_cycles(request.user)
+            ),
+            pk=request.POST.get("revision"),
+        )
     except ValidationError as exc:
         raise Http404 from exc
     try:

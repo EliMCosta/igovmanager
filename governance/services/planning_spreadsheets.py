@@ -27,6 +27,7 @@ from governance.models import (
     PlanningGoal,
     PlanningNeed,
     PlanningNeedAlignment,
+    PlanningNeedCampaign,
     PlanningNeedCategory,
     PlanningNeedDispositionState,
     PlanningNeedState,
@@ -498,6 +499,14 @@ def _import_rows(content: bytes) -> list[tuple[int, dict[str, str]]]:
 @transaction.atomic
 def import_draft_needs(campaign, actor, content: bytes) -> list[PlanningNeed]:
     """Create draft needs from a CSV; any invalid line rejects the whole file, naming every error."""
+    from work.project_services import lock_graph
+
+    lock_graph()
+    campaign = (
+        PlanningNeedCampaign.objects.select_for_update(of=("self",))
+        .select_related("foundation__cycle")
+        .get(pk=campaign.pk)
+    )
     planning_access.ensure_need_campaign_collecting(campaign)
     units = {unit.code.upper(): unit for unit in domain.need_contributor_units(actor, campaign)}
     if not units:

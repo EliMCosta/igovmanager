@@ -1682,8 +1682,11 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
     write_roles = (CapabilityCode.GOVERNANCE_MANAGE,)
     action_permission_names = {"start": "update", "implement": "update", "cancel": "update"}
 
+    @transaction.atomic
     def update(self, request, *args, **kwargs):
-        if self.get_object().status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}:
+        lock_graph()
+        locked = GovernanceDecision.objects.select_for_update().get(pk=self.get_object().pk)
+        if locked.status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}:
             raise PermissionDenied(gettext("Implemented or cancelled decisions are closed records."))
         return super().update(request, *args, **kwargs)
 
@@ -1691,6 +1694,13 @@ class GovernanceDecisionViewSet(ScopedModelViewSet):
         if serializer.instance.status in {DecisionStatus.IMPLEMENTED, DecisionStatus.CANCELLED}:
             raise PermissionDenied(gettext("Implemented or cancelled decisions are closed records."))
         super().perform_update(serializer)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        lock_graph()
+        locked = GovernanceDecision.objects.select_for_update().get(pk=self.get_object().pk)
+        self.perform_destroy(locked)
+        return response.Response(status=status.HTTP_204_NO_CONTENT)
 
     def perform_destroy(self, instance):
         if instance.status != DecisionStatus.OPEN:
@@ -1927,12 +1937,22 @@ class PlanningFoundationRevisionViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="close-campaign")
     def close_campaign(self, request, pk=None):
-        campaign = close_need_campaign(self.get_object().need_campaign, request.user)
+        foundation = self.get_object()
+        try:
+            campaign = close_need_campaign(foundation.need_campaign, request.user)
+        except ObjectDoesNotExist as exc:
+            raise serializers.ValidationError(gettext("Register the campaign before you close it.")) from exc
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
     @decorators.action(detail=True, methods=["post"], url_path="consolidate-campaign")
     def consolidate_campaign(self, request, pk=None):
-        campaign = consolidate_need_campaign(self.get_object().need_campaign, request.user)
+        foundation = self.get_object()
+        try:
+            campaign = consolidate_need_campaign(foundation.need_campaign, request.user)
+        except ObjectDoesNotExist as exc:
+            raise serializers.ValidationError(
+                gettext("Register the campaign before you consolidate it.")
+            ) from exc
         return response.Response({"id": campaign.pk, "state": campaign.state})
 
     @decorators.action(detail=True, methods=["post"], url_path="submit-inventory")
@@ -2097,7 +2117,10 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
 
         class Authority(serializers.Serializer):
             body = serializers.PrimaryKeyRelatedField(
-                queryset=planning_assurance.related(request.user, GovernanceBody)
+                queryset=planning_assurance.related(request.user, GovernanceBody),
+                required=False,
+                allow_null=True,
+                default=None,
             )
 
         command = Authority(data=request.data)
@@ -2112,6 +2135,7 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="record-history")
     def register_history(self, request, pk=None):
+        plan = self.get_object()
         input_serializer = PlanningLegacyInputSerializer(data=request.data)
         input_serializer.is_valid(raise_exception=True)
         values = input_serializer.validated_data
@@ -2119,11 +2143,11 @@ class ICTPlanViewSet(viewsets.ReadOnlyModelViewSet):
         strategic_id = values.pop("strategic_plan_revision", None)
         if strategic_id:
             strategic = get_object_or_404(
-                ICTPlanRevision,
+                ICTPlanRevision.objects.filter(plan__cycle=plan.cycle),
                 pk=strategic_id,
             )
         revision = register_legacy_plan(
-            self.get_object(),
+            plan,
             request.user,
             recorder=_planning_recorder(values.pop("recorder")),
             strategic_plan_revision=strategic,
@@ -2290,22 +2314,39 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         allowed_unit_ids = set(
             need_contributor_units(self.request.user, campaign).values_list("pk", flat=True)
         )
-        for field in ("services", "processes", "contracts"):
+        for field in (
+            "services",
+            "processes",
+            "contracts",
+            "products",
+            "applications",
+            "configuration_items",
+        ):
             values = serializer.validated_data.get(field)
             if values is not None and any(item.unit_id not in allowed_unit_ids for item in values):
                 raise PermissionDenied(gettext("A related object is outside its scope of contribution."))
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        campaign = serializer.validated_data["campaign"]
+        lock_graph()
+        campaign = PlanningNeedCampaign.objects.select_for_update().get(
+            pk=serializer.validated_data["campaign"].pk
+        )
         unit = serializer.validated_data["unit"]
         ensure_need_contributor(self.request.user, campaign, unit)
         self._validate_relations(serializer, campaign)
         ensure_need_campaign_collecting(campaign)
         serializer.save(requester=self.request.user)
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        lock_graph()
         item = serializer.instance
-        campaign = serializer.validated_data.get("campaign", item.campaign)
+        campaign = PlanningNeedCampaign.objects.select_for_update().get(
+            pk=serializer.validated_data.get("campaign", item.campaign).pk
+        )
+        item = PlanningNeed.objects.select_for_update().get(pk=item.pk)
+        serializer.instance = item
         unit = serializer.validated_data.get("unit", item.unit)
         ensure_need_contributor(self.request.user, campaign, unit)
         self._validate_relations(serializer, campaign)
@@ -2317,13 +2358,18 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
         ensure_need_campaign_collecting(campaign, need=item)
         serializer.save()
 
+    @transaction.atomic
     def perform_destroy(self, instance):
-        ensure_need_contributor(self.request.user, instance.campaign, instance.unit)
+        lock_graph()
+        campaign = PlanningNeedCampaign.objects.select_for_update().get(pk=instance.campaign_id)
+        instance = PlanningNeed.objects.select_for_update().get(pk=instance.pk)
+        ensure_need_contributor(self.request.user, campaign, instance.unit)
         if instance.requester_id != self.request.user.pk or instance.state not in {
             PlanningNeedState.DRAFT,
             PlanningNeedState.RETURNED,
         }:
             raise PermissionDenied(gettext("Need cannot be deleted by you."))
+        ensure_need_campaign_collecting(campaign, need=instance)
         instance.delete()
 
     @decorators.action(detail=True, methods=["post"], url_path="submit")
@@ -2333,11 +2379,15 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="triage")
     def triage(self, request, pk=None):
+        need = self.get_object()
         merged_into = None
         if request.data.get("merged_into"):
-            merged_into = get_object_or_404(PlanningNeed, pk=request.data["merged_into"])
+            merge_candidates = PlanningNeed.objects.filter(campaign=need.campaign)
+            if not can_view_cycle(request.user, need.campaign.foundation.cycle, restricted=True):
+                merge_candidates = merge_candidates.exclude(visibility=PlanningVisibility.RESTRICTED)
+            merged_into = get_object_or_404(merge_candidates, pk=request.data["merged_into"])
         item = triage_need(
-            self.get_object(),
+            need,
             request.user,
             outcome=serializers.ChoiceField(
                 choices=[
@@ -2398,7 +2448,10 @@ class PlanningNeedAlignmentViewSet(viewsets.ModelViewSet):
         )
         restricted_ids = _planning_restricted_cycle_ids(self.request.user)
         return queryset.filter(
-            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            (
+                ~Q(visibility=PlanningVisibility.RESTRICTED)
+                & ~Q(need__visibility=PlanningVisibility.RESTRICTED)
+            )
             | Q(need__campaign__foundation__cycle_id__in=restricted_ids)
         )
 
@@ -2724,7 +2777,10 @@ class ICTObjectiveAlignmentViewSet(viewsets.ModelViewSet):
         )
         restricted_ids = _planning_restricted_cycle_ids(self.request.user)
         return queryset.filter(
-            ~Q(visibility=PlanningVisibility.RESTRICTED)
+            (
+                ~Q(visibility=PlanningVisibility.RESTRICTED)
+                & ~Q(ict_objective_version__visibility=PlanningVisibility.RESTRICTED)
+            )
             | Q(ict_objective_version__plan_revision__plan__cycle_id__in=restricted_ids)
         )
 
@@ -2848,61 +2904,90 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="update-objective")
     def update_objective(self, request, pk=None):
-        period = self.get_object()
-        objective_version = get_object_or_404(
-            ICTStrategicObjectiveVersion.objects.select_related("objective"),
-            pk=request.data.get("objective_version"),
-            plan_revision=period.plan_revision,
-        )
-        _ensure_restricted_visible(request.user, period, objective_version)
-        ensure_monitor_contributor(
-            request.user,
-            period.plan_revision.plan.cycle,
-            owner_id=objective_version.owner_id,
-        )
-        instance = PlanningObjectiveUpdate.objects.filter(
-            period=period,
-            objective_version=objective_version,
-        ).first()
-        payload = request.data.copy()
-        payload["period"] = str(period.pk)
-        serializer = PlanningObjectiveUpdateSerializer(instance, data=payload)
-        serializer.is_valid(raise_exception=True)
-        item = serializer.save(updated_by=request.user)
+        with transaction.atomic():
+            lock_graph()
+            period = (
+                PlanningMonitoringPeriod.objects.select_for_update()
+                .select_related("plan_revision__plan__cycle")
+                .get(pk=self.get_object().pk)
+            )
+            objective_version = get_object_or_404(
+                ICTStrategicObjectiveVersion.objects.select_related("objective"),
+                pk=request.data.get("objective_version"),
+                plan_revision=period.plan_revision,
+            )
+            _ensure_restricted_visible(request.user, period, objective_version)
+            instance = PlanningObjectiveUpdate.objects.filter(
+                period=period,
+                objective_version=objective_version,
+            ).first()
+            ensure_monitor_contributor(
+                request.user,
+                period.plan_revision.plan.cycle,
+                owner_id=objective_version.owner_id,
+                action="update" if instance else "create",
+            )
+            payload = request.data.copy()
+            payload["period"] = str(period.pk)
+            serializer = PlanningObjectiveUpdateSerializer(instance, data=payload)
+            serializer.is_valid(raise_exception=True)
+            item = serializer.save(updated_by=request.user)
         return response.Response(PlanningObjectiveUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-action")
     def update_action(self, request, pk=None):
-        period = self.get_object()
-        action = get_object_or_404(
-            PlanningAction, pk=request.data.get("action"), plan_revision=period.plan_revision
-        )
-        _ensure_restricted_visible(request.user, period, action)
-        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=action.owner_id)
-        instance = PlanningActionUpdate.objects.filter(period=period, action=action).first()
-        payload = request.data.copy()
-        payload["period"] = str(period.pk)
-        serializer = PlanningActionUpdateSerializer(instance, data=payload)
-        serializer.is_valid(raise_exception=True)
-        item = serializer.save(updated_by=request.user)
+        with transaction.atomic():
+            lock_graph()
+            period = (
+                PlanningMonitoringPeriod.objects.select_for_update()
+                .select_related("plan_revision__plan__cycle")
+                .get(pk=self.get_object().pk)
+            )
+            action = get_object_or_404(
+                PlanningAction, pk=request.data.get("action"), plan_revision=period.plan_revision
+            )
+            _ensure_restricted_visible(request.user, period, action)
+            instance = PlanningActionUpdate.objects.filter(period=period, action=action).first()
+            ensure_monitor_contributor(
+                request.user,
+                period.plan_revision.plan.cycle,
+                owner_id=action.owner_id,
+                action="update" if instance else "create",
+            )
+            payload = request.data.copy()
+            payload["period"] = str(period.pk)
+            serializer = PlanningActionUpdateSerializer(instance, data=payload)
+            serializer.is_valid(raise_exception=True)
+            item = serializer.save(updated_by=request.user)
         return response.Response(PlanningActionUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-personnel")
     def update_personnel(self, request, pk=None):
-        period = self.get_object()
-        action = get_object_or_404(
-            PlanningPersonnelAction,
-            pk=request.data.get("personnel_action"),
-            plan_revision=period.plan_revision,
-        )
-        _ensure_restricted_visible(request.user, period, action)
-        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=action.owner_id)
-        instance = PlanningPersonnelUpdate.objects.filter(period=period, personnel_action=action).first()
-        payload = request.data.copy()
-        payload["period"] = str(period.pk)
-        serializer = PlanningPersonnelUpdateSerializer(instance, data=payload)
-        serializer.is_valid(raise_exception=True)
-        item = serializer.save(updated_by=request.user)
+        with transaction.atomic():
+            lock_graph()
+            period = (
+                PlanningMonitoringPeriod.objects.select_for_update()
+                .select_related("plan_revision__plan__cycle")
+                .get(pk=self.get_object().pk)
+            )
+            action = get_object_or_404(
+                PlanningPersonnelAction,
+                pk=request.data.get("personnel_action"),
+                plan_revision=period.plan_revision,
+            )
+            _ensure_restricted_visible(request.user, period, action)
+            instance = PlanningPersonnelUpdate.objects.filter(period=period, personnel_action=action).first()
+            ensure_monitor_contributor(
+                request.user,
+                period.plan_revision.plan.cycle,
+                owner_id=action.owner_id,
+                action="update" if instance else "create",
+            )
+            payload = request.data.copy()
+            payload["period"] = str(period.pk)
+            serializer = PlanningPersonnelUpdateSerializer(instance, data=payload)
+            serializer.is_valid(raise_exception=True)
+            item = serializer.save(updated_by=request.user)
         return response.Response(PlanningPersonnelUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="update-indicator")
@@ -2974,23 +3059,34 @@ class PlanningMonitoringPeriodViewSet(viewsets.ReadOnlyModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="update-risk")
     def update_risk(self, request, pk=None):
-        period = self.get_object()
-        risk = get_object_or_404(
-            PlanningRisk, pk=request.data.get("risk"), plan_revision=period.plan_revision
-        )
-        _ensure_restricted_visible(request.user, period, risk)
-        ensure_monitor_contributor(request.user, period.plan_revision.plan.cycle, owner_id=risk.owner_id)
-        instance = PlanningRiskUpdate.objects.filter(period=period, risk=risk).first()
-        payload = request.data.copy()
-        payload["period"] = str(period.pk)
-        serializer = PlanningRiskUpdateSerializer(
-            instance, data=payload, context=self.get_serializer_context()
-        )
-        serializer.is_valid(raise_exception=True)
-        item = serializer.save(updated_by=request.user)
-        from governance.services.risk_planning import settle_after_update
+        with transaction.atomic():
+            lock_graph()
+            period = (
+                PlanningMonitoringPeriod.objects.select_for_update()
+                .select_related("plan_revision__plan__cycle")
+                .get(pk=self.get_object().pk)
+            )
+            risk = get_object_or_404(
+                PlanningRisk, pk=request.data.get("risk"), plan_revision=period.plan_revision
+            )
+            _ensure_restricted_visible(request.user, period, risk)
+            instance = PlanningRiskUpdate.objects.filter(period=period, risk=risk).first()
+            ensure_monitor_contributor(
+                request.user,
+                period.plan_revision.plan.cycle,
+                owner_id=risk.owner_id,
+                action="update" if instance else "create",
+            )
+            payload = request.data.copy()
+            payload["period"] = str(period.pk)
+            serializer = PlanningRiskUpdateSerializer(
+                instance, data=payload, context=self.get_serializer_context()
+            )
+            serializer.is_valid(raise_exception=True)
+            item = serializer.save(updated_by=request.user)
+            from governance.services.risk_planning import settle_after_update
 
-        settle_after_update(item)
+            settle_after_update(item)
         return response.Response(PlanningRiskUpdateSerializer(item).data)
 
     @decorators.action(detail=True, methods=["post"], url_path="submit")
@@ -5214,6 +5310,14 @@ class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
 class PlanningNeedDispositionViewSet(PlanningPlanContentViewSet):
     queryset = PlanningNeedDisposition.objects.select_related("plan_revision__plan__cycle", "need")
     serializer_class = PlanningNeedDispositionSerializer
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+        restricted_ids = _planning_restricted_cycle_ids(self.request.user)
+        return queryset.filter(
+            ~Q(need__visibility=PlanningVisibility.RESTRICTED)
+            | Q(plan_revision__plan__cycle_id__in=restricted_ids)
+        )
 
     def perform_create(self, serializer):
         serializer.instance = set_need_disposition(
