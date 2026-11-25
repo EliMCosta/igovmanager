@@ -196,7 +196,7 @@ def test_continuity_exercise_completion_hides_rto_rpo_for_product_plan(client, u
 
     detail = client.get(reverse("management:continuity-detail", args=[plan.pk])).content.decode()
     thead = detail.split("<thead>")[1].split("</thead>")[0]
-    assert thead.count("<th>") == 4
+    assert thead.count("</th>") == 4
 
 
 @pytest.mark.django_db
