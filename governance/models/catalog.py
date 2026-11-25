@@ -692,6 +692,16 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
     def clean(self) -> None:
         self.code = self.code.strip().upper()
         self._validate_classification()
+        if not self.owner_id and not self.owner_holder_id:
+            raise ValidationError({"owner": gettext("Select a process owner.")})
+        if self.owner_id and not self.owner.is_active:
+            previous_owner_id = (
+                None
+                if self._state.adding
+                else ITProcess.objects.filter(pk=self.pk).values_list("owner_id", flat=True).first()
+            )
+            if self._state.adding or self.owner_id != previous_owner_id:
+                raise ValidationError({"owner": gettext("Select an active owner.")})
         if self.owner_holder_id and self.owner_holder.role_id:
             raise ValidationError(
                 {"owner": gettext("The process owner must be a person or a position, not a role.")}
@@ -724,6 +734,19 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
                 )
             if self.lifecycle in {Lifecycle.RETIRING, Lifecycle.RETIRED}:
                 raise ValidationError({"lifecycle": gettext("A built-in process is never retired.")})
+        if self.flow_type:
+            from work.flow_types import get_flow_type
+
+            if get_flow_type(self.flow_type) is None:
+                raise ValidationError({"flow_type": gettext("Select a valid kind of record.")})
+        elif self.default_for_flow_type:
+            raise ValidationError(
+                {
+                    "default_for_flow_type": gettext(
+                        "Select the kind of record before setting the default process."
+                    )
+                }
+            )
         if self.pk:
             previous_unit_id = ITProcess.objects.filter(pk=self.pk).values_list("unit_id", flat=True).first()
             if previous_unit_id and previous_unit_id != self.unit_id:
@@ -733,6 +756,12 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
                     (
                         gettext("Continuity plans"),
                         self.continuity_plans.exclude(unit_id=self.unit_id),
+                    ),
+                    (
+                        gettext("Improvement cycles"),
+                        self.bpm_cycles.filter(
+                            state__in=["ANALYZE", "DESIGN", "IMPLEMENT", "DEFERRED"]
+                        ).exclude(unit_id=self.unit_id),
                     ),
                 ]
                 blockers = [label for label, queryset in incompatible_relations if queryset.exists()]
@@ -793,6 +822,15 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
         if errors:
             raise ValidationError(errors)
 
+    def _free_slug(self) -> str:
+        base = slugify(f"{self.code}-{self.name}")[:200] or "process"
+        candidate = base
+        suffix = 1
+        while ITProcess.objects.exclude(pk=self.pk).filter(slug=candidate).exists():
+            suffix += 1
+            candidate = f"{base[: 210 - len(str(suffix))]}-{suffix}"
+        return candidate
+
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             fields = ("reference_key", "reference_version", "reference_snapshot")
@@ -800,14 +838,6 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
             if previous and any(previous[field] != getattr(self, field) for field in fields):
                 raise ValidationError(gettext("The adopted process reference is immutable."))
         self.code = self.code.strip().upper()
-        if not self.slug:
-            base = slugify(f"{self.code}-{self.name}")[:200] or "process"
-            candidate = base
-            suffix = 1
-            while ITProcess.objects.exclude(pk=self.pk).filter(slug=candidate).exists():
-                suffix += 1
-                candidate = f"{base[: 210 - len(str(suffix))]}-{suffix}"
-            self.slug = candidate
         if not self._state.adding and kwargs.get("update_fields") is None and not kwargs.get("force_insert"):
             # A stale copy of the process must not wind the element code sequence back. Trade-off: a
             # full save becomes an UPDATE of the named fields (no insert fallback if the row is gone).
@@ -816,7 +846,18 @@ class ITProcess(VisibilityFields, TimeStampedUUIDModel):
                 for f in self._meta.concrete_fields
                 if not f.primary_key and f.name != "next_element_seq"
             ]
-        super().save(*args, **kwargs)
+        if self.slug:
+            return super().save(*args, **kwargs)
+        self.slug = self._free_slug()
+        try:
+            with transaction.atomic():
+                super().save(*args, **kwargs)
+        except IntegrityError:
+            # A concurrent save took the same generated slug; pick the next free one once.
+            if not ITProcess.objects.exclude(pk=self.pk).filter(slug=self.slug).exists():
+                raise
+            self.slug = self._free_slug()
+            super().save(*args, **kwargs)
 
     @property
     def review_overdue(self) -> bool:

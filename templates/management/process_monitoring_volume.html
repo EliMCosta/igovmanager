@@ -1,6 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n static igovmanager %}
 {% block title %}{{ entry.name }} · {% translate "Execution monitoring" %}{% endblock %}
+{% block head_extra %}{% if editor_config.xml %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
@@ -14,7 +15,7 @@
 {% include "management/_process_monitoring_status.html" %}
 {% include "management/_process_monitoring_period.html" %}
 {% if volume.period_before_coverage %}
-<p class="panel mb-4" role="status">
+<p class="ui-alert ui-alert-warning mb-4" role="status">
   <span class="ui-badge ui-tone-warning">{% translate "Partial collection" %}</span> {% if volume.observed_since %}{% blocktranslate with since=volume.observed_since|date:"SHORT_DATE_FORMAT" %}The period starts before the first observed event ({{ since }}); earlier activity is not counted.{% endblocktranslate %}{% else %}{% translate "No operation has been observed in your scope yet." %}{% endif %}
 </p>
 {% endif %}
@@ -24,26 +25,30 @@
     <h2 id="tasks-heading">{% translate "Operations per task" %}</h2>
     <p class="text-muted">{% blocktranslate with start=start|date:"SHORT_DATE_FORMAT" end=end|date:"SHORT_DATE_FORMAT" %}Confirmed operations from {{ start }} to {{ end }}. Tasks that only read or validate leave no record and are not counted.{% endblocktranslate %}</p>
   </div>
-  <div data-scroll-region class="ui-table-scroll">
+  <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table" aria-labelledby="tasks-heading">
       <thead>
         <tr>
-          <th>{% translate "Task" %}</th>
-          <th class="ui-cell-numeric">{% translate "Operations in the period" %}</th>
+          <th scope="col">{% translate "Task" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Operations in the period" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in tasks %}
         <tr>
-          <td>{{ row.name }}</td>
-          <td class="ui-cell-numeric">{% if row.counted %}{{ row.count }}{% else %}<span title="{% translate 'This task leaves no confirmed operation to count.' %}">—</span>{% endif %}</td>
+          <td data-label="{% translate 'Task' %}">{{ row.name }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Operations in the period' %}">{% if row.counted %}{{ row.count }}{% else %}<span title="{% translate 'This task leaves no confirmed operation to count.' %}">—</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="2">{% translate "No tasks recorded in this period." %}</td>
         </tr>
         {% endfor %}
       </tbody>
       <tfoot>
         <tr>
-          <th>{% translate "Total" %}</th>
-          <th class="ui-cell-numeric">{{ volume.total }}</th>
+          <th scope="row">{% translate "Total" %}</th>
+          <td class="ui-cell-numeric" data-label="{% translate 'Operations in the period' %}"><strong>{{ volume.total }}</strong></td>
         </tr>
       </tfoot>
     </table>
@@ -54,28 +59,27 @@
   <div class="panel-heading"><h2 id="series-heading">{% translate "History (last 12 months)" %}</h2></div>
   {% translate "Operations" as operations_title %}{% include "management/_process_monitoring_chart.html" with chart=chart title=operations_title digits="0" %}
   <details class="mt-2"><summary>{% translate "Show as table" %}</summary>
-    <table class="ui-table ui-table-compact mt-2">
+    <div data-scroll-region class="ui-table-scroll operational-table mt-2"><table class="ui-table ui-table-compact" aria-label="{% translate 'History (last 12 months)' %}">
       <thead>
         <tr>
-          <th>{% translate "Month" %}</th>
-          <th class="ui-cell-numeric">{% translate "Operations" %}</th>
+          <th scope="col">{% translate "Month" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Operations" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in volume.series %}
         <tr>
-          <td>{{ row.month|date:"F Y" }}</td>
-          <td class="ui-cell-numeric">{{ row.count }}</td>
+          <td data-label="{% translate 'Month' %}">{{ row.month|date:"F Y" }}</td>
+          <td class="ui-cell-numeric" data-label="{% translate 'Operations' %}">{{ row.count }}</td>
         </tr>
         {% endfor %}
       </tbody>
-    </table>
+    </table></div>
   </details>
 </section>
 
 {% if editor_config.xml %}
-<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
-<section class="panel bpm-editor mb-4" aria-labelledby="diagram-heading" data-bpm-editor data-ready="{% translate 'Diagram ready. Badges show the operations counted in each activity in the period.' %}" data-load-error="{% translate 'Could not open the diagram. The task table above has the same figures.' %}">
+<section class="panel bpm-editor mb-4" aria-labelledby="diagram-heading" data-bpm-editor data-ready="{% translate 'Diagram ready. Badges show the operations counted in each activity in the period.' %}" data-load-error="{% translate 'Could not open the diagram. The task table above has the same figures.' %}" data-overlay-label="{% translate 'Operations: {count}' %}">
   {{ editor_config|json_script:"bpm-config" }}
   <h2 id="diagram-heading">{% translate "Operations in each activity" %}</h2>
   <div class="flex flex-wrap gap-2 my-4">

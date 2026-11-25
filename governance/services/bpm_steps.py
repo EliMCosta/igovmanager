@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 from collections import defaultdict
 
 from defusedxml.ElementTree import fromstring
+from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
 
 from governance.services import bpms_compile
@@ -171,14 +172,37 @@ def xml_from_steps(steps, responsibilities, *, process_code, name, frame=None):
     ValidationError names a repeated code, an unknown predecessor, a step after itself or a loop."""
     from work.flows import StepDefinition, topological_order  # the planning of flows of records
 
-    used, idents = {step.get("code") for step in steps} | {START, END}, []
+    if not steps:
+        raise ValidationError(_("A flow needs at least one step."))
+    process_id = process_code or "Process_1"
+    reserved = {START, END, process_id}
+    used, idents, seen_idents = {step.get("code") for step in steps if step.get("code")} | reserved, [], set()
     for index, step in enumerate(steps, 1):
         ident = step.get("code")
-        while not ident or (not step.get("code") and ident in used):  # a new step: the next free Step_<n>
-            ident, index = f"Step_{index}", index + 1
+        if ident:
+            if (
+                not isinstance(ident, str)
+                or ident != ident.strip()
+                or ident in reserved
+                or ident.startswith(("join_", "split_"))
+            ):
+                raise ValidationError(_("Invalid step code “%(code)s”.") % {"code": ident})
+            if ident in seen_idents:
+                raise ValidationError(_("Step code %(code)s is repeated.") % {"code": ident})
+        else:
+            while not ident or ident in used:  # a new step: the next free Step_<n>
+                ident, index = f"Step_{index}", index + 1
         used.add(ident)
+        seen_idents.add(ident)
         idents.append(ident)
-    by_id = dict(zip(idents, steps, strict=True))  # a repeated code is refused just below
+    by_id = dict(zip(idents, steps, strict=True))
+    for ident in idents:
+        for other in by_id[ident].get("separate_from") or ():
+            if other == ident or other not in by_id:
+                raise ValidationError(
+                    _("Step “%(code)s” cannot be separated from unknown step “%(other)s”.")
+                    % {"code": ident, "other": other}
+                )
     before = {ident: list(dict.fromkeys(by_id[ident].get("predecessors") or ())) for ident in idents}
     flowing = [
         step.code for step in topological_order([StepDefinition(i, 0, tuple(before[i])) for i in idents])
@@ -248,7 +272,6 @@ def xml_from_steps(steps, responsibilities, *, process_code, name, frame=None):
         kind, _sep, around_node = node.partition("_")
         return f"{kind}:{role(around_node)}"
 
-    process_id = process_code or "Process_1"
     frame, taken, final = frame or {}, {process_id, *idents}, {ident: ident for ident in idents}
     flow_roles = [f"flow:{role(source)}>{role(target)}" for source, target in edges]
     wanted = [(node, role(node)) for node in kinds if node not in by_id] + list(enumerate(flow_roles))

@@ -1,11 +1,13 @@
 """REST API for BPM improvement cycles, process model revisions, and delivery referrals."""
 
 from collections.abc import Mapping
+from uuid import UUID
 
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
@@ -237,6 +239,20 @@ class ProcessCycleReferInputSerializer(serializers.Serializer):
         fields["assignee"].queryset = people(get_user_model().objects.filter(is_active=True))
         return fields
 
+    def validate(self, attrs):
+        create = bool(attrs.get("create"))
+        has_target = attrs.get("target") is not None
+        has_assignee = attrs.get("assignee") is not None
+        if create and has_target:
+            raise ValidationError(gettext("Choose either create or an existing target, not both."))
+        if create and has_assignee:
+            raise ValidationError(gettext("Choose either create or a destination manager, not both."))
+        if has_target and has_assignee:
+            raise ValidationError(
+                gettext("Choose either an existing target or a destination manager, not both.")
+            )
+        return attrs
+
 
 class ProcessDeliverySerializer(StrictSerializer):
     target_id = serializers.SerializerMethodField()
@@ -358,30 +374,23 @@ class ProcessCycleViewSet(viewsets.ModelViewSet):
         analysis = values.pop("analysis", "")
         baseline_evidence = values.pop("baseline_evidence", "")
         with transaction.atomic():
-            had_followup = (
-                previous is not None and ProcessCycle.objects.filter(previous_cycle=previous).exists()
-            )
             cycle = bpm.start(
                 request.user,
                 process,
                 participants=participants,
                 previous=previous,
+                analysis=analysis,
+                baseline_evidence=baseline_evidence,
                 **values,
             )
             cycle.refresh_from_db()
-            if not had_followup and (analysis or baseline_evidence):
-                extra = {}
-                if analysis:
-                    extra["analysis"] = analysis
-                if baseline_evidence:
-                    extra["baseline_evidence"] = baseline_evidence
-                cycle = bpm.update_analysis(request.user, cycle, version=cycle.version, values=extra)
         output = self.get_serializer(cycle)
         return response.Response(output.data, status=status.HTTP_201_CREATED)
 
     @extend_schema(request=ProcessCycleUpdateSerializer, responses={200: ProcessCycleSerializer})
     def partial_update(self, request, *args, **kwargs):
         cycle = self.get_object()
+        bpm.require(request.user, cycle, "update")
         payload = ProcessCycleUpdateSerializer(
             cycle, data=request.data, partial=True, context=self.get_serializer_context()
         )
@@ -393,6 +402,8 @@ class ProcessCycleViewSet(viewsets.ModelViewSet):
 
     def _run_transition(self, request, operation: str):
         cycle = self.get_object()
+        action = "review" if operation == "verify" else "execute" if operation == "adopt" else "update"
+        bpm.require(request.user, cycle, action)
         payload = ProcessCycleTransitionInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -416,6 +427,7 @@ class ProcessCycleViewSet(viewsets.ModelViewSet):
     def verify(self, request, pk=None):
         """Verify post-adoption effectiveness as an independent reviewer."""
         cycle = self.get_object()
+        bpm.require(request.user, cycle, "review")
         payload = ProcessCycleVerifyInputSerializer(data=request.data, context=self.get_serializer_context())
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -467,6 +479,7 @@ class ProcessCycleViewSet(viewsets.ModelViewSet):
     def refer(self, request, pk=None):
         """Create, link, or assign a cross-module delivery referral on this cycle."""
         cycle = self.get_object()
+        bpm.require(request.user, cycle, "update")
         payload = ProcessCycleReferInputSerializer(data=request.data, context=self.get_serializer_context())
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -631,6 +644,7 @@ class ProcessModelRevisionViewSet(viewsets.ModelViewSet):
     @extend_schema(request=ProcessModelUpdateInputSerializer, responses={200: ProcessModelRevisionSerializer})
     def partial_update(self, request, *args, **kwargs):
         revision = self.get_object()
+        bpm.require(request.user, revision.cycle, "update")
         payload = ProcessModelUpdateInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -648,6 +662,7 @@ class ProcessModelRevisionViewSet(viewsets.ModelViewSet):
     def submit(self, request, pk=None):
         """Submit a draft AS IS or TO BE model revision for independent review."""
         revision = self.get_object()
+        bpm.require(request.user, revision.cycle, "update")
         payload = ProcessModelSubmitInputSerializer(data=request.data, context=self.get_serializer_context())
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -668,6 +683,7 @@ class ProcessModelRevisionViewSet(viewsets.ModelViewSet):
     def approve(self, request, pk=None):
         """Approve a submitted model revision as an independent reviewer."""
         revision = self.get_object()
+        bpm.require(request.user, revision.cycle, "approve")
         payload = ProcessModelDecisionInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -687,6 +703,7 @@ class ProcessModelRevisionViewSet(viewsets.ModelViewSet):
     def return_model(self, request, pk=None):
         """Return a submitted model revision to draft with review feedback."""
         revision = self.get_object()
+        bpm.require(request.user, revision.cycle, "review")
         payload = ProcessModelDecisionInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -703,6 +720,11 @@ class ProcessModelRevisionViewSet(viewsets.ModelViewSet):
 class ProcessReferralFulfilInputSerializer(serializers.Serializer):
     target = serializers.UUIDField(required=False, allow_null=True, default=None)
     values = serializers.DictField(required=False, default=dict)
+
+    def validate(self, attrs):
+        if attrs.get("target") is not None and attrs.get("values"):
+            raise ValidationError(gettext("Do not send creation values when linking an existing record."))
+        return attrs
 
 
 class ProcessReferralReasonInputSerializer(serializers.Serializer):
@@ -776,6 +798,8 @@ class ProcessDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     def fulfil(self, request, pk=None):
         """Fulfil a pending referral as its destination manager by linking an existing record or creating one."""
         row = self.get_object()
+        if not bpm.can_fulfil(request.user, row):
+            raise PermissionDenied(gettext("This referral is not waiting for you."))
         payload = ProcessReferralFulfilInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -801,6 +825,8 @@ class ProcessDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     def decline(self, request, pk=None):
         """Decline a pending referral with a reason returned to the cycle owner."""
         row = self.get_object()
+        if not bpm.waits_for(request.user, row):
+            raise PermissionDenied(gettext("This referral is not waiting for you."))
         payload = ProcessReferralReasonInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         updated = bpm.decline_referral(request.user, row, payload.validated_data["reason"])
@@ -810,7 +836,14 @@ class ProcessDeliveryViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def waive(self, request, pk=None):
         """Accept a declined referral so it no longer blocks operational adoption."""
-        row = get_object_or_404(ProcessDelivery.objects.filter(cycle__in=bpm.visible(request.user)), pk=pk)
+        try:
+            row_id = UUID(str(pk))
+        except ValueError as exc:
+            raise Http404 from exc
+        row = get_object_or_404(
+            ProcessDelivery.objects.filter(cycle__in=bpm.visible(request.user)), pk=row_id
+        )
+        bpm.require(request.user, row.cycle, "update")
         payload = ProcessReferralReasonInputSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         updated = bpm.waive_referral(request.user, row, payload.validated_data["reason"])

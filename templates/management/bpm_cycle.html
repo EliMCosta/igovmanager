@@ -54,6 +54,8 @@
       <div class="person-row">
         <span><a href="{% scope_link %}{% url 'management:bpm-model' item.revision.pk %}{% endscope_link %}">{{ item.label }}</a> <span class="text-muted">{{ item.revision.title }}</span></span><span>{{ item.state }}</span>
       </div>
+      {% empty %}
+      <p class="text-muted">{% translate "No process models yet." %}</p>
       {% endfor %}
       <p class="mt-2">{% translate "Verify AS IS, design TO BE, then implement through the linked workflows. Adoption and effectiveness are separate decisions." %}</p>
     </details>
@@ -73,7 +75,7 @@
         <details class="mt-2">
           <summary>{% translate "Waive this delivery (accept the decline)" %}</summary>
           <form method="post" action="{% scope_link %}{% url 'management:bpm-referral-waive' item.row.pk %}{% endscope_link %}" class="mt-2">{% csrf_token %}<label class="ui-label" for="waive-{{ item.row.pk }}">{% translate "Justification" %} <span class="field-required" aria-label="{% translate "mandatory" %}">*</span></label><textarea class="ui-input mb-2" id="waive-{{ item.row.pk }}" name="reason" rows="2" required></textarea>
-            <p class="text-sm text-muted">{% translate "The delivery stops blocking adoption. The reason is recorded in the cycle history." %}</p><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="clear" label=_("Waive this delivery") %}</button>
+            <p class="text-sm text-muted">{% translate "The delivery stops blocking adoption. The reason is recorded in the cycle history." %}</p><button class="ui-button ui-button-secondary" type="submit" data-confirm="{% translate 'Waive this delivery? It will stop blocking adoption.' %}">{% include "_action_icon.html" with name="clear" label=_("Waive this delivery") %}</button>
           </form>
         </details>
         {% endif %}
@@ -111,7 +113,7 @@
     {% endfor %}
     </section>{% endif %}
     {% if form.errors %}
-    <div role="alert" class="panel">{{ form.non_field_errors }}{% if not actions %}{{ form.errors }}{% endif %}
+    <div role="alert" class="ui-alert ui-alert-danger mb-4">{{ form.non_field_errors }}{% if not actions %}{{ form.errors }}{% endif %}
     </div>
     {% endif %}
     {% if action_forms %}
@@ -120,13 +122,13 @@
       {% for action in action_forms %}{% if not action.destructive %}
       <details class="mt-4" id="decision-{{ action.operation }}"{% if action.form.is_bound or action.operation == next_action.operation %} open{% endif %}>
         <summary>{{ action.label }}</summary>
-        <form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" with form=action.form include_errors=False %}<button class="ui-button {% if action.operation == next_action.operation %}ui-button-primary{% else %}ui-button-secondary{% endif %}" name="operation" value="{{ action.operation }}">{% include "_action_icon.html" with name="next" label=action.label %}</button></form>
+        <form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" with form=action.form include_errors=False %}<button class="ui-button {% if action.operation == next_action.operation %}ui-button-primary{% else %}ui-button-secondary{% endif %}" type="submit" name="operation" value="{{ action.operation }}">{% include "_action_icon.html" with name="next" label=action.label %}</button></form>
       </details>
       {% endif %}{% endfor %}
       {% for action in action_forms %}{% if action.destructive %}{% ifchanged action.destructive %}<h3 class="text-base mt-6">{% translate "Pause or stop the improvement" %}</h3>{% endifchanged %}
       <details class="mt-4" id="decision-{{ action.operation }}"{% if action.form.is_bound %} open{% endif %}>
         <summary>{{ action.label }}</summary>
-        <form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" with form=action.form include_errors=False %}<button class="ui-button ui-button-danger" name="operation" value="{{ action.operation }}">{% include "_action_icon.html" with name="next" label=action.label %}</button></form>
+        <form method="post" class="mt-4">{% csrf_token %}{% include "management/_form_fields.html" with form=action.form include_errors=False %}<button class="ui-button ui-button-danger" type="submit" name="operation" value="{{ action.operation }}" data-confirm="{% blocktranslate with action=action.label %}Confirm action: {{ action }}?{% endblocktranslate %}">{% include "_action_icon.html" with name="next" label=action.label %}</button></form>
       </details>
       {% endif %}{% endfor %}
     </section>
@@ -164,7 +166,7 @@
         </div>
       </dl>
       <ul>
-        {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|person_label|default:"—" }} · {{ event|audit_action }}{% if event.model %}: <a href="{% scope_link %}{{ event.model.url }}{% endscope_link %}">{{ event.model.label }}</a>{% endif %}{% with step=event.referral %}{% if step %}: {{ step.kind }}{% if step.person or step.record %}{% if step.routed %} →{% endif %} {% if step.person %}{{ step.person }}{% elif step.url %}<a href="{% scope_link %}{{ step.url }}{% endscope_link %}">{{ step.record }}</a>{% else %}{{ step.record }}{% endif %}{% endif %}{% if step.reason %} — {{ step.reason }}{% endif %}{% endif %}{% endwith %}</li>{% endfor %}
+        {% for event in history %}<li>{{ event.occurred_at|localized_date }} · {{ event.actor|person_label|default:"—" }} · {{ event|audit_action }}{% if event.model %}: <a href="{% scope_link %}{{ event.model.url }}{% endscope_link %}">{{ event.model.label }}</a>{% endif %}{% with step=event.referral %}{% if step %}: {{ step.kind }}{% if step.person or step.record %}{% if step.routed %} →{% endif %} {% if step.person %}{{ step.person }}{% elif step.url %}<a href="{% scope_link %}{{ step.url }}{% endscope_link %}">{{ step.record }}</a>{% else %}{{ step.record }}{% endif %}{% endif %}{% if step.reason %} — {{ step.reason }}{% endif %}{% endif %}{% endwith %}</li>{% empty %}<li class="text-muted">{% translate "No history events yet." %}</li>{% endfor %}
       </ul>
     </details>
   </div>

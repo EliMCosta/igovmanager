@@ -23,14 +23,56 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
   try {
     await go(data.model);
     await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
+    // Stylesheet loads in <head>, never in <body>; properties region and toolbar controls expose accessible state.
+    await expect(page.locator('head link[href*="bpm-editor.css"]')).toHaveCount(1);
+    await expect(page.locator('body link[href*="bpm-editor.css"]')).toHaveCount(0);
+    await expect(page.locator('[data-bpm-properties]')).toHaveAttribute('role', 'region');
+    const toolsBtn = page.locator('[data-bpm-tools]');
+    await expect(toolsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(toolsBtn).toHaveAttribute('aria-expanded', 'true');
+    await toolsBtn.click();
+    await expect(toolsBtn).toHaveAttribute('aria-pressed', 'false');
+    await toolsBtn.click();
+    await expect(toolsBtn).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-bpm-undo]')).toBeDisabled();
+    await expect(page.locator('[data-bpm-redo]')).toBeDisabled();
+    await expect(page.locator('[data-bpm-zoom="1.25"]')).toBeVisible();
+    await expect(page.locator('[data-bpm-zoom="0.8"]')).toBeVisible();
+    // Capture initial saved XML before interactive editor tests.
+    await page.getByText('Edit BPMN source without dragging', { exact: true }).click();
+    const xml = await page.locator('[data-bpm-source]').inputValue();
+    await page.getByText('Edit BPMN source without dragging', { exact: true }).click();
     // Elements carry readable codes; the panel shows no editable id, the context area the full code.
     await page.locator('[data-bpm-canvas] [data-element-id="T-0003"]').click();
     await expect(page.locator('[data-bpm-context]')).toHaveAttribute('href', /element=T-0003/);
     await expect(page.locator('[data-bpm-element-code]')).toHaveText('Selected element: BPM.T-0003');
     await expect(page.locator('[data-bpm-properties] [data-entry-id="name"]')).toHaveCount(1);
     await expect(page.locator('[data-bpm-properties] [data-entry-id="id"]')).toHaveCount(0);
+    // Visual edits sync into the XML source textarea, support Undo/Redo, and prompt before dirty import.
+    const nameField = page.locator('[data-bpm-properties] [data-entry-id="name"] textarea, [data-bpm-properties] [data-entry-id="name"] input').first();
+    if (!(await nameField.isVisible())) {
+      await page.locator('[data-bpm-properties] [data-group-id="group-general"] .bio-properties-panel-group-header').click();
+    }
+    await nameField.fill('Visual sync check');
+    await expect(page.locator('[data-bpm-undo]')).toBeEnabled();
     await page.getByText('Edit BPMN source without dragging', { exact: true }).click();
-    const xml = await page.locator('[data-bpm-source]').inputValue();
+    await expect(page.locator('[data-bpm-source]')).toHaveValue(/Visual sync check/);
+    await page.locator('[data-bpm-undo]').click();
+    await expect(page.locator('[data-bpm-redo]')).toBeEnabled();
+    await expect(page.locator('[data-bpm-source]')).not.toHaveValue(/Visual sync check/);
+    await page.locator('[data-bpm-redo]').click();
+    await expect(page.locator('[data-bpm-source]')).toHaveValue(/Visual sync check/);
+    // Dirty import asks for confirmation and resets input value so re-importing the same file works.
+    const importDialogPromise = new Promise(resolve => {
+      page.once('dialog', async dialog => { const message = dialog.message(); await dialog.dismiss(); resolve(message); });
+    });
+    await page.locator('[data-bpm-import]').setInputFiles({ name: 'sample.bpmn', mimeType: 'application/xml', buffer: Buffer.from(xml) });
+    expect(await importDialogPromise).toContain('Replace the unsaved diagram');
+    await expect(page.locator('[data-bpm-import]')).toHaveValue('');
+    // Ctrl+S saves dirty diagram changes.
+    await page.locator('[data-bpm-canvas]').focus();
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('[data-bpm-status]')).toHaveText('Model saved.');
     // A hand-typed id is recoded by the server, and the editor shows the coded model it returns.
     await page.locator('[data-bpm-source]').fill(xml.replaceAll('Case handling', 'Handle cases with accessible keyboard controls')
       .replace('</process>', '<task id="Activity_typed" name="Typed" /></process>'));
@@ -41,6 +83,10 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('[data-bpm-source]')).toHaveValue(/<task id="T-0007" name="Typed"/);
     await page.getByText('Edit BPMN source without dragging', { exact: true }).click();
     await check();
+    // Dark theme contrast & axe check on modeler + properties panel.
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await check();
+    await page.evaluate(() => { delete document.documentElement.dataset.theme; });
     await page.screenshot({ path: `${data.artifacts}/model-desktop.png`, fullPage: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await check();
@@ -68,6 +114,9 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await stale.close();
     for (const key of ['cycle', 'edit', 'workspace', 'referral']) {
       await go(data[key]);
+      if (key === 'cycle') {
+        await expect(page.locator('#decision-cancel button[value="cancel"]')).toHaveAttribute('data-confirm', /.+/);
+      }
       await page.setViewportSize({ width: 1440, height: 1000 });
       await check();
       await page.screenshot({ path: `${data.artifacts}/${key}-desktop.png`, fullPage: true });

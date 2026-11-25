@@ -313,7 +313,7 @@ def bpms_reproject(payload):
         except Exception:
             logger.exception("Daily process job part failed: %s", name)
             result[name] = {"failed": True}
-    if failed := [name for name, value in result.items() if value.get("failed")]:
+    if failed := [name for name, value in result.items() if value.get("failed") or value.get("failures")]:
         raise RuntimeError(f"Daily process job parts failed: {', '.join(failed)}; the others ran: {result}")
     return result
 

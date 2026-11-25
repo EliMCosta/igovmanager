@@ -2,10 +2,11 @@
 its steps and cancelling it (the project manager or the process operators)."""
 
 from collections import Counter, defaultdict
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from django import forms
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models import Case, IntegerField, Value, When
@@ -14,10 +15,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from core.forms import person_label
 from core.models import AccessRole, Capability
+from core.unit_scope import scope_url
 from governance.bpms_models import OPEN_STATES, ProcessIncident, ProcessInstance, ProcessToken, listed
 from governance.forms import FieldlessErrorsMixin
 from governance.services import bpms_engine as engine
@@ -44,10 +46,11 @@ def pool_label(value):
 
 
 def team_choices(project):
-    """(``user:<pk>``, name) of the project manager and members: who may hold a responsibility."""
-    people = {project.manager_id: project.manager} if project.manager_id else {}
+    """(``user:<pk>``, name) of the active project manager and members: who may hold a responsibility."""
+    people = {project.manager_id: project.manager} if project.manager_id and project.manager.is_active else {}
     for member in project.memberships.select_related("user"):
-        people.setdefault(member.user_id, member.user)
+        if member.user.is_active:
+            people.setdefault(member.user_id, member.user)
     return sorted(((f"user:{pk}", person_label(user)) for pk, user in people.items()), key=lambda c: c[1])
 
 
@@ -57,7 +60,33 @@ def holder_choices(item, team):
     return [(default, pool_label(default))] + team if default else [("", "—")] + team
 
 
+def _valid_uuids(values):
+    valid = []
+    for value in values:
+        try:
+            valid.append(UUID(str(value)))
+        except (TypeError, ValueError):
+            continue
+    return valid
+
+
+def _responsibility_choices(base_choices, current):
+    if not current or any(value == current for value, _label in base_choices):
+        return base_choices
+    label = current
+    if current.startswith("user:"):
+        ref = current.removeprefix("user:")
+        if ref.isascii() and ref.isdigit():
+            person = get_user_model().objects.filter(pk=int(ref)).first()
+            if person is not None:
+                label = person_label(person)
+    elif current.startswith(("role:", "capability:")):
+        label = pool_label(current)
+    return [*base_choices, (current, label)]
+
+
 @login_required
+@require_http_methods(["GET", "HEAD"])
 def project_process_list(request: HttpRequest, pk) -> HttpResponse:
     project = project_for_request(request, pk)
     instances = list(
@@ -75,9 +104,9 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
     steps = list(open_tokens.values_list("source_object_id", "due_date"))
     token_runs = {
         str(pk): instance_id
-        for pk, instance_id in ProcessToken.objects.filter(pk__in=[pk for pk, _due in steps]).values_list(
-            "pk", "instance_id"
-        )
+        for pk, instance_id in ProcessToken.objects.filter(
+            pk__in=_valid_uuids(pk for pk, _due in steps)
+        ).values_list("pk", "instance_id")
     }
     today = timezone.localdate()
     open_tasks = Counter(token_runs[pk] for pk, _due in steps if pk in token_runs)
@@ -116,7 +145,10 @@ def project_process_list(request: HttpRequest, pk) -> HttpResponse:
                 {
                     "key": key,
                     "name": item["name"],
-                    "choices": choices[instance.deployment_id][key],
+                    "choices": _responsibility_choices(
+                        choices[instance.deployment_id][key],
+                        instance.responsibilities.get(key) or item.get("default") or "",
+                    ),
                     "current": instance.responsibilities.get(key) or item.get("default") or "",
                 }
                 for key, item in declared.items()
@@ -166,6 +198,7 @@ class ProjectStartForm(FieldlessErrorsMixin, forms.Form):
         help_text=gettext_lazy("The process's tasks are placed under it."),
     )
     start_key = forms.CharField(max_length=64, widget=forms.HiddenInput, required=False)
+    deployment = forms.UUIDField(required=False, widget=forms.HiddenInput)
 
     def __init__(self, *args, project, deployment, template=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -203,6 +236,7 @@ class ProjectStartForm(FieldlessErrorsMixin, forms.Form):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def project_process_start(request: HttpRequest, pk) -> HttpResponse:
     """The project manager starts a process available for projects (``?process=``, the only one by default)."""
     project = project_for_request(request, pk)
@@ -244,8 +278,20 @@ def project_process_start(request: HttpRequest, pk) -> HttpResponse:
             {**page, "description": blocker, "guidance_only": True, "cancel_url": cancel_url},
         )
     deployment = engine.live_deployment(process)
+    starts = engine.person_starts(deployment) if deployment else []
+    if not starts:
+        return render(
+            request,
+            "management/form.html",
+            {
+                **page,
+                "description": gettext("This process has no version available to start in projects."),
+                "guidance_only": True,
+                "cancel_url": cancel_url,
+            },
+        )
     # ponytail: the first start event a person starts; an element choice if a project process needs several
-    element = engine.person_starts(deployment)[0]
+    element = starts[0]
     form_id = deployment.graph["nodes"][element].get("form")
     template = TaskTemplate.objects.filter(pk=form_id).first() if form_id else None
     form = ProjectStartForm(
@@ -253,7 +299,7 @@ def project_process_start(request: HttpRequest, pk) -> HttpResponse:
         project=project,
         deployment=deployment,
         template=template,
-        initial={"start_key": uuid4().hex},  # a form sent twice starts once
+        initial={"start_key": uuid4().hex, "deployment": deployment.pk},  # a form sent twice starts once
     )
     if form.is_valid():
         data = form.cleaned_data
@@ -268,8 +314,16 @@ def project_process_start(request: HttpRequest, pk) -> HttpResponse:
                 variables=data["variables"],
                 start_key=data["start_key"],
                 element_id=element,
+                expected_deployment_id=data["deployment"],
             )
         except ValidationError as exc:
+            if getattr(exc, "code", None) == "deployment_changed":
+                messages.warning(request, exc.message)
+                query = (
+                    {"process": str(process.pk)} if len(processes) > 1 or request.GET.get("process") else None
+                )
+                url = reverse("management:project-process-start", args=[project.pk], query=query)
+                return redirect(scope_url(request, url))
             form.add_error(None, exc)
         else:
             messages.success(request, gettext("Process started. Its tasks appear in the project shortly."))

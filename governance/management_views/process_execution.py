@@ -1,6 +1,6 @@
 """Execution monitoring pages under Portfolio › Processes."""
 
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, timedelta
 from functools import wraps
 from urllib.parse import urlencode
@@ -10,7 +10,7 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import CharField, Count, Q, Value
 from django.db.models.functions import Cast, Replace
 from django.http import Http404, HttpRequest, HttpResponse
@@ -22,7 +22,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from core.list_filters import choice_filter, filter_options, filter_values, list_filter_context, search_filter
-from core.models import CapabilityCode
+from core.models import AuditEvent, CapabilityCode
 from core.navigation import can_read_navigation
 from core.permissions import authorized_queryset, has_action_capability
 from governance import process_reference as reference
@@ -628,12 +628,10 @@ def execution_list_data(request, key) -> dict:
             occurrences__exited_at__isnull=True,
         ).distinct()
         filters["activity"] = activity
-    if filter_values(request.GET, "coverage", allowed=ExecutionCoverage.values):
+    if selected_coverage := filter_values(request.GET, "coverage", allowed=ExecutionCoverage.values):
         queryset, filters["coverage"] = (
-            queryset.filter(
-                coverage__in=filter_values(request.GET, "coverage", allowed=ExecutionCoverage.values)
-            ),
-            request.GET["coverage"],
+            queryset.filter(coverage__in=selected_coverage),
+            selected_coverage[-1],
         )
 
     def filter_attention(rows, value):
@@ -645,10 +643,12 @@ def execution_list_data(request, key) -> dict:
             return monitoring.overdue(rows, monitoring.targets(key))
         return rows
 
+    allowed_attention = ("divergent", "rework", "overdue")
     queryset = filter_options(
-        queryset, request.GET, "attention", "", filter_attention, allowed=("divergent", "rework", "overdue")
+        queryset, request.GET, "attention", "", filter_attention, allowed=allowed_attention
     )
-    filters["attention"] = request.GET.get("attention", "")
+    selected_attention = filter_values(request.GET, "attention", allowed=allowed_attention)
+    filters["attention"] = selected_attention[-1] if selected_attention else ""
     operates = _operates_executable(request.user, key)
     if q := request.GET.get("q", "").strip():
         filters["q"] = q
@@ -677,14 +677,19 @@ def execution_list_data(request, key) -> dict:
 
 
 def with_current_activity(executions, names, *, mask_code: str = ""):
-    """``executions`` (a page of them), each with ``current``: the name of the activity it is in now."""
-    active = dict(
+    """``executions`` (a page of them), each with ``current``: the name(s) of the activity it is in now."""
+    active = defaultdict(list)
+    for execution_id, activity in (
         ProcessExecution.objects.filter(pk__in=[execution.pk for execution in executions])
         .filter(occurrences__exited_at__isnull=True)
+        .order_by("occurrences__entered_at", "occurrences__pk")
         .values_list("pk", "occurrences__activity")
-    )
+    ):
+        label = names.get(activity, activity)
+        if label and label not in active[execution_id]:
+            active[execution_id].append(label)
     for execution in executions:
-        execution.current = names.get(active.get(execution.pk, ""), "")
+        execution.current = ", ".join(active.get(execution.pk, ()))
         if mask_code:
             execution.subject_label = bpms_projection.anonymous_label(mask_code, execution.started_at)
     return executions
@@ -796,12 +801,14 @@ def _source_url(execution) -> str:
             .first()
         )
         return reverse("management:guiding-document-detail", args=[document_id]) if document_id else ""
-    cycle_id = (
-        ICTPlanRevision.objects.filter(pk=execution.subject_id)
-        .values_list("plan__cycle_id", flat=True)
-        .first()
-    )
-    return reverse("management:planning-cycle-detail", args=[cycle_id]) if cycle_id else ""
+    if execution.subject_type == "governance.ictplanrevision":
+        cycle_id = (
+            ICTPlanRevision.objects.filter(pk=execution.subject_id)
+            .values_list("plan__cycle_id", flat=True)
+            .first()
+        )
+        return reverse("management:planning-cycle-detail", args=[cycle_id]) if cycle_id else ""
+    return ""
 
 
 class CorrectionForm(forms.Form):
@@ -876,6 +883,8 @@ def execution_detail(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def event_correct(request: HttpRequest, pk, event_pk) -> HttpResponse:
     execution = _readable_execution(request.user, pk)
+    if not monitoring.can_correct(request.user, execution):
+        raise PermissionDenied
     event = get_object_or_404(ProcessEvent, pk=event_pk, execution=execution)
     form = CorrectionForm(request.POST)
     if form.is_valid():
@@ -897,12 +906,18 @@ def event_correct(request: HttpRequest, pk, event_pk) -> HttpResponse:
 
 def _indicator_for_action(request, key, action):
     visible = bpm.processes(request.user)
-    indicator = get_object_or_404(
-        authorized_queryset(PerformanceIndicator.objects.all(), request.user, roles=INDICATOR_ROLES).filter(
-            process_id__in=linked_process_ids(visible, key)
-        ),
-        pk=request.POST.get("indicator"),
-    )
+    indicator_pk = (request.POST.get("indicator") or "").strip()
+    if not indicator_pk:
+        raise Http404
+    try:
+        indicator = get_object_or_404(
+            authorized_queryset(
+                PerformanceIndicator.objects.all(), request.user, roles=INDICATOR_ROLES
+            ).filter(process_id__in=linked_process_ids(visible, key), active=True),
+            pk=indicator_pk,
+        )
+    except (ValueError, ValidationError) as exc:
+        raise Http404 from exc
     if not has_action_capability(
         request.user, CapabilityCode.INDICATORS_MANAGE, action, unit_id=str(indicator.unit_id or "")
     ):
@@ -916,6 +931,8 @@ def targets_save(request: HttpRequest, key: str) -> HttpResponse:
     _require_process(request, key)
     if monitoring.counted_by_volume(key):
         raise Http404
+    if not monitoring.can_set_targets(request.user):
+        raise PermissionDenied
     values = {}
     for name, value in request.POST.items():
         if name.startswith("target:"):
@@ -942,30 +959,34 @@ def indicator_source(request: HttpRequest, key: str) -> HttpResponse:
     if monitoring.counted_by_volume(key):
         raise Http404
     indicator = _indicator_for_action(request, key, "update")
-    measure = request.POST.get("measure", "")
-    existing = getattr(indicator, "operational_source", None)
-    effective = existing and (existing.workflow_key or indicator.process.reference_key)
-    if measure == "":
-        if effective == key:
-            existing.delete()
+    measure = request.POST.get("measure", "").strip()
+    with transaction.atomic():
+        AuditEvent.lock_trail()
+        existing = IndicatorOperationalSource.objects.select_for_update().filter(indicator=indicator).first()
+        effective = existing and (existing.workflow_key or indicator.process.reference_key)
+        if measure == "":
+            if effective == key:
+                existing.delete()
+                messages.success(
+                    request, gettext("The indicator is no longer prepared from observed executions.")
+                )
+            elif existing:
+                messages.info(
+                    request, gettext("This indicator is prepared from another workflow; change it there.")
+                )
+        elif measure in OperationalMeasure.values:
+            IndicatorOperationalSource.objects.update_or_create(
+                indicator=indicator,
+                defaults={"measure": measure, "workflow_key": key, "created_by": request.user},
+            )
             messages.success(
-                request, gettext("The indicator is no longer prepared from observed executions.")
+                request,
+                gettext("Operational source moved to this workflow.")
+                if effective and effective != key
+                else gettext("Operational source saved. Approved measurements keep their own formula."),
             )
-        elif existing:
-            messages.info(
-                request, gettext("This indicator is prepared from another workflow; change it there.")
-            )
-    elif measure in OperationalMeasure.values:
-        IndicatorOperationalSource.objects.update_or_create(
-            indicator=indicator,
-            defaults={"measure": measure, "workflow_key": key, "created_by": request.user},
-        )
-        messages.success(
-            request,
-            gettext("Operational source moved to this workflow.")
-            if effective and effective != key
-            else gettext("Operational source saved. Approved measurements keep their own formula."),
-        )
+        else:
+            messages.error(request, gettext("Choose a valid operational measure."))
     return redirect(reverse("management:process-monitoring-detail", args=[key]) + "#institutional")
 
 

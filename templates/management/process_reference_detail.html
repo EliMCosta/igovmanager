@@ -1,11 +1,11 @@
 {% extends "management/base.html" %}
 {% load i18n static igovmanager %}
 {% block title %}{{ entry.name }}{% endblock %}
+{% block head_extra %}{% if reference_document.xml %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endif %}{% endblock %}
 {% block content %}
 {% if legacy_reference %}
-<p class="panel mb-4">{% translate "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved." %} {{ legacy_reference.code|record_code }} · {{ legacy_reference.name }}</p>
+<p class="ui-alert ui-alert-info mb-4" role="status">{% translate "This former composite task is now documented as separate responsibilities. Previously saved documentation is preserved." %} {{ legacy_reference.code|record_code }} · {{ legacy_reference.name }}</p>
 {% endif %}
-{% if execution_monitoring_key %}{% with key=execution_monitoring_key %}{% include "management/_process_monitoring_tabs.html" %}{% endwith %}{% endif %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ entry.code|record_code }} · {{ entry.level_label }}</span>
@@ -14,6 +14,7 @@
     <p class="page-header-description">{{ entry.description }}</p>
   </div>
 </header>
+{% if execution_monitoring_key %}{% with key=execution_monitoring_key %}{% include "management/_process_monitoring_tabs.html" %}{% endwith %}{% endif %}
 <section class="panel mb-4">
   {% if entry.purpose and entry.purpose != entry.description %}<h2>{% translate "Purpose" %}</h2>
   <p>{{ entry.purpose }}</p>{% endif %}

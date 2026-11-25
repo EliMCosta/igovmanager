@@ -25,11 +25,11 @@
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}{% sort_header "name" _("Process") %}
-        <th>{% translate "Parent process" %}</th>
-        <th>{% translate "Operational category" %}</th>
-        <th>{% translate "Unit" %}</th>
-        <th>{% translate "Criticality" %}</th>
-        <th>{% translate "Lifecycle" %}</th>
+        <th scope="col">{% translate "Parent process" %}</th>
+        <th scope="col">{% translate "Operational category" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Criticality" %}</th>
+        <th scope="col">{% translate "Lifecycle" %}</th>
         {% sort_header "review" _("Next revision") "ui-cell-numeric" %}
       </tr>
     </thead>

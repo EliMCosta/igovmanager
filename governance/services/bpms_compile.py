@@ -321,12 +321,22 @@ def compiled(xml, *, unit, owner=None, process_id=None):
         for element in container:
             if _space(element) != BPMN:
                 continue
-            if _name(element) in FLOW_NODES:
-                nodes[element.get("id")], scope_of[element.get("id")] = element, scope
-                if _name(element) == "subProcess":
-                    collect(element, element.get("id"))
-            elif _name(element) == "sequenceFlow":
-                flows[element.get("id")] = element
+            name = _name(element)
+            if name not in FLOW_NODES and name != "sequenceFlow":
+                continue
+            ident = (element.get("id") or "").strip()
+            if not ident:
+                fail(scope or pid, _("Every BPMN element must have an id."))
+                continue
+            if ident in nodes or ident in flows:
+                fail(ident, _("Use each element id once."))
+                continue
+            if name in FLOW_NODES:
+                nodes[ident], scope_of[ident] = element, scope
+                if name == "subProcess":
+                    collect(element, ident)
+            else:
+                flows[ident] = element
 
     collect(process, None)
 
@@ -360,8 +370,15 @@ def compiled(xml, *, unit, owner=None, process_id=None):
     errors = {e.get("id"): (e.get("errorCode") or "").strip() for e in root.findall("b:error", NS)}
     incoming, outgoing = defaultdict(list), defaultdict(list)
     for ident, element in flows.items():
-        outgoing[element.get("sourceRef")].append(ident)
-        incoming[element.get("targetRef")].append(ident)
+        src, dst = (element.get("sourceRef") or "").strip(), (element.get("targetRef") or "").strip()
+        if src not in nodes or dst not in nodes:
+            fail(ident, _("Connect this flow to two elements of the process."))
+            continue
+        if scope_of[src] != scope_of[dst]:
+            fail(ident, _("A flow cannot cross a subprocess boundary."))
+            continue
+        outgoing[src].append(ident)
+        incoming[dst].append(ident)
     conditions = {ident: _text(e.find("b:conditionExpression", NS)) or None for ident, e in flows.items()}
     for ident, condition in conditions.items():
         if condition:
@@ -373,6 +390,8 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             starts[scope_of[ident]].append(ident)
         elif _name(element) == "boundaryEvent":
             boundaries[element.get("attachedToRef")].append(ident)
+    if not starts[None]:
+        fail(pid, _("Add at least one start event to the executable process."))
     reached, queue = set(), [ident for group in starts.values() for ident in group]
     while queue:
         ident = queue.pop()
@@ -381,12 +400,17 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             queue += [flows[f].get("targetRef") for f in outgoing[ident]] + boundaries.get(ident, [])
 
     graph_nodes = {}
+    start_messages = set()
     for ident, element in nodes.items():
         kind = _name(element)
         out = outgoing[ident]
         default = element.get("default")
         if ident not in reached:
             fail(ident, _("Connect this element to a start event."))
+        if kind in {"startEvent", "boundaryEvent"} and incoming[ident]:
+            fail(ident, _("A start or boundary event takes no incoming flow."))
+        if kind == "endEvent" and out:
+            fail(ident, _("An end event takes no outgoing flow."))
         if default and default not in out:
             fail(ident, _("The default flow must leave this element."))
         elif default and conditions[default]:
@@ -400,6 +424,8 @@ def compiled(xml, *, unit, owner=None, process_id=None):
                 if conditions[flow]:
                     fail(flow, _("Flows leaving a parallel gateway take no condition."))
         elif kind == "eventBasedGateway":
+            if not out:
+                fail(ident, _("Connect this event-based gateway to at least one event or receive task."))
             for flow in out:
                 target = nodes.get(flows[flow].get("targetRef"))
                 if conditions[flow]:
@@ -423,6 +449,16 @@ def compiled(xml, *, unit, owner=None, process_id=None):
             event = _event(element, kind, scope_of[ident], messages, errors, fail)
         if event is not None:
             event["correlation"] = correlation
+            if (
+                kind == "startEvent"
+                and scope_of[ident] is None
+                and event["type"] == "message"
+                and event["message"]
+            ):
+                if event["message"] in start_messages:
+                    fail(ident, _("Use a different message name for each message start event."))
+                else:
+                    start_messages.add(event["message"])
 
         task, separate_from, decision, evidence, duration = None, [], None, False, None
         if kind in {"userTask", "manualTask"}:
@@ -484,7 +520,16 @@ def compiled(xml, *, unit, owner=None, process_id=None):
         written = {action["result"]} if action else set()
         if action and (action["type"] == "set" or target):
             written |= set(action["params"])  # a send's parameters become the target's variables
-        if problem := reserved_problem(written | {result, *params}):  # and a call's result and parameters
+        written_names = {name for name in (written | {result, *params}) if name}
+        if any(not name.isidentifier() or name.startswith("_") for name in written_names):
+            fail(
+                ident,
+                _(
+                    "A variable name has only letters, digits and underscores, "
+                    "and does not start with a digit or underscore."
+                ),
+            )
+        if problem := reserved_problem(written_names):  # and a call's result and parameters
             fail(ident, problem)
         cancel = None
         if kind == "boundaryEvent":
@@ -868,6 +913,9 @@ def _task(element, kind, lane, fail, line, process_unit, bindings):
     )
 
 
+MAX_WORKING_DAYS = 3650
+
+
 def _duration(element, fail, name="duration"):
     """The planned working days of a user or manual task (``govtic:duration``), or None; a process's safety
     margin (``govtic:safetyMargin``) too."""
@@ -882,7 +930,17 @@ def _duration(element, fail, name="duration"):
         )
         fail(element.get("id"), message)
         return None
-    return int(value)
+    days = int(value)
+    minimum = 1 if name == "duration" else 0
+    if not minimum <= days <= MAX_WORKING_DAYS:
+        message = (
+            _("Enter the planned duration between 1 and 3,650 working days.")
+            if name == "duration"
+            else _("Enter the safety margin between 0 and 3,650 working days.")
+        )
+        fail(element.get("id"), message)
+        return None
+    return days
 
 
 def _separate_from(element, nodes, fail):

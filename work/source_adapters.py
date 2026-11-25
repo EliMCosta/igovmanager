@@ -401,9 +401,13 @@ def _context_reader(user, task) -> bool:
     from .flow_types import get_flow_type
 
     flow_type = get_flow_type(task.source_snapshot.get("context") or "")
-    subject = (
-        flow_type.model.objects.filter(pk=task.source_snapshot.get("subject")).first() if flow_type else None
-    )
+    subject_id = task.source_snapshot.get("subject")
+    if not flow_type or not subject_id:
+        return False
+    try:
+        subject = flow_type.model.objects.filter(pk=subject_id).first()
+    except (ValueError, ValidationError):
+        return False
     return subject is not None and flow_type.can_view(user=user, subject=subject)
 
 
@@ -488,11 +492,14 @@ class ProcessTokenAdapter:
             # A planned step's task, its token not there yet: a token yet to come stands in for it.
             # ponytail: one instance query per planned card, cached per task object only; share it per instance id
             # across a board's cards (with the token batch P1-T5 notes) if boards of planned steps get slow.
-            instance = (
-                ProcessInstance.objects.select_related("deployment", "process")
-                .filter(pk=task.source_object_id)
-                .first()
-            )
+            try:
+                instance = (
+                    ProcessInstance.objects.select_related("deployment", "process", "project")
+                    .filter(pk=task.source_object_id)
+                    .first()
+                )
+            except (ValueError, ValidationError):
+                instance = None
             element = task.source_key.rsplit(":", 1)[-1]
             token = ProcessToken(instance=instance, element_id=element) if instance else None
             task._process_step = (
@@ -504,11 +511,13 @@ class ProcessTokenAdapter:
 
             try:
                 token = (
-                    ProcessToken.objects.select_related("instance__deployment", "instance__process")
+                    ProcessToken.objects.select_related(
+                        "instance__deployment", "instance__process", "instance__project"
+                    )
                     .filter(pk=task.source_object_id)
                     .first()
                 )
-            except ValidationError:  # not a token's id
+            except (ValueError, ValidationError):  # not a token's id
                 token = None
             node = token.instance.deployment.graph["nodes"].get(token.element_id, {}) if token else {}
             task._process_step = token, node

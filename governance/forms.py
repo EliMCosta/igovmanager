@@ -1164,10 +1164,9 @@ class ITProcessForm(StyledModelForm):
                 )
                 descendants |= frontier
             parent_queryset = parent_queryset.exclude(pk__in=descendants | {self.instance.pk})
-            if not self.is_bound:
-                self.initial["services"] = process_services(
-                    self.instance, self._editable_services
-                ).values_list("pk", flat=True)
+            self.initial["services"] = list(
+                process_services(self.instance, self._editable_services).values_list("pk", flat=True)
+            )
         self.fields["parent"].queryset = parent_queryset.order_by("code", "name")
         self._runs_for()
         # The engine acts as the process owner (consent, service steps): a person or a position, not a role.

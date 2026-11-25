@@ -17,7 +17,7 @@ from core.list_filters import (
 )
 from core.models import CapabilityCode
 from core.navigation import can_read_navigation
-from core.permissions import has_action_capability, scope_queryset
+from core.permissions import authorized_queryset, has_action_capability, scope_queryset
 from governance.forms import ApplicationForm, ConfigurationItemForm, ProductForm
 from governance.management_views.common import _check_action_unit, _limit_form_units, _page
 from governance.models import (
@@ -31,6 +31,7 @@ from governance.models import (
     TopologyReachability,
 )
 from governance.services.portfolio import (
+    LIFECYCLE_CAPABILITIES,
     allowed_lifecycle_targets,
     retirement_change,
     transition_lifecycle,
@@ -219,7 +220,8 @@ def portfolio_form(request, pk=None, *, kind):
 @require_POST
 def catalog_lifecycle(request, pk, *, kind):
     model = {"service": Service, "process": ITProcess}.get(kind) or CATALOGS[kind][0]
-    item = get_object_or_404(scope_queryset(model.objects.all(), request.user), pk=pk)
+    item = get_object_or_404(authorized_queryset(model.objects.all(), request.user), pk=pk)
+    _check_action_unit(request.user, item.unit_id, "update", LIFECYCLE_CAPABILITIES[model])
     try:
         transition_lifecycle(
             item,

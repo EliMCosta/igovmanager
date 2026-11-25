@@ -140,7 +140,7 @@ class ProcessCycle(ValidatedRecord):
             raise ValidationError(
                 {"priority_reason": _("Explain the urgency and strategic contribution of this priority.")}
             )
-        previous = type(self).objects.get(pk=self.pk) if not self._state.adding else None
+        previous = type(self).objects.filter(pk=self.pk).first() if not self._state.adding else None
         if (
             self.value_stream_id
             and (previous is None or previous.value_stream_id != self.value_stream_id)
@@ -152,6 +152,14 @@ class ProcessCycle(ValidatedRecord):
             or self.origin_measurement.indicator.process_id != self.process_id
         ):
             raise ValidationError(_("Use an approved measurement of this process as the origin."))
+        if (
+            self.origin_measurement_id
+            and self.indicator_id != self.origin_measurement.indicator_id
+            and (previous is None or self.indicator_id != previous.indicator_id)
+        ):
+            raise ValidationError(
+                _("Keep the origin indicator when starting an improvement from a measurement.")
+            )
         process_key = self.origin_snapshot.get("process_key")
         if (
             previous is None  # the process may later stop listing the workflow; the origin stays
@@ -167,7 +175,16 @@ class ProcessCycle(ValidatedRecord):
                 or previous.origin_snapshot != self.origin_snapshot
             ):
                 raise ValidationError(_("Preserve the improvement's original measurement evidence."))
-        if self.process_id and self.process.unit_id != self.unit_id:
+        if (
+            self.process_id
+            and self.process.unit_id != self.unit_id
+            and (
+                previous is None
+                or previous.unit_id != self.unit_id
+                or self.state
+                in {self.State.ANALYZE, self.State.DESIGN, self.State.IMPLEMENT, self.State.DEFERRED}
+            )
+        ):
             raise ValidationError(_("Use the unit responsible for the process."))
         if self.indicator_id and self.indicator.unit_id != self.unit_id:
             raise ValidationError(_("Select an indicator in this unit."))
@@ -238,10 +255,10 @@ class ProcessModelRevision(BusinessVersionMixin, ValidatedRecord):
 
     def clean(self):
         if not self._state.adding:
-            old = type(self).objects.get(pk=self.pk)
-            if old.state == "APPROVED":
+            old = type(self).objects.filter(pk=self.pk).first()
+            if old and old.state == "APPROVED":
                 raise ValidationError(_("Approved models are immutable. Create a new revision."))
-        if self.parent_id and self.parent.cycle.process_id != self.cycle.process_id:
+        if self.parent_id and self.cycle_id and self.parent.cycle.process_id != self.cycle.process_id:
             raise ValidationError(_("The source model belongs to another process."))
 
     def prepare_semver(self, using=None, *, allocate=False):
@@ -340,7 +357,9 @@ class ProcessBaselineAdoption(ValidatedRecord):
     def clean(self):
         if not self._state.adding:
             raise ValidationError(_("Preserve baseline adoption history."))
-        if self.revision.state != "APPROVED" or self.revision.cycle.process_id != self.process_id:
+        if self.revision_id and (
+            self.revision.state != "APPROVED" or self.revision.cycle.process_id != self.process_id
+        ):
             raise ValidationError(_("Adopt an approved model of this process."))
 
 
@@ -359,5 +378,9 @@ class ProcessElementReference(ValidatedRecord):
         ]
 
     def clean(self):
-        if self.revision.state != "DRAFT" or self.revision.cycle_id != self.delivery.cycle_id:
+        if (
+            self.revision_id
+            and self.delivery_id
+            and (self.revision.state != "DRAFT" or self.revision.cycle_id != self.delivery.cycle_id)
+        ):
             raise ValidationError(_("Link an element of a draft model to this cycle's context."))

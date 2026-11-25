@@ -27,6 +27,13 @@ const OTHER = 'other';
 // Numbers are written at once: the library's number entry would write a debounced value later through
 // the render that typed it, undoing a unit or a part of a cycle changed in between.
 const AT_ONCE = write => write;
+// Returns undefined when cleared, a bounded integer string when valid, or null when invalid (ignored).
+const boundedInt = (value, min, max) => {
+  if (value === undefined || value === null || String(value).trim() === '') return undefined;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num < min || num > max) return null;
+  return String(num);
+};
 const plain = (text, units) => {
   const match = /^(PT?)(\d+)([A-Z])$/.exec(text || '');
   const unit = match && `${match[1]}#${match[3]}`;
@@ -60,8 +67,13 @@ function Duration({ element, id, label, description, debounce, getValue, setValu
   return jsxs('div', { children: [
     unit === OTHER
       ? jsx(TextFieldEntry, { element, id, label, debounce, getValue, setValue })
-      : jsx(NumberFieldEntry, { element, id, label, debounce: AT_ONCE, min: 1, step: 1, getValue: () => parsed?.[0],
-        setValue: number => { if (!number) keep(unit); setValue(number ? unit.replace('#', number) : undefined); } }),
+      : jsx(NumberFieldEntry, { element, id, label, debounce: AT_ONCE, min: 1, max: 3650, step: 1, getValue: () => parsed?.[0],
+        setValue: number => {
+          const valid = boundedInt(number, 1, 3650);
+          if (valid === null) return;
+          if (!valid) keep(unit);
+          setValue(valid ? unit.replace('#', valid) : undefined);
+        } }),
     jsx(SelectEntry, { element, id: `${id}-unit`, label: unitLabel, description, getOptions: () => units, getValue: () => unit,
       setValue: next => {
         keep(next);
@@ -71,8 +83,8 @@ function Duration({ element, id, label, description, debounce, getValue, setValu
 }
 
 // A button entry, such as "Remove unknown initial values".
-const Action = ({ id, label, onClick }) => jsx('div', { class: 'bio-properties-panel-entry', 'data-entry-id': id,
-  children: jsx('button', { type: 'button', class: 'ui-button ui-button-secondary', onClick, children: label }) });
+const Action = ({ id, label, onClick, destructive = false }) => jsx('div', { class: 'bio-properties-panel-entry', 'data-entry-id': id,
+  children: jsx('button', { type: 'button', class: destructive ? 'ui-button ui-button-destructive' : 'ui-button ui-button-secondary', onClick, children: label }) });
 // A line of text, such as what a plain intermediate event needs to run.
 const Note = ({ id, label }) => jsx('div', { class: 'bio-properties-panel-entry', 'data-entry-id': id,
   children: jsx('p', { class: 'bio-properties-panel-description', children: label }) });
@@ -180,9 +192,9 @@ ExecutionProperties.prototype.getGroups = function (element) {
       const fields = choices.fields?.[bo.get('govtic:template')] || [];
       if (isAny(element, ['bpmn:UserTask', 'bpmn:ManualTask'])) {
         add('due', 'Due in', { ...attr('dueIn'), ...due });
-        add('duration', 'Planned duration (working days)', { component: NumberFieldEntry, debounce: AT_ONCE, min: 0, step: 1,
-          getValue: () => (bo.get('govtic:duration') ? Number(bo.get('govtic:duration')) : undefined),
-          setValue: days => update(bo, { 'govtic:duration': days === undefined || days === '' ? undefined : String(days) }) });
+        add('duration', 'Planned duration (working days)', { component: NumberFieldEntry, debounce: AT_ONCE, min: 1, max: 3650, step: 1,
+          getValue: () => { const raw = bo.get('govtic:duration'); return raw !== undefined && raw !== '' ? Number(raw) : undefined; },
+          setValue: days => { const valid = boundedInt(days, 1, 3650); if (valid !== null) update(bo, { 'govtic:duration': valid }); } });
         // The choice field whose value is the step's outcome; one left by a manual task's copy is shown to clear.
         if (is(element, 'bpmn:UserTask') || bo.get('govtic:decision')) {
           add('decision', 'Decision field', { ...attr('decision'),
@@ -215,7 +227,7 @@ ExecutionProperties.prototype.getGroups = function (element) {
         const known = new Set(fields.map(([key]) => key));
         const kept = extensions('govtic:Preset').filter(item => known.has(item.name)).map(({ name, value }) => ({ name, value }));
         if (kept.length < extensions('govtic:Preset').length) {
-          presets.push({ id: 'govtic-preset-unknown', component: Action, label: t('Remove unknown initial values'),
+          presets.push({ id: 'govtic-preset-unknown', component: Action, label: t('Remove unknown initial values'), destructive: true,
             onClick: () => writeExtensions('govtic:Preset', kept) });
         }
       }
@@ -408,7 +420,8 @@ ExecutionProperties.prototype.getGroups = function (element) {
           };
           add('timer-cycle', 'Every', { ...duration('days'), getValue: () => cycle()[2], setValue: step => write(2, step) });
           add('timer-times', 'Times', { component: NumberFieldEntry, debounce: AT_ONCE, min: 1, max: 1000, step: 1, description: 'From 1 to 1,000 repetitions.',
-            getValue: () => (cycle()[0] ? Number(cycle()[0]) : undefined), setValue: times => write(0, times) });
+            getValue: () => (cycle()[0] ? Number(cycle()[0]) : undefined),
+            setValue: times => { const valid = boundedInt(times, 1, 1000); if (valid !== null) write(0, valid ?? ''); } });
           add('timer-start', 'Starting', { getValue: () => cycle()[1], setValue: start => write(1, (start || '').trim()),
             description: 'Optional: when the repetitions start, such as 2026-11-01 or 2026-11-01T09:00:00Z (with a time zone).' });
         }
@@ -418,10 +431,10 @@ ExecutionProperties.prototype.getGroups = function (element) {
     let starting = [];
     if (executable && isAny(element, ['bpmn:Process', 'bpmn:Participant'])) {
       // The working days kept between the end of the steps and the target date of the record it runs for.
-      add('margin', 'Safety margin (working days)', { component: NumberFieldEntry, debounce: AT_ONCE, min: 0, step: 1,
+      add('margin', 'Safety margin (working days)', { component: NumberFieldEntry, debounce: AT_ONCE, min: 0, max: 3650, step: 1,
         description: 'Working days kept between the end of the steps and the target date of the record the process runs for.',
-        getValue: () => (process.get('govtic:safetyMargin') ? Number(process.get('govtic:safetyMargin')) : undefined),
-        setValue: days => update(process, { 'govtic:safetyMargin': days ? String(days) : undefined }) });
+        getValue: () => { const raw = process.get('govtic:safetyMargin'); return raw !== undefined && raw !== '' ? Number(raw) : undefined; },
+        setValue: days => { const valid = boundedInt(days, 0, 3650); if (valid !== null) update(process, { 'govtic:safetyMargin': valid }); } });
       // Each responsibility: a name, its key (from the name until edited) and an optional default pool.
       const start = entries.length;
       const own = item => Object.fromEntries(['key', 'name', 'default'].map(name => [name, item.get(name)]).filter(([, value]) => value));
@@ -449,7 +462,7 @@ ExecutionProperties.prototype.getGroups = function (element) {
           description: 'Lowercase letters, digits and underscores, starting with a letter.' });
         add(`${id}-default`, '', { label: t('Default pool · {name}', words), getValue: () => item.default || '',
           setValue: pool => update(item, { default: pool || undefined }), options: pools });
-        entries.push({ id: `govtic-${id}-remove`, component: Action, label: t('Remove responsibility · {name}', words),
+        entries.push({ id: `govtic-${id}-remove`, component: Action, label: t('Remove responsibility · {name}', words), destructive: true,
           onClick: () => write(responsibilities.filter(other => other !== item).map(own), item.key) });
       });
       entries.push({ id: 'govtic-responsibility-add', component: Action, label: t('Add responsibility'),

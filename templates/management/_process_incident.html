@@ -12,14 +12,14 @@
     {% if incident.details.note %}<p class="text-muted">{% translate "Note" %}: {{ incident.details.note }}</p>{% endif %}
     {% endif %}
     {% if can_operate and incident.state == 'OPEN' %}<div class="flex flex-wrap gap-2">
-      {% if incident.retryable %}<form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% if incident.kind == 'TASK_CANCELLED' %}{% translate 'Reopen the task for its performers?' %}{% else %}{% translate 'Run this step again with the current process data?' %}{% endif %}">{% if incident.kind == 'TASK_CANCELLED' %}{% include "_action_icon.html" with name="refresh" label=_("Reopen task") %}{% else %}{% include "_action_icon.html" with name="refresh" label=_("Retry step") %}{% endif %}</button></form>{% endif %}
+      {% if incident.retryable %}<form method="post" action="{% scope_link %}{% url 'management:process-incident-retry' incident.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" type="submit" data-confirm="{% if incident.kind == 'TASK_CANCELLED' %}{% translate 'Reopen the task for its performers?' %}{% else %}{% translate 'Run this step again with the current process data?' %}{% endif %}">{% if incident.kind == 'TASK_CANCELLED' %}{% include "_action_icon.html" with name="refresh" label=_("Reopen task") %}{% else %}{% include "_action_icon.html" with name="refresh" label=_("Retry step") %}{% endif %}</button></form>{% endif %}
       <details class="workflow-action">
         <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Resolve manually") %}</summary>
         <form method="post" action="{% scope_link %}{% url 'management:process-incident-resolve' incident.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
           <label class="ui-label">{% translate "Note" %}<textarea class="ui-input" name="note" rows="3" required></textarea></label>
-          <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
-          <p class="text-muted">{% translate "Resolving ends this path here, as settled by hand." %}</p>
-          <button class="ui-button ui-button-success" data-confirm="{% translate 'End this process path and keep the resolution note in its history?' %}">{% include "_action_icon.html" with name="check" label=_("Confirm manual resolution") %}</button>
+          <p class="ui-hint">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
+          <p class="ui-hint">{% translate "Resolving ends this path here, as settled by hand." %}</p>
+          <button class="ui-button ui-button-success" type="submit" data-confirm="{% translate 'End this process path and keep the resolution note in its history?' %}">{% include "_action_icon.html" with name="check" label=_("Confirm manual resolution") %}</button>
         </form>
       </details>
     </div>{% endif %}

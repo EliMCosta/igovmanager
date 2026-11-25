@@ -32,6 +32,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.getByRole('button', { name: 'Start process' }).click();
       await expect(page.getByText('Process started. Its tasks appear in the project shortly.')).toBeVisible();
       await expect(page.locator('main')).toContainText('Product X');
+      await expect(page.locator('details.workflow-action[data-destructive] > summary')).toHaveClass(/ui-button-destructive/);
       await check();
       await page.screenshot({ path: `${data.artifacts}/project-processes.png`, fullPage: true });
     } else {

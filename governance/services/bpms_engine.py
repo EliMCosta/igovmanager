@@ -51,7 +51,13 @@ from core.models import (
 )
 from core.module_access import ModuleDisabled, current_availability
 from core.outbound import normalized_origin, pinned_request, resolve_destination
-from core.permissions import has_action_capability, scope_queryset, unit_tree, unit_tree_scope
+from core.permissions import (
+    action_capability_candidates,
+    authorized_queryset,
+    has_action_capability,
+    unit_tree,
+    unit_tree_scope,
+)
 from core.review import notify, record_transition, request_subject, settle_requests
 from governance import models as m
 from governance.bpms_models import (
@@ -142,7 +148,7 @@ RUNNING, ACTIVE, WAITING, DONE, CANCELLED = "RUNNING", "ACTIVE", "WAITING", "DON
 SUSPENDED = ProcessInstance.State.SUSPENDED
 # What a suspended instance keeps for its resume: what wakes its tokens. A start, a retry or a cancel needs
 # nothing kept (the resume runs its active tokens; a cancel ends it suspended or not).
-DEFERRED = {"task", "child", "http", "resolve", "timer", "message", "event"}
+DEFERRED = {"task", "child", "http", "resolve", "leave", "timer", "message", "event"}
 LIVE = (ACTIVE, WAITING)
 Kind = ProcessIncident.Kind
 Starts = m.ProcessStartTrigger.Kind
@@ -327,12 +333,17 @@ def start(
     require_operator(actor, process)
     deployment, blocker = _deployment(process, is_test)
     if blocker:
-        raise ValidationError(blocker)
+        raise ValidationError(blocker, code="blocked")
     if expected_deployment_id is not None and deployment.pk != expected_deployment_id:
         raise ValidationError(
             _("The process deployment changed. Review the current version before starting."),
             code="deployment_changed",
         )
+    business_key = str(business_key or "")
+    if len(business_key) > ProcessInstance._meta.get_field("business_key").max_length:
+        raise ValidationError(_("The reference has at most 120 characters."))
+    if target_date is not None and not _is_list_of_steps(deployment.graph):
+        raise ValidationError(_("Only a list of steps takes a target date."))
     responsibilities = _check_responsibilities(responsibilities, deployment)
     project = parent = None
     events = deployment.triggers.filter(kind=Starts.EVENT, element_id=element_id)
@@ -462,6 +473,16 @@ def _fixed_people(graph, process, actor):
             person = actor.pk if starter else process.owner_id
         elif performer.startswith("user:") and performer[5:].isascii() and performer[5:].isdigit():
             person = int(performer[5:])
+        elif performer.startswith("position:"):
+            try:
+                position = (
+                    Position.objects.filter(pk=performer[9:], active=True)
+                    .select_related("unit", "occupant")
+                    .first()
+                )
+            except (ValueError, ValidationError):
+                position = None
+            person = resolve_position(position) if position else None
         else:
             continue
         people.setdefault(person, []).append(node["name"] or display_code(process, ident))
@@ -475,7 +496,9 @@ def _team_problem(graph, process, project, actor):
         if person is None:
             return _("No one occupies this position or the seats above it.")
         if not _on_team(project, person):
-            user = get_user_model().objects.get(pk=person)
+            user = get_user_model().objects.filter(pk=person).first()
+            if user is None:
+                return _("No active user has this id.")
             return _("Add %(person)s to the project team before starting this process.") % {
                 "person": person_label(user)
             }
@@ -503,6 +526,7 @@ def start_in_project(
     start_key="",
     element_id=None,
     target_date=None,
+    expected_deployment_id=None,
 ):
     """The project manager starts the process in ``project``: its tasks are the project's, under the delivery
     ``parent`` (required unless the project is agile), named after ``business_key`` (the reference that tells
@@ -524,6 +548,11 @@ def start_in_project(
     deployment, blocker = _project_deployment(process, project)
     if blocker:
         raise ValidationError(blocker)
+    if expected_deployment_id is not None and deployment.pk != expected_deployment_id:
+        raise ValidationError(
+            _("The process deployment changed. Review the current version before starting."),
+            code="deployment_changed",
+        )
     business_key = str(business_key or "").strip()
     if not business_key:
         raise ValidationError(_("Give the reference that tells this run apart."))
@@ -624,7 +653,7 @@ def default_process(flow_type_code):
         flow_type=flow_type_code, default_for_flow_type=True, lifecycle=m.Lifecycle.ACTIVE
     ).first()
     deployment = live_deployment(process) if process else None
-    return process if deployment and not profile(deployment.graph) else None
+    return process if deployment and _is_list_of_steps(deployment.graph) else None
 
 
 @transaction.atomic
@@ -1085,7 +1114,7 @@ def _terminate(instance, actor=None, **metadata):
     _finish(instance, ProcessInstance.State.TERMINATED, actor, **metadata)
 
 
-def _settle(actor, incident, **details):
+def _settle(actor, incident, *, retrying=False, **details):
     instance = _locked(incident.instance)
     incident = ProcessIncident.objects.get(pk=incident.pk)
     require_operator(actor, instance.process)
@@ -1097,6 +1126,8 @@ def _settle(actor, incident, **details):
         timezone.now(),
     )
     incident.details = {**incident.details, **details}
+    if retrying and incident.details.get("stage") == "leave":
+        incident.details["retry_pending"] = True
     incident.save()
     token = instance.tokens.filter(pk=incident.token_id).first()
     live = instance.state in OPEN_STATES and token is not None and token.state == WAITING
@@ -1105,10 +1136,20 @@ def _settle(actor, incident, **details):
 
 @transaction.atomic
 def retry(actor, incident):
-    """Enters the incident's element again with a fresh token: a token's task signals only once."""
-    instance, incident, token = _settle(actor, incident)
+    """Retry the outgoing flow of a completed activity, or enter the element again with a fresh token."""
+    instance, incident, token = _settle(actor, incident, retrying=True)
     if token is None:  # its instance ended, or its path went on (a refused send)
         raise ValidationError(_("This incident can only be resolved."))
+    if incident.details.get("stage") == "leave":
+        record_transition(incident, actor, "BPMS_INCIDENT_RETRIED")
+        _enqueue(
+            f"bpms-retry:{incident.pk}",
+            kind="leave",
+            instance=str(instance.pk),
+            token=str(token.pk),
+            incident=str(incident.pk),
+        )
+        return incident
     _close(token, CANCELLED)
     # A task the token still had open (e.g. an INTERNAL incident while it waited) gives way to the new one.
     close_source_task(source_key=_task_key(token), cancelled=True)
@@ -1123,6 +1164,11 @@ def retry(actor, incident):
 @transaction.atomic
 def resolve(actor, incident, *, note):
     """A person settled the incident by hand: its path ends there, and its scope may complete."""
+    note = str(note or "").strip()
+    instance = _locked(incident.instance)
+    require_operator(actor, instance.process)
+    if not note:
+        raise ValidationError(_("Please state a justification."))
     instance, incident, token = _settle(actor, incident, note=note)
     record_transition(incident, actor, "BPMS_INCIDENT_RESOLVED", metadata={"reason": note})
     if token is not None:
@@ -1141,12 +1187,20 @@ def correct_variable(actor, instance, *, name, text, reason):
     the variable and the reason; the value reaches it only in the digest of the variables."""
     instance = _locked(instance)
     require_operator(actor, instance.process)
+    reason = str(reason or "").strip()
+    if not reason:
+        raise ValidationError(_("Please state a justification."))
     retryable = instance.incidents.filter(state=ProcessIncident.State.OPEN, token__state=WAITING)
     if instance.state not in OPEN_STATES or not retryable.exists():  # as ``retry`` needs
         raise ValidationError(_("Variables can be corrected only while an open incident can be retried."))
-    if not name.isidentifier():  # as expressions and placeholders read names
+    if (
+        not isinstance(name, str) or not name.isidentifier() or name.startswith("_")
+    ):  # as expressions read names
         raise ValidationError(
-            _("A variable name has only letters, digits and underscores, and does not start with a digit.")
+            _(
+                "A variable name has only letters, digits and underscores, "
+                "and does not start with a digit or underscore."
+            )
         )
     check_value(text)
     try:
@@ -1577,7 +1631,9 @@ def _signal(payload):
     if instance.state == SUSPENDED and kind in DEFERRED:  # kept for the resume, in the order it came
         _defer(instance, payload)
         return {"state": SUSPENDED, "deferred": True}
-    if instance.state == RUNNING and kind in {"task", "child", "http", "resolve"}:
+    if instance.state == RUNNING and kind == "leave":
+        _retry_leave(instance, payload)
+    elif instance.state == RUNNING and kind in {"task", "child", "http", "resolve"}:
         _guarded(instance, payload["token"], _apply, instance, kind, payload)
     elif instance.state == RUNNING and kind in {"timer", "message", "event"}:
         subscription = instance.subscriptions.get(pk=payload["subscription"])
@@ -1599,6 +1655,29 @@ def _defer(instance, payload):
     instance.save(update_fields=["deferred", "updated_at"])
 
 
+def _retry_leave(instance, payload):
+    token = instance.tokens.get(pk=payload["token"])
+    if token.state != WAITING or token.wait != ProcessToken.Wait.INCIDENT:
+        return
+    incidents = token.incidents.filter(details__stage="leave")
+    if incidents.filter(state=ProcessIncident.State.OPEN).exists():
+        return
+    settled = incidents.filter(state=ProcessIncident.State.RESOLVED)
+    if incident_id := payload.get("incident"):
+        attempt = settled.filter(pk=incident_id, details__retry_pending=True).first()
+    else:
+        # Older queued or deferred jobs carry only the token. A tracked retry takes precedence.
+        if settled.filter(details__retry_pending__isnull=False).exists():
+            return
+        attempt = settled.first()
+    if attempt is None:
+        return
+    # Consume before the step's savepoint so an INTERNAL incident also ends this attempt.
+    attempt.details["retry_pending"] = False
+    attempt.save(update_fields=["details", "updated_at"])
+    _guarded(instance, token.pk, _leave, token, stage="leave")
+
+
 def _apply(instance, kind, payload):
     """The signal a waiting token receives: its task closed, its called instance ended, its call
     answered, or its incident resolved."""
@@ -1613,7 +1692,7 @@ def _apply(instance, kind, payload):
         _http_done(token, payload)
 
 
-def _guarded(instance, token_id, step, *args):
+def _guarded(instance, token_id, step, *args, **details):
     """One step in its own savepoint. An unexpected error rolls it back, is logged with its
     traceback and opens an INTERNAL incident on the token, so the job succeeds; a lock wait or
     deadlock (OperationalError) still fails the job, which runs again."""
@@ -1631,7 +1710,7 @@ def _guarded(instance, token_id, step, *args):
         message = _(
             "An unexpected error stopped this step; the error was logged. Retry, or Resolve to end this path."
         )
-        _incident(token, Kind.INTERNAL, message, error=type(exc).__name__)
+        _incident(token, Kind.INTERNAL, message, error=type(exc).__name__, **details)
         return None
 
 
@@ -1686,7 +1765,9 @@ def purge():
     jobs = BackgroundJob.objects.filter(
         job_type__startswith="bpms.", status__in=[JobStatus.SUCCEEDED, JobStatus.DEAD], finished_at__lt=cutoff
     ).delete()[0]
-    notices = Notification.objects.filter(dedup_key__startswith="bpms-", created_at__lt=cutoff).delete()[0]
+    notices = Notification.objects.filter(
+        Q(dedup_key__startswith="bpms-") | Q(dedup_key__startswith="bpms:"), created_at__lt=cutoff
+    ).delete()[0]
     return {**cleared, "jobs": jobs, "notices": notices}
 
 
@@ -1726,12 +1807,28 @@ def _enter(token):
     bpms_projection.entered(token)  # after the element: its task and assignee exist
 
 
+LEAVE_RETAIN = frozenset(
+    {
+        "userTask",
+        "manualTask",
+        "serviceTask",
+        "sendTask",
+        "receiveTask",
+        "callActivity",
+        "subProcess",
+        "intermediateCatchEvent",
+        "intermediateThrowEvent",
+    }
+)
+
+
 def _leave(token, node=None, *, at=None):
     """Every unconditional flow and every true conditional one, else the default flow."""
     node = node or _graph(token)["nodes"][token.element_id]
     if not node["out"]:
         return _end(token)
     flows = _graph(token)["flows"]
+    leave_stage = {"stage": "leave"} if node["kind"] in LEAVE_RETAIN else {}
     try:
         taken = [
             flow
@@ -1739,10 +1836,16 @@ def _leave(token, node=None, *, at=None):
             if flow != node["default"] and (not flows[flow]["cond"] or _holds(flow, token.instance))
         ]
     except ExpressionError as exc:
-        return _incident(token, Kind.EXPRESSION, str(exc))
+        if leave_stage:
+            _detach(token)
+        return _incident(token, Kind.EXPRESSION, str(exc), **leave_stage)
     taken = taken or [flow for flow in [node["default"]] if flow]
     if not taken:
-        return _incident(token, Kind.NO_PATH, _("No outgoing flow holds and there is no default flow."))
+        if leave_stage:
+            _detach(token)
+        return _incident(
+            token, Kind.NO_PATH, _("No outgoing flow holds and there is no default flow."), **leave_stage
+        )
     _move(token, taken, at=at)
 
 
@@ -2199,7 +2302,7 @@ def _scope_done(instance, scope):
         return
     if scope is None:
         _finish(instance, ProcessInstance.State.COMPLETED, end=instance.end_element)
-    elif scope.state == WAITING:
+    elif scope.state == WAITING and scope.wait == ProcessToken.Wait.SCOPE:
         _leave(scope)
 
 
@@ -2447,9 +2550,12 @@ def _people(performer, instance):
     if kind == "user":
         return {"assignee_id": _user(reference, instance)}
     if kind == "position":  # whoever occupies it, the vacancy passing up the unit line (core.holders)
-        position = (
-            Position.objects.filter(pk=reference, active=True).select_related("unit", "occupant").first()
-        )
+        try:
+            position = (
+                Position.objects.filter(pk=reference, active=True).select_related("unit", "occupant").first()
+            )
+        except (ValueError, ValidationError):
+            position = None
         if position and str(position.unit_id) not in unit_line(instance.process.unit_id):
             raise ExpressionError(
                 _("The position {position} isn't in this process's units.").format(position=position)
@@ -2459,7 +2565,10 @@ def _people(performer, instance):
             raise ExpressionError(_("No one occupies this position or the seats above it."))
         return {"assignee_id": person, "assignee_holder_id": holder_for(position=position).pk}
     if kind == "role":
-        role = AccessRole.objects.filter(id=reference, active=True).values_list("pk", flat=True).first()
+        try:
+            role = AccessRole.objects.filter(id=reference, active=True).values_list("pk", flat=True).first()
+        except (ValueError, ValidationError):
+            role = None
         if role is None:
             raise ExpressionError(_("No active access role has this id."))
         return {"required_role_id": role}
@@ -2783,7 +2892,11 @@ def _plan(instance):
     """Every step's task of a planned instance, at its start: dated by the plan, its gate closed until its token
     arrives, without whoever can't perform it yet (the arrival tells why); what can't be made at all, the
     incident (kind, message, details) its start token opens. Steps planned before (a retried start) stay."""
-    nodes, planned = instance.deployment.graph["nodes"], bpms_plan.dates(instance)
+    nodes = instance.deployment.graph["nodes"]
+    try:
+        planned = bpms_plan.dates(instance)
+    except ValidationError as exc:
+        return Kind.EXPRESSION, " ".join(exc.messages), {}
     made = set(
         Task.objects.filter(source_key__in=[_plan_key(instance, ident) for ident in planned]).values_list(
             "source_key", flat=True
@@ -3014,7 +3127,11 @@ def _notice_link(user, instance, task):
 
     Worked out after the step commits, outside the graph lock: four or five reads per recipient (SQLite).
     """
-    if scope_queryset(m.ITProcess.objects.filter(pk=instance.process_id), user).exists():
+    if authorized_queryset(
+        m.ITProcess.objects.filter(pk=instance.process_id),
+        user,
+        roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read"),
+    ).exists():
         return instance_url(instance)
     if task is not None and can_view_task(user, task):
         return reverse("management:task-detail", args=[task.pk])
@@ -3287,10 +3404,13 @@ def http_call(payload):
     # ponytail: an instance suspended between this check and the send still sends it (its answer then waits
     # for the resume); hold the instance row through the send if that window ever matters.
     with transaction.atomic():
+        lock_graph()
         instance = ProcessInstance.objects.select_for_update().get(pk=token.instance_id)
         if instance.state == SUSPENDED:
             _defer(instance, {"kind": "call", "token": str(token.pk), "attempt": payload["attempt"]})
             return {"deferred": True}
+        if instance.state != RUNNING:
+            return {"skipped": True}
     attempt = payload["attempt"]
     marker = f"sending:{attempt}"
     if token.note == marker:  # a crash or an expired lease ran this job again: maybe sent already
@@ -3307,6 +3427,7 @@ def http_call(payload):
             status, body = _request(token, attempt)
         except Exception as exc:  # network, timeout, refused destination, expression: all reported
             status, body = None, _reason(exc)
+    body = str(body).replace("\x00", "\ufffd")
     _enqueue(
         f"bpms-http-done:{token.pk}:{attempt}",
         kind="http",
@@ -3397,7 +3518,7 @@ def _request(token, attempt):
             if len(received) > MAX_RESPONSE:
                 raise ValidationError(_("The response exceeds 64 KB."))
             _in_time(deadline)
-    return response.status_code, received.decode(errors="replace")
+    return response.status_code, received.decode(errors="replace").replace("\x00", "\ufffd")
 
 
 def _in_time(deadline):
@@ -3415,7 +3536,7 @@ def _http_done(token, payload):
     if status and 200 <= status < 300:
         try:
             value = json.loads(body)
-        except ValueError:
+        except (ValueError, RecursionError):
             value = body
         try:
             _store(token.instance, node["action"], value)

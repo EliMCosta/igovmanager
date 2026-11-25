@@ -191,13 +191,17 @@ def _context_run(task) -> RunView | None:
     """The run for a record a process task belongs to, or None (a process not run for a record)."""
     if not task.source_snapshot.get("context"):
         return None
+    instance_id = task.source_snapshot.get("instance")
+    if not instance_id:
+        return None
     from governance.bpms_models import ProcessInstance
 
-    instance = (
-        ProcessInstance.objects.select_related("process", "deployment")
-        .filter(pk=task.source_snapshot.get("instance"))
-        .first()
-    )
+    try:
+        instance = (
+            ProcessInstance.objects.select_related("process", "deployment").filter(pk=instance_id).first()
+        )
+    except (ValueError, ValidationError):
+        return None
     return RunView(instance) if instance else None
 
 
@@ -208,7 +212,12 @@ def completed_run_next(run, user) -> dict | None:
     otherwise the record itself is the next stop.
     """
     flow_type = run.flow if run.state == FlowRunState.COMPLETED else None
-    subject = flow_type.model.objects.filter(pk=run.subject_id).first() if flow_type else None
+    if flow_type is None or not run.subject_id:
+        return None
+    try:
+        subject = flow_type.model.objects.filter(pk=run.subject_id).first()
+    except (ValueError, ValidationError):
+        return None
     if subject is None or not flow_type.can_view(user=user, subject=subject):
         return None
     action = getattr(flow_type, "next_action", lambda *_args: None)(subject, user) or {}
@@ -421,7 +430,10 @@ def _start_plan(flow_type_code):
     process = _serving_process(flow_type_code)
     if process is None:
         return None
-    graph = live_deployment(process).graph
+    deployment = live_deployment(process)
+    if deployment is None:
+        return None
+    graph = deployment.graph
     return longest_path_days(bpms_plan.definitions(graph)), graph.get("margin") or 0
 
 
@@ -502,6 +514,8 @@ def start_alerts(*, today=None) -> dict:
                 )
             )
             for person in flow_type.recipients(subject):
+                if person is None:
+                    continue
                 key = f"bpms:context-start:{code}:{subject.pk}:{deadline}:{milestone}:{person.pk}"
                 existed = Notification.objects.filter(dedup_key=key).exists()
                 notification = notify(

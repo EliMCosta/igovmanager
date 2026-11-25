@@ -2039,7 +2039,9 @@ def test_project_problems_name_what_cannot_run_in_a_project():
     ]
 
 
-@pytest.mark.parametrize(("duration", "expected"), [("5", 5), ("0", 0), (" 12 ", 12), (None, None)])
+@pytest.mark.parametrize(
+    ("duration", "expected"), [("1", 1), ("5", 5), (" 12 ", 12), ("3650", 3650), (None, None)]
+)
 def test_a_task_takes_a_planned_duration_in_working_days(duration, expected):
     attributes = {"govtic__performer": "starter"} | ({"govtic__duration": duration} if duration else {})
     graph = compile_model(simple(("manualTask", "MT-0002", attributes)), unit=None)
@@ -2051,6 +2053,25 @@ def test_a_task_takes_a_planned_duration_in_working_days(duration, expected):
 def test_a_planned_duration_that_is_not_a_whole_number_of_days_is_refused(duration):
     xml = simple(("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__duration": duration}))
     assert errors(xml) == ["UT-0002: Enter the planned duration as a whole number of working days."]
+
+
+@pytest.mark.parametrize("duration", ["0", "3651"])
+def test_a_planned_duration_outside_bounds_is_refused(duration):
+    xml = simple(("userTask", "UT-0002", {"govtic__performer": "starter", "govtic__duration": duration}))
+    assert errors(xml) == ["UT-0002: Enter the planned duration between 1 and 3,650 working days."]
+
+
+def test_safety_margin_bounds_are_enforced():
+    base = definitions(chain(("startEvent", "SE-0001"), ("endEvent", "EE-0099")))
+
+    def with_margin(value):
+        return base.replace('isExecutable="true"', f'isExecutable="true" govtic:safetyMargin="{value}"', 1)
+
+    assert compile_model(with_margin("3650"), unit=None)["margin"] == 3650
+    assert compile_model(with_margin("0"), unit=None)["margin"] == 0
+    assert errors(with_margin("3651")) == [
+        "P-0001: Enter the safety margin between 0 and 3,650 working days."
+    ]
 
 
 def test_the_summary_says_the_planned_duration():
@@ -2260,3 +2281,87 @@ def test_the_steps_profile_names_what_a_list_of_steps_cannot_hold(xml, expected)
     from governance.services.bpms_compile import profile
 
     assert profile(compiled(xml, unit=None)[0]) == expected
+
+
+def test_topology_and_identifier_hardening_rejects_broken_models():
+    # Empty process (no top-level start event)
+    assert any(
+        "at least one start event" in msg for msg in errors(definitions(element("endEvent", "EE-0099")))
+    )
+
+    # Missing/blank element id
+    blank_id = definitions('<bpmn:startEvent id=" " /><bpmn:endEvent id="EE-0099" />')
+    assert any("Every BPMN element must have an id." in msg for msg in errors(blank_id))
+
+    # Duplicate element id
+    dup_id = definitions(
+        element("startEvent", "SE-0001") + element("endEvent", "SE-0001") + flow("SF-1", "SE-0001", "SE-0001")
+    )
+    assert any("Use each element id once." in msg for msg in errors(dup_id))
+
+    # Dangling sequence flow endpoints
+    dangling = definitions(
+        element("startEvent", "SE-0001") + element("endEvent", "EE-0099") + flow("SF-1", "SE-0001", "MISSING")
+    )
+    assert any("Connect this flow to two elements of the process." in msg for msg in errors(dangling))
+
+    # Cross-subprocess-scope sequence flow
+    cross_scope = definitions(
+        element("startEvent", "SE-0001")
+        + element(
+            "subProcess",
+            "SP-0002",
+            element("startEvent", "SE-0011")
+            + element("endEvent", "EE-0012")
+            + flow("SF-9", "SE-0011", "EE-0012"),
+        )
+        + element("endEvent", "EE-0099")
+        + flow("SF-1", "SE-0001", "SP-0002")
+        + flow("SF-2", "SP-0002", "EE-0099")
+        + flow("SF-3", "SE-0001", "EE-0012")
+    )
+    assert any("cannot cross a subprocess boundary" in msg for msg in errors(cross_scope))
+
+    # Incoming flow on startEvent and outgoing flow on endEvent
+    bad_ends = definitions(
+        element("startEvent", "SE-0001")
+        + element("endEvent", "EE-0099")
+        + flow("SF-1", "SE-0001", "EE-0099")
+        + flow("SF-2", "EE-0099", "SE-0001")
+    )
+    found = errors(bad_ends)
+    assert any("A start or boundary event takes no incoming flow." in msg for msg in found)
+    assert any("An end event takes no outgoing flow." in msg for msg in found)
+
+    # Event-based gateway with zero outgoing flows
+    empty_ebg = definitions(
+        element("startEvent", "SE-0001")
+        + element("eventBasedGateway", "GE-0002")
+        + flow("SF-1", "SE-0001", "GE-0002")
+    )
+    assert any("at least one event or receive task" in msg for msg in errors(empty_ebg))
+
+    # Duplicate top-level message start names
+    msg_def = '<bpmn:messageEventDefinition id="MED_1" messageRef="M_1" />'
+    msg_def2 = '<bpmn:messageEventDefinition id="MED_2" messageRef="M_2" />'
+    dup_msg = definitions(
+        element("startEvent", "SE-0001", msg_def)
+        + element("startEvent", "SE-0002", msg_def2)
+        + element("endEvent", "EE-0099")
+        + flow("SF-1", "SE-0001", "EE-0099")
+        + flow("SF-2", "SE-0002", "EE-0099"),
+        root='<bpmn:message id="M_1" name="order.created" /><bpmn:message id="M_2" name="order.created" />',
+    )
+    assert any("different message name" in msg for msg in errors(dup_msg))
+
+    # Invalid variable names in set task (leading underscore / not an identifier)
+    for bad in ("_secret", "bad-name"):
+        bad_var = simple(
+            element(
+                "serviceTask",
+                "ST-0002",
+                f'<bpmn:extensionElements><govtic:param name="{bad}" value="1" /></bpmn:extensionElements>',
+                govtic__action="set",
+            )
+        )
+        assert any("does not start with a digit or underscore" in msg for msg in errors(bad_var)), bad

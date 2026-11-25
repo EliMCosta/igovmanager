@@ -18,14 +18,17 @@ from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from core.holders import holds
 from core.models import AuditEvent, CapabilityCode, NotificationSeverity
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
+    authorized_queryset,
     has_action_capability,
     scope_queryset,
 )
 from core.review import notify, record_transition, request_subject, reviewer_queryset, settle_requests
+from core.unit_scope import authorization_only
 from governance import models as m
 from governance.bpm_models import (
     BPM_TARGETS,
@@ -80,6 +83,15 @@ REFERRAL_CAPABILITIES = {
 }
 
 
+def _authorized_processes(actor, action="read"):
+    rows = authorized_queryset(
+        m.ITProcess.objects.select_related("unit", "owner"),
+        actor,
+        roles=(CAP, CapabilityCode.PROCESSES_REVIEW),
+    )
+    return rows if action == "read" else rows.filter(CapabilityGrants(actor).scope_q(CAP, action))
+
+
 def processes(actor, action="read"):
     rows = scope_queryset(
         m.ITProcess.objects.select_related("unit", "owner"),
@@ -91,13 +103,14 @@ def processes(actor, action="read"):
 
 
 def visible(actor):
-    allowed = processes(actor)
+    # Authorization only: analysis scope filters collection endpoints on the cycle's own unit,
+    # never dropping a cycle whose participating processes are authorized in another unit.
+    with authorization_only(actor):
+        allowed = _authorized_processes(actor)
+        measurements = related(actor, m.IndicatorMeasurement)
     return (
         ProcessCycle.objects.filter(process__in=allowed)
-        .filter(
-            Q(origin_measurement__isnull=True)
-            | Q(origin_measurement__in=related(actor, m.IndicatorMeasurement))
-        )
+        .filter(Q(origin_measurement__isnull=True) | Q(origin_measurement__in=measurements))
         .exclude(participants__in=m.ITProcess.objects.exclude(pk__in=allowed))
         .select_related("process", "owner", "baseline", "selected")
         .distinct()
@@ -106,15 +119,16 @@ def visible(actor):
 
 def require(actor, cycle, action="update"):
     architecture.require_module("processes")
-    if (
-        cycle.origin_measurement_id
-        and not related(actor, m.IndicatorMeasurement).filter(pk=cycle.origin_measurement_id).exists()
-    ):
-        raise PermissionDenied(_("The originating measurement is outside your access."))
-    ids = [cycle.process_id]
-    if not cycle._state.adding:
-        ids += list(cycle.participants.values_list("pk", flat=True))
-    rows = list(processes(actor).filter(pk__in=ids))
+    with authorization_only(actor):
+        if (
+            cycle.origin_measurement_id
+            and not related(actor, m.IndicatorMeasurement).filter(pk=cycle.origin_measurement_id).exists()
+        ):
+            raise PermissionDenied(_("The originating measurement is outside your access."))
+        ids = [cycle.process_id]
+        if not cycle._state.adding:
+            ids += list(cycle.participants.values_list("pk", flat=True))
+        rows = list(_authorized_processes(actor).filter(pk__in=ids))
     if (
         len(rows) != len(set(ids))
         or not actor.is_active
@@ -154,8 +168,13 @@ def may_approve_model(user, revision) -> bool:
 
 def may_adopt(user, cycle) -> bool:
     """transition("adopt")'s rule: the process owner, with execution rights in every participating unit,
-    of a process that does not go live through a release."""
-    return user.pk == cycle.owner_id and _may(user, cycle, "execute") and not cycle_requires_change(cycle)
+    of an active/planned/suspended process that does not go live through a release."""
+    return (
+        holds(user, cycle.process, "owner")
+        and cycle.process.lifecycle not in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}
+        and _may(user, cycle, "execute")
+        and not cycle_requires_change(cycle)
+    )
 
 
 def requires_change(process) -> bool:
@@ -211,8 +230,10 @@ def record_owner_change(process, actor, *, title, evidence, system=False):
 
 
 def may_verify(user, cycle) -> bool:
-    """transition("verify")'s rule: a reviewer who neither owns nor created the cycle."""
-    return user.pk not in {cycle.owner_id, cycle.created_by_id} and _may(user, cycle, "review")
+    """transition("verify")'s rule: a reviewer who neither owns nor created the cycle (nor owns the process)."""
+    return user.pk not in {cycle.owner_id, cycle.process.owner_id, cycle.created_by_id} and _may(
+        user, cycle, "review"
+    )
 
 
 def reviews_waiting(user):
@@ -242,6 +263,7 @@ def reviews_waiting(user):
             cycle
             for cycle in cycles.filter(state="MEASURE")
             .exclude(owner=user)
+            .exclude(process__owner=user)
             .exclude(created_by=user)
             .order_by("updated_at")
             if may_verify(user, cycle)
@@ -363,15 +385,17 @@ def parse_xml(xml, *, complete=False):
     elements = list(root.iter())
     if len(elements) > 10000:
         raise ValidationError(_("This diagram exceeds the 10,000 element limit."))
+    for element in elements:
+        if "id" in element.attrib and not element.attrib["id"].strip():
+            raise ValidationError(_("BPMN element identifiers cannot be blank."))
+        if element.tag.rsplit("}", 1)[-1].lower() in {"script", "import"}:
+            raise ValidationError(_("Executable scripts and external imports are not supported."))
     ids = [e.get("id") for e in elements if e.get("id")]
     if len(ids) != len(set(ids)):
         raise ValidationError(_("BPMN element identifiers must be unique."))
-    for element in elements:
-        if element.tag.rsplit("}", 1)[-1] in {"script", "import"}:
-            raise ValidationError(_("Executable scripts and external imports are not supported."))
     for container in elements:
         flows = container.findall("b:sequenceFlow", NS)
-        local_ids = {e.get("id") for e in container}
+        local_ids = {e.get("id") for e in container if e.get("id")}
         for flow in flows:
             if any(flow.get(attr) not in local_ids for attr in ("sourceRef", "targetRef")):
                 raise ValidationError(
@@ -462,16 +486,22 @@ def start(
     value_stream=None,
     origin_measurement=None,
     origin_operation=None,
+    analysis="",
+    baseline_evidence="",
 ):
     """``origin_operation`` is (workflow key, measure, start, end): a deviation seen in execution monitoring."""
     from governance.services import process_execution
     from work.catalog_links import lock_catalog_links
+    from work.project_services import lock_graph
 
     architecture.lock()
+    lock_graph()
     lock_catalog_links()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
     if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
         raise ValidationError(_("A process being retired takes no new improvement cycles."))
+    if process.owner_id is None:
+        raise ValidationError(_("Select an active process owner before starting an improvement cycle."))
     cycle = ProcessCycle(
         process=process,
         unit=process.unit,
@@ -480,6 +510,8 @@ def start(
         title=title,
         problem=problem,
         expected_outcome=expected_outcome,
+        analysis=analysis,
+        baseline_evidence=baseline_evidence,
         due_date=due_date,
         indicator=indicator,
         target_value=target_value,
@@ -490,8 +522,15 @@ def start(
     )
     require(actor, cycle, "create")
     if previous:
+        try:
+            previous = ProcessCycle.objects.select_for_update().get(pk=previous.pk)
+        except ProcessCycle.DoesNotExist as exc:
+            raise ValidationError(_("The source model belongs to another process.")) from exc
         if previous.process_id != process.pk:
             raise ValidationError(_("The source model belongs to another process."))
+        if not visible(actor).filter(pk=previous.pk).exists():
+            raise PermissionDenied(_("You cannot perform this process action in the participating units."))
+        cycle.previous_cycle = previous
         existing = ProcessCycle.objects.filter(previous_cycle=previous).first()
         if existing:
             require(actor, existing, "read")
@@ -506,7 +545,7 @@ def start(
             )
         )
     for participant in participants:
-        if not processes(actor).filter(pk=participant.pk).exists() or not has_action_capability(
+        if not _authorized_processes(actor).filter(pk=participant.pk).exists() or not has_action_capability(
             actor, CAP, "create", unit_id=str(participant.unit_id)
         ):
             raise PermissionDenied
@@ -536,11 +575,12 @@ def start(
         if target_value is None:
             cycle.target_value = cycle.indicator.target_value
         cycle.origin_measurement = origin_measurement
-        cycle.baseline_evidence = _("Measurement on %(date)s: %(actual)s; target: %(target)s.") % {
-            "date": origin_measurement.period_end,
-            "actual": origin_measurement.actual_value,
-            "target": cycle.indicator.target_value,
-        }
+        if not cycle.baseline_evidence:
+            cycle.baseline_evidence = _("Measurement on %(date)s: %(actual)s; target: %(target)s.") % {
+                "date": origin_measurement.period_end,
+                "actual": origin_measurement.actual_value,
+                "target": cycle.indicator.target_value,
+            }
         cycle.origin_snapshot = {
             "indicator": str(cycle.indicator_id),
             "name": cycle.indicator.name,
@@ -551,7 +591,8 @@ def start(
         }
     if origin_operation and not origin_measurement:
         cycle.origin_snapshot = process_execution.operational_origin(actor, process, *origin_operation)
-        cycle.baseline_evidence = process_execution.origin_text(cycle.origin_snapshot)
+        if not cycle.baseline_evidence:
+            cycle.baseline_evidence = process_execution.origin_text(cycle.origin_snapshot)
     cycle.baseline = latest_baseline(process)
     if cycle.baseline and not visible(actor).filter(pk=cycle.baseline.cycle_id).exists():
         raise PermissionDenied(_("The current baseline includes a restricted process scope."))
@@ -582,7 +623,12 @@ def start(
             )
     record_transition(cycle, actor, "BPM_STARTED")
     _sync_owner_task(cycle)
-    create_revision(actor, cycle, "TO_BE" if cycle.state == "DESIGN" else "AS_IS")
+    _create_revision_locked(
+        cycle,
+        "TO_BE" if cycle.state == "DESIGN" else "AS_IS",
+        actor=actor,
+        author=actor,
+    )
     if previous and previous.state not in TERMINAL:
         # The follow-up replaces the stale cycle, so the process keeps one open cycle.
         transition(
@@ -595,9 +641,12 @@ def start(
     return cycle
 
 
-@transaction.atomic
-def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
-    cycle = locked(actor, cycle)
+def _create_revision_locked(cycle, purpose, *, actor, author, parent=None, semver=None):
+    """Create a revision on an already-locked and authorized ``cycle``.
+
+    ``actor`` is recorded in the cycle's audit trail; ``author`` owns the draft's authorship fields
+    so an AS IS reviewer approving into TO BE stays independent for the TO BE review.
+    """
     if cycle.state not in {"ANALYZE", "DESIGN"} or purpose not in {"AS_IS", "TO_BE"}:
         raise ValidationError(_("Models can be prepared during analysis and design."))
     if (
@@ -629,8 +678,8 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
         title=f"{purpose.replace('_', ' ')} · {cycle.title}"[:220],
         xml=xml,
         digest=hashlib.sha256(xml.encode()).hexdigest(),
-        created_by=actor,
-        edited_by=actor,
+        created_by=author,
+        edited_by=author,
     )
     if parent and parent.cycle_id == cycle.pk:
         for reference in parent.element_references.all():
@@ -643,6 +692,12 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
         cycle, actor, "BPM_MODEL_CREATED", revision=str(revision.pk), **({"id_map": id_map} if id_map else {})
     )
     return revision
+
+
+@transaction.atomic
+def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
+    cycle = locked(actor, cycle)
+    return _create_revision_locked(cycle, purpose, actor=actor, author=actor, parent=parent, semver=semver)
 
 
 def _code_elements(process_id, xml, known):
@@ -905,19 +960,35 @@ def _check_target(actor, cycle, kind, target):
 
 
 def _associate(actor, cycle, kind):
-    """Projects referred by a cycle join the programs it refers to."""
+    """Projects referred by a cycle join open programs it refers to when the actor can manage them."""
     if kind not in {"program", "project"}:
         return
-    from work.ppm_services import associate
+    from work.models import TERMINAL_PROJECT_STATUSES
+    from work.ppm_services import associate, can_manage
+    from work.ppm_services import visible as ppm_visible
 
-    projects = cycle.deliveries.exclude(project=None)
-    for program in cycle.deliveries.exclude(program=None):
-        for project in projects:
-            if not program.program.memberships.filter(project=project.project).exists():
-                associate(actor=actor, parent=program.program, child=project.project)
+    projects = list(cycle.deliveries.exclude(project=None).select_related("project"))
+    if not projects:
+        return
+    visible_projects = set(
+        ppm_visible(actor, "project")
+        .filter(pk__in=[row.project_id for row in projects])
+        .values_list("pk", flat=True)
+    )
+    for program_row in cycle.deliveries.exclude(program=None).select_related("program"):
+        program = program_row.program
+        if program.status in TERMINAL_PROJECT_STATUSES or not can_manage(actor, program):
+            continue
+        for project_row in projects:
+            if (
+                project_row.project_id in visible_projects
+                and not program.memberships.filter(project=project_row.project).exists()
+            ):
+                associate(actor=actor, parent=program, child=project_row.project)
 
 
 def _open_referral(row):
+    architecture.require_module("processes")
     cycle = _lock(row.cycle)
     row = ProcessDelivery.objects.select_for_update().get(pk=row.pk)
     row.cycle = cycle
@@ -1065,10 +1136,12 @@ def create_destination(
     if set(values) - allowed.get(kind, set()):
         raise ValidationError(_("Unsupported destination fields."))
     common = dict(unit=cycle.unit, title=values.get("title") or cycle.title, owner=cycle.owner)
-    projects = list(cycle.deliveries.exclude(project=None).select_related("project")[:2])
-    project = projects[0].project if len(projects) == 1 else None
-    if project:
-        validate_target(actor, cycle, project)
+    project = None
+    if kind in {"improvement", "task"}:
+        projects = list(cycle.deliveries.exclude(project=None).select_related("project")[:2])
+        project = projects[0].project if len(projects) == 1 else None
+        if project:
+            validate_target(actor, cycle, project)
     if kind == "improvement":
         architecture.require_module("service-management")
         source_key = f"bpm:{cycle.pk}" if not key or key == "improvement:primary" else f"bpm:{cycle.pk}:{key}"
@@ -1289,6 +1362,8 @@ def readiness(cycle, viewer=None, exclude_stage=None, released=False):
     if not cycle.selected_id or cycle.selected.state != "APPROVED":
         issues.append(_("Approve a TO BE model first."))
     issues += _closed_pools(cycle, viewer)
+    if cycle.process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+        issues.append(_("A process being retired cannot adopt a new version."))
     baseline = latest_baseline(cycle.process)
     if (baseline.pk if baseline else None) != cycle.baseline_id:
         issues.append(
@@ -1384,6 +1459,8 @@ def adopt_selected(cycle, actor, evidence, *, measure=True):
     """The approved TO BE becomes the operational baseline; a planned process comes into force. The cycle
     then measures its results, or closes when there is nothing to measure (``measure=False``)."""
     process = m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+    if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+        raise ValidationError(_("A process being retired cannot adopt a new version."))
     ProcessBaselineAdoption.objects.create(
         process=process,
         revision=cycle.selected,
@@ -1402,7 +1479,9 @@ def adopt_selected(cycle, actor, evidence, *, measure=True):
     if not measure:
         return
     for candidate in reviewer_queryset(
-        roles=[CAP], unit_id=cycle.unit_id, exclude_user_ids={cycle.owner_id, cycle.created_by_id}
+        roles=[CAP],
+        unit_id=cycle.unit_id,
+        exclude_user_ids={cycle.owner_id, process.owner_id, cycle.created_by_id} - {None},
     ):
         if not _may(candidate, cycle, "review"):
             continue
@@ -1573,8 +1652,9 @@ def model_decision(actor, revision, operation, evidence, version, solution=None)
         _reset_reviews(cycle, notify_authors=False)
     changed(cycle, actor, "BPM_MODEL_" + operation.upper(), revision=str(revision.pk), evidence=evidence)
     if operation == "approve" and revision.purpose == "AS_IS":
-        # The model author gets a ready-to-edit copy without repeating metadata.
-        create_revision(revision.created_by, cycle, "TO_BE")
+        # The model author gets a ready-to-edit copy without repeating metadata, without failing
+        # approval if the original author has since been deactivated or changed roles.
+        _create_revision_locked(cycle, "TO_BE", actor=actor, author=revision.created_by)
     return revision
 
 
@@ -1606,7 +1686,10 @@ def unlink_element(actor, revision, reference, version):
     revision = ProcessModelRevision.objects.select_for_update().get(pk=revision.pk)
     if cycle.state not in {"ANALYZE", "DESIGN"} or revision.state != "DRAFT" or revision.version != version:
         raise ValidationError(_("Reload the draft model before removing context."))
-    item = revision.element_references.get(pk=reference)
+    try:
+        item = revision.element_references.get(pk=reference)
+    except m.ProcessElementReference.DoesNotExist as exc:
+        raise ValidationError(_("This element link was already removed.")) from exc
     item.delete()
     revision.version += 1
     revision.edited_by = actor
@@ -1621,9 +1704,12 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
     if not evidence.strip():
         raise ValidationError(_("Record evidence or explain this decision."))
     if operation == "adopt" and cycle.state == "IMPLEMENT":
-        if actor.pk != cycle.owner_id:
+        process = m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+        cycle.process = process
+        if not holds(actor, process, "owner"):
             raise PermissionDenied(_("The process owner must accept operational adoption."))
-        m.ITProcess.objects.select_for_update().get(pk=cycle.process_id)
+        if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+            raise ValidationError(_("A process being retired cannot adopt a new version."))
         if cycle_requires_change(cycle):
             raise ValidationError(
                 _(
@@ -1650,7 +1736,7 @@ def transition(actor, cycle, operation, *, evidence, version, measurement=None, 
             evidence=evidence,
         )
     elif operation == "verify" and cycle.state == "MEASURE":
-        if actor.pk in {cycle.owner_id, cycle.created_by_id}:
+        if actor.pk in {cycle.owner_id, cycle.process.owner_id, cycle.created_by_id}:
             raise ValidationError(_("Effectiveness requires an independent reviewer."))
         if outcome not in {"EFFECTIVE", "PARTIAL", "INEFFECTIVE"}:
             raise ValidationError(_("Select the observed outcome."))
@@ -1714,7 +1800,7 @@ def update_analysis(actor, cycle, *, version, values):
     participants = values.pop("participants", None)
     if participants is not None:
         for process in participants:
-            if not processes(actor).filter(pk=process.pk).exists() or not has_action_capability(
+            if not _authorized_processes(actor).filter(pk=process.pk).exists() or not has_action_capability(
                 actor, CAP, "update", unit_id=str(process.unit_id)
             ):
                 raise PermissionDenied
@@ -1737,6 +1823,13 @@ def update_analysis(actor, cycle, *, version, values):
     }
     if set(values) - allowed:
         raise ValidationError(_("Unsupported process field."))
+    if (
+        cycle.origin_measurement_id
+        and "indicator" in values
+        and getattr(values["indicator"], "pk", None)
+        not in {cycle.indicator_id, cycle.origin_measurement.indicator_id}
+    ):
+        raise ValidationError(_("Keep the origin indicator when starting an improvement from a measurement."))
     for key, value in values.items():
         if (
             key == "value_stream"
@@ -1765,6 +1858,11 @@ def steps_draft(actor, process):
     lock_graph()
     lock_catalog_links()
     process = m.ITProcess.objects.select_for_update().get(pk=process.pk)
+    if process.classification_level in {
+        m.ITProcess.ClassificationLevel.CATEGORY,
+        m.ITProcess.ClassificationLevel.PROCESS_GROUP,
+    }:
+        raise ValidationError(_("Categories and process groups have no steps."))
     cycle = ProcessCycle.objects.filter(process=process).exclude(state__in=TERMINAL).first()
     if cycle:
         require(actor, cycle, "update")
@@ -1775,9 +1873,11 @@ def steps_draft(actor, process):
                 params={"url": reverse("management:bpm-cycle", args=[cycle.pk])},
             )
         draft = cycle.revisions.filter(purpose="TO_BE", state="DRAFT").order_by("-created_at").first()
-        return draft or create_revision(actor, cycle, "TO_BE")
+        return draft or _create_revision_locked(cycle, "TO_BE", actor=actor, author=actor)
     if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
         raise ValidationError(_("A process being retired takes no new improvement cycles."))
+    if process.owner_id is None:
+        raise ValidationError(_("Select an active process owner before starting an improvement cycle."))
     cycle = ProcessCycle(
         process=process,
         unit=process.unit,
@@ -1802,7 +1902,7 @@ def steps_draft(actor, process):
         raise PermissionDenied(_("The current baseline includes a restricted process scope."))
     cycle.save()
     record_transition(cycle, actor, "BPM_STARTED", metadata={"light": True})
-    return create_revision(actor, cycle, "TO_BE")
+    return _create_revision_locked(cycle, "TO_BE", actor=actor, author=actor)
 
 
 @transaction.atomic
@@ -1816,6 +1916,8 @@ def save_steps(actor, revision, *, steps, responsibilities, version, convert=Fal
     if problems and not convert:
         raise ValidationError(_("This model is not a list of steps: edit it in the modeler."))
     if margin is not None:
+        if isinstance(margin, bool) or not isinstance(margin, int) or margin < 0 or margin > 3650:
+            raise ValidationError(_("Enter a safety margin between 0 and 3,650 working days."))
         frame = {**frame, "margin": margin}
     try:
         element = safe_fromstring(revision.xml, forbid_dtd=True).find("b:process", NS)
@@ -1838,13 +1940,17 @@ def publish_eligibility(actor, revision) -> list[str]:
     cycle = revision.cycle
     process = cycle.process
     reasons = []
-    if actor.pk != process.owner_id or not _may(actor, cycle, "execute"):
+    if actor is None or not holds(actor, process, "owner") or not _may(actor, cycle, "execute"):
         reasons.append(_("Only the process owner publishes a list of steps without review."))
+    if process.lifecycle in {m.Lifecycle.RETIRING, m.Lifecycle.RETIRED}:
+        reasons.append(_("A process being retired cannot adopt a new version."))
     if cycle_requires_change(cycle):
         reasons.append(_("This process is critical: its versions go through review and a release."))
     if revision.purpose != "TO_BE" or revision.state != "DRAFT" or cycle.state != "DESIGN":
         reasons.append(_("Only a draft TO BE in design can be published."))
     elif not cycle.light:
+        if not cycle.analysis.strip() or not cycle.baseline_evidence.strip():
+            reasons.append(_("Record the analysis and baseline evidence before review."))
         waived = waivers(cycle)
         deliveries = list(cycle.deliveries.all())
         if any(r.required and r.pk not in waived and not delivery_ready(r) for r in deliveries):
@@ -1871,7 +1977,7 @@ def publish_eligibility(actor, revision) -> list[str]:
             revision.xml, unit=cycle.unit, owner=process.owner, process_id=process.pk
         )
         problems = [problem["text"] for problem in found]
-        if not problems:
+        if not problems and actor is not None:
             reasons.extend(str(issue) for issue in _closed_pools(cycle, actor, graph=graph))
     return reasons + problems
 
@@ -1890,6 +1996,9 @@ def publish(actor, revision, *, version, note=""):
         raise ValidationError(_("Reload the model before this decision."))
     if reasons := publish_eligibility(actor, revision):
         raise ValidationError(reasons)
+    for row in cycle.deliveries.select_related(*BPM_TARGETS):
+        if row.target:
+            validate_target(actor, cycle, row.target)
     evidence = "\n".join(
         filter(
             None,
@@ -1988,6 +2097,8 @@ def request_publication(actor, revision):
     if revision.purpose != "TO_BE" or revision.state != "DRAFT" or cycle.state != "DESIGN":
         raise ValidationError(_("Only a draft TO BE in design can be published."))
     owner = cycle.process.owner
+    if owner is None:
+        raise ValidationError(_("Select an active process owner before requesting publication."))
     if actor.pk == owner.pk:
         raise ValidationError(_("You own this process: publish it yourself."))
     if reasons := publish_eligibility(owner, revision):  # the owner could not publish it: it goes to review

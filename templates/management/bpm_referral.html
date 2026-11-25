@@ -13,7 +13,8 @@
   </div>{% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<section class="panel mb-4" id="referral-status">
+<section class="panel mb-4" id="referral-status" aria-labelledby="referral-status-heading">
+  <h2 id="referral-status-heading">{% translate "Referral status" %}</h2>
   {% if target_name %}<p>{% if fulfilled_by_you %}{% translate "Fulfilled by you:" %}{% else %}{% translate "Fulfilled:" %}{% endif %} {% if target_url %}<a href="{% scope_link %}{{ target_url }}{% endscope_link %}">{{ target_name }}</a>{% else %}{{ target_name }}{% endif %}</p>
   {% else %}<p>{{ status }}</p>{% endif %}
   <dl class="detail-grid mt-4">
@@ -46,17 +47,17 @@
 {% if create_form %}
 <section class="panel mb-4" aria-labelledby="referral-create">
   <h2 id="referral-create">{% translate "Create with cycle context" %}</h2>
-  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=create_form %}<button class="ui-button ui-button-primary" name="operation" value="create">{% include "_action_icon.html" with name="add" label=_("Create") %}</button></form>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=create_form %}<button class="ui-button ui-button-primary" type="submit" name="operation" value="create">{% include "_action_icon.html" with name="add" label=_("Create") %}</button></form>
 </section>
 <section class="panel mb-4" aria-labelledby="referral-link">
   <h2 id="referral-link">{% translate "Link existing" %}</h2>
-  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=link_form %}<button class="ui-button ui-button-secondary" name="operation" value="link">{% include "_action_icon.html" with name="link" label=_("Link existing") %}</button></form>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=link_form %}<button class="ui-button ui-button-secondary" type="submit" name="operation" value="link">{% include "_action_icon.html" with name="link" label=_("Link existing") %}</button></form>
 </section>
 {% endif %}
 {% if decline_form %}
 <section class="panel mb-4" aria-labelledby="referral-decline">
   <h2 id="referral-decline">{% translate "Decline referral" %}</h2>
-  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=decline_form %}<button class="ui-button ui-button-danger" name="operation" value="decline">{% include "_action_icon.html" with name="reject" label=_("Decline referral") %}</button></form>
+  <form method="post">{% csrf_token %}{% include "management/_form_fields.html" with form=decline_form %}<button class="ui-button ui-button-danger" type="submit" name="operation" value="decline" data-confirm="{% translate 'Decline this referral?' %}">{% include "_action_icon.html" with name="reject" label=_("Decline referral") %}</button></form>
 </section>
 {% endif %}
 {% endblock %}

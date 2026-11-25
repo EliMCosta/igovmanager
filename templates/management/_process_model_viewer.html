@@ -1,8 +1,11 @@
 {% load i18n static %}
-<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
 <div class="bpm-editor mt-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'Could not open the diagram. The BPMN file and text view remain available below.' %}">
   {{ viewer|json_script:"bpm-viewer-config" }}
-  <div class="flex flex-wrap gap-2 mb-2"><button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button></div>
+  <div class="flex flex-wrap gap-2 mb-2">
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-fit>{% include "_action_icon.html" with name="fullscreen" label=_("Fit diagram") %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="1.25">{% include "_action_icon.html" with name="zoom_in" label=_("Zoom in") %}</button>
+    <button class="ui-button ui-button-secondary" type="button" data-bpm-zoom="0.8">{% include "_action_icon.html" with name="zoom_out" label=_("Zoom out") %}</button>
+  </div>
   <p role="status" aria-live="polite" data-bpm-status>{% translate "Loading diagram…" %}</p>
   <div class="bpm-model-layout">
     <div class="bpm-canvas" data-bpm-canvas role="region" aria-label="{% translate 'BPMN diagram' %}" tabindex="0"></div>

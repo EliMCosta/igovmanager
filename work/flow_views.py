@@ -9,7 +9,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from core.list_filters import (
     PAGE_SIZE,
@@ -33,6 +33,7 @@ settings_required = global_capabilities_required(CapabilityCode.SETTINGS_FLOWS_M
 
 
 @settings_required
+@require_http_methods(["GET", "POST"])
 def flow_calendar(request):
     form = CalendarDayForm(request.POST or None if request.POST.get("operation") == "add" else None)
     if request.method == "POST":
@@ -78,13 +79,17 @@ def _subject(flow_type_code, subject_id):
     flow_type = get_flow_type(flow_type_code)
     if flow_type is None:
         raise Http404
-    subject = flow_type.model.objects.filter(pk=subject_id).first()
+    try:
+        subject = flow_type.model.objects.filter(pk=subject_id).first()
+    except (ValueError, ValidationError) as exc:
+        raise Http404 from exc
     if subject is None:
         raise Http404
     return flow_type, subject
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def flow_run_start(request, flow_type, subject_id):
     flow_type, subject = _subject(flow_type, subject_id)
     flows.require_operate(request.user, flow_type, subject)
@@ -175,6 +180,7 @@ def filter_flow_runs(user, params):
 
 
 @login_required
+@require_http_methods(["GET", "HEAD"])
 def flow_run_list(request):
     instances, selected = filter_flow_runs(request.user, request.GET)
     page = Paginator(instances, PAGE_SIZE).get_page(request.GET.get("page"))

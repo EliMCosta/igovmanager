@@ -603,3 +603,17 @@ def test_months_past_the_end_of_the_calendar_are_an_expression_error(utc):
         next_time("duration", "P12M", at(9999, 6, 1))
     with pytest.raises(ExpressionError, match="calendar"):
         next_time("cycle", "R1000/9999-06-01T00:00:00Z/P1M", at(9999, 12, 15))
+
+
+def test_non_string_values_and_timers_raise_clean_errors(utc):
+    from governance.services.bpms_expr import check_timer, computed
+
+    assert computed(None) is False
+    assert computed(42) is False
+    for bad in (None, 42, ["x"]):
+        with pytest.raises(ValidationError, match="text"):
+            check_value(bad)
+        with pytest.raises(ValidationError):
+            check_timer("duration", bad)
+        with pytest.raises(ExpressionError):
+            next_time("duration", bad, at(2026, 3, 1))

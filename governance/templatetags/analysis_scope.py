@@ -57,6 +57,7 @@ def analysis_notice_state(context):
         return result
     # Only inspect already-authorized objects supplied by the view; never fetch
     # a URL identifier merely to decide whether to display an informational notice.
+    obj = None
     for key in (
         "service",
         "project",
@@ -70,28 +71,38 @@ def analysis_notice_state(context):
         "objective",
         "risk",
         "item",
+        "process",
+        "cycle",
+        "execution",
     ):
-        obj = context.get(key)
-        if obj is not None and hasattr(obj, "unit_id"):
-            unit_id = obj.unit_id
-            result["outside"] = not request.analysis_scope.contains(unit_id)
-            from core.unit_scope import available_management_units
-
-            if (
-                result["outside"]
-                and unit_id
-                and available_management_units(request.user).filter(pk=unit_id).exists()
-            ):
-                from dataclasses import replace
-
-                target = scope_url(
-                    request,
-                    request.path,
-                    scope=replace(request.analysis_scope, unit_id=str(unit_id), content="local"),
-                    reset=True,
-                )
-                result["unit_url"] = target
+        candidate = context.get(key)
+        if candidate is not None and hasattr(candidate, "unit_id"):
+            obj = candidate
             break
+    if obj is None:
+        instance = context.get("instance")
+        candidate = getattr(instance, "process", None) if instance is not None else None
+        if candidate is not None and hasattr(candidate, "unit_id"):
+            obj = candidate
+    if obj is not None:
+        unit_id = obj.unit_id
+        result["outside"] = not request.analysis_scope.contains(unit_id)
+        from core.unit_scope import available_management_units
+
+        if (
+            result["outside"]
+            and unit_id
+            and available_management_units(request.user).filter(pk=unit_id).exists()
+        ):
+            from dataclasses import replace
+
+            target = scope_url(
+                request,
+                request.path,
+                scope=replace(request.analysis_scope, unit_id=str(unit_id), content="local"),
+                reset=True,
+            )
+            result["unit_url"] = target
     return result
 
 

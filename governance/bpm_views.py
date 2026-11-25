@@ -21,7 +21,12 @@ from django.views.decorators.http import require_http_methods
 from core.forms import person_label, picker_label
 from core.issues import Issue
 from core.models import AccessRole, AuditEvent, Capability, CapabilityCode, Holder, OrganizationUnit, Position
-from core.permissions import has_action_capability, read_capability_snapshot, scope_queryset, unit_tree_scope
+from core.permissions import (
+    authorized_queryset,
+    has_action_capability,
+    read_capability_snapshot,
+    unit_tree_scope,
+)
 from governance import models as m
 from governance.bpm_models import ProcessCycle, ProcessDelivery, ProcessModelRevision
 from governance.bpms_models import unit_line, usable_connectors
@@ -95,6 +100,7 @@ EDITOR_TEXTS = (
     gettext_noop("Starter"),
     gettext_noop("Process owner"),
     gettext_noop("User"),
+    gettext_noop("Position"),
     gettext_noop("Role"),
     gettext_noop("Capability"),
     gettext_noop("Expression (advanced)"),
@@ -481,7 +487,7 @@ def execution_choices(actor, process):
     of the process unit line (the processes its owner can operate, as approval requires), the active fields
     of each task template, the messages each process waits for, the task actions and the record events."""
     line = unit_line(process.unit_id)
-    units = scope_queryset(
+    units = authorized_queryset(
         OrganizationUnit.objects.filter(active=True, pk__in=line), actor, field="pk", roles=(bpm.CAP,)
     )
     templates = TaskTemplate.objects.filter(active=True).prefetch_related(
@@ -491,8 +497,11 @@ def execution_choices(actor, process):
         bpm.processes(actor).filter(unit_id__in=line).exclude(lifecycle=m.Lifecycle.RETIRED).order_by("code")
     )
     owner = process.owner
-    with unit_tree_scope(), read_capability_snapshot(owner):  # the owner's grants are read once
-        processes = [row for row in candidates if bpms_engine.can_start_manually(owner, row)]
+    if owner is not None:
+        with unit_tree_scope(), read_capability_snapshot(owner):  # the owner's grants are read once
+            processes = [row for row in candidates if bpms_engine.can_start_manually(owner, row)]
+    else:
+        processes = []
     # ponytail: 500 people; beyond that use a role or capability pool
     people = eligible_users(line, capability=CapabilityCode.TASKS_MANAGE, action="execute")[:500]
     return {
@@ -678,6 +687,7 @@ def decision_form(data=None, *, cycle=None, revision=None, operation=None):
 
 
 @login_required
+@require_http_methods(["GET", "HEAD"])
 def workspace(request, pk):
     bpm.architecture.require_module("processes")
     process = get_object_or_404(bpm.processes(request.user), pk=pk)
@@ -739,6 +749,8 @@ def cycle_form(actor, *args, create=False, **kwargs):
     form.fields["indicator"].queryset = bpm.related(actor, m.PerformanceIndicator).filter(
         unit_id=form.instance.unit_id
     )
+    if form.instance.origin_measurement_id:
+        form.fields["indicator"].disabled = True
     form.fields["participants"].queryset = bpm.processes(actor, "create" if create else "update")
     form.fields["priority"].initial = form.instance.priority or "NORMAL"
     form.fields["value_stream"].queryset = bpm.planning_value.visible(actor, m.ValueStream).filter(
@@ -769,6 +781,7 @@ def cycle_form(actor, *args, create=False, **kwargs):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def start(request, pk):
     process = get_object_or_404(bpm.processes(request.user), pk=pk)
     instance = ProcessCycle(process=process, unit=process.unit, owner=process.owner, created_by=request.user)
@@ -889,7 +902,10 @@ def start(request, pk):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def launch(request):
+    if not has_action_capability(request.user, bpm.CAP, "create"):
+        raise PermissionDenied
     source = get_object_or_404(
         bpm.related(request.user, bpm.target_model("project")), pk=query_uuid(request, "project")
     )
@@ -920,6 +936,7 @@ def launch(request):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def edit(request, pk):
     cycle = get_object_or_404(bpm.visible(request.user), pk=pk)
     bpm.require(request.user, cycle)
@@ -1037,10 +1054,12 @@ def cycle_guidance(user, cycle, revisions, labels):
             action = _("Complete %(model)s and submit it for independent review") % {
                 "model": labels[draft.pk]
             }
-        else:
+        elif models:
             # Every model was decided: a new review starts from an alternative or revision.
             draft = max(models, key=lambda r: r.created_at)
             action = _("Create an alternative or revision of %(model)s") % {"model": labels[draft.pk]}
+        else:
+            return result | {"action": _("Prepare a process model revision"), "pending": pending}
         open_model = Issue(
             _("Open %(model)s") % {"model": labels[draft.pk]},
             url=reverse("management:bpm-model", args=[draft.pk]),
@@ -1133,6 +1152,7 @@ def model_labels(revisions):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def detail(request, pk):
     cycle = get_object_or_404(bpm.visible(request.user), pk=pk)
     bpm.require(request.user, cycle, "read")
@@ -1265,6 +1285,7 @@ def detail(request, pk):
             "can_edit": can_cycle_action(request.user, cycle, "update"),
             "followup": followup,
             "can_followup": followup is None
+            and has_action_capability(request.user, bpm.CAP, "create", unit_id=str(cycle.unit_id))
             and not bpm.visible(request.user)
             .filter(process=cycle.process)
             .exclude(state__in=bpm.TERMINAL)
@@ -1293,6 +1314,7 @@ def detail(request, pk):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def referral(request, pk, kind):
     cycle = get_object_or_404(bpm.visible(request.user), pk=pk)
     bpm.require(request.user, cycle)
@@ -1373,6 +1395,8 @@ def referral(request, pk, kind):
             fields["mode"].help_text = _(
                 "No one in the cycle unit can create this record: link an existing one or create it yourself."
             )
+    else:
+        fields["mode"].choices = [choice for choice in fields["mode"].choices if choice[0] != "pending"]
     initial = {"mode": "create" if can_create else "link"}
     if pending and cycle.state == "IMPLEMENT":
         for field in ("reason", "required"):
@@ -1645,7 +1669,11 @@ def model(request, pk):
         try:
             operation = request.POST.get("operation")
             if operation == "unlink":
-                reference = get_object_or_404(revision.element_references, pk=request.POST.get("reference"))
+                try:
+                    reference_id = UUID(request.POST.get("reference", ""))
+                except ValueError as exc:
+                    raise Http404 from exc
+                reference = get_object_or_404(revision.element_references, pk=reference_id)
                 bpm.unlink_element(request.user, revision, reference.pk, form.cleaned_data["version"])
                 messages.success(request, _("Element link removed."))
                 return redirect("management:bpm-model", pk=pk)
@@ -1722,7 +1750,7 @@ def model(request, pk):
             "cycle": cycle,
             "form": form,
             "editable": editable,
-            "can_export": has_action_capability(request.user, bpm.CAP, "export", unit_id=str(cycle.unit_id)),
+            "can_export": can_cycle_action(request.user, cycle, "export"),
             "submission": submission,
             "needs_analysis": needs_analysis,
             "can_approve": can_approve,
@@ -1763,6 +1791,7 @@ def model(request, pk):
 
 
 @login_required
+@require_http_methods(["GET", "POST"])
 def element_link(request, pk):
     revision = get_object_or_404(
         ProcessModelRevision.objects.filter(cycle__in=bpm.visible(request.user)), pk=pk
@@ -1770,7 +1799,7 @@ def element_link(request, pk):
     bpm.require(request.user, revision.cycle)
     candidates = [
         row
-        for row in revision.cycle.deliveries.all()
+        for row in revision.cycle.deliveries.select_related(*bpm.BPM_TARGETS)
         if row.target and bpm.related(request.user, type(row.target)).filter(pk=row.target.pk).exists()
     ]
     form = type(
@@ -1820,7 +1849,11 @@ def model_data(request, pk):
         return response
     try:
         data = json.loads(request.body)
-        if not isinstance(data, dict) or not isinstance(data.get("version"), int):
+        if (
+            not isinstance(data, dict)
+            or not isinstance(data.get("version"), int)
+            or isinstance(data.get("version"), bool)
+        ):
             raise ValueError
         steps = revision.purpose == "TO_BE" and not bpm_steps.steps_from_xml(revision.xml)[2]
         revision = bpm.save_revision(request.user, revision, xml=data.get("xml"), version=data["version"])

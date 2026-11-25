@@ -251,6 +251,7 @@ def test_f02_and_f12_bpm_templates_and_editor_support_multi_instance_i18n_and_no
             const makeEl = (attrs = {}) => {
               const listeners = {};
               const classes = new Set();
+              const attributes = new Map();
               return {
                 dataset: { ...(attrs.dataset || {}) },
                 textContent: attrs.textContent || '',
@@ -259,9 +260,14 @@ def test_f02_and_f12_bpm_templates_and_editor_support_multi_instance_i18n_and_no
                 hidden: false,
                 clientWidth: 800,
                 classList: {
+                  add(cls) { classes.add(cls); },
+                  remove(cls) { classes.delete(cls); },
                   toggle(cls, force) { if (force) classes.add(cls); else classes.delete(cls); },
                   contains(cls) { return classes.has(cls); },
                 },
+                setAttribute(name, value) { attributes.set(name, String(value)); },
+                getAttribute(name) { return attributes.get(name) ?? null; },
+                removeAttribute(name) { attributes.delete(name); },
                 addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
                 trigger(type, ev = {}) { return Promise.all((listeners[type] || []).map(fn => fn(ev))); },
                 querySelector(sel) { return (attrs.children || {})[sel] || null; },
@@ -301,7 +307,7 @@ def test_f02_and_f12_bpm_templates_and_editor_support_multi_instance_i18n_and_no
             const docListeners = {};
             const docScope = {
               querySelector(sel) {
-                if (sel === '[name=csrfmiddlewaretoken]') return { value: 'csrf-tok' };
+                if (sel === '[name="csrfmiddlewaretoken"]') return { value: 'csrf-tok' };
                 return null;
               },
               querySelectorAll(sel) {
@@ -339,20 +345,21 @@ def test_f02_and_f12_bpm_templates_and_editor_support_multi_instance_i18n_and_no
                 plugins: [stubPlugin],
               })).outputFiles[0].text;
 
+              const saveRequests = [];
+              const origin = 'http://localhost';
               const ctx = {
                 __mountedEditors: [],
                 document: docScope,
-                window: { addEventListener() {}, location: { assign() {} } },
+                window: { addEventListener() {}, location: { origin, href: `${origin}/model/`, assign() {} } },
                 URL,
                 Blob,
                 Promise,
                 setTimeout,
                 clearTimeout,
-                fetch: async () => ({
-                  ok: false,
-                  status: 502,
-                  json: async () => { throw new SyntaxError('Unexpected token < in JSON at position 0'); },
-                }),
+                fetch: async (url, options) => {
+                  saveRequests.push([url, options]);
+                  return { ok: false, status: 502, redirected: false, headers: { get: () => 'text/html' } };
+                },
               };
               vm.runInNewContext(bundled, ctx);
               await new Promise(r => setTimeout(r, 20));
@@ -374,8 +381,13 @@ def test_f02_and_f12_bpm_templates_and_editor_support_multi_instance_i18n_and_no
 
               // F-12: Non-JSON 502 response on save surfaces clean fallback message instead of SyntaxError.
               await save2.trigger('click');
+              assert.equal(saveRequests.length, 1);
+              assert.equal(saveRequests[0][0], `${origin}/save`);
+              assert.equal(saveRequests[0][1].headers['X-CSRFToken'], 'csrf-tok');
               assert.equal(status2.textContent, 'Save failed cleanly.');
               assert.ok(!status2.textContent.includes('Unexpected token'));
+              assert.equal(editor2.getAttribute('aria-busy'), null);
+              assert.equal(save2.getAttribute('aria-busy'), null);
               console.log('OK');
             })().catch(err => { console.error(err); process.exit(1); });
             """

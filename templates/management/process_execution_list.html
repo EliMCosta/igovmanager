@@ -12,39 +12,39 @@
 {% include "management/_process_catalog_tabs.html" %}
 {% include "management/_process_monitoring_tabs.html" %}
 {% if drill %}
-<p class="panel mb-4" role="status">{% blocktranslate with name=drill.label start=drill.start|date:"SHORT_DATE_FORMAT" end=drill.end|date:"SHORT_DATE_FORMAT" count counter=drill.denominator %}Showing the {{ counter }} execution in the population of “{{ name }}”, {{ start }} to {{ end }}.{% plural %}Showing the {{ counter }} executions in the population of “{{ name }}”, {{ start }} to {{ end }}.{% endblocktranslate %} {{ drill.formula }} <a href="{% scope_link %}{% url 'management:process-execution-list' key %}{% endscope_link %}">{% translate "Clear" %}</a>
+<p class="ui-alert ui-alert-info mb-4" role="status">{% blocktranslate with name=drill.label start=drill.start|date:"SHORT_DATE_FORMAT" end=drill.end|date:"SHORT_DATE_FORMAT" count counter=drill.denominator %}Showing the {{ counter }} execution in the population of “{{ name }}”, {{ start }} to {{ end }}.{% plural %}Showing the {{ counter }} executions in the population of “{{ name }}”, {{ start }} to {{ end }}.{% endblocktranslate %} {{ drill.formula }} <a href="{% scope_link %}{% url 'management:process-execution-list' key %}{% endscope_link %}">{% translate "Clear" %}</a>
 </p>
 {% endif %}
 {% include "management/_list_filters.html" %}
-<div data-scroll-region class="panel ui-table-scroll">
+<div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="process-execution-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Record" %}</th>
-        <th>{% translate "Unit" %}</th>
-        <th>{% translate "Status" %}</th>
-        <th>{% translate "Current activity" %}</th>
-        <th>{% translate "Started" %}</th>
-        <th>{% translate "Ended" %}</th>
-        <th class="ui-cell-numeric">{% translate "Returns" %}</th>
-        <th>{% translate "Last event" %}</th>
+        <th scope="col">{% translate "Record" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% translate "Current activity" %}</th>
+        <th scope="col">{% translate "Started" %}</th>
+        <th scope="col">{% translate "Ended" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Returns" %}</th>
+        <th scope="col">{% translate "Last event" %}</th>
       </tr>
     </thead>
     <tbody>
     {% for execution in page %}
     <tr>
-      <td>
-        <a href="{% scope_link %}{% url 'management:process-execution-detail' execution.pk %}{% endscope_link %}">{{ execution.subject_label }}</a>
+      <td data-label="{% translate 'Record' %}">
+        <a class="record-link" href="{% scope_link %}{% url 'management:process-execution-detail' execution.pk %}{% endscope_link %}">{{ execution.subject_label }}</a>
       </td>
-      <td>{{ execution.unit.code|default:"—" }}</td>
-      <td>{% include "management/_execution_state_badge.html" %}</td>
-      <td>{{ execution.current|default:"—" }}</td>
-      <td>
-        {% if execution.started_at %}{{ execution.started_at|date:"SHORT_DATE_FORMAT" }}{% else %}<span class="text-muted" title="{% translate 'Unknown: collection started later' %}">?</span>{% endif %}
+      <td class="ui-cell-labelled" data-label="{% translate 'Unit' %}">{{ execution.unit.code|default:"—" }}</td>
+      <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{% include "management/_execution_state_badge.html" %}</td>
+      <td class="ui-cell-labelled" data-label="{% translate 'Current activity' %}">{{ execution.current|default:"—" }}</td>
+      <td class="ui-cell-labelled" data-label="{% translate 'Started' %}">
+        {% if execution.started_at %}{{ execution.started_at|date:"SHORT_DATE_FORMAT" }}{% else %}<span class="text-muted" title="{% translate 'Unknown: collection started later' %}"><span aria-hidden="true">?</span><span class="visually-hidden">{% translate 'Unknown: collection started later' %}</span></span>{% endif %}
       </td>
-      <td>{{ execution.ended_at|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
-      <td class="ui-cell-numeric">{{ execution.rework_count }}</td>
-      <td>{{ execution.last_event_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+      <td class="ui-cell-labelled" data-label="{% translate 'Ended' %}">{{ execution.ended_at|date:"SHORT_DATE_FORMAT"|default:"—" }}</td>
+      <td class="ui-cell-numeric" data-label="{% translate 'Returns' %}">{{ execution.rework_count }}</td>
+      <td class="ui-cell-labelled" data-label="{% translate 'Last event' %}">{{ execution.last_event_at|date:"SHORT_DATETIME_FORMAT" }}</td>
     </tr>
     {% empty %}
     <tr>

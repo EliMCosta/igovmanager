@@ -228,9 +228,25 @@ def _responsible(token):
 
 
 def _stay(execution, token, *, ingestion=EventIngestion.LIVE):
-    """The token's stay: matched by element and entry time, created on first sight."""
+    """The token's stay: matched by token id (when recorded) or element and entry time, created on first sight."""
     stays = ActivityOccurrence.objects.filter(execution=execution, activity=token.element_id)
-    stay = stays.filter(entered_at=token.entered_at).first()
+    entered = (
+        ProcessEvent.objects.filter(execution=execution, code="ENTERED", attributes__token=str(token.pk))
+        .values_list("attributes", flat=True)
+        .first()
+    )
+    stay = None
+    if isinstance(entered, dict) and (attempt := entered.get("attempt")):
+        stay = stays.filter(attempt=attempt).first()
+    if stay is None:
+        owned = {
+            attrs["attempt"]
+            for attrs in ProcessEvent.objects.filter(
+                execution=execution, code="ENTERED", attributes__activity=token.element_id
+            ).values_list("attributes", flat=True)
+            if isinstance(attrs, dict) and attrs.get("token") and attrs.get("attempt")
+        }
+        stay = stays.filter(entered_at=token.entered_at).exclude(attempt__in=owned).first()
     if stay is None:
         stay = ActivityOccurrence.objects.create(
             execution=execution,
@@ -246,6 +262,7 @@ def _stay(execution, token, *, ingestion=EventIngestion.LIVE):
             ingestion=ingestion,
             activity=token.element_id,
             attempt=stay.attempt,
+            token=str(token.pk),
         )
     return stay
 
@@ -300,7 +317,7 @@ def reconcile_instance(instance_id):
 
     lock_graph()
     instance = (
-        ProcessInstance.objects.select_for_update()
+        ProcessInstance.objects.select_for_update(of=("self",))
         .select_related("process", "deployment")
         .get(pk=instance_id)
     )

@@ -21,15 +21,16 @@
   <form data-filter-manual method="get" class="filter-toolbar items-end gap-3 mb-4" aria-label="{% translate 'Filter workflows' %}">
     {% scope_fields %}<input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">
     <div>
-      <label class="block text-sm" for="panel-category">{% translate "Category" %}</label><input type="hidden" name="category" value=""><select class="ui-select" id="panel-category" name="category" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in categories.items %}{% if filters.category == value %}{% filter_option_selected "category" value True as option_selected %}{% else %}{% filter_option_selected "category" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label class="ui-label" for="panel-category">{% translate "Category" %}</label><input type="hidden" name="category" value=""><select class="ui-select" id="panel-category" name="category" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in categories.items %}{% if filters.category == value %}{% filter_option_selected "category" value True as option_selected %}{% else %}{% filter_option_selected "category" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </div>
     <div>
-      <label class="block text-sm" for="panel-health">{% translate "Health" %}</label><input type="hidden" name="health" value=""><select class="ui-select" id="panel-health" name="health" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in health_choices.items %}{% if filters.health == value %}{% filter_option_selected "health" value True as option_selected %}{% else %}{% filter_option_selected "health" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label class="ui-label" for="panel-health">{% translate "Health" %}</label><input type="hidden" name="health" value=""><select class="ui-select" id="panel-health" name="health" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for value, label in health_choices.items %}{% if filters.health == value %}{% filter_option_selected "health" value True as option_selected %}{% else %}{% filter_option_selected "health" value as option_selected %}{% endif %}<option value="{{ value }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </div>
     <label class="flex items-center gap-2"><input type="checkbox" name="mine" value="1"{% if filters.mine %} checked{% endif %}> {% translate "Only processes I own" %}</label>
 
       <div class="filter-actions">
         {% include "management/_filter_apply.html" %}
+        {% if filters.category or filters.health or filters.mine %}<a class="filter-clear" href="{% scope_link %}{% url 'management:process-monitoring' %}?start={{ start|date:'Y-m-d' }}&amp;end={{ end|date:'Y-m-d' }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
       </div>
 </form>
   {% for group in groups %}
@@ -38,16 +39,16 @@
     <table class="ui-table ui-table-hover align-middle" aria-labelledby="category-{{ group.category.key }}">
       <thead>
         <tr>
-          <th>{% translate "Workflow" %}</th>
-          <th>{% translate "Observed as" %}</th>
-          <th>{% translate "Owner" %}</th>
-          <th class="ui-cell-numeric">{% translate "In progress now" %}</th>
-          <th class="ui-cell-numeric">{% translate "In the period" %}</th>
-          <th class="ui-cell-numeric">{% translate "Past a target now" %}</th>
-          <th class="ui-cell-numeric">{% translate "Oldest pending (days)" %}</th>
-          <th class="ui-cell-numeric">{% translate "Within the target" %}</th>
-          <th class="ui-cell-numeric">{% translate "Share with returns" %}</th>
-          <th>{% translate "Health" %}</th>
+          <th scope="col">{% translate "Workflow" %}</th>
+          <th scope="col">{% translate "Observed as" %}</th>
+          <th scope="col">{% translate "Owner" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "In progress now" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "In the period" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Past a target now" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Oldest pending (days)" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Within the target" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Share with returns" %}</th>
+          <th scope="col">{% translate "Health" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -61,12 +62,12 @@
         </td>
         <td class="ui-cell-labelled" data-label="{% translate 'Owner' %}">{% if row.owners %}{{ row.owners|join:", " }}{% else %}<span class="text-muted" title="{% translate 'No organizational process you can read is supported by this workflow.' %}">{% translate "No owner" %}</span>{% endif %}</td>
         {% if not data %}
-        <td class="ui-cell-numeric" data-label="{% translate 'In progress now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'In the period' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Past a target now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Oldest pending (days)' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Within the target' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Share with returns' %}">—</td><td class="ui-cell-labelled" data-label="{% translate 'Health' %}"></td>
+        <td class="ui-cell-numeric" data-label="{% translate 'In progress now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'In the period' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Past a target now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Oldest pending (days)' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Within the target' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Share with returns' %}">—</td><td class="ui-cell-labelled" data-label="{% translate 'Health' %}">—</td>
         {% elif data.volume %}
         <td class="ui-cell-numeric" data-label="{% translate 'In progress now' %}">—</td>
         <td class="ui-cell-numeric" data-label="{% translate 'In the period' %}">{% blocktranslate count counter=data.operations %}{{ counter }} operation{% plural %}{{ counter }} operations{% endblocktranslate %}</td>
         <td class="ui-cell-numeric" data-label="{% translate 'Past a target now' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Oldest pending (days)' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Within the target' %}">—</td><td class="ui-cell-numeric" data-label="{% translate 'Share with returns' %}">—</td>
-        <td class="ui-cell-labelled" data-label="{% translate 'Health' %}">{% if row.health == "quiet" %}<span class="text-muted">{% translate "Nothing observed yet" %}</span>{% endif %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Health' %}">{% if row.health == "quiet" %}<span class="text-muted">{% translate "Nothing observed yet" %}</span>{% else %}—{% endif %}</td>
         {% else %}
         <td class="ui-cell-numeric" data-label="{% translate 'In progress now' %}"><a href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?state=RUNNING{% endscope_link %}">{{ data.running }}</a></td>
         <td class="ui-cell-numeric" data-label="{% translate 'In the period' %}">{% blocktranslate count counter=data.completed %}{{ counter }} completed{% plural %}{{ counter }} completed{% endblocktranslate %}</td>
@@ -77,7 +78,7 @@
         <td class="ui-cell-labelled" data-label="{% translate 'Health' %}">
           {% if row.health == "attention" %}<span class="ui-badge ui-tone-danger">{% translate "Needs attention" %}</span>{% elif row.health == "quiet" %}<span class="text-muted">{% translate "Nothing observed yet" %}</span>{% else %}<span class="ui-badge ui-tone-success">{% translate "No deviation" %}</span>{% endif %}
           {% if data.divergent %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-execution-list' row.entry.key %}?attention=divergent{% endscope_link %}">{% blocktranslate count counter=data.divergent %}{{ counter }} divergent{% plural %}{{ counter }} divergent{% endblocktranslate %}</a>{% endif %}
-          {% if data.open_incidents %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ row.process_id }}&incident=open&test=real{% endscope_link %}">{% blocktranslate count counter=data.open_incidents %}{{ counter }} open incident{% plural %}{{ counter }} open incidents{% endblocktranslate %}</a>{% endif %}
+          {% if data.open_incidents %} <a class="ui-badge ui-tone-danger" href="{% scope_link %}{% url 'management:process-instance-list' %}?process={{ row.process_id }}&amp;incident=open&amp;test=real{% endscope_link %}">{% blocktranslate count counter=data.open_incidents %}{{ counter }} open incident{% plural %}{{ counter }} open incidents{% endblocktranslate %}</a>{% endif %}
         </td>
         {% endif %}
       </tr>{% endwith %}
@@ -86,7 +87,8 @@
     </table>
   </div>
   {% empty %}
-  {% include "management/_empty_state.html" with icon="inbox" title=_("No workflow matches these filters.") message=_("Clear a filter to see more workflows.") variant="compact" %}
+  {% url 'management:process-monitoring' as monitoring_base_url %}
+  {% include "management/_empty_state.html" with icon="filter" title=_("No workflow matches these filters.") filtered=True clear_url=monitoring_base_url variant="compact" %}
   {% endfor %}
 </section>
 {% endblock %}

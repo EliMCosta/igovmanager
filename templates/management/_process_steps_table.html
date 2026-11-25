@@ -23,6 +23,10 @@
         <td data-label="{% translate 'After' %}">{% for number, name in row.after %}{{ number }}. {{ name }}{% if not forloop.last %}; {% endif %}{% empty %}{% translate "Start" %}{% endfor %}</td>
         <td data-label="{% translate 'Rules' %}"><div class="flex flex-wrap gap-1">{% if row.decision %}<span class="ui-badge ui-tone-info">{% translate "Decision" %} · {{ row.decision }}</span>{% endif %}{% if row.evidence %}<span class="ui-badge ui-tone-secondary">{% translate "Evidence required" %}</span>{% endif %}{% if row.separate_from %}<span class="ui-badge ui-tone-warning">{% blocktranslate with tasks=row.separate_from|join:", " %}Must be someone other than who performed {{ tasks }}{% endblocktranslate %}</span>{% endif %}{% if not row.decision and not row.evidence and not row.separate_from %}—{% endif %}</div></td>
       </tr>
+      {% empty %}
+      <tr>
+        <td colspan="7">{% include "management/_empty_state.html" with icon="inbox" title=_("No steps defined yet.") variant="compact" %}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>

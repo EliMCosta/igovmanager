@@ -23,6 +23,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from itertools import batched
 from types import SimpleNamespace
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -40,6 +41,7 @@ from core.permissions import (
     globally_scoped,
     has_action_capability,
     permitted_unit_ids,
+    read_capability_snapshot,
     scope_queryset,
     unit_tree,
 )
@@ -556,11 +558,14 @@ def correct_event(event: ProcessEvent, actor, *, occurred_at: datetime, reason: 
     """Record when an event really happened, e.g. a decision registered after the meeting."""
     from core.review import record_transition
 
+    AuditEvent.lock_trail()  # audit lock before ProcessExecution row lock (matches AuditEvent.append -> _ingest)
     execution = ProcessExecution.objects.select_for_update().get(pk=event.execution_id)
     if not can_correct(actor, execution):
         raise PermissionDenied
-    if not reason.strip():
+    if not str(reason or "").strip():
         raise ValidationError(gettext("State the reason for the correction."))
+    if timezone.is_naive(occurred_at):
+        occurred_at = timezone.make_aware(occurred_at, timezone.get_current_timezone())
     if occurred_at > timezone.now():
         raise ValidationError(gettext("The corrected instant cannot be in the future."))
     if ProcessEvent.objects.filter(corrects=event).exists():
@@ -900,6 +905,76 @@ ALERT_KEY = "process-overdue"
 ESCALATE_AT = 7  # days past the target from which the process owner is notified too
 
 
+def _alert_link(user, execution: ProcessExecution, *, can_open_execution: bool) -> str:
+    """Link an overdue alert only to a page the recipient is authorized to open."""
+    from django.urls import reverse
+
+    if can_open_execution:
+        return reverse("management:process-execution-detail", args=[execution.pk])
+    if execution.subject_type == "governance.processinstance":
+        from governance.bpms_models import LIVE_STATES, ProcessToken
+        from work.models import TERMINAL_TASK_STATUSES, Task
+        from work.permissions import can_view_task
+
+        try:
+            token_ids = [
+                str(pk)
+                for pk in ProcessToken.objects.filter(
+                    instance_id=execution.subject_id, state__in=LIVE_STATES
+                ).values_list("pk", flat=True)
+            ]
+        except (ValueError, ValidationError):
+            token_ids = []
+        if token_ids:
+            task = (
+                Task.objects.filter(
+                    source_type="governance.processtoken",
+                    source_object_id__in=token_ids,
+                    assignee=user,
+                )
+                .exclude(status__in=TERMINAL_TASK_STATUSES)
+                .first()
+            )
+            if task is not None and can_view_task(user, task):
+                return reverse("management:task-detail", args=[task.pk])
+    return ""
+
+
+def _notify_late_work(users, alerts, process_key, pending):
+    from core.models import NotificationSeverity
+    from core.review import notify
+
+    # Look up existing notices before loading recipients and checking record access.
+    for keys in batched(tuple(pending), 500, strict=False):
+        for key in alerts.filter(dedup_key__in=keys).values_list("dedup_key", flat=True):
+            pending.pop(key)
+    by_recipient = defaultdict(list)
+    for key, (recipient, execution, where, elapsed, target) in pending.items():
+        by_recipient[recipient].append((key, execution, where, elapsed, target))
+    for recipient, user in users.in_bulk(by_recipient).items():
+        notices = by_recipient[recipient]
+        with read_capability_snapshot(user):
+            readable = set()
+            if process_key in readable_processes(user):
+                scope = executions(user, process_key, analysis=False)
+                for ids in batched({execution.pk for _, execution, *_ in notices}, 500, strict=False):
+                    readable.update(scope.filter(pk__in=ids).values_list("pk", flat=True))
+            for key, execution, where, elapsed, target in notices:
+                notify(
+                    user,
+                    key=key,
+                    title=gettext("Work past its target: %(record)s") % {"record": execution.subject_label},
+                    message=ngettext(
+                        "%(where)s has taken %(elapsed)s days; the target is %(target)s day.",
+                        "%(where)s has taken %(elapsed)s days; the target is %(target)s days.",
+                        target,
+                    )
+                    % {"where": where, "elapsed": math.ceil(elapsed), "target": target},
+                    link=_alert_link(user, execution, can_open_execution=execution.pk in readable),
+                    severity=NotificationSeverity.WARNING,
+                )
+
+
 def alert_overdue(*, now: datetime | None = None) -> dict:
     """Notify who holds work past its target, and settle the notices of work that no longer is.
 
@@ -933,6 +1008,7 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
             continue
         names = {node: row["name"] for node, row in found["nodes"].items()}
         owners_by_unit, owner_late, owner_week = {}, defaultdict(set), defaultdict(set)
+        pending = {}
         open_stays = Prefetch(
             "occurrences",
             queryset=ActivityOccurrence.objects.filter(exited_at__isnull=True),
@@ -971,22 +1047,9 @@ def alert_overdue(*, now: datetime | None = None) -> dict:
                     if milestone >= ESCALATE_AT:
                         owner_week[owner].add(execution.pk)
                 where = names.get(activity, activity) if activity else gettext("the whole execution")
-                for user in users.filter(pk__in=recipients):
-                    notify(  # once per recipient and milestone: the key repeats on later runs
-                        user,
-                        key=f"{base}{milestone}:{user.pk}",
-                        title=gettext("Work past its target: %(record)s")
-                        % {"record": execution.subject_label},
-                        # Rounded up, the elapsed days always exceed a whole-day target, so they stay plural.
-                        message=ngettext(
-                            "%(where)s has taken %(elapsed)s days; the target is %(target)s day.",
-                            "%(where)s has taken %(elapsed)s days; the target is %(target)s days.",
-                            target,
-                        )
-                        % {"where": where, "elapsed": math.ceil(elapsed), "target": target},
-                        link=reverse("management:process-execution-detail", args=[execution.pk]),
-                        severity=NotificationSeverity.WARNING,
-                    )
+                for recipient in recipients:
+                    pending[f"{base}{milestone}:{recipient}"] = (recipient, execution, where, elapsed, target)
+        _notify_late_work(users, alerts, key, pending)
         link = reverse("management:process-execution-list", args=[key]) + "?attention=overdue"
         for user in users.filter(pk__in=owner_week):
             summary = f"{ALERT_KEY}:owner:{key}:{user.pk}"
@@ -1058,11 +1121,14 @@ def owner_for(process_key: str, unit_id) -> int | None:
     if process_key.startswith(EXECUTABLE):
         from governance.models import ITProcess
 
-        return (
-            ITProcess.objects.filter(pk=process_key.removeprefix(EXECUTABLE))
-            .values_list("owner", flat=True)
-            .first()
-        )
+        try:
+            return (
+                ITProcess.objects.filter(pk=process_key.removeprefix(EXECUTABLE))
+                .values_list("owner", flat=True)
+                .first()
+            )
+        except (ValueError, ValidationError):
+            return None
     if not unit_id:
         return None
     owners = {unit: owner for unit, owner, keys in _linking_processes() if process_key in keys}
@@ -1138,7 +1204,9 @@ def panel(actor, start: date, end: date) -> dict[str, dict]:
         if own:
             scoped = restricted(scoped, actor, own)
         completed = Q(state=ExecutionState.COMPLETED, ended_at__gte=since, ended_at__lt=until)
-        complete_history = completed & Q(coverage=ExecutionCoverage.FULL)
+        complete_history = completed & Q(
+            coverage=ExecutionCoverage.FULL, started_at__isnull=False, ended_at__isnull=False
+        )
         figures = {
             row["process_key"]: row
             for row in scoped.values("process_key").annotate(
@@ -1301,7 +1369,7 @@ def compute(queryset, measure: str, start: date, end: date, *, target: int | Non
     since, until = period_bounds(start, end)
     in_period = {"ended_at__gte": since, "ended_at__lt": until}
     if measure == OperationalMeasure.STARTED:
-        rows = queryset.filter(started_at__gte=since, started_at__lt=until)
+        rows = queryset.filter(coverage=ExecutionCoverage.FULL, started_at__gte=since, started_at__lt=until)
         excluded = queryset.filter(
             coverage=ExecutionCoverage.PARTIAL, first_event_at__gte=since, first_event_at__lt=until
         ).count()
@@ -1316,9 +1384,9 @@ def compute(queryset, measure: str, start: date, end: date, *, target: int | Non
     else:
         completed = queryset.filter(state=ExecutionState.COMPLETED, **in_period)
         rows = list(
-            completed.filter(coverage=ExecutionCoverage.FULL).values_list(
-                "pk", "started_at", "ended_at", "rework_count"
-            )
+            completed.filter(
+                coverage=ExecutionCoverage.FULL, started_at__isnull=False, ended_at__isnull=False
+            ).values_list("pk", "started_at", "ended_at", "rework_count")
         )
         excluded = completed.filter(coverage=ExecutionCoverage.PARTIAL).count()
         ids = [row[0] for row in rows]
@@ -1394,15 +1462,40 @@ def summary(
     }
 
 
+def _suspended_bpms_q(field_prefix: str = "") -> Q | None:
+    """Filter matching suspended BPMS ProcessInstances (never late/queued while paused)."""
+    from governance.bpms_models import ProcessInstance
+
+    paused = ProcessInstance.objects.filter(state=ProcessInstance.State.SUSPENDED)
+    if not paused.exists():
+        return None
+    if connection.vendor == "postgresql":
+        ids = paused.annotate(_subject=Cast("pk", CharField())).values("_subject")
+        return Q(
+            **{
+                f"{field_prefix}subject_type": "governance.processinstance",
+                f"{field_prefix}subject_id__in": ids,
+            }
+        )
+    return Q(
+        **{
+            f"{field_prefix}subject_type": "governance.processinstance",
+            f"{field_prefix}subject_id__in": [str(pk) for pk in paused.values_list("pk", flat=True)],
+        }
+    )
+
+
 def stays(queryset, start: date, end: date, *, targets: dict | None = None) -> list[dict]:
     """Per activity: finished stays in the period and the current queue with its ages, against its target."""
     targets = targets or {}
     since, until = period_bounds(start, end)
     now = timezone.now()
     finished, queued = defaultdict(list), defaultdict(list)
+    active_q = Q(exited_at__isnull=True, execution__state=ExecutionState.RUNNING)
+    if (suspended := _suspended_bpms_q("execution__")) is not None:
+        active_q &= ~suspended
     rows = ActivityOccurrence.objects.filter(execution__in=queryset).filter(
-        Q(exited_at__gte=since, exited_at__lt=until)
-        | Q(exited_at__isnull=True, execution__state=ExecutionState.RUNNING)
+        Q(exited_at__gte=since, exited_at__lt=until) | active_q
     )
     for activity, entered, exited in rows.values_list("activity", "entered_at", "exited_at"):
         (finished if exited else queued)[activity].append(days((exited or now) - entered))
@@ -1445,14 +1538,11 @@ def overdue(queryset, targets: dict, *, now: datetime | None = None):
         late |= Q(started_at__lt=cut) | Q(started_at__isnull=True, first_event_at__lt=cut)
     if not late:
         return queryset.none()
-    from governance.bpms_models import ProcessInstance
-
     # A suspended process instance is not late while paused: its time counts again when it resumes.
-    paused = ProcessInstance.objects.filter(state=ProcessInstance.State.SUSPENDED).values_list(
-        "pk", flat=True
-    )
-    suspended = Q(subject_type="governance.processinstance", subject_id__in=[str(pk) for pk in paused])
-    return queryset.filter(late, state=ExecutionState.RUNNING).exclude(suspended).distinct()
+    running = queryset.filter(late, state=ExecutionState.RUNNING)
+    if (suspended := _suspended_bpms_q()) is not None:
+        running = running.exclude(suspended)
+    return running.distinct()
 
 
 # Targets ----------------------------------------------------------------------
@@ -1474,17 +1564,21 @@ def set_targets(actor, process_key: str, values: dict[str, int | None]) -> None:
     if not can_set_targets(actor):
         raise PermissionDenied
     found = source(process_key)
-    allowed = {""} | set(found["activities"] if found else ())
+    if found is None or counted_by_volume(process_key):
+        raise ValidationError(gettext("Choose a monitored process that tracks executions."))
+    allowed = {""} | set(found["activities"])
     if set(values) - allowed:
         raise ValidationError(gettext("Targets apply only to the activities this process is observed in."))
     for activity, days_ in values.items():
-        if days_:
+        if days_ is None or days_ == "":
+            for target in ActivityTarget.objects.filter(process_key=process_key, activity=activity):
+                target.delete()  # one at a time, so each removal is audited
+        else:
+            if isinstance(days_, bool) or not isinstance(days_, int) or not 1 <= days_ <= 3650:
+                raise ValidationError(gettext("A target is a whole number of days between 1 and 3650."))
             ActivityTarget.objects.update_or_create(
                 process_key=process_key, activity=activity, defaults={"target_days": days_}
             )
-        else:
-            for target in ActivityTarget.objects.filter(process_key=process_key, activity=activity):
-                target.delete()  # one at a time, so each removal is audited
 
 
 def monthly_series(queryset, months: int = 12, *, today: date | None = None) -> list[dict]:
@@ -1502,7 +1596,7 @@ def monthly_series(queryset, months: int = 12, *, today: date | None = None) -> 
     ).values_list("started_at", "ended_at", "coverage"):
         key = timezone.localtime(ended, zone).date().replace(day=1)
         counts[key] += 1
-        if coverage == ExecutionCoverage.FULL:
+        if coverage == ExecutionCoverage.FULL and started is not None and ended is not None:
             buckets[key].append(days(ended - started))
     series, cursor = [], first
     while cursor <= today:
@@ -1596,19 +1690,25 @@ def institutional_population(process, workflow_key=None):
 @transaction.atomic
 def prepare_measurement(indicator, actor, period_start: date, period_end: date) -> IndicatorMeasurement:
     """Draft a measurement from observed executions; review and approval follow the existing workflow."""
-    from governance.services.oversight import INDICATOR_WRITE_ROLES, _require_action
+    from governance.services.oversight import INDICATOR_WRITE_ROLES, _can_action
 
+    AuditEvent.lock_trail()  # audit lock before row lock (matches audited measurement creation)
     indicator = (
         PerformanceIndicator.objects.select_for_update(of=("self",))
         .select_related("process")
         .get(pk=indicator.pk)
     )
+    if not _can_action(actor, INDICATOR_WRITE_ROLES, "create", indicator.unit_id):
+        raise PermissionDenied(
+            gettext("The user does not have permission {value0} in this scope.").format(value0="create")
+        )
+    if not indicator.active:
+        raise ValidationError(gettext("Inactive indicators cannot receive new measurements."))
     source = getattr(indicator, "operational_source", None)
     process = indicator.process
     key = (source.workflow_key or process.reference_key) if source and process else ""
-    if not process or not supports(process, key):
+    if not process or counted_by_volume(key) or not supports(process, key):
         raise ValidationError(gettext("This indicator is not linked to an instrumented process."))
-    _require_action(actor, INDICATOR_WRITE_ROLES, "create", indicator.unit_id)
     instrumentation = instrumented(key)
     if not any(
         has_action_capability(actor, role, "read", unit_id=str(process.unit_id))

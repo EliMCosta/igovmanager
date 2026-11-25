@@ -16,25 +16,33 @@ from governance.services import architecture, bpm
 @transaction.atomic
 def adopt(actor, key, *, unit, owner, next_review):
     architecture.require_module("processes")
-    if not has_action_capability(actor, CapabilityCode.PROCESSES_MANAGE, "create", unit_id=str(unit.pk)):
+    if not actor.is_active or not has_action_capability(
+        actor, CapabilityCode.PROCESSES_MANAGE, "create", unit_id=str(unit.pk)
+    ):
         raise PermissionDenied
-    entry = reference.get(key)
+    try:
+        entry = reference.get(key)
+    except KeyError as exc:
+        raise ValidationError(_("Select a valid reference process.")) from exc
     if entry["level"] != "PROCESS":
         raise ValidationError(_("Select a process to adopt."))
     # Serialize adoption before checking missing ancestors, including the first adoption.
-    OrganizationUnit.objects.select_for_update().get(pk=unit.pk)
+    unit = OrganizationUnit.objects.select_for_update().get(pk=unit.pk)
+    if not unit.active:
+        raise ValidationError(_("Select an active organization unit."))
     existing = ITProcess.objects.filter(unit=unit, reference_key=key).first()
     if existing:
         if not bpm.processes(actor).filter(pk=existing.pk).exists():
             raise PermissionDenied
         return existing, False
-    if not owner.is_active:
+    if owner is None or not owner.is_active:
         raise ValidationError(_("Select an active process owner."))
     if next_review <= timezone.localdate():
         raise ValidationError(_("Choose a future process review date."))
     rows = [*reference.ancestors(key), *reference.branch(key)]
     categories = {
-        value.code: value for value in ReferenceValue.objects.filter(kind=ReferenceValueKind.PROCESS_CATEGORY)
+        value.code: value
+        for value in ReferenceValue.objects.filter(kind=ReferenceValueKind.PROCESS_CATEGORY, active=True)
     }
     adopted = {}
     for row in rows:

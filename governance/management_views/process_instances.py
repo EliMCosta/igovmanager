@@ -13,6 +13,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
+from django.db.models.fields.json import KT
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -22,10 +23,11 @@ from django.views.decorators.http import require_POST
 
 from core.audit import redact
 from core.list_filters import choice_filter, filter_values, list_filter_context, search_filter
-from core.models import CapabilityCode, OrganizationUnit
+from core.models import AuditEvent, CapabilityCode, OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import (
     action_capability_candidates,
+    apply_active_unit_scope,
     authorized_queryset,
     has_action_capability,
     read_capability_snapshot,
@@ -111,13 +113,23 @@ HINTS = {
 }
 
 
-def _instances(user):
+def readable_processes(user):
+    return authorized_queryset(
+        ITProcess.objects.all(),
+        user,
+        roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read"),
+    )
+
+
+def _instances(user, *, analysis: bool = False):
     """Whoever reads the process sees its instances (the process page's scope); the team of a project sees
     the instances started in it."""
-    return ProcessInstance.objects.filter(
-        Q(process__in=scope_queryset(ITProcess.objects.all(), user))
-        | Q(project__in=project_queryset_for_user(user, detail=True))
-    )
+    processes = readable_processes(user)
+    projects = project_queryset_for_user(user, detail=True)
+    if analysis:
+        processes = apply_active_unit_scope(processes, user)
+        projects = apply_active_unit_scope(projects, user)
+    return ProcessInstance.objects.filter(Q(process__in=processes) | Q(project__in=projects))
 
 
 def _back(instance):
@@ -261,7 +273,7 @@ def execution_context(user, process):
 
 @navigation_read_required("processes")
 def instance_list(request: HttpRequest) -> HttpResponse:
-    visible = _instances(request.user)
+    visible = _instances(request.user, analysis=True)
     processes = list(ITProcess.objects.filter(pk__in=visible.values("process_id")).order_by("code"))
     with unit_tree_scope(), read_capability_snapshot(request.user):  # the user's grants are read once
         operated = {row.pk for row in processes if engine.can_start_manually(request.user, row)}
@@ -298,7 +310,10 @@ def instance_list(request: HttpRequest) -> HttpResponse:
     ]
     queryset = visible
     if values["q"]:
-        queryset = queryset.filter(process_id__in=operated, business_key__icontains=values["q"])
+        queryset = queryset.annotate(_search_label=KT("variables__record__label")).filter(
+            Q(business_key__icontains=values["q"]) | Q(_search_label__icontains=values["q"]),
+            process_id__in=operated,
+        )
     if filter_values(request.GET, "process", allowed=[str(p.pk) for p in processes]):
         queryset = queryset.filter(
             process_id__in=filter_values(request.GET, "process", allowed=[str(p.pk) for p in processes])
@@ -369,6 +384,10 @@ def _schedule(instance):
     from governance.services import bpms_plan
 
     found = bpms_plan.tasks(instance)
+    try:
+        planned = bpms_plan.dates(instance, found)
+    except (KeyError, ValidationError):
+        return []
     return [
         SimpleNamespace(
             code=display_code(instance.process, ident),
@@ -377,7 +396,7 @@ def _schedule(instance):
             end=end,
             status=found[ident].get_status_display() if ident in found else "",
         )
-        for ident, (start, end) in bpms_plan.dates(instance, found).items()
+        for ident, (start, end) in planned.items()
     ]
 
 
@@ -408,7 +427,7 @@ def instance_detail(request: HttpRequest, pk) -> HttpResponse:
             token.task and (can_operate or instance.project_id) and can_view_task(request.user, token.task)
         )
     # The project team reads state, history and decisions; an incident's message is for the process's readers.
-    reads_process = scope_queryset(ITProcess.objects.filter(pk=process.pk), request.user).exists()
+    reads_process = readable_processes(request.user).filter(pk=process.pk).exists()
     manages_project = bool(instance.project_id) and is_project_manager(request.user, instance.project)
     incidents = list(instance.incidents.order_by("-created_at"))
     waiting = {token.pk for token in live if token.state == "WAITING"}
@@ -524,7 +543,12 @@ OPENS = {
 def _subject_url(user, instance):
     """The page of the record the instance is about, when ``user`` may open it."""
     opens = OPENS.get(instance.subject_type)
-    record = opens and apps.get_model(instance.subject_type).objects.filter(pk=instance.subject_id).first()
+    if not opens or not instance.subject_id:
+        return ""
+    try:
+        record = apps.get_model(instance.subject_type).objects.filter(pk=instance.subject_id).first()
+    except (ValueError, ValidationError):
+        return ""
     if not record or not opens(user, record):
         return ""
     return record_url(SimpleNamespace(object_type=instance.subject_type, object_id=instance.subject_id))
@@ -534,14 +558,21 @@ def _record_wait(wait, can_operate):
     """A record-event wait in words; the record it waits for only for the operators."""
     object_type, _sep, pk = wait.correlation.partition(":")
     wait.event = bpms_events.describe(object_type, wait.message_name)
-    if can_operate and object_type in bpms_events.CATALOG:
-        record = apps.get_model(object_type).objects.filter(pk=pk).first()
+    if can_operate and object_type in bpms_events.CATALOG and pk:
+        try:
+            record = apps.get_model(object_type).objects.filter(pk=pk).first()
+        except (ValueError, ValidationError):
+            record = None
         wait.record = record and bpms_events.label_of(object_type, record)
 
 
-def _start_record(user, process, element, pk):
+def _start_record(user, process, element, pk, *, is_test: bool = False):
     """The record chosen for the record-event start ``element``, one the page offers it for; else 404."""
-    deployment = engine.live_deployment(process) or engine.pilot_deployment(process)  # as the page shows
+    deployment = (
+        engine.start_deployment(process, is_test=is_test)
+        or engine.live_deployment(process)
+        or engine.pilot_deployment(process)
+    )
     triggers = _record_starts(deployment.triggers.filter(element_id=element)) if deployment else []
     if not triggers:
         raise Http404
@@ -620,17 +651,19 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
     """The page that starts the process at a start event a person starts (``?element=``, the only one by
     default): a reference, a test run and the fields of its form, whose values become the instance's
     variables; Start for this record posts here from the process page too."""
-    process = get_object_or_404(scope_queryset(ITProcess.objects.all(), request.user), pk=pk)
+    process = get_object_or_404(readable_processes(request.user), pk=pk)
     engine.require_operator(request.user, process)
     if request.method == "POST" and "record" in request.POST:  # Start for this record
         element = request.POST.get("element", "")
-        subject = _start_record(request.user, process, element, request.POST["record"])
+        is_test = StartForm.base_fields["test"].to_python(request.POST.get("test"))
+        subject = _start_record(request.user, process, element, request.POST["record"], is_test=is_test)
         # The engine's refusals (blockers, a record it would not start for) go back to the process page as
         # messages (ValidationErrorMiddleware).
-        instance = engine.start(
-            request.user, process, element_id=element, is_test=bool(request.POST.get("test")), subject=subject
+        instance = engine.start(request.user, process, element_id=element, is_test=is_test, subject=subject)
+        messages.success(
+            request,
+            gettext("Test instance started.") if is_test else gettext("Process instance started."),
         )
-        messages.success(request, gettext("Process instance started."))
         return _back(instance)
     live = engine.start_deployment(process, is_test=False)
     test_deployment = engine.start_deployment(process, is_test=True)
@@ -750,14 +783,6 @@ def instance_start(request: HttpRequest, pk) -> HttpResponse:
     )
 
 
-def readable_processes(user):
-    return authorized_queryset(
-        ITProcess.objects.all(),
-        user,
-        roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read"),
-    )
-
-
 @login_required
 @require_POST
 def project_use(request: HttpRequest, pk) -> HttpResponse:
@@ -774,15 +799,19 @@ def project_use(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     if request.user.pk != process.owner_id:
         raise PermissionDenied(gettext("Only the process owner can offer its version to projects."))
-    live = engine.live_deployment(process)
-    if live is None:
-        raise ValidationError(gettext("This process has no executable version in force."))
     enable = request.POST.get("enable") == "1"
-    if enable and (problems := project_problems(live.graph)):
-        raise ValidationError(problems)
     with transaction.atomic():
-        # The audit lock before the row (lock order). The deployment refuses save(): it is immutable but for
-        # this flag.
+        # The audit lock before any row lock (lock order). The deployment refuses save(): it is immutable but
+        # for this flag.
+        AuditEvent.lock_trail()
+        process = ITProcess.objects.select_for_update().get(pk=process.pk)
+        if request.user.pk != process.owner_id:
+            raise PermissionDenied(gettext("Only the process owner can offer its version to projects."))
+        live = engine.live_deployment(process)
+        if live is None:
+            raise ValidationError(gettext("This process has no executable version in force."))
+        if enable and (problems := project_problems(live.graph)):
+            raise ValidationError(problems)
         record_transition(live, request.user, "BPMS_PROJECT_USE_CHANGED", metadata={"project_use": enable})
         ProcessDeployment.objects.filter(pk=live.pk).update(project_use=enable)
     messages.success(
@@ -804,7 +833,9 @@ def _required(request, field):
 @login_required
 @require_POST
 def instance_cancel(request: HttpRequest, pk) -> HttpResponse:
-    instance = get_object_or_404(_instances(request.user).select_related("process"), pk=pk)
+    instance = get_object_or_404(_instances(request.user).select_related("process", "project"), pk=pk)
+    if not engine.operates_context(request.user, instance):
+        engine.require_operator_or_manager(request.user, instance)
     if not (reason := _required(request, "reason")):
         return _back(instance)
     engine.cancel(request.user, instance, reason=reason)
@@ -816,6 +847,7 @@ def instance_cancel(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def instance_suspend(request: HttpRequest, pk) -> HttpResponse:
     instance = get_object_or_404(_instances(request.user).select_related("process"), pk=pk)
+    engine.require_operator(request.user, instance.process)
     if not (reason := _required(request, "reason")):
         return _back(instance)
     engine.suspend(request.user, instance, reason=reason)
@@ -827,6 +859,7 @@ def instance_suspend(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def instance_resume(request: HttpRequest, pk) -> HttpResponse:
     instance = get_object_or_404(_instances(request.user).select_related("process"), pk=pk)
+    engine.require_operator(request.user, instance.process)
     if not (reason := _required(request, "reason")):
         return _back(instance)
     engine.resume(request.user, instance, reason=reason)
@@ -840,6 +873,7 @@ def instance_correct(request: HttpRequest, pk) -> HttpResponse:
     """Correct a variable of an instance an open incident holds, before Retry (the engine's refusals come back
     as messages)."""
     instance = get_object_or_404(_instances(request.user).select_related("process"), pk=pk)
+    engine.require_operator(request.user, instance.process)
     if not (reason := _required(request, "reason")):
         return _back(instance)
     engine.correct_variable(
@@ -855,7 +889,9 @@ def instance_correct(request: HttpRequest, pk) -> HttpResponse:
 
 def _incident(request, pk):
     return get_object_or_404(
-        ProcessIncident.objects.filter(instance__in=_instances(request.user)).select_related("instance"),
+        ProcessIncident.objects.filter(instance__in=_instances(request.user)).select_related(
+            "instance__process"
+        ),
         pk=pk,
     )
 
@@ -873,6 +909,7 @@ def incident_retry(request: HttpRequest, pk) -> HttpResponse:
 @require_POST
 def incident_resolve(request: HttpRequest, pk) -> HttpResponse:
     incident = _incident(request, pk)
+    engine.require_operator(request.user, incident.instance.process)
     if not (note := _required(request, "note")):
         return _back(incident.instance)
     engine.resolve(request.user, incident, note=note)
@@ -983,6 +1020,7 @@ def connector_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         form.instance.created_by = form.instance.created_by or request.user
         with transaction.atomic():
+            AuditEvent.lock_trail()
             form.save()
             if connector and form.instance.secret != stored:  # the generic trail masks every secret
                 record_transition(form.instance, request.user, "BPMS_CONNECTOR_SECRET_CHANGED")

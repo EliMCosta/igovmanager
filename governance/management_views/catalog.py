@@ -19,6 +19,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, pgettext
+from django.views.decorators.http import require_http_methods
 
 from core.forms import picker_label
 from core.holders import holds
@@ -283,9 +284,9 @@ def service_edit(request: HttpRequest, pk) -> HttpResponse:
 
 def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> ITProcessForm:
     action = "update" if instance else "create"
-    writable_services = scope_queryset(Service.objects.all(), request.user)
+    writable_services = authorized_queryset(Service.objects.all(), request.user)
     # A parent must share the process's unit, so it comes from the units the action reaches.
-    writable_processes = scope_queryset(
+    writable_processes = authorized_queryset(
         ITProcess.objects.all(),
         request.user,
         roles=_action_capabilities((CapabilityCode.PROCESSES_MANAGE,), action),
@@ -298,7 +299,7 @@ def _process_form(request: HttpRequest, instance: ITProcess | None = None) -> IT
         user=request.user,
     )
     _limit_form_units(form, request.user, CapabilityCode.PROCESSES_MANAGE, action=action)
-    hide_retired_choices(form, ("services", "parent"))
+    hide_retired_choices(form, ("services", "managed_services", "parent"))
     if instance and not bpms_engine.can_change_owner(request.user, instance):
         for name in ("owner", "unit"):
             form.fields[name].disabled = True
@@ -593,6 +594,7 @@ def process_create(request: HttpRequest) -> HttpResponse:
 
 
 @login_required
+@require_http_methods(["GET", "HEAD"])
 def process_detail(request: HttpRequest, pk) -> HttpResponse:
     from governance.services import bpm, process_monitoring
 
@@ -603,7 +605,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
     )
     visible_plans = scope_queryset(ContinuityPlan.objects.all(), request.user)
     process = get_object_or_404(
-        scope_queryset(
+        authorized_queryset(
             ITProcess.objects.select_related("unit", "owner", "category", "parent").prefetch_related(
                 Prefetch("subprocesses", queryset=visible_processes),
                 Prefetch("risks", queryset=visible_risks),
@@ -721,7 +723,7 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
             "lifecycle_targets": lifecycle_targets if can_edit else [],
             "lifecycle_url": reverse("management:process-lifecycle", args=[process.pk]),
             "ask_retirement_change": critical and process.lifecycle == Lifecycle.RETIRING,
-            "retirement_changes": scope_queryset(retirement_changes(process), request.user)
+            "retirement_changes": authorized_queryset(retirement_changes(process), request.user)
             if critical and process.lifecycle == Lifecycle.RETIRING
             else (),
         },
@@ -730,19 +732,22 @@ def process_detail(request: HttpRequest, pk) -> HttpResponse:
 
 @capabilities_required(CapabilityCode.PROCESSES_MANAGE, action="update")
 def process_edit(request: HttpRequest, pk) -> HttpResponse:
-    process = get_object_or_404(authorized_queryset(ITProcess.objects.all(), request.user), pk=pk)
-    _check_action_unit(
-        request.user,
-        process.unit_id,
-        "update",
-        CapabilityCode.PROCESSES_MANAGE,
-    )
-    form = _process_form(request, process)
-    if request.method == "POST" and form.is_valid():
-        with transaction.atomic():
+    from work.project_services import lock_graph
+
+    saving = request.method == "POST"
+    with transaction.atomic():
+        if saving:
+            lock_graph()
+        processes = authorized_queryset(ITProcess.objects.all(), request.user)
+        if saving:
+            processes = processes.select_for_update(of=("self",))
+        process = get_object_or_404(processes, pk=pk)
+        _check_action_unit(request.user, process.unit_id, "update", CapabilityCode.PROCESSES_MANAGE)
+        form = _process_form(request, process)
+        if saving and form.is_valid():
             form.save()
-        messages.success(request, gettext("Process updated."))
-        return redirect("management:process-detail", pk=process.pk)
+            messages.success(request, gettext("Process updated."))
+            return redirect("management:process-detail", pk=process.pk)
     return render(
         request,
         "management/form.html",

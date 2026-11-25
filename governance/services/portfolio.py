@@ -86,6 +86,8 @@ def retirement_blockers(item) -> list[str]:
     if node and TopologyEdge.objects.filter(target=node, source__active=True).exclude(source=node).exists():
         blockers.append(gettext("active items that depend on it in the topology"))
     if isinstance(item, ITProcess):
+        if item.default_for_flow_type:
+            blockers.append(gettext("still set as the default process for its kind of record"))
         if item.bpm_cycles.exclude(state__in=["CLOSED", "CANCELLED"]).exists():
             blockers.append(gettext("an open improvement cycle"))
         if item.subprocesses.exclude(lifecycle=Lifecycle.RETIRED).exists():
@@ -179,13 +181,13 @@ def transition_lifecycle(item, actor, target: str, *, reason: str = "", change=N
 
 def retirement_change(actor, pk):
     """The posted change authorizing a retirement, among the changes the actor reads."""
-    from core.permissions import scope_queryset
+    from core.permissions import authorized_queryset
     from governance.models import ChangeAssessment
 
     if not pk:
         return None
     try:
-        return scope_queryset(ChangeAssessment.objects.all(), actor).get(pk=UUID(str(pk)))
+        return authorized_queryset(ChangeAssessment.objects.all(), actor).get(pk=UUID(str(pk)))
     except (ValueError, ChangeAssessment.DoesNotExist) as exc:
         raise ValidationError(gettext("Select an implemented normal change covering the process.")) from exc
 

@@ -11,7 +11,7 @@
 <section class="panel mb-4" aria-labelledby="project-processes-heading">
   <div class="panel-heading">
     <h2 id="project-processes-heading">{% translate "Processes" %}</h2>
-    {% if can_start %}{% module_link "management:project-process-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-process-start' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start process") %}</a>{% endmodule_link %}{% endif %}
+    {% if can_start and instances %}{% module_link "management:project-process-start" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:project-process-start' project.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="play" label=_("Start process") %}</a>{% endmodule_link %}{% endif %}
   </div>
   <p class="text-sm text-muted">{% translate "Runs of the organization's processes in this project. Their steps are project tasks, marked “Process step”." %}</p>
   {% if instances %}
@@ -50,7 +50,7 @@
           <td data-label="{% translate 'Projected end' %}">{% if instance.state == "RUNNING" or instance.state == "SUSPENDED" %}{{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.state == "RUNNING" and instance.schedule_status %} <span class="ui-badge ui-tone-{% if instance.schedule_status == 'LATE' %}danger{% elif instance.schedule_status == 'AT_RISK' %}warning{% else %}success{% endif %}">{{ instance.get_schedule_status_display }}</span>{% endif %}{% else %}—{% endif %}</td>
           <td data-label="{% translate 'Status' %}">{% include "management/_process_instance_state.html" %}</td>
           <td data-label="{% translate 'Actions' %}">{% if instance.can_act %}<div class="flex flex-wrap gap-2">
-            {% if instance.responsibility_fields %}<details class="workflow-action">
+            {% if instance.responsibility_fields %}<details class="workflow-action" name="project-process-action-{{ instance.pk }}">
               <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Change who performs") %}</summary>
               <div class="workflow-popover">
                 {% for item in instance.responsibility_fields %}
@@ -63,13 +63,12 @@
                 {% endfor %}
               </div>
             </details>{% endif %}
-            <details class="workflow-action">
-              <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</summary>
+            <details class="workflow-action" name="project-process-action-{{ instance.pk }}" data-destructive>
+              <summary class="ui-button ui-button-small ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel") %}</summary>
               <form method="post" action="{% scope_link %}{% url 'management:project-process-cancel' project.pk instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
                 <label class="ui-label" for="cancel-reason-{{ instance.pk }}">{% translate "Reason" %}</label>
-                <textarea class="ui-input" id="cancel-reason-{{ instance.pk }}" name="reason" rows="3" required></textarea>
-                <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
-                <p class="text-muted">{% translate "Cancelling ends the instance and its open tasks." %}</p>
+                <textarea class="ui-input mb-2" id="cancel-reason-{{ instance.pk }}" name="reason" rows="3" aria-describedby="cancel-hint-{{ instance.pk }}" required></textarea>
+                <p class="ui-hint" id="cancel-hint-{{ instance.pk }}">{% translate "Don't write case or personal data here: it is kept in the audit trail." %} {% translate "Cancelling ends the instance and its open tasks." %}</p>
                 <button class="ui-button ui-button-danger" type="submit" data-confirm="{% translate "Cancel this process run and its open tasks?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel instance") %}</button>
               </form>
             </details>
@@ -79,7 +78,7 @@
       </tbody>
     </table>
   </div>
-  {% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No process was started in this project.") variant="compact" %}{% endif %}
+  {% else %}{% if can_start %}{% url 'management:project-process-start' project.pk as start_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No process was started in this project.") variant="compact" action_url=start_url action_label=_("Start process") %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No process was started in this project.") variant="compact" %}{% endif %}{% endif %}
 </section>
 {% endblock %}
 

@@ -13,6 +13,9 @@ BPMN = "http://www.omg.org/spec/BPMN/20100524/MODEL"
 BPMNDI = "http://www.omg.org/spec/BPMN/20100524/DI"
 GOVTIC = "https://govtic.org/schema/bpmn/1.0"
 CODE = re.compile(r"\A([A-Z]{1,3})-(\d{4,})\Z")
+# Bound client-supplied sequence numbers so hand-edited/imported IDs cannot overflow PositiveIntegerField
+# (32-bit signed max 2,147,483,647) while keeping valid 8-digit composite flow codes (e.g. SF-06010602).
+MAX_CLIENT_CODE = 100_000_000
 PREFIXES = {
     "process": "P",
     "collaboration": "C",
@@ -83,7 +86,7 @@ def assign(xml, *, counter, known):
     """Code ``xml``'s elements: returns (xml, next counter, {old semantic id: new id})."""
     document = parseString(xml, forbid_dtd=True)
     elements = [document.documentElement, *document.documentElement.getElementsByTagName("*")]
-    taken = {e.getAttribute("id") for e in elements if e.hasAttribute("id")}
+    taken = {e.getAttribute("id") for e in elements if e.hasAttribute("id") and e.getAttribute("id")}
     used, pending = set(), []
     for element in elements:
         kind = element.namespaceURI == BPMN and element.hasAttribute("id") and prefix(element.localName)
@@ -91,27 +94,40 @@ def assign(xml, *, counter, known):
             continue
         ident = element.getAttribute("id")
         number = code_number(ident)
-        fresh = number is not None and number not in used and (ident in known or number >= counter)
+        accepted_new = number is not None and counter <= number <= MAX_CLIENT_CODE
+        fresh = number is not None and number not in used and (ident in known or accepted_new)
         if fresh and ident.startswith(f"{kind}-"):
             used.add(number)
         else:
             pending.append((element, kind))
-    counter = max([counter, *(number + 1 for number in used)])
-    renames = {}
+    counter = max([counter, *(number + 1 for number in used if number <= MAX_CLIENT_CODE)])
+    renames, mutated = {}, False
     for element, kind in pending:
         while f"{kind}-{counter:04d}" in taken:
             counter += 1
-        renames[element.getAttribute("id")] = f"{kind}-{counter:04d}"
+        new_id = f"{kind}-{counter:04d}"
+        taken.add(new_id)
         counter += 1
+        old_id = element.getAttribute("id")
+        if old_id:
+            renames[old_id] = new_id
+        else:
+            element.setAttribute("id", new_id)
+            mutated = True
     id_map = dict(renames)
     for element in elements:
         if element.namespaceURI == BPMNDI and element.localName in {"BPMNShape", "BPMNEdge"}:
             target = element.getAttribute("bpmnElement")
             ident = f"{renames.get(target, target)}_di"
-            if target and ident != element.getAttribute("id") and ident not in taken:
-                renames[element.getAttribute("id")] = ident
+            old_di = element.getAttribute("id")
+            if target and ident != old_di and ident not in taken:
+                if old_di:
+                    renames[old_di] = ident
+                else:
+                    element.setAttribute("id", ident)
+                    mutated = True
                 taken.add(ident)
-    if not renames:
+    if not renames and not mutated:
         return xml, counter, id_map
     for element in elements:
         for attribute in element.attributes.values():

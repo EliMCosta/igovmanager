@@ -867,3 +867,270 @@ msgstr "You are not allowed to follow this record."
 
 msgid "You do not have access to the details of this task."
 msgstr "You do not have access to the details of this task."
+
+msgid "Active tokens: {count}"
+msgstr "Active tokens: {count}"
+
+msgid "Align elements center"
+msgstr "Align elements centre"
+
+msgid "Analyze and define outcome"
+msgstr "Analyse and define outcome"
+
+msgid "Consult iGovManager workflows and manage the processes registered by your organization."
+msgstr "Consult iGovManager workflows and manage the processes registered by your organisation."
+
+msgid "Create a process or process group to begin organizing the catalog."
+msgstr "Create a process or process group to begin organising the catalogue."
+
+msgid "Decline this referral?"
+msgstr "Decline this referral?"
+
+msgid "Every iGovManager workflow, how the platform observes it and, for those you can monitor, its health in your authorized scope."
+msgstr "Every iGovManager workflow, how the platform observes it and, for those you can monitor, its health in your authorised scope."
+
+msgid "Executions observed in your authorized scope."
+msgstr "Executions observed in your authorised scope."
+
+msgid "Link this workflow to an organizational process and create its indicators to track approved results."
+msgstr "Link this workflow to an organisational process and create its indicators to track approved results."
+
+msgid "Modeling tools"
+msgstr "Modelling tools"
+
+msgid "No linked service."
+msgstr "No linked service."
+
+msgid "No organizational process indicator is linked here."
+msgstr "No organisational process indicator is linked here."
+
+msgid "No organizational process you can read is supported by this workflow."
+msgstr "No organisational process you can read is supported by this workflow."
+
+msgid "No planned steps."
+msgstr "No planned steps."
+
+msgid "No process models yet."
+msgstr "No process models yet."
+
+msgid "No saved activities yet."
+msgstr "No saved activities yet."
+
+msgid "No steps configured."
+msgstr "No steps configured."
+
+msgid "No steps defined yet."
+msgstr "No steps defined yet."
+
+msgid "No target: link an organizational process indicator to the median cycle time to compare."
+msgstr "No target: link an organisational process indicator to the median cycle time to compare."
+
+msgid "No tasks recorded in this period."
+msgstr "No tasks recorded in this period."
+
+msgid "Observed executions in your authorized scope. Organizational results are the approved measurements below."
+msgstr "Observed executions in your authorised scope. Organisational results are the approved measurements below."
+
+msgid "Open in modeler"
+msgstr "Open in modeller"
+
+msgid "Operations: {count}"
+msgstr "Operations: {count}"
+
+msgid "Organizational indicators"
+msgstr "Organisational indicators"
+
+msgid "Organizational processes"
+msgstr "Organisational processes"
+
+msgid "Organizational processes supported by this workflow"
+msgstr "Organisational processes supported by this workflow"
+
+msgid "Pending tasks"
+msgstr "Pending tasks"
+
+msgid "Referral status"
+msgstr "Referral status"
+
+msgid "Remove this context link?"
+msgstr "Remove this context link?"
+
+msgid "Replace the unsaved diagram with the imported file?"
+msgstr "Replace the unsaved diagram with the imported file?"
+
+msgid "Runs of the organization's processes in this project. Their steps are project tasks, marked “Process step”."
+msgstr "Runs of the organisation's processes in this project. Their steps are project tasks, marked “Process step”."
+
+msgid "Saving model…"
+msgstr "Saving model…"
+
+msgid "Schedule of open runs"
+msgstr "Schedule of open runs"
+
+msgid "Simplified edit"
+msgstr "Simplified edit"
+
+msgid "Stop offering this process to projects? Running project instances will continue."
+msgstr "Stop offering this process to projects? Running project instances will continue."
+
+msgid "TO BE describes the proposed future process. Approval authorizes implementation; adoption follows delivery."
+msgstr "TO BE describes the proposed future process. Approval authorises implementation; adoption follows delivery."
+
+msgid "The documented performer describes this task's responsibility. The managed process owner remains accountable for the organization's process."
+msgstr "The documented performer describes this task's responsibility. The managed process owner remains accountable for the organisation's process."
+
+msgid "The model was last drawn in the modeler; its steps and codes are kept."
+msgstr "The model was last drawn in the modeller; its steps and codes are kept."
+
+msgid "These workflows support this organizational process. Operations follow the rules configured in each module."
+msgstr "These workflows support this organisational process. Operations follow the rules configured in each module."
+
+msgid "This model is not a list of steps, so it is edited in the modeler:"
+msgstr "This model is not a list of steps, so it is edited in the modeller:"
+
+msgid "This period shows work past a target or returns. Open an improvement of an organizational process this workflow supports; the measure is frozen as its origin, over the executions of the process unit and its subunits."
+msgstr "This period shows work past a target or returns. Open an improvement of an organisational process this workflow supports; the measure is frozen as its origin, over the executions of the process unit and its subunits."
+
+msgid "This process can also be edited as steps."
+msgstr "This process can also be edited as steps."
+
+msgid "This workflow has no cases that start and end. Its confirmed operations are counted per task, in your authorized scope."
+msgstr "This workflow has no cases that start and end. Its confirmed operations are counted per task, in your authorised scope."
+
+msgid "Unable to confirm the save. Refresh the page and check your session before trying again."
+msgstr "Unable to confirm the save. Refresh the page and check your session before trying again."
+
+msgid "Waiting executions: {count}"
+msgstr "Waiting executions: {count}"
+
+msgid "Waive this delivery? It will stop blocking adoption."
+msgstr "Waive this delivery? It will stop blocking adoption."
+
+msgid "A flow cannot cross a subprocess boundary."
+msgstr "A flow cannot cross a subprocess boundary."
+
+msgid "A process being retired cannot adopt a new version."
+msgstr "A process being retired cannot adopt a new version."
+
+msgid "A start or boundary event takes no incoming flow."
+msgstr "A start or boundary event takes no incoming flow."
+
+msgid "A variable name has only letters, digits and underscores, and does not start with a digit or underscore."
+msgstr "A variable name has only letters, digits and underscores, and does not start with a digit or underscore."
+
+msgid "Add at least one start event to the executable process."
+msgstr "Add at least one start event to the executable process."
+
+msgid "Add at least one step."
+msgstr "Add at least one step."
+
+msgid "An end event takes no outgoing flow."
+msgstr "An end event takes no outgoing flow."
+
+msgid "BPMN element identifiers cannot be blank."
+msgstr "BPMN element identifiers cannot be blank."
+
+msgid "Choose a monitored process that tracks executions."
+msgstr "Choose a monitored process that tracks executions."
+
+msgid "Choose a valid operational measure."
+msgstr "Choose a valid operational measure."
+
+msgid "Choose either an existing target or a destination manager, not both."
+msgstr "Choose either an existing target or a destination manager, not both."
+
+msgid "Choose either create or a destination manager, not both."
+msgstr "Choose either create or a destination manager, not both."
+
+msgid "Choose either create or an existing target, not both."
+msgstr "Choose either create or an existing target, not both."
+
+msgid "Connect this event-based gateway to at least one event or receive task."
+msgstr "Connect this event-based gateway to at least one event or receive task."
+
+msgid "Connect this flow to two elements of the process."
+msgstr "Connect this flow to two elements of the process."
+
+msgid "Do not send creation values when linking an existing record."
+msgstr "Do not send creation values when linking an existing record."
+
+msgid "Each responsibility must have a distinct key."
+msgstr "Each responsibility must have a distinct key."
+
+msgid "Enter a safety margin between 0 and 3,650 working days."
+msgstr "Enter a safety margin between 0 and 3,650 working days."
+
+msgid "Enter a text value."
+msgstr "Enter a text value."
+
+msgid "Enter the planned duration between 1 and 3,650 working days."
+msgstr "Enter the planned duration between 1 and 3,650 working days."
+
+msgid "Enter the safety margin between 0 and 3,650 working days."
+msgstr "Enter the safety margin between 0 and 3,650 working days."
+
+msgid "Every BPMN element must have an id."
+msgstr "Every BPMN element must have an id."
+
+msgid "Inactive indicators cannot receive new measurements."
+msgstr "Inactive indicators cannot receive new measurements."
+
+msgid "Invalid step code “%(code)s”."
+msgstr "Invalid step code “%(code)s”."
+
+msgid "Only a list of steps takes a target date."
+msgstr "Only a list of steps takes a target date."
+
+msgid "Prepare a process model revision"
+msgstr "Prepare a process model revision"
+
+msgid "Retired services cannot be linked."
+msgstr "Retired services cannot be linked."
+
+msgid "Select a process owner."
+msgstr "Select a process owner."
+
+msgid "Select a valid kind of record."
+msgstr "Select a valid kind of record."
+
+msgid "Select a valid reference process."
+msgstr "Select a valid reference process."
+
+msgid "Select an active organization unit."
+msgstr "Select an active organisation unit."
+
+msgid "Select an active process owner before requesting publication."
+msgstr "Select an active process owner before requesting publication."
+
+msgid "Select an active process owner before starting an improvement cycle."
+msgstr "Select an active process owner before starting an improvement cycle."
+
+msgid "Select the kind of record before setting the default process."
+msgstr "Select the kind of record before setting the default process."
+
+msgid "Step code %(code)s is repeated."
+msgstr "Step code %(code)s is repeated."
+
+msgid "Step codes must be unique."
+msgstr "Step codes must be unique."
+
+msgid "Step {code} cannot require separation from unknown step {other}."
+msgstr "Step {code} cannot require separation from unknown step {other}."
+
+msgid "Step “%(code)s” cannot be separated from unknown step “%(other)s”."
+msgstr "Step “%(code)s” cannot be separated from unknown step “%(other)s”."
+
+msgid "This element link was already removed."
+msgstr "This element link was already removed."
+
+msgid "This process has no version available to start in projects."
+msgstr "This process has no version available to start in projects."
+
+msgid "Use a different message name for each message start event."
+msgstr "Use a different message name for each message start event."
+
+msgid "Use each element id once."
+msgstr "Use each element id once."
+
+msgid "still set as the default process for its kind of record"
+msgstr "still set as the default process for its kind of record"

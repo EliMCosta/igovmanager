@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.core.exceptions import ValidationError
@@ -1027,6 +1028,28 @@ def test_late_work_alerts_each_responsible_and_sums_up_for_the_owner(unit, user_
     drafted.delete()
     assert run(10) == {"sent": 0, "updated": 0, "settled": 1}  # nothing late: the summary settles
     assert not alerts.filter(read_at=None).exists()
+
+
+def test_late_work_alerts_check_permissions_once_for_new_notices(document_case, unit, user_factory):
+    author, reviewer, release, control, document = document_case
+    other = GuidingDocument.objects.create(
+        code="POL-LATE-2",
+        kind="POLICY",
+        unit=unit,
+        owner=author,
+        visibility=GuidingDocumentVisibility.PUBLISHABLE,
+    )
+    for item in (document, other):
+        submit_revision(_draft_revision(item, release, control, author), author, reviewer)
+    monitoring.set_targets(user_factory(role=Role.GOVERNANCE_MANAGER), "guiding-documents", {"review": 2})
+    now = timezone.now() + timedelta(days=3)
+
+    with patch.object(monitoring, "readable_processes", wraps=monitoring.readable_processes) as readable:
+        assert monitoring.alert_overdue(now=now)["sent"] == 2
+        readable.assert_called_once_with(reviewer)
+        readable.reset_mock()
+        assert monitoring.alert_overdue(now=now)["sent"] == 0
+        readable.assert_not_called()
 
 
 def test_a_deviation_opens_an_improvement_with_frozen_operational_evidence(

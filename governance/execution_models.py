@@ -111,7 +111,12 @@ class ProcessExecution(ImmutableIdentityModel):
 
     @property
     def cycle_time(self):
-        if self.state == ExecutionState.COMPLETED and self.coverage == ExecutionCoverage.FULL:
+        if (
+            self.state == ExecutionState.COMPLETED
+            and self.coverage == ExecutionCoverage.FULL
+            and self.ended_at is not None
+            and self.started_at is not None
+        ):
             return self.ended_at - self.started_at
         return None
 

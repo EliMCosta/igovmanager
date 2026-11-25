@@ -201,3 +201,29 @@ def test_element_id_follows_the_diagram_builder():
         monitoring.element_id({"id": "t", "type": "userTask", "element_id": "Activity_custom"})
         == "Activity_custom"
     )
+
+
+def test_execution_cycle_time_returns_none_when_timestamps_are_missing():
+    from governance.execution_models import ExecutionCoverage, ExecutionState, ProcessExecution
+
+    missing_start = ProcessExecution(
+        state=ExecutionState.COMPLETED,
+        coverage=ExecutionCoverage.FULL,
+        started_at=None,
+        ended_at=T0,
+    )
+    missing_end = ProcessExecution(
+        state=ExecutionState.COMPLETED,
+        coverage=ExecutionCoverage.FULL,
+        started_at=T0,
+        ended_at=None,
+    )
+    complete = ProcessExecution(
+        state=ExecutionState.COMPLETED,
+        coverage=ExecutionCoverage.FULL,
+        started_at=T0,
+        ended_at=T0 + timedelta(hours=3),
+    )
+    assert missing_start.cycle_time is None
+    assert missing_end.cycle_time is None
+    assert complete.cycle_time == timedelta(hours=3)

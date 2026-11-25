@@ -59,6 +59,9 @@ for (const [language, createLabel, childLabel] of [
       await defineSteps.uncheck();
       await submitAndWait(page, page.locator('.form-actions-sticky button[type=submit]'));
       await expect(page.locator('h1')).toHaveText(`Child process ${suffix}`);
+      await expect(page.locator('.detail-header-meta .ui-badge')).toHaveCount(2);
+      await expect(page.locator('#relationships h2')).toHaveCount(1);
+      await expect(page.locator('#relationships h3')).toHaveCount(4);
       await expect(page.locator(`nav a${hrefTo(new URL(groupUrl).pathname)}`).filter({ hasText: `Process group ${suffix}` })).toHaveCount(1);
       for (const width of [1440, 768, 390]) {
         await page.setViewportSize({ width, height: 1000 });

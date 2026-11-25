@@ -1167,14 +1167,44 @@ class ITProcessSerializer(
     managed_services = ManagedServicesField(required=False)
     review_overdue = serializers.BooleanField(read_only=True)
 
-    def validate(self, attrs):
-        from governance.services.bpms_engine import default_change_problem
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if request is not None and getattr(request.user, "is_authenticated", False) and "parent" in fields:
+            current_parent_id = getattr(self.instance, "parent_id", None)
+            fields["parent"].queryset = authorized_queryset(ITProcess.objects.all(), request.user).filter(
+                ~Q(lifecycle=Lifecycle.RETIRED) | Q(pk=current_parent_id)
+            )
+        return fields
 
+    def validate(self, attrs):
+        from core.holders import same_assignee
+        from governance.services import bpms_engine
+
+        request = self.context.get("request")
+        if self.instance is not None and request is not None:
+            if attrs.get("owner_holder") is not None:
+                owner_changed = not same_assignee(self.instance, "owner", attrs["owner_holder"])
+            elif "owner" in attrs:
+                owner_changed = not same_assignee(self.instance, "owner", attrs["owner"])
+            elif "owner_holder" in attrs:
+                owner_changed = not same_assignee(self.instance, "owner", None)
+            else:
+                owner_changed = False
+            unit_changed = "unit" in attrs and attrs["unit"].pk != self.instance.unit_id
+            if (owner_changed or unit_changed) and not bpms_engine.can_change_owner(
+                request.user, self.instance
+            ):
+                raise exceptions.PermissionDenied(bpms_engine.OWNER_LOCKED)
         self.validated_services = attrs.pop("services", serializers.empty)
         self.validated_managed_services = attrs.pop("managed_services", serializers.empty)
         changes = {key: attrs[key] for key in ("flow_type", "default_for_flow_type") if key in attrs}
-        if problem := default_change_problem(self.context["request"].user, self.instance, changes):
+        if problem := bpms_engine.default_change_problem(
+            self.context["request"].user, self.instance, changes
+        ):
             raise serializers.ValidationError({next(iter(changes)): problem})
+        if "flow_type" in attrs and not attrs["flow_type"] and not attrs.get("default_for_flow_type"):
+            attrs["default_for_flow_type"] = False
         return super().validate(attrs)
 
     def _save_managed_services(self, process):
@@ -2815,7 +2845,7 @@ class ProcessStepInputSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200)
     performer = serializers.CharField(max_length=120)
     unit = serializers.CharField(max_length=60, required=False, allow_blank=True)
-    duration = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    duration = serializers.IntegerField(min_value=1, max_value=3650, required=False, allow_null=True)
     due_days = serializers.IntegerField(min_value=0, required=False, allow_null=True)
     predecessors = serializers.ListField(
         child=serializers.CharField(max_length=80), required=False, allow_null=True, max_length=200
@@ -2838,7 +2868,7 @@ class ProcessResponsibilityInputSerializer(serializers.Serializer):
 class ProcessStepsInputSerializer(serializers.Serializer):
     steps = ProcessStepInputSerializer(many=True, allow_empty=False, max_length=200)
     responsibilities = ProcessResponsibilityInputSerializer(many=True, required=False, default=list)
-    margin = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    margin = serializers.IntegerField(min_value=0, max_value=3650, required=False, allow_null=True)
     version = serializers.IntegerField(min_value=1, required=False, allow_null=True)
 
 

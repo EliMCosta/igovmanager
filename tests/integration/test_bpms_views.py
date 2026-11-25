@@ -182,7 +182,7 @@ def test_starting_opens_the_instance_page_with_tokens_variables_and_diagram(clie
 
     page = client.get(response.url).content.decode()  # the task links back here
     assert "CASE-7" in page and "Review" in page and "BPM.UT-0602" in page
-    assert "<th>Time taken</th>" in page  # the history column, not a validity's "Duration"
+    assert '<th scope="col">Time taken</th>' in page  # the history column, not a validity's "Duration"
     assert reverse("management:task-detail", args=[task.pk]) in page
     assert "amount" in page and "12" in page and "x" * 300 in page  # values are shown whole
     config = json.loads(page.split('id="bpm-config" type="application/json">', 1)[1].split("</script>", 1)[0])
@@ -666,7 +666,9 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     client.force_login(owner)
     for url in urls[:2]:
         page = client.get(url).content.decode()
-        assert "<th>Title</th>" in page and re.search(r"<td(?:\s[^>]*)?>Purchase request</td>", page)
+        assert '<th scope="col">Title</th>' in page and re.search(
+            r"<td(?:\s[^>]*)?>Purchase request</td>", page
+        )
     page = client.get(urls[2]).content.decode()
     assert "<h1>Purchase request</h1>" in page
     assert "Task · Status becomes · Completed — Purchase request</li>" in page
@@ -675,7 +677,8 @@ def test_instance_titles_and_waited_records_are_shown_to_operators_and_reference
     pages = [client.get(url).content.decode() for url in urls]
     assert not any("Purchase request" in page or str(task.pk) in page for page in pages)
     assert all(
-        "<th>Reference</th>" in page and re.search(r"<td(?:\s[^>]*)?>—</td>", page) for page in pages[:2]
+        '<th scope="col">Reference</th>' in page and re.search(r"<td(?:\s[^>]*)?>—</td>", page)
+        for page in pages[:2]
     )
     assert f"<h1>{process.name}</h1>" in pages[2] and "Task · Status becomes · Completed</li>" in pages[2]
 
@@ -821,8 +824,8 @@ def test_the_execution_section_says_what_the_version_in_force_will_do(client, ac
     page = detail(client, process)
     assert '<details class="mt-4">\n    <summary>What this process will do</summary>' in page
     assert (
-        '<span class="record-code" translate="no">UT-0602</span> · Review</td>\n      <td>User Task</td>'
-        in page
+        '<span class="record-code" translate="no">UT-0602</span> · Review</td>\n'
+        '      <td data-label="Kind">User Task</td>' in page
     )
     assert "<dd>Process owner</dd>" in page
 
@@ -1018,13 +1021,16 @@ def test_operators_read_each_variable_whole_and_in_words_and_the_key_a_message_w
     page = client.get(url).content.decode()
 
     def cell(name, value):
-        return f'<td><code>{name}</code></td><td class="whitespace-pre-wrap break-words">{value}</td>' in page
+        return (
+            f'<td data-label="Name"><code>{name}</code></td>'
+            f'<td class="whitespace-pre-wrap break-words" data-label="Value">{value}</td>'
+        ) in page
 
     assert cell("note", note) and cell("approved", "Yes") and cell("rejected", "No")  # whole, never cut
     assert cell("missing", "—") and cell("amount", "1200.5") and cell("order", "ORDER-5521")
     for name, summary, value in (("items", "List", items), ("supplier", "Record", supplier)):
         assert (
-            f"<td><code>{name}</code></td><td><details><summary>{summary}</summary>"
+            f'<td data-label="Name"><code>{name}</code></td><td data-label="Value"><details><summary>{summary}</summary>'
             f'<pre class="payload-preview compact-json">{escape(json.dumps(value, indent=2))}</pre></details></td>'
         ) in page
     assert f'<li class="py-2">{wait} · Correlation: ORDER-5521</li>' in page

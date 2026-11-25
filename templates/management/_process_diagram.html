@@ -1,5 +1,4 @@
 {% load i18n static %}
-<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
 <section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'Could not open the diagram. The BPMN file and text view remain available below.' %}">
   {{ editor_config|json_script:"bpm-diagram-config" }}
   <h2>{% translate "BPMN 2.0 diagram" %}</h2>

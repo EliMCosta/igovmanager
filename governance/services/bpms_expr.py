@@ -260,14 +260,14 @@ def _eval(node, variables):
 
 # Values ---------------------------------------------------------------------------------------
 
-PLACEHOLDER = re.compile(r"\{([A-Za-z_]\w*(?:\.\w+)*)\}")
+PLACEHOLDER = re.compile(r"\{([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\}")
 BRACES = re.compile(r"\{([^{}]*)\}")  # anything between braces, which ``check_value`` takes for a placeholder
 
 
 def computed(text):
     """Whether a value is worked out from the case when it is used: an ``=expression`` or text with a
     placeholder."""
-    return text.startswith("=") or bool(PLACEHOLDER.search(text))
+    return isinstance(text, str) and (text.startswith("=") or bool(PLACEHOLDER.search(text)))
 
 
 def _read(path, values):
@@ -324,6 +324,8 @@ def value(text, values):
 def check_value(text):
     """Raises ValidationError naming what a value may not contain: after an ``=``, a valid expression;
     otherwise only ``{name}`` placeholders between braces."""
+    if not isinstance(text, str):
+        raise ValidationError(_("Enter a text value."))
     if text.startswith("="):
         check(text[1:])
     elif len(text) > MAX_SIZE:
@@ -419,13 +421,15 @@ def _timer(kind, text):
     parsers = {"date": _moment, "duration": _duration, "cycle": _cycle}
     if kind not in parsers:
         raise ValidationError(_("Unknown timer type."))
+    if not isinstance(text, str):
+        return parsers[kind]("")
     return parsers[kind](text.strip())
 
 
 def check_timer(kind, text):
     """Timer values are ISO 8601; one starting with ``=`` is an expression and one with ``{name}``
     placeholders is completed from the case when the timer is set."""
-    text = (text or "").strip()
+    text = text.strip() if isinstance(text, str) else ""
     if computed(text):
         if kind not in {"date", "duration", "cycle"}:
             raise ValidationError(_("Unknown timer type."))
@@ -443,7 +447,9 @@ def next_time(kind, text, after, anchor=None):
     28 February, 31 March). Values (``=expression`` or ``{name}``) are worked out by the caller and
     their result passed here.
     """
-    if (text or "").strip().startswith("="):
+    if not isinstance(text, str):
+        text = ""
+    if text.strip().startswith("="):
         raise ExpressionError(_("Evaluate the timer expression first."))
     try:
         parsed = _timer(kind, text)

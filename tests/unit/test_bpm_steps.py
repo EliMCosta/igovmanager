@@ -67,7 +67,7 @@ LINEAR = [step("UT-0002", name="Draft", duration=3), step("MT-0003", ["UT-0002"]
 FORK = [
     step("UT-0002", name="Draft"),
     step("UT-0003", ["UT-0002"], name="Legal review", due_in="P2D"),
-    step("UT-0004", ["UT-0002"], name="Budget review", duration=0, evidence_required=True),
+    step("UT-0004", ["UT-0002"], name="Budget review", duration=1, evidence_required=True),
     step(
         "UT-0005", ["UT-0003", "UT-0004"], name="Approve", separate_from=["UT-0002"], description="Check both"
     ),
@@ -97,7 +97,7 @@ def test_fork_and_join_use_parallel_gateways_named_after_their_ends():
         ("UT-0004", "UT-0005"),
         ("UT-0005", "end"),
     }
-    assert graph["nodes"]["UT-0004"]["duration"] == 0
+    assert graph["nodes"]["UT-0004"]["duration"] == 1
     assert graph["nodes"]["UT-0005"]["separate_from"] == ["UT-0002"]
 
 
@@ -348,3 +348,24 @@ def test_start_and_end_keep_their_names_and_new_ones_get_a_default():
 def test_a_new_step_skips_the_temporary_ids_already_in_use():
     xml = generate([step("Step_2"), step(""), step("", ["Step_2"])])
     assert [s["code"] for s in read(xml)[0]] == ["Step_2", "Step_3", "Step_4"]
+
+
+@pytest.mark.parametrize(
+    "bad_code",
+    ["Start_1", "End_1", "PRC", "join_UT-0002", "split_UT-0002", " UT-0002 "],
+)
+def test_reserved_or_invalid_step_codes_are_refused(bad_code):
+    with pytest.raises(ValidationError):
+        generate([step(bad_code)])
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [step("UT-0002", separate_from=["UT-0002"])],
+        [step("UT-0002", separate_from=["UT-9999"])],
+    ],
+)
+def test_invalid_separate_from_references_are_refused(steps):
+    with pytest.raises(ValidationError):
+        generate(steps)

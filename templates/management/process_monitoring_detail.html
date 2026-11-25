@@ -1,6 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n static igovmanager %}
 {% block title %}{{ entry.name }} · {% translate "Execution monitoring" %}{% endblock %}
+{% block head_extra %}{% if editor_config.xml %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
@@ -14,12 +15,12 @@
 {% include "management/_process_monitoring_status.html" %}
 {% include "management/_process_monitoring_period.html" %}
 {% if summary.period_before_coverage %}
-<p class="panel mb-4" role="status">
+<p class="ui-alert ui-alert-warning mb-4" role="status">
   <span class="ui-badge ui-tone-warning">{% translate "Partial collection" %}</span> {% if summary.observed_since %}{% blocktranslate with since=summary.observed_since|date:"SHORT_DATE_FORMAT" %}The period starts before the first observed event ({{ since }}); earlier activity is not counted.{% endblocktranslate %}{% else %}{% translate "No execution has been observed in your scope yet. Figures show no data rather than zero." %}{% endif %}
 </p>
 {% endif %}
 {% if unobserved %}
-<p class="panel mb-4" role="status">
+<p class="ui-alert ui-alert-warning mb-4" role="status">
   <span class="ui-badge ui-tone-warning">{% translate "Not observed" %}</span> {% blocktranslate count counter=unobserved %}{{ counter }} open record predates collection and is not included. An administrator can reconstruct history from the audit log.{% plural %}{{ counter }} open records predate collection and are not included. An administrator can reconstruct history from the audit log.{% endblocktranslate %}</p>
 {% endif %}
 
@@ -88,11 +89,11 @@
     <table class="ui-table align-top" aria-labelledby="measures-heading">
       <thead>
         <tr>
-          <th>{% translate "Measure" %}</th>
-          <th class="ui-cell-numeric">{% translate "Value" %}</th>
-          <th class="ui-cell-numeric">{% translate "Denominator" %}</th>
-          <th class="ui-cell-numeric">{% translate "Excluded" %}</th>
-          <th>{% translate "Formula and population" %}</th>
+          <th scope="col">{% translate "Measure" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Value" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Denominator" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Excluded" %}</th>
+          <th scope="col">{% translate "Formula and population" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -127,9 +128,9 @@
   <form method="get" class="flex flex-wrap items-end gap-3 mb-2" action="{% url 'management:bpm-start' process.pk %}" aria-label="{% blocktranslate with name=process.name %}Open improvement of {{ name }}{% endblocktranslate %}">
     {% scope_fields %}<input type="hidden" name="workflow" value="{{ key }}"><input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}">
     <div>
-      <label class="block text-sm" for="improvement-measure-{{ forloop.counter }}">{% translate "Measure" %}</label><select class="ui-select" id="improvement-measure-{{ forloop.counter }}" name="measure">{% for value, label in improvement.measures %}<option value="{{ value }}"{% if value == improvement.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+      <label class="ui-label" for="improvement-measure-{{ forloop.counter }}">{% translate "Measure" %}</label><select class="ui-select" id="improvement-measure-{{ forloop.counter }}" name="measure">{% for value, label in improvement.measures %}<option value="{{ value }}"{% if value == improvement.selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
     </div>
-    <button class="ui-button ui-button-secondary">{% blocktranslate with name=process.name %}Open improvement of {{ name }}{% endblocktranslate %}</button>
+    <button class="ui-button ui-button-secondary" type="submit">{% blocktranslate with name=process.name %}Open improvement of {{ name }}{% endblocktranslate %}</button>
   </form>
   {% endfor %}
 </section>
@@ -142,16 +143,16 @@
     <table class="ui-table" aria-labelledby="queues-heading">
       <thead>
         <tr>
-          <th>{% translate "Activity" %}</th>
-          <th class="ui-cell-numeric">{% translate "Waiting now" %}</th>
-          <th class="ui-cell-numeric">{% translate "Oldest waiting (days)" %}</th>
-          <th class="ui-cell-numeric">{% translate "Stays finished in the period" %}</th>
-          <th class="ui-cell-numeric">{% translate "Median stay (days)" %}</th>
-          {% if engine_scope %}<th class="ui-cell-numeric">{% translate "80th percentile (days)" %}</th>{% endif %}
-          <th class="ui-cell-numeric">{% translate "90th percentile (days)" %}</th>
-          <th class="ui-cell-numeric">{% translate "Target (days)" %}</th>
-          <th class="ui-cell-numeric">{% translate "Past the target now" %}</th>
-          <th class="ui-cell-numeric">{% translate "Finished within the target" %}</th>
+          <th scope="col">{% translate "Activity" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Waiting now" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Oldest waiting (days)" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Stays finished in the period" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Median stay (days)" %}</th>
+          {% if engine_scope %}<th scope="col" class="ui-cell-numeric">{% translate "80th percentile (days)" %}</th>{% endif %}
+          <th scope="col" class="ui-cell-numeric">{% translate "90th percentile (days)" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Target (days)" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Past the target now" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Finished within the target" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -191,14 +192,14 @@
     <p class="text-muted">{% translate "How many calendar days each activity, or the whole execution, should take. Targets are for observation: they apply to every unit's executions and don't change the records' own deadlines." %}</p>
   </div>
   {% if can_set_targets %}
-  <form method="post" action="{% url 'management:process-monitoring-targets' key %}" class="grid md:grid-cols-3 gap-3">{% csrf_token %}
+  <form method="post" action="{% scope_link %}{% url 'management:process-monitoring-targets' key %}{% endscope_link %}" class="grid md:grid-cols-3 gap-3">{% csrf_token %}
     {% for field in target_fields %}
     <div>
-      <label class="block text-sm" for="target-{{ forloop.counter }}">{{ field.name }}</label><input class="ui-input" type="number" min="1" max="3650" step="1" id="target-{{ forloop.counter }}" name="target:{{ field.activity }}" value="{{ field.days|default_if_none:'' }}" aria-describedby="target-hint">
+      <label class="ui-label" for="target-{{ forloop.counter }}">{{ field.name }}</label><input class="ui-input" type="number" min="1" max="3650" step="1" id="target-{{ forloop.counter }}" name="target:{{ field.activity }}" value="{{ field.days|default_if_none:'' }}" aria-describedby="target-hint">
     </div>
     {% endfor %}
     <p class="text-sm text-muted md:col-span-3" id="target-hint">{% translate "Leave a field empty for no target." %}</p>
-    <div class="md:col-span-3"><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save targets") %}</button></div>
+    <div class="md:col-span-3"><button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="save" label=_("Save targets") %}</button></div>
   </form>
   {% else %}
   <dl class="grid grid-cols-2 md:grid-cols-4 gap-4">
@@ -218,28 +219,28 @@
     {% translate "Median cycle time (days)" as cycle_title %}{% include "management/_process_monitoring_chart.html" with chart=cycle_chart title=cycle_title digits="1" %}
   </div>
   <details class="mt-2"><summary>{% translate "Show as table" %}</summary>
-    <table class="ui-table ui-table-compact mt-2">
+    <div data-scroll-region class="ui-table-scroll operational-table mt-2"><table class="ui-table ui-table-compact" aria-label="{% translate 'History (last 12 months, by completion month)' %}">
       <thead>
         <tr>
-          <th>{% translate "Month" %}</th>
-          <th class="ui-cell-numeric">{% translate "Completed" %}</th>
-          <th class="ui-cell-numeric">{% translate "With complete history" %}</th>
-          <th class="ui-cell-numeric">{% translate "Median cycle time (days)" %}</th>
+          <th scope="col">{% translate "Month" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Completed" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "With complete history" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Median cycle time (days)" %}</th>
         </tr>
       </thead>
     <tbody>
       {% for row in series %}
       <tr>
-        <td>{{ row.month|date:"F Y" }}</td>
-        <td class="ui-cell-numeric">{{ row.completed }}</td>
-        <td class="ui-cell-numeric">{{ row.with_history }}</td>
-        <td class="ui-cell-numeric">
+        <td data-label="{% translate 'Month' %}">{{ row.month|date:"F Y" }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Completed' %}">{{ row.completed }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'With complete history' %}">{{ row.with_history }}</td>
+        <td class="ui-cell-numeric" data-label="{% translate 'Median cycle time (days)' %}">
           {% if row.median is None %}—{% else %}{{ row.median|floatformat:1 }}{% endif %}
         </td>
       </tr>
       {% endfor %}
     </tbody>
-    </table>
+    </table></div>
   </details>
   {% if cycle_chart.target is None %}
   <p class="text-sm text-muted mt-2">{% translate "No target: link an organizational process indicator to the median cycle time to compare." %}</p>
@@ -257,7 +258,7 @@
     <h3>
       <a href="{% scope_link %}{% url 'management:indicator-detail' indicator.pk %}{% endscope_link %}">{{ indicator.code|record_code }} · {{ indicator.name }}</a>
     </h3>
-    <p class="text-sm text-muted">{{ indicator.process.code|record_code }} · {{ indicator.unit|default:"" }} · {% translate "Target" %} {{ indicator.get_direction_display }} {{ indicator.target_value|localized_number }} {{ indicator.unit_of_measure.display_label }} · {% if row.source %}{% translate "Prepared from" %}: {{ row.source.get_measure_display }}{% elif row.other_workflow %}{% translate "Prepared from another workflow" %}: {{ row.other_workflow }}{% else %}{% translate "Not linked to an operational measure" %}{% endif %}
+    <p class="text-sm text-muted">{{ indicator.process.code|record_code }}{% if indicator.unit %} · {{ indicator.unit }}{% endif %} · {% translate "Target" %} {{ indicator.get_direction_display }} {{ indicator.target_value|localized_number }} {{ indicator.unit_of_measure.display_label }} · {% if row.source %}{% translate "Prepared from" %}: {{ row.source.get_measure_display }}{% elif row.other_workflow %}{% translate "Prepared from another workflow" %}: {{ row.other_workflow }}{% else %}{% translate "Not linked to an operational measure" %}{% endif %}
     </p>
     {% if row.approved %}
     <p class="text-sm">{% translate "Approved" %}: {% for measurement in row.approved %}{{ measurement.period_end|date:"SHORT_DATE_FORMAT" }} = {{ measurement.actual_value|localized_number }} {{ indicator.unit_of_measure.display_label }}{% if not forloop.last %}; {% endif %}{% endfor %}
@@ -270,19 +271,19 @@
       <span class="ui-badge ui-tone-warning">{% translate "Recalculated value differs" %}</span> {% blocktranslate with value=row.check.value|default:"—" %}Today's events give {{ value }} for the latest approved period. The approved value, formula and evidence stay unchanged.{% endblocktranslate %}</p>
     {% endif %}
     <div class="flex flex-wrap gap-4 mt-2">
-      {% if row.can_link %}<form method="post" action="{% url 'management:process-monitoring-indicator-source' key %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}<input type="hidden" name="indicator" value="{{ indicator.pk }}">
+      {% if row.can_link %}<form method="post" action="{% scope_link %}{% url 'management:process-monitoring-indicator-source' key %}{% endscope_link %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}<input type="hidden" name="indicator" value="{{ indicator.pk }}">
       <div>
-        <label class="block text-sm" for="measure-{{ indicator.pk }}">{% translate "Operational measure" %}</label><select class="ui-select" id="measure-{{ indicator.pk }}" name="measure"><option value="">{% translate "None" %}</option>{% for value, label in measure_choices %}<option value="{{ value }}"{% if row.source and row.source.measure == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+        <label class="ui-label" for="measure-{{ indicator.pk }}">{% translate "Operational measure" %}</label><select class="ui-select" id="measure-{{ indicator.pk }}" name="measure"><option value="">{% translate "None" %}</option>{% for value, label in measure_choices %}<option value="{{ value }}"{% if row.source and row.source.measure == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
       </div>
-      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save link") %}</button></form>{% endif %}
-      {% if row.source and row.can_measure %}<form method="post" action="{% url 'management:process-monitoring-measurement-prepare' key %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}<input type="hidden" name="indicator" value="{{ indicator.pk }}">
+      <button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="save" label=_("Save link") %}</button></form>{% endif %}
+      {% if row.source and row.can_measure %}<form method="post" action="{% scope_link %}{% url 'management:process-monitoring-measurement-prepare' key %}{% endscope_link %}" class="flex flex-wrap items-end gap-2">{% csrf_token %}<input type="hidden" name="indicator" value="{{ indicator.pk }}">
       <div>
-        <label class="block text-sm" for="prepare-start-{{ indicator.pk }}">{% translate "From" %}</label><input class="ui-input" type="date" id="prepare-start-{{ indicator.pk }}" name="start" value="{{ default_period.0|date:'Y-m-d' }}" required>
+        <label class="ui-label" for="prepare-start-{{ indicator.pk }}">{% translate "From" %}</label><input class="ui-input" type="date" id="prepare-start-{{ indicator.pk }}" name="start" value="{{ default_period.0|date:'Y-m-d' }}" required>
       </div>
       <div>
-        <label class="block text-sm" for="prepare-end-{{ indicator.pk }}">{% translate "To" %}</label><input class="ui-input" type="date" id="prepare-end-{{ indicator.pk }}" name="end" value="{{ default_period.1|date:'Y-m-d' }}" required>
+        <label class="ui-label" for="prepare-end-{{ indicator.pk }}">{% translate "To" %}</label><input class="ui-input" type="date" id="prepare-end-{{ indicator.pk }}" name="end" value="{{ default_period.1|date:'Y-m-d' }}" required>
       </div>
-      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Prepare draft measurement") %}</button></form>{% endif %}
+      <button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="open" label=_("Prepare draft measurement") %}</button></form>{% endif %}
     </div>
   </article>{% endwith %}
   {% endfor %}
@@ -292,8 +293,7 @@
 </section>
 
 {% if editor_config.xml %}
-<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
-<section class="panel bpm-editor mb-4" aria-labelledby="diagram-heading" data-bpm-editor data-ready="{% translate 'Diagram ready. Badges show executions waiting in each activity.' %}" data-load-error="{% translate 'Could not open the diagram. The queue table above has the same figures.' %}">
+<section class="panel bpm-editor mb-4" aria-labelledby="diagram-heading" data-bpm-editor data-ready="{% translate 'Diagram ready. Badges show executions waiting in each activity.' %}" data-load-error="{% translate 'Could not open the diagram. The queue table above has the same figures.' %}" data-overlay-label="{% translate 'Waiting executions: {count}' %}">
   {{ editor_config|json_script:"bpm-config" }}
   <h2 id="diagram-heading">{% translate "Where executions are waiting" %}</h2>
   {% if entry.url %}<p class="text-sm text-muted">{% translate "The version in force, as the platform executes it. Badges show the instances waiting in each activity." %}</p>{% else %}<p class="text-sm text-muted">{% blocktranslate with version=definition.catalog_version %}Catalog {{ version }}. Only activities whose events are validated against this diagram carry badges; the diagram documents the process and does not control it.{% endblocktranslate %}</p>{% endif %}

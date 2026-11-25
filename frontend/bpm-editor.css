@@ -1,30 +1,85 @@
 .bpm-model-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 310px); gap: 1rem; }
 .bpm-model-layout:not(:has(.bpm-properties, .bpm-side)) { grid-template-columns: minmax(0, 1fr); }
 .bpm-side { min-width: 0; }
-.bpm-canvas { height: 520px; min-width: 0; background: #fff; color: #17212f; border: 1px solid #667085; border-radius: .5rem; overflow: hidden; }
-.bpm-properties { height: 520px; overflow: auto; min-width: 0; background: #fff; color: #17212f; }
+/* BPMN SVG shapes draw dark strokes by spec, so the diagram canvas stays light in both themes. */
+.bpm-canvas { height: 520px; min-width: 0; background: #fff; color: #17212f; color-scheme: light; border: 1px solid var(--gov-border-strong); border-radius: var(--gov-radius); overflow: hidden; }
+.bpm-properties { height: 520px; overflow: auto; min-width: 0; background: var(--gov-surface); color: var(--gov-ink); border: 1px solid var(--gov-border); border-radius: var(--gov-radius); }
+.bpm-properties .bio-theme-parent,
+.bpm-properties .bio-properties-panel {
+  --bio-surface: var(--gov-surface);
+  --bio-surface-overlay: var(--gov-surface-raised);
+  --bio-surface-subtle: var(--gov-bg);
+  --bio-surface-medium: var(--gov-bg-strong);
+  --bio-surface-strong: var(--gov-border);
+  --bio-surface-inverted: var(--gov-ink);
+  --bio-text: var(--gov-ink);
+  --bio-text-subtle: var(--gov-ink-soft);
+  --bio-text-subtlest: var(--gov-muted);
+  --bio-text-on-primary: var(--gov-on-solid);
+  --bio-text-on-inverted: var(--gov-surface);
+  --bio-border: var(--gov-border);
+  --bio-border-subtle: var(--gov-border-soft);
+  --bio-border-disabled: var(--gov-border-soft);
+  --bio-border-input: var(--gov-border-strong);
+  --bio-primary: var(--gov-primary-solid);
+  --bio-primary-hover: var(--gov-primary-pressed);
+  --bio-primary-surface: var(--gov-primary-soft);
+  --bio-primary-surface-strong: var(--gov-selected);
+  --bio-neutral: var(--gov-ink-soft);
+  --bio-danger: var(--gov-danger-solid);
+  --bio-danger-hover: var(--gov-danger);
+  --bio-danger-surface: var(--gov-danger-soft);
+  --bio-danger-surface-subtle: var(--gov-danger-soft);
+  --bio-warning: var(--gov-warning-solid);
+  --bio-warning-hover: var(--gov-warning);
+  --bio-warning-text: var(--gov-warning);
+  --bio-warning-surface: var(--gov-warning-soft);
+  --bio-info: var(--gov-info);
+  --bio-focus: var(--gov-primary);
+  --bio-radius-sm: var(--gov-radius-sm);
+  --bio-radius-lg: var(--gov-radius);
+  --text-error-color: var(--gov-danger);
+  --accent-color: var(--gov-primary);
+  --accent-hover-color: var(--gov-primary-dark);
+  --accent-badge-background-color: var(--gov-primary-solid);
+  --accent-badge-color: var(--gov-on-solid);
+  --error-badge-background-color: var(--gov-danger-solid);
+  --error-badge-color: var(--gov-on-solid);
+  --warning-badge-background-color: var(--gov-warning-soft);
+  --warning-badge-color: var(--gov-warning);
+  --checkbox-checked-background-color: var(--gov-primary-solid);
+  --checkbox-checked-border-color: var(--gov-primary-solid);
+}
 .bpm-error { color: var(--gov-danger); font-weight: 700; }
-.bpm-editor input[type=file] { max-width: 15rem; }
+.bpm-import-label { position: relative; cursor: pointer; }
+.bpm-import-label input[type=file] { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.bpm-import-label:focus-within { outline: 3px solid var(--gov-primary); outline-offset: 2px; }
 .bpm-editor .djs-palette { background: #fff; color: #17212f; }
 .bpm-editor .djs-palette:not(.open) { display: none; }
-.bpm-editor { --bjsl-color-success: #277b0b; --bjsl-color-error: #b42318; }
+.bpm-editor { --bjsl-color-success: var(--gov-success-600); --bjsl-color-error: var(--gov-danger-600); }
 .bpm-editor .bjsl-button-warning, .bpm-editor .bjsl-button-inactive { color: #17212f; }
-.bpm-editor .bjsl-button-success { background-color: #277b0b; color: #fff; }
-.bpm-editor .bjsl-button-error { background-color: #b42318; color: #fff; }
-.bpm-editor button:focus-visible, .bpm-editor input:focus-visible, .bpm-editor textarea:focus-visible { outline: 3px solid var(--gov-primary, #175cd3); outline-offset: 2px; }
+.bpm-editor .bjsl-button-success { background-color: var(--gov-success-600); color: var(--gov-on-solid); }
+.bpm-editor .bjsl-button-error { background-color: var(--gov-danger-600); color: var(--gov-on-solid); }
+.bpm-editor button:focus-visible,
+.bpm-editor input:focus-visible,
+.bpm-editor select:focus-visible,
+.bpm-editor textarea:focus-visible,
+.bpm-editor .bpm-canvas:focus-visible { outline: 3px solid var(--gov-primary); outline-offset: 2px; }
 @media (max-width: 850px) { .bpm-model-layout { grid-template-columns: minmax(0, 1fr); } .bpm-properties { height: auto; max-height: 400px; } .bpm-canvas { height: 400px; } }
-.bpm-overlay-badge { display: inline-block; min-width: 1.5rem; padding: .125rem .375rem; border-radius: 999px; background: #2459b8; color: #fff; font: 600 12px/1.2 system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #fff; }
-.bpm-overlay-active:not(.djs-connection) .djs-visual > :nth-child(1) { stroke: #2459b8 !important; stroke-width: 3px !important; }
-.bpm-overlay-done:not(.djs-connection) .djs-visual > :nth-child(1) { fill: #e3f1df !important; stroke: #277b0b !important; }
-.bpm-overlay-done.djs-connection .djs-visual > path { stroke: #277b0b !important; stroke-width: 3px !important; }
-.bpm-overlay-incident:not(.djs-connection) .djs-visual > :nth-child(1) { stroke: #b42318 !important; stroke-width: 3px !important; }
-.bpm-incident-badge { display: inline-block; min-width: 1.5rem; padding: .125rem .375rem; border-radius: 999px; background: #b42318; color: #fff; font: 700 12px/1.2 system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.bpm-element-link .djs-hit { cursor: pointer; }
+.bpm-overlay-badge { display: inline-block; min-width: 1.5rem; padding: .125rem .375rem; border-radius: 999px; background: var(--gov-primary-600); color: var(--gov-on-solid); font: 600 12px/1.2 system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #fff; }
+.bpm-overlay-active:not(.djs-connection) .djs-visual > :nth-child(1) { stroke: var(--gov-primary-600) !important; stroke-width: 3px !important; }
+.bpm-overlay-done:not(.djs-connection) .djs-visual > :nth-child(1) { fill: var(--gov-success-50) !important; stroke: var(--gov-success-600) !important; }
+.bpm-overlay-done.djs-connection .djs-visual > path { stroke: var(--gov-success-600) !important; stroke-width: 3px !important; }
+.bpm-overlay-incident:not(.djs-connection) .djs-visual > :nth-child(1) { stroke: var(--gov-danger-600) !important; stroke-width: 3px !important; }
+.bpm-incident-badge { display: inline-block; min-width: 1.5rem; padding: .125rem .375rem; border-radius: 999px; background: var(--gov-danger-600); color: var(--gov-on-solid); font: 700 12px/1.2 system-ui, sans-serif; text-align: center; box-shadow: 0 0 0 2px #fff; }
 .bpm-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; margin: .75rem 0 0; padding: 0; list-style: none; font-size: .875rem; }
 .bpm-legend li { display: flex; align-items: center; gap: .375rem; }
-.bpm-legend-key { width: 1.25rem; height: .875rem; border: 3px solid; border-radius: .25rem; background: #fff; }
-.bpm-legend-active { border-color: #2459b8; }
-.bpm-legend-done { border-color: #277b0b; background: #e3f1df; }
-.bpm-legend-incident { border-color: #b42318; }
+.bpm-legend-key { width: 1.25rem; height: .875rem; border: 3px solid; border-radius: var(--gov-radius-sm); background: #fff; }
+.bpm-legend-active { border-color: var(--gov-primary-600); }
+.bpm-legend-done { border-color: var(--gov-success-600); background: var(--gov-success-50); }
+.bpm-legend-incident { border-color: var(--gov-danger-600); }
 .bpm-editor .bjsl-overlay li:is([data-rule="platform"], [data-rule="typed-task"]) .rule { display: none; }
 .bpm-problems ul { display: grid; gap: .25rem; padding-inline-start: 1.25rem; list-style: disc; }
-.bpm-problem { padding: 0; border: 0; background: none; color: var(--gov-primary, #175cd3); font: inherit; text-align: start; text-decoration: underline; cursor: pointer; }
+.bpm-problem { padding: 0; border: 0; border-radius: var(--gov-radius-sm); background: none; color: var(--gov-primary); font: inherit; text-align: start; text-decoration: underline; cursor: pointer; }
+.bpm-problem-text { color: var(--gov-ink); }

@@ -59,6 +59,13 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.locator('[data-bpm-properties] [data-group-id]').first()).toHaveAttribute('data-group-id', 'group-govtic-execution');
       await expect(execution.locator('[data-entry-id="govtic-performer"] select')).toHaveValue('user');
       await expect(execution.locator('[data-entry-id="govtic-performer"] option[value="binding:executor"]')).toHaveText('Set when starting · Executor');
+      // Planned duration enforces 1..3650 bounds; invalid 0 is rejected cleanly.
+      const durationInput = execution.locator('[data-entry-id="govtic-duration"] input');
+      await expect(durationInput).toHaveAttribute('min', '1');
+      await expect(durationInput).toHaveAttribute('max', '3650');
+      await durationInput.fill('2');
+      await expect(durationInput).toHaveValue('2');
+      await durationInput.fill('');
       // The decision is one of the template's choice fields, which another template clears; evidence is a checkbox.
       const decision = execution.locator('[data-entry-id="govtic-decision"] select');
       const taskTemplate = execution.locator('[data-entry-id="govtic-template"] select');
@@ -85,6 +92,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       const canvas = await page.locator('[data-bpm-canvas]').boundingBox();
       // An empty spot of the canvas selects the process.
       await select(page.locator('[data-bpm-canvas]'), 'Process', { position: { x: canvas.width - 60, y: canvas.height - 60 } });
+      const marginInput = execution.locator('[data-entry-id="govtic-margin"] input');
+      await expect(marginInput).toHaveAttribute('min', '0');
+      await expect(marginInput).toHaveAttribute('max', '3650');
+      await marginInput.fill('0');
+      await expect(marginInput).toHaveValue('0');
+      await marginInput.fill('');
       await starting.locator('[data-entry-id="govtic-responsibility-0-name"] input').fill('Reviewer');
       await expect(starting.locator('[data-entry-id="govtic-responsibility-0-key"] input')).toHaveValue('reviewer');
       await expect(starting.getByRole('button', { name: 'Remove responsibility · Reviewer' })).toBeVisible();
@@ -220,12 +233,28 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
     } else if (data.step === 'incident') {
       await go(data.instance);
+      await expect(page.locator('head link[href*="bpm-editor.css"]')).toHaveCount(1);
+      await expect(page.locator('body link[href*="bpm-editor.css"]')).toHaveCount(0);
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
       await expect(page.locator('[data-bpm-canvas] [data-element-id="UT-0962"].bpm-overlay-incident')).toHaveCount(1);
       await expect(page.locator('[data-bpm-canvas] .bpm-incident-badge')).toHaveAttribute('title', 'Incident');
       await expect(page.locator('.bpm-legend')).toContainText('Incident');
       await expect(page.getByText('Retry opens the task again for its performers; Resolve ends this path.')).toBeVisible();
+      // Cancel instance requires explicit confirmation and dismissing keeps the instance open.
+      const cancelDetails = page.locator('details.workflow-action[data-destructive]');
+      await cancelDetails.locator('> summary').click();
+      await cancelDetails.locator('textarea[name="reason"]').fill('Verification dismiss check');
+      const cancelDialogPromise = new Promise(resolve => {
+        page.once('dialog', async dialog => { const message = dialog.message(); await dialog.dismiss(); resolve(message); });
+      });
+      await cancelDetails.locator('button[type="submit"]').click();
+      expect(await cancelDialogPromise).toContain('Cancel this process run');
+      await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Running');
+      await cancelDetails.locator('> summary').click();
       await check();
+      await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+      await check();
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; });
       await page.screenshot({ path: `${data.artifacts}/instance-incident.png`, fullPage: true });
     } else {
       await go(data.instance);
@@ -244,8 +273,12 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.screenshot({ path: `${data.artifacts}/instance-completed.png`, fullPage: true });
 
       await go(data.monitoring);
+      await expect(page.locator('head link[href*="bpm-editor.css"]')).toHaveCount(1);
+      await expect(page.locator('body link[href*="bpm-editor.css"]')).toHaveCount(0);
+      await expect(page.locator('table th:not([scope])')).toHaveCount(0);
       await check();
       await go(data.executions);
+      await expect(page.locator('table th:not([scope])')).toHaveCount(0);
       await expect(page.getByRole('link', { name: 'ACC-1' })).toBeVisible();
       await check();
       await page.screenshot({ path: `${data.artifacts}/monitoring-executions.png`, fullPage: true });

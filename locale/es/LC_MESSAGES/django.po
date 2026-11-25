@@ -79769,3 +79769,186 @@ msgstr "No tiene permiso para seguir este registro."
 
 msgid "You do not have access to the details of this task."
 msgstr "No tiene acceso a los detalles de esta tarea."
+
+msgid "Active tokens: {count}"
+msgstr "Tokens activos: {count}"
+
+msgid "Decline this referral?"
+msgstr "¿Rechazar esta derivación?"
+
+msgid "No linked service."
+msgstr "Ningún servicio vinculado."
+
+msgid "No planned steps."
+msgstr "No hay pasos planificados."
+
+msgid "No process models yet."
+msgstr "Aún no hay modelos de proceso."
+
+msgid "No saved activities yet."
+msgstr "Aún no hay actividades guardadas."
+
+msgid "No steps configured."
+msgstr "No hay pasos configurados."
+
+msgid "No steps defined yet."
+msgstr "Aún no hay pasos definidos."
+
+msgid "No tasks recorded in this period."
+msgstr "No hay tareas registradas en este período."
+
+msgid "Operations: {count}"
+msgstr "Operaciones: {count}"
+
+msgid "Referral status"
+msgstr "Estado de la derivación"
+
+msgid "Remove this context link?"
+msgstr "¿Eliminar este vínculo de contexto?"
+
+msgid "Replace the unsaved diagram with the imported file?"
+msgstr "¿Reemplazar el diagrama sin guardar por el archivo importado?"
+
+msgid "Saving model…"
+msgstr "Guardando modelo…"
+
+msgid "Stop offering this process to projects? Running project instances will continue."
+msgstr "¿Dejar de ofrecer este proceso a proyectos? Las instancias de proyecto en curso continuarán."
+
+msgid "Unable to confirm the save. Refresh the page and check your session before trying again."
+msgstr "No se pudo confirmar el guardado. Actualice la página y compruebe su sesión antes de intentarlo de nuevo."
+
+msgid "Waiting executions: {count}"
+msgstr "Ejecuciones en espera: {count}"
+
+msgid "Waive this delivery? It will stop blocking adoption."
+msgstr "¿Dispensar esta entrega? Dejará de bloquear la adopción."
+
+msgid "A flow cannot cross a subprocess boundary."
+msgstr "Un flujo no puede cruzar el límite de un subproceso."
+
+msgid "A process being retired cannot adopt a new version."
+msgstr "Un proceso en retiro no puede adoptar una nueva versión."
+
+msgid "A start or boundary event takes no incoming flow."
+msgstr "Un evento de inicio o de borde no admite un flujo de entrada."
+
+msgid "A variable name has only letters, digits and underscores, and does not start with a digit or underscore."
+msgstr "El nombre de una variable solo contiene letras, dígitos y guiones bajos, y no comienza con un dígito ni con un guion bajo."
+
+msgid "Add at least one start event to the executable process."
+msgstr "Agregue al menos un evento de inicio al proceso ejecutable."
+
+msgid "Add at least one step."
+msgstr "Agregue al menos un paso."
+
+msgid "An end event takes no outgoing flow."
+msgstr "Un evento de fin no admite un flujo de salida."
+
+msgid "BPMN element identifiers cannot be blank."
+msgstr "Los identificadores de elementos BPMN no pueden estar en blanco."
+
+msgid "Choose a monitored process that tracks executions."
+msgstr "Elija un proceso monitoreado que registre ejecuciones."
+
+msgid "Choose a valid operational measure."
+msgstr "Elija una medida operativa válida."
+
+msgid "Choose either an existing target or a destination manager, not both."
+msgstr "Elija un destino existente o un gestor del destino, no ambos."
+
+msgid "Choose either create or a destination manager, not both."
+msgstr "Elija crear o un gestor del destino, no ambos."
+
+msgid "Choose either create or an existing target, not both."
+msgstr "Elija crear o un destino existente, no ambos."
+
+msgid "Connect this event-based gateway to at least one event or receive task."
+msgstr "Conecte esta compuerta basada en eventos al menos a un evento o tarea de recepción."
+
+msgid "Connect this flow to two elements of the process."
+msgstr "Conecte este flujo a dos elementos del proceso."
+
+msgid "Do not send creation values when linking an existing record."
+msgstr "No envíe valores de creación al vincular un registro existente."
+
+msgid "Each responsibility must have a distinct key."
+msgstr "Cada responsabilidad debe tener una clave distinta."
+
+msgid "Enter a safety margin between 0 and 3,650 working days."
+msgstr "Indique un margen de seguridad entre 0 y 3.650 días hábiles."
+
+msgid "Enter a text value."
+msgstr "Indique un valor de texto."
+
+msgid "Enter the planned duration between 1 and 3,650 working days."
+msgstr "Indique la duración prevista entre 1 y 3.650 días hábiles."
+
+msgid "Enter the safety margin between 0 and 3,650 working days."
+msgstr "Indique el margen de seguridad entre 0 y 3.650 días hábiles."
+
+msgid "Every BPMN element must have an id."
+msgstr "Cada elemento BPMN debe tener un identificador."
+
+msgid "Inactive indicators cannot receive new measurements."
+msgstr "Los indicadores inactivos no pueden recibir nuevas mediciones."
+
+msgid "Invalid step code “%(code)s”."
+msgstr "Código de paso no válido: “%(code)s”."
+
+msgid "Only a list of steps takes a target date."
+msgstr "Solo una lista de pasos admite una fecha objetivo."
+
+msgid "Prepare a process model revision"
+msgstr "Preparar una revisión del modelo de proceso"
+
+msgid "Retired services cannot be linked."
+msgstr "No se pueden vincular servicios retirados."
+
+msgid "Select a process owner."
+msgstr "Seleccione un responsable del proceso."
+
+msgid "Select a valid kind of record."
+msgstr "Seleccione un tipo de registro válido."
+
+msgid "Select a valid reference process."
+msgstr "Seleccione un proceso de referencia válido."
+
+msgid "Select an active organization unit."
+msgstr "Seleccione una unidad organizativa activa."
+
+msgid "Select an active process owner before requesting publication."
+msgstr "Seleccione un responsable del proceso activo antes de solicitar la publicación."
+
+msgid "Select an active process owner before starting an improvement cycle."
+msgstr "Seleccione un responsable del proceso activo antes de iniciar un ciclo de mejora."
+
+msgid "Select the kind of record before setting the default process."
+msgstr "Seleccione el tipo de registro antes de definir el proceso predeterminado."
+
+msgid "Step code %(code)s is repeated."
+msgstr "El código de paso %(code)s está repetido."
+
+msgid "Step codes must be unique."
+msgstr "Los códigos de paso deben ser únicos."
+
+msgid "Step {code} cannot require separation from unknown step {other}."
+msgstr "El paso {code} no puede exigir separación del paso desconocido {other}."
+
+msgid "Step “%(code)s” cannot be separated from unknown step “%(other)s”."
+msgstr "El paso “%(code)s” no puede separarse del paso desconocido “%(other)s”."
+
+msgid "This element link was already removed."
+msgstr "Este vínculo del elemento ya fue eliminado."
+
+msgid "This process has no version available to start in projects."
+msgstr "Este proceso no tiene una versión disponible para iniciar en proyectos."
+
+msgid "Use a different message name for each message start event."
+msgstr "Use un nombre de mensaje diferente para cada evento de inicio de mensaje."
+
+msgid "Use each element id once."
+msgstr "Use cada identificador de elemento una sola vez."
+
+msgid "still set as the default process for its kind of record"
+msgstr "aún definido como el proceso predeterminado para su tipo de registro"

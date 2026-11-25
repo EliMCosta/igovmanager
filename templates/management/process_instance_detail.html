@@ -1,8 +1,8 @@
 {% extends "management/base.html" %}
 {% load i18n static igovmanager %}
 {% block title %}{{ process.name }}{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ process.code|record_code }}{% if heading %} · {{ process.name }}{% endif %}</span>
@@ -21,22 +21,22 @@
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% if reads_process %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-detail' process.pk %}#execution{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to process") %}</a>{% endif %}
     {% if instance.project_id %}{% module_link "management:project-processes" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-processes' instance.project_id %}{% endscope_link %}">{% translate "Project processes" %}</a>{% endmodule_link %}{% endif %}
-    {% if can_suspend or can_resume %}<details class="workflow-action">
+    {% if can_suspend or can_resume %}<details class="workflow-action" name="instance-action">
       <summary class="ui-button ui-button-secondary">{% if can_suspend %}{% include "_action_icon.html" with name="pause" label=_("Suspend instance") %}{% else %}{% include "_action_icon.html" with name="play" label=_("Resume instance") %}{% endif %}</summary>
       <form method="post" action="{% scope_link %}{% if can_suspend %}{% url 'management:process-instance-suspend' instance.pk %}{% else %}{% url 'management:process-instance-resume' instance.pk %}{% endif %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
         <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
-        <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
-        <p class="text-muted">{% if can_suspend %}{% translate "Its steps wait and its tasks can't be completed until it resumes; what reaches it meanwhile applies then." %}{% else %}{% translate "Its steps go on, and what reached it while suspended applies now." %}{% endif %}</p>
-        <button class="ui-button ui-button-primary">{% if can_suspend %}{% include "_action_icon.html" with name="pause" label=_("Suspend instance") %}{% else %}{% include "_action_icon.html" with name="play" label=_("Resume instance") %}{% endif %}</button>
+        <p class="ui-hint">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
+        <p class="ui-hint">{% if can_suspend %}{% translate "Its steps wait and its tasks can't be completed until it resumes; what reaches it meanwhile applies then." %}{% else %}{% translate "Its steps go on, and what reached it while suspended applies now." %}{% endif %}</p>
+        <button class="ui-button ui-button-primary" type="submit">{% if can_suspend %}{% include "_action_icon.html" with name="pause" label=_("Suspend instance") %}{% else %}{% include "_action_icon.html" with name="play" label=_("Resume instance") %}{% endif %}</button>
       </form>
     </details>{% endif %}
-    {% if can_cancel %}<details class="workflow-action">
+    {% if can_cancel %}<details class="workflow-action" name="instance-action" data-destructive>
       <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel instance") %}</summary>
       <form method="post" action="{% scope_link %}{% url 'management:process-instance-cancel' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
         <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
-        <p class="text-muted">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
-        <p class="text-muted">{% translate "Cancelling ends the instance and its open tasks." %}</p>
-        <button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="delete" label=_("Cancel instance") %}</button>
+        <p class="ui-hint">{% translate "Don't write case or personal data here: it is kept in the audit trail." %}</p>
+        <p class="ui-hint">{% translate "Cancelling ends the instance and its open tasks." %}</p>
+        <button class="ui-button ui-button-destructive" type="submit" data-confirm="{% translate 'Cancel this process run and its open tasks?' %}">{% include "_action_icon.html" with name="delete" label=_("Cancel instance") %}</button>
       </form>
     </details>{% endif %}
   </div>
@@ -45,7 +45,6 @@
 <section class="panel mb-4" aria-labelledby="current-heading">
   <div class="panel-heading">
     <h2 id="current-heading">{% if instance.ended_at %}{% translate "Execution summary" %}{% else %}{% translate "Current activity" %}{% endif %}</h2>
-    {% if instance.is_test %}<span class="ui-badge ui-tone-info">{% translate "Test run" %}</span>{% endif %}
   </div>
   {% if not instance.ended_at and last_activity %}
   <p class="mb-2"><strong>{% translate "Last activity" %}</strong> {{ last_activity.name }} · {{ last_activity.get_state_display }}{% if last_activity.outcome %} · {{ last_activity.outcome }}{% endif %} · {{ last_activity.left_at|date:"SHORT_DATETIME_FORMAT" }}</p>
@@ -83,16 +82,16 @@
     <form method="post" action="{% scope_link %}{% url 'management:process-instance-correct' instance.pk %}{% endscope_link %}" class="workflow-popover">{% csrf_token %}
       <label class="ui-label">{% translate "Variable" %}<input class="ui-input" name="name" required></label>
       <label class="ui-label">{% translate "Value" %}<input class="ui-input" name="value"></label>
-      <p class="text-muted">{% translate "Text is taken as written; {name} inserts a value; start with = to compute, such as =1200 for a number." %}</p>
+      <p class="ui-hint">{% translate "Text is taken as written; {name} inserts a value; start with = to compute, such as =1200 for a number." %}</p>
       <label class="ui-label">{% translate "Reason" %}<textarea class="ui-input" name="reason" rows="3" required></textarea></label>
-      <p class="text-muted">{% translate "Auditors read the variable's name and the reason, not the value." %}</p>
-      <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="edit" label=_("Correct") %}</button>
+      <p class="ui-hint">{% translate "Auditors read the variable's name and the reason, not the value." %}</p>
+      <button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="edit" label=_("Correct") %}</button>
     </form>
   </details>{% endif %}
   {% for incident in open_incidents %}{% include "management/_process_incident.html" %}{% empty %}<p>{% translate "No open incidents." %}</p>{% endfor %}
 </section>
 
-<section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'The diagram could not be displayed.' %}" data-incident="{% translate 'Incident' %}">
+<section class="panel bpm-editor mb-4" data-bpm-editor data-ready="{% translate 'Model ready.' %}" data-load-error="{% translate 'The diagram could not be displayed.' %}" data-incident="{% translate 'Incident' %}" data-overlay-label="{% translate 'Active tokens: {count}' %}">
   {{ editor_config|json_script:"bpm-config" }}
   <h2>{% translate "BPMN 2.0 diagram" %}</h2>
   <div class="flex flex-wrap gap-2 my-4">
@@ -115,11 +114,11 @@
 {% if schedule is not None %}
 <section class="panel mb-4" aria-labelledby="schedule-heading">
   <h2 id="schedule-heading">{% translate "Planned steps" %}</h2>
-  <p>{% translate "Projected end" %}: {{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.schedule_status %} · {{ instance.get_schedule_status_display }}{% endif %}{% if can_read_data and instance.target_date %} · {% translate "Target date" %}: {{ instance.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if instance.baseline_end %} · {% translate "Baseline end" %}: {{ instance.baseline_end|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
+  <p>{% translate "Projected end" %}: {{ instance.projected_end|date:"SHORT_DATE_FORMAT"|default:"—" }}{% if instance.schedule_status %} <span class="ui-badge ui-tone-{% if instance.schedule_status == 'LATE' %}danger{% elif instance.schedule_status == 'AT_RISK' %}warning{% else %}success{% endif %}">{{ instance.get_schedule_status_display }}</span>{% endif %}{% if can_read_data and instance.target_date %} · {% translate "Target date" %}: {{ instance.target_date|date:"SHORT_DATE_FORMAT" }}{% endif %}{% if instance.baseline_end %} · {% translate "Baseline end" %}: {{ instance.baseline_end|date:"SHORT_DATE_FORMAT" }}{% endif %}</p>
   <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table" aria-labelledby="schedule-heading">
-    <thead><tr><th>{% translate "Element" %}</th><th>{% translate "Planned start" %}</th><th>{% translate "Planned end" %}</th><th>{% translate "Status" %}</th></tr></thead>
+    <thead><tr><th scope="col">{% translate "Element" %}</th><th scope="col">{% translate "Planned start" %}</th><th scope="col">{% translate "Planned end" %}</th><th scope="col">{% translate "Status" %}</th></tr></thead>
     <tbody>
-      {% for row in schedule %}<tr><td data-label="{% translate 'Element' %}">{{ row.code|record_code }}{% if row.name != row.code %} · {{ row.name }}{% endif %}</td><td class="ui-cell-labelled" data-label="{% translate 'Planned start' %}">{{ row.start|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-labelled" data-label="{% translate 'Planned end' %}">{{ row.end|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ row.status|default:"—" }}</td></tr>{% endfor %}
+      {% for row in schedule %}<tr><td data-label="{% translate 'Element' %}">{{ row.code|record_code }}{% if row.name != row.code %} · {{ row.name }}{% endif %}</td><td class="ui-cell-labelled" data-label="{% translate 'Planned start' %}">{{ row.start|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-labelled" data-label="{% translate 'Planned end' %}">{{ row.end|date:"SHORT_DATE_FORMAT" }}</td><td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ row.status|default:"—" }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "No planned steps." %}</td></tr>{% endfor %}
     </tbody>
   </table></div>
 </section>
@@ -143,10 +142,10 @@
 <section class="panel mb-4" id="process-variables" aria-labelledby="variables-heading">
   <h2 id="variables-heading">{% translate "Variables" %}</h2>
   {% if variables %}
-  <div data-scroll-region class="ui-table-scroll"><table class="ui-table" aria-labelledby="variables-heading">
-    <thead><tr><th>{% translate "Name" %}</th><th>{% translate "Value" %}</th></tr></thead>
+  <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table" aria-labelledby="variables-heading">
+    <thead><tr><th scope="col">{% translate "Name" %}</th><th scope="col">{% translate "Value" %}</th></tr></thead>
     <tbody>
-      {% for key, value, summary in variables %}<tr><td><code>{{ key }}</code></td>{% if summary %}<td><details><summary>{{ summary }}</summary><pre class="payload-preview compact-json">{{ value|pretty_json }}</pre></details></td>{% else %}<td class="whitespace-pre-wrap break-words">{{ value }}</td>{% endif %}</tr>{% endfor %}
+      {% for key, value, summary in variables %}<tr><td data-label="{% translate 'Name' %}"><code>{{ key }}</code></td>{% if summary %}<td data-label="{% translate 'Value' %}"><details><summary>{{ summary }}</summary><pre class="payload-preview compact-json">{{ value|pretty_json }}</pre></details></td>{% else %}<td class="whitespace-pre-wrap break-words" data-label="{% translate 'Value' %}">{{ value }}</td>{% endif %}</tr>{% endfor %}
     </tbody>
   </table></div>
   {% else %}<p>{% translate "No variables." %}</p>{% endif %}
@@ -156,24 +155,24 @@
 <details class="panel mb-4" id="process-history"{% if history|length <= 5 %} open{% endif %}>
   <summary>{% translate "History" %} ({{ history|length }})</summary>
   {% if history %}
-  <div data-scroll-region class="ui-table-scroll"><table class="ui-table">
+  <div data-scroll-region class="ui-table-scroll operational-table mt-2"><table class="ui-table" aria-label="{% translate 'History' %}">
     <thead>
-      <tr><th>{% translate "Element" %}</th><th>{% translate "Status" %}</th><th>{% translate "Decision" %}</th><th>{% translate "Entered" %}</th><th>{% translate "Left" %}</th><th>{% translate "Time taken" %}</th></tr>
+      <tr><th scope="col">{% translate "Element" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col">{% translate "Decision" %}</th><th scope="col">{% translate "Entered" %}</th><th scope="col">{% translate "Left" %}</th><th scope="col">{% translate "Time taken" %}</th></tr>
     </thead>
     <tbody>
       {% for token in history %}
       <tr>
-        <td>{{ token.code|record_code }}{% if token.name != token.code %} · {{ token.name }}{% endif %}</td>
-        <td>{{ token.get_state_display }}{% if token.note and token.note|slice:":8" != "sending:" %} · {{ token.note }}{% endif %}</td>
-        <td>{{ token.outcome|default:"—" }}</td>
-        <td>{{ token.entered_at|date:"SHORT_DATETIME_FORMAT" }}</td>
-        <td>{{ token.left_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</td>
-        <td>{% if token.left_at %}{{ token.entered_at|timesince:token.left_at }}{% else %}—{% endif %}</td>
+        <td data-label="{% translate 'Element' %}">{{ token.code|record_code }}{% if token.name != token.code %} · {{ token.name }}{% endif %}</td>
+        <td data-label="{% translate 'Status' %}">{{ token.get_state_display }}{% if token.note and token.note|slice:":8" != "sending:" %} · {{ token.note }}{% endif %}</td>
+        <td data-label="{% translate 'Decision' %}">{{ token.outcome|default:"—" }}</td>
+        <td data-label="{% translate 'Entered' %}">{{ token.entered_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+        <td data-label="{% translate 'Left' %}">{{ token.left_at|date:"SHORT_DATETIME_FORMAT"|default:"—" }}</td>
+        <td data-label="{% translate 'Time taken' %}">{% if token.left_at %}{{ token.entered_at|timesince:token.left_at }}{% else %}—{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table></div>
-  {% endif %}
+  {% else %}<p class="mt-3 text-muted">{% translate "No history events yet." %}</p>{% endif %}
 </details>
 {% endblock %}
 

@@ -12,7 +12,7 @@
   {% for step in next_steps %}<li><a href="{% scope_link %}{% url 'management:task-detail' step.task.pk %}{% endscope_link %}">{{ step.title }}</a> · {{ step.task.get_status_display }} · {% translate "until" %} {{ step.projected_end|date:"SHORT_DATE_FORMAT" }}{% if step.projected_end < today %} <span class="ui-badge ui-tone-danger">{% translate "Overdue" %}</span>{% endif %}</li>{% endfor %}
 </ul>
 {% endif %}{% if can_cancel %}
-<form method="post" action="{% scope_link %}{% url 'management:flow-cancel' flow_type.code subject.pk %}{% endscope_link %}">{% csrf_token %}<label for="flow-cancel-reason">{% translate "Reason" %}</label><input id="flow-cancel-reason" name="reason" class="ui-input" required><button class="ui-button ui-button-destructive" data-confirm="{% translate "Cancel this flow and all its open tasks?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel flow and its open tasks") %}</button></form>
+<form method="post" action="{% scope_link %}{% url 'management:flow-cancel' flow_type.code subject.pk %}{% endscope_link %}" class="flex flex-wrap items-end gap-2 mt-3">{% csrf_token %}<div><label class="ui-label" for="flow-cancel-reason-{{ flow_type.code }}">{% translate "Reason" %}</label><input id="flow-cancel-reason-{{ flow_type.code }}" name="reason" class="ui-input" required></div><button class="ui-button ui-button-destructive" type="submit" data-confirm="{% translate "Cancel this flow and all its open tasks?" %}">{% include "_action_icon.html" with name="delete" label=_("Cancel flow and its open tasks") %}</button></form>
 {% endif %}
 {% else %}{% if run %}
 <p>{% translate "Last flow" %}: {% include "management/_flow_status_badge.html" %} {{ run.label }} · {{ run.started_on|date:"SHORT_DATE_FORMAT" }}</p>

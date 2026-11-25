@@ -25,7 +25,7 @@
         {% else %}
         {% module_link "management:process-project-use" hide %}<form method="post" action="{% scope_link %}{% url 'management:process-project-use' process.pk %}{% endscope_link %}">{% csrf_token %}
           <input type="hidden" name="enable" value="{% if bpms.live.project_use %}0{% else %}1{% endif %}">
-          {% if bpms.live.project_use %}<button class="ui-button ui-button-small ui-button-secondary" type="submit">{% include "_action_icon.html" with name="reject" label=_("Stop offering to projects") %}</button>
+          {% if bpms.live.project_use %}<button class="ui-button ui-button-small ui-button-secondary" type="submit" data-confirm="{% translate 'Stop offering this process to projects? Running project instances will continue.' %}">{% include "_action_icon.html" with name="reject" label=_("Stop offering to projects") %}</button>
           {% else %}{% translate "The project team will see this process's tasks, with their filled description and fields." as sharing %}
           <p class="ui-hint" id="project-use-warning">{{ sharing }}</p>
           <button class="ui-button ui-button-small ui-button-secondary" type="submit" aria-describedby="project-use-warning" data-confirm="{{ sharing }}">{% include "_action_icon.html" with name="check" label=_("Make available for projects") %}</button>{% endif %}
@@ -70,7 +70,7 @@
       <div data-searchable-search hidden><label class="ui-label" for="record-start-{{ forloop.counter }}-search">{% blocktranslate with label=record_label %}Search {{ label }}{% endblocktranslate %}</label><input type="search" class="ui-input" id="record-start-{{ forloop.counter }}-search" data-searchable-query aria-controls="record-start-{{ forloop.counter }}" autocomplete="off"></div>
     </div>
     {% if bpms.allow_test %}<label class="flex items-center gap-2"><input type="checkbox" name="test"{% if bpms.test_only %} checked required{% endif %}> {% translate "Test run" %}</label>{% endif %}
-    <div><button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="play" label=_("Start for this record") %}</button></div>
+    <div><button class="ui-button ui-button-secondary" type="submit">{% include "_action_icon.html" with name="play" label=_("Start for this record") %}</button></div>
   </form>{% endif %}
   {% endfor %}
   {% endif %}
@@ -80,11 +80,11 @@
   <div data-scroll-region class="ui-table-scroll operational-table"><table class="ui-table" aria-labelledby="latest-instances">
     <thead>
       <tr>
-        <th>{% translate "Started" %}</th>
-        <th>{% translate "Status" %}</th>
-        <th>{% if bpms.can_operate %}{% translate "Title" %}{% else %}{% translate "Reference" %}{% endif %}</th>
-        <th>{% translate "Started by" %}</th>
-        <th>{% translate "Current activity" %}</th>
+        <th scope="col">{% translate "Started" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% if bpms.can_operate %}{% translate "Title" %}{% else %}{% translate "Reference" %}{% endif %}</th>
+        <th scope="col">{% translate "Started by" %}</th>
+        <th scope="col">{% translate "Current activity" %}</th>
       </tr>
     </thead>
     <tbody>

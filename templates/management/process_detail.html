@@ -2,6 +2,7 @@
 {% load i18n static %}
 {% load igovmanager %}
 {% block title %}{{ process.name }}{% endblock %}
+{% block head_extra %}{% if reference_document.xml or steps_model.viewer %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <div class="process-workspace">
 <header class="page-header content-heading">
@@ -9,11 +10,13 @@
     <span class="page-header-eyebrow">{{ process.code|record_code }} · {{ process.category.display_label }}</span>
     <h1>{{ process.name }}</h1>
     <div class="detail-header-meta">
+      <span class="ui-badge ui-tone-{{ process.lifecycle|status_class }}">{{ process.get_lifecycle_display }}</span>
+      <span class="ui-badge ui-tone-{{ process.criticality|status_class }}">{{ process.get_criticality_display }}</span>
       <span class="ui-chip">{{ process.unit }}</span>
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.create' in capabilities or 'publication.content.update' in capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PROCESS' process.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" type="submit" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:bpm-workspace' process.pk %}{% endscope_link %}">{% translate "Process improvement" %}</a>
     {% module_link "management:process-lifecycle" hide %}{% if critical %}{% translate "Critical processes retire through an implemented normal change covering them; first announce the retirement." as lifecycle_hint %}{% else %}{% translate "The process owner retires a process that is not critical; first announce the retirement." as lifecycle_hint %}{% endif %}{% include "management/_lifecycle_action.html" with targets=lifecycle_targets url=lifecycle_url changes=retirement_changes ask_change=ask_retirement_change hint=lifecycle_hint %}{% endmodule_link %}
     {% if can_edit %}{% module_link "management:process-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:process-edit' process.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
@@ -60,7 +63,7 @@
     <div>
       <dt>{% translate "Documentation" %}</dt>
       <dd>
-        {% if process.document_url %}{% module_link process.document_url %}<a href="{% scope_link %}{{ process.document_url }}{% endscope_link %}">{% translate "Access document" %}</a>{% endmodule_link %}{% else %}—{% endif %}
+        {% if process.document_url %}{% module_link process.document_url %}<a href="{% scope_link %}{{ process.document_url }}{% endscope_link %}" rel="noopener noreferrer">{% translate "Access document" %}</a>{% endmodule_link %}{% else %}—{% endif %}
       </dd>
     </div>
     <div class="detail-field-wide"><dt>{% translate "Purpose" %}</dt><dd>{{ process.purpose }}</dd></div>
@@ -137,7 +140,7 @@
   <div class="col-span-12">
     <section class="panel h-full">
       <div class="panel-heading">
-        <h2>{% translate "Supporting services" %}</h2>
+        <h3>{% translate "Supporting services" %}</h3>
         {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ process.topology_node.pk }}{% endscope_link %}">{% translate "See topology" %}</a>{% endmodule_link %}
       </div>
       {% for item in services %}
@@ -145,13 +148,13 @@
         {% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' item.pk %}{% endscope_link %}">{{ item.name }}</a>{% endmodule_link %}<span>{{ item.get_service_type_display }}</span>
       </div>
       {% empty %}
-      <p>{% translate "No tied service." %}</p>
+      <p>{% translate "No linked service." %}</p>
       {% endfor %}
     </section>
   </div>
   <div class="col-span-12">
     <section class="panel h-full">
-      <h2>{% translate "Managed services" %}</h2>
+      <h3>{% translate "Managed services" %}</h3>
       <p>{% translate "Services this process governs or operates. Their outages do not impact the process." %}</p>
       {% for item in managed_services %}
       <div class="person-row">
@@ -168,13 +171,13 @@
 
   <div class="col-span-12">
     <section class="panel h-full">
-      <h2>{% translate "Risks" %}</h2>
+      <h3>{% translate "Risks" %}</h3>
       {% for item in process.risks.all %}
       <div class="person-row">
         {% module_link "management:risk-detail" %}<a href="{% scope_link %}{% url 'management:risk-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} · {{ item.title }}</a>{% endmodule_link %}<span>{{ item.residual_level }}</span>
       </div>
       {% empty %}
-      <p>{% translate "No tied risk." %}</p>
+      <p>{% translate "No linked risk." %}</p>
       {% endfor %}
     </section>
   </div>
@@ -184,7 +187,7 @@
   <div class="col-span-12">
     <section class="panel h-full">
       <div class="panel-heading">
-        <h2>{% translate "Continuity" %}</h2>
+        <h3>{% translate "Continuity" %}</h3>
         {% if can_create_continuity %}{% module_link "management:continuity-create" hide %}<a href="{% scope_link %}{% url 'management:continuity-create' %}?process={{ process.pk }}{% endscope_link %}">{% translate "Add continuity plan" %}</a>{% endmodule_link %}{% endif %}{% module_link "management:continuity-list" %}<a href="{% scope_link %}{% url 'management:continuity-list' %}{% endscope_link %}">{% translate "View plans" %}</a>{% endmodule_link %}
       </div>
       {% for item in process.continuity_plans.all %}

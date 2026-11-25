@@ -1,5 +1,6 @@
 from copy import deepcopy
 from urllib.parse import urlencode
+from uuid import UUID
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
@@ -17,6 +18,7 @@ from core.navigation import READ_RULES, ROUTES, can_read_navigation
 from core.permissions import has_action_capability
 from core.unit_scope import scope_url
 from governance import process_reference as reference
+from governance.models import ITProcess
 from governance.process_links import documentation_allowed, linked_process_ids
 from governance.services import architecture, bpm
 from governance.services.process_execution import counted_by_volume, readable_processes
@@ -295,7 +297,11 @@ def detail_context(request, key, legacy_key=None) -> dict:
     entry = reference.snapshot(key)
     if not documentation_allowed(request.user, entry):
         raise PermissionDenied
-    visible = bpm.processes(request.user)
+    visible = (
+        bpm.processes(request.user)
+        if current_availability().enabled("processes")
+        else ITProcess.objects.none()
+    )
     legacy = reference.catalog().get("legacy_references", {}).get(legacy_key)
     if legacy and legacy["activity"] != key:
         legacy = None
@@ -337,30 +343,43 @@ def detail_context(request, key, legacy_key=None) -> dict:
     }
 
 
-@login_required
-@require_http_methods(["GET", "HEAD"])
-def download(request, key):
+def diagram_response(user, key):
     entry = entry_or_404(key)
-    if not documentation_allowed(request.user, entry):
+    if not documentation_allowed(user, entry):
         raise PermissionDenied
-    if not reference.diagram(key):
+    xml = reference.diagram(key)
+    if not xml:
         raise Http404
-    response = HttpResponse(reference.diagram(key), content_type="application/xml")
+    response = HttpResponse(xml, content_type="application/xml")
     response["Content-Disposition"] = f'attachment; filename="{entry["code"]}.bpmn"'
     return response
 
 
 @login_required
 @require_http_methods(["GET", "HEAD"])
-def snapshot_download(request, pk):
-    require_read(request.user)
-    process = get_object_or_404(bpm.processes(request.user), pk=pk)
+def download(request, key):
+    return diagram_response(request.user, key)
+
+
+def snapshot_diagram_response(user, pk):
+    require_read(user)
+    try:
+        process_id = UUID(str(pk))
+    except (TypeError, ValueError) as exc:
+        raise Http404 from exc
+    process = get_object_or_404(bpm.processes(user), pk=process_id)
     xml = process.reference_snapshot.get("xml")
     if not xml:
         raise Http404
     response = HttpResponse(xml, content_type="application/xml")
     response["Content-Disposition"] = f'attachment; filename="process-{process.pk}.bpmn"'
     return response
+
+
+@login_required
+@require_http_methods(["GET", "HEAD"])
+def snapshot_download(request, pk):
+    return snapshot_diagram_response(request.user, pk)
 
 
 @login_required

@@ -396,12 +396,14 @@ class ProjectWorkspaceMixin:
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"processes/(?P<instance_pk>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/cancel",
+        url_path=r"processes/(?P<instance_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/cancel",
     )
     def process_cancel(self, request, pk=None, instance_pk=None):
         from governance.services import bpms_engine
 
         instance = self._process_instance(request, instance_pk)
+        if not bpms_engine.operates_context(request.user, instance):  # 403 before any 400
+            bpms_engine.require_operator_or_manager(request.user, instance)
         payload = ProjectProcessCancelSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         run(
@@ -414,12 +416,13 @@ class ProjectWorkspaceMixin:
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"processes/(?P<instance_pk>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/responsibilities",
+        url_path=r"processes/(?P<instance_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/responsibilities",
     )
     def process_responsibility(self, request, pk=None, instance_pk=None):
         from governance.services import bpms_engine
 
         instance = self._process_instance(request, instance_pk)
+        bpms_engine.require_operator_or_manager(request.user, instance)  # 403 before any 400
         payload = ProjectProcessResponsibilitySerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         run(

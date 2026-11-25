@@ -47,6 +47,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 
     // The steps editor opens on the simplified edit's draft: one step, named after the process.
     await expect(page.locator('h1')).toHaveText('Steps of Equipment loan');
+    await expect(page.locator('head link[href*="bpm-editor.css"]')).toHaveCount(1);
+    await expect(page.locator('body link[href*="bpm-editor.css"]')).toHaveCount(0);
     await expect(page.locator('#id_steps-0-name')).toHaveValue('Equipment loan');
     await check();
     await page.locator('#id_steps-0-name').fill('Receive request');
@@ -64,9 +66,18 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
     await expect(page.locator('#id_steps-8-name')).toBeVisible();
     await expect(page.locator('[name="steps-TOTAL_FORMS"]')).toHaveValue('9');
     await expect(page.locator('#steps-8-legend')).toContainText('Step 9');
+    // Dynamic Add responsibility adds a row whose performer option can be bound to a step in a single save.
+    await expect(page.locator('[name="responsibilities-TOTAL_FORMS"]')).toHaveValue('1');
+    await page.getByRole('button', { name: 'Add responsibility' }).click();
+    await expect(page.locator('[name="responsibilities-TOTAL_FORMS"]')).toHaveValue('2');
+    await expect(page.locator('#id_responsibilities-1-name')).toBeVisible();
+    await page.locator('#id_responsibilities-1-name').fill('QA/QC');
+    await page.locator('#id_steps-2-performer').selectOption('binding:qaqc');
     await submitAndWait(page, page.getByRole('button', { name: 'Save', exact: true }), { timeout: 30000 });
     await expect(page.locator('.ui-alert-success, [data-message]').first()).toContainText('Steps saved.');
     await expect(page.locator('#id_steps-2-predecessors')).toHaveValue('1');
+    await expect(page.locator('#id_responsibilities-0-name')).toHaveValue('QA/QC');
+    await expect(page.locator('#id_steps-2-performer')).toHaveValue('binding:qaqc');
     // The diagram of the saved steps, with its fork.
     await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
     await expect(page.locator('[data-bpm-canvas] .djs-element[data-element-id^="GP-"], [data-bpm-canvas] [data-element-id*="Gateway"]').first()).toBeAttached();

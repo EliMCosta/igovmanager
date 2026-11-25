@@ -18,12 +18,12 @@
     <table class="ui-table ui-table-sticky align-middle mb-0" aria-labelledby="process-connector-list-heading">
       <thead>
         <tr>
-          <th>{% translate "Code" %}</th>
-          <th>{% translate "Name" %}</th>
-          <th>{% translate "Base URL" %}</th>
-          <th>{% translate "Unit" %}</th>
-          <th>{% translate "Status" %}</th>
-          <th class="ui-cell-actions"></th>
+          <th scope="col">{% translate "Code" %}</th>
+          <th scope="col">{% translate "Name" %}</th>
+          <th scope="col">{% translate "Base URL" %}</th>
+          <th scope="col">{% translate "Unit" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col" class="ui-cell-actions"><span class="visually-hidden">{% translate "Actions" %}</span></th>
         </tr>
       </thead>
       <tbody>
@@ -31,7 +31,7 @@
         <tr>
           <td data-label="{% translate 'Code' %}">{{ connector.code|record_code }}</td>
           <td data-label="{% translate 'Name' %}">{{ connector.name }}</td>
-          <td data-label="{% translate 'Base URL' %}">{{ connector.base_url }}</td>
+          <td data-label="{% translate 'Base URL' %}" class="break-words">{{ connector.base_url }}</td>
           <td data-label="{% translate 'Unit' %}">{{ connector.unit }}</td>
           <td data-label="{% translate 'Status' %}">{% if connector.enabled %}<span class="ui-badge ui-tone-success">{% translate "Enabled" %}</span>{% else %}<span class="ui-badge ui-tone-secondary">{% translate "Disabled" %}</span>{% endif %}</td>
           <td class="ui-cell-actions" data-label="{% translate 'Actions' %}">
@@ -40,7 +40,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No connectors found.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No connectors yet.") message=_("Add a connector before a service task or send calls an external system.") variant="compact" %}{% endif %}</td>
+          <td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No connectors found.") filtered=True variant="compact" %}{% else %}{% url 'management:process-connector-create' as create_url %}{% include "management/_empty_state.html" with icon="inbox" title=_("No connectors yet.") message=_("Add a connector before a service task or send calls an external system.") variant="compact" action_url=create_url action_label=_("New connector") %}{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>

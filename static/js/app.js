@@ -1203,6 +1203,65 @@
   });
 })();
 
+function responsibilityKey(name) {
+  // Match the steps form's Django slugify before replacing separators with underscores.
+  const ascii = name
+    .normalize("NFKD")
+    .replace(/[^\x00-\x7f]/g, "")
+    .toLowerCase()
+    .replace(/[^\w\s\x1c-\x1f-]/g, "");
+  const key = ascii.replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 78);
+  if (!key) return "r_1";
+  return /^[a-z]/.test(key) ? key : `r_${key}`.slice(0, 80);
+}
+
+function syncResponsibilityPerformers(form) {
+  const template = form?.dataset.responsibilityBindingLabel;
+  if (!template) return;
+  const rows = [];
+  const seen = new Set();
+  for (const nameInput of form.querySelectorAll('input[name^="responsibilities-"][name$="-name"]')) {
+    const prefix = nameInput.name.slice(0, -"-name".length);
+    const del = form.querySelector(`input[name="${prefix}-DELETE"]`);
+    const name = nameInput.value.trim();
+    if (!name || del?.checked) continue;
+    const rawKey = form.querySelector(`input[name="${prefix}-key"]`)?.value.trim() || "";
+    if (rawKey) seen.add(rawKey);
+    rows.push({ name, rawKey });
+  }
+  const active = [];
+  for (const row of rows) {
+    let key = row.rawKey || responsibilityKey(row.name);
+    if (!row.rawKey && seen.has(key)) {
+      const base = key.slice(0, 74);
+      let suffix = 2;
+      while (seen.has(`${base}_${suffix}`)) suffix += 1;
+      key = `${base}_${suffix}`;
+    }
+    seen.add(key);
+    active.push({ key, name: row.name });
+  }
+  for (const select of form.querySelectorAll('select[name^="steps-"][name$="-performer"]')) {
+    const group = select.querySelector('option[value="starter"]')?.closest("optgroup");
+    if (!group) continue;
+    const previous = select.value;
+    for (const opt of group.querySelectorAll("option[data-dynamic-responsibility]")) opt.remove();
+    const existing = new Set([...select.options].map((opt) => opt.value));
+    for (const { key, name } of active) {
+      const value = `binding:${key}`;
+      if (existing.has(value)) continue;
+      const option = document.createElement("option");
+      option.value = value;
+      option.textContent = template.replace("{name}", name);
+      option.dataset.dynamicResponsibility = key;
+      group.append(option);
+    }
+    if (previous && [...select.options].some((opt) => opt.value === previous)) {
+      select.value = previous;
+    }
+  }
+}
+
 // <button data-formset-add="prefix"> adds a row to that formset: a copy of its <template data-formset-empty>
 // (the empty form, __prefix__ the next index, __number__ its row number) before the button.
 document.querySelectorAll("[data-formset-add]").forEach((button) => { button.hidden = false; });
@@ -1218,5 +1277,15 @@ document.addEventListener("click", (event) => {
   const added = [...rows.children];
   button.before(...added);
   total.value = index + 1;
+  syncResponsibilityPerformers(button.form);
   added[0]?.querySelector("input:not([type=hidden]), select, textarea")?.focus();
 });
+for (const eventName of ["input", "change"]) {
+  document.addEventListener(eventName, (event) => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement) || !field.form?.dataset.responsibilityBindingLabel) return;
+    if (/^responsibilities-\d+-(name|DELETE)$/.test(field.name)) {
+      syncResponsibilityPerformers(field.form);
+    }
+  });
+}

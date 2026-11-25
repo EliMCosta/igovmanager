@@ -279,3 +279,52 @@ def test_every_task_a_separation_names_follows_its_new_code():
     assert (
         'govtic:separateFrom="UT-0003"' in bpmn_ids.assign(single, counter=3, known={"P-0001", "UT-0002"})[0]
     )
+
+
+def test_huge_client_codes_are_recoded_without_overflowing_counter(coded):
+    known = bpmn_ids.ids(coded)
+    edited = coded.replace("UT-0008", "UT-9999999999").replace("GX-0010", "GX-2147483647")
+    xml, counter, id_map = bpmn_ids.assign(edited, counter=17, known=known - {"UT-0008", "GX-0010"})
+    assert id_map == {"UT-9999999999": "UT-0017", "GX-2147483647": "GX-0018"}
+    assert counter == 19
+    elements = by_id(xml)
+    assert elements["BE-0009"].get("attachedToRef") == "UT-0017"
+    assert elements["SF-0014"].get("sourceRef") == "GX-0018"
+
+
+def test_empty_id_attribute_does_not_overwrite_other_empty_attributes():
+    xml = (
+        '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions_1">'
+        '<bpmn:process id="P-0001" name="">'
+        '<bpmn:userTask id="" name="" />'
+        '<bpmn:endEvent id="EE-0002" name="" />'
+        "</bpmn:process>"
+        "</bpmn:definitions>"
+    )
+    coded, counter, id_map = bpmn_ids.assign(xml, counter=3, known={"P-0001", "EE-0002"})
+    assert id_map == {}
+    assert counter == 4
+    root = ET.fromstring(coded)
+    process = root.find(f"{B}process")
+    user_task = process.find(f"{B}userTask")
+    end_event = process.find(f"{B}endEvent")
+    assert user_task.get("id") == "UT-0003"
+    assert process.get("name") == ""
+    assert user_task.get("name") == ""
+    assert end_event.get("name") == ""
+
+
+def test_eight_digit_composite_flow_codes_are_preserved_within_client_bound():
+    xml = (
+        '<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" id="Definitions_1">'
+        '<bpmn:process id="P-0001">'
+        '<bpmn:startEvent id="SE-0601" />'
+        '<bpmn:endEvent id="EE-0602" />'
+        '<bpmn:sequenceFlow id="SF-06010602" sourceRef="SE-0601" targetRef="EE-0602" />'
+        "</bpmn:process>"
+        "</bpmn:definitions>"
+    )
+    coded, counter, id_map = bpmn_ids.assign(xml, counter=1, known=set())
+    assert id_map == {}
+    assert counter == 6010603
+    assert 'id="SF-06010602"' in coded

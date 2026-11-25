@@ -4,7 +4,7 @@
   <dl class="detail-grid">
     <div>
       <dt>{% translate "Version in force" %}</dt>
-      <dd>{% if adoption %}{% with version=adoption.revision.release_version %}{% if version %}{% module_link "management:release-record" %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}" title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}<span title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</span>{% endif %}{% endwith %} · {{ adoption.created_at|date:"SHORT_DATE_FORMAT" }} · {{ adoption.accepted_by.get_full_name|default:adoption.accepted_by.username }} · {% include "management/_process_version_path.html" with revision=adoption.revision %}{% else %}—{% endif %}</dd>
+      <dd>{% if adoption %}{% with version=adoption.revision.release_version %}{% if version %}{% module_link "management:release-record" %}<a href="{% scope_link %}{% url 'management:release-record' 'versions' version.pk %}{% endscope_link %}" title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</a>{% endmodule_link %}{% else %}<span title="{{ adoption.evidence }}">{{ adoption.revision.semver|record_code }}</span>{% endif %}{% endwith %} · {{ adoption.created_at|date:"SHORT_DATE_FORMAT" }} · {{ adoption.accepted_by|person_label|default:_("System") }} · {% include "management/_process_version_path.html" with revision=adoption.revision %}{% else %}—{% endif %}</dd>
     </div>
     <div>
       <dt>{% translate "Goes live through" %}</dt>
@@ -23,7 +23,7 @@
       <label class="ui-label" for="publish-note">{% translate "Note (optional)" %}</label>
       <textarea class="ui-input" id="publish-note" name="note" rows="2"></textarea>
       <p class="ui-hint" id="publish-hint">{% translate "Publishing puts this version in force at once, without an independent reviewer, and records a standard change." %}</p>
-      <div><button class="ui-button {% if bpms.can_operate and bpms.start_options %}ui-button-secondary{% else %}ui-button-primary{% endif %}" aria-describedby="publish-hint" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Publish") %}</button></div>
+      <div><button class="ui-button {% if bpms.can_operate and bpms.start_options %}ui-button-secondary{% else %}ui-button-primary{% endif %}" type="submit" aria-describedby="publish-hint" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Publish") %}</button></div>
     </form>
     {% elif steps_model.reasons %}
     <p id="publish-reasons">{% translate "This version can't be published by the owner without review:" %}</p>
@@ -31,13 +31,13 @@
     {% module_link "management:bpm-model" %}<a class="ui-button ui-button-secondary mt-2" href="{% scope_link %}{% url 'management:bpm-model' draft.pk %}{% endscope_link %}" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit for review") %}</a>{% endmodule_link %}
     {% else %}
     <p class="ui-hint" id="request-hint">{% translate "Only the process owner publishes a list of steps without review." %}</p>
-    <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="request"><button class="ui-button {% if bpms.can_operate and bpms.start_options %}ui-button-secondary{% else %}ui-button-primary{% endif %}" aria-describedby="request-hint">{% include "_action_icon.html" with name="send" label=_("Ask the owner to publish") %}</button></form>
+    <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="operation" value="request"><button class="ui-button {% if bpms.can_operate and bpms.start_options %}ui-button-secondary{% else %}ui-button-primary{% endif %}" type="submit" aria-describedby="request-hint">{% include "_action_icon.html" with name="send" label=_("Ask the owner to publish") %}</button></form>
     {% endif %}
     {% if steps_model.author and draft.cycle.light %}
     <form method="post" action="{% scope_link %}{% url 'management:process-steps' process.pk %}{% endscope_link %}" class="mt-2">{% csrf_token %}
       <input type="hidden" name="operation" value="discard"><input type="hidden" name="version" value="{{ draft.cycle.version }}">
       {% translate "The draft is dropped and the version in force stays. A full improvement can start afterwards." as discard_warning %}
-      <button class="ui-button ui-button-destructive" data-confirm="{{ discard_warning }}">{% include "_action_icon.html" with name="delete" label=_("Discard simplified edit") %}</button>
+      <button class="ui-button ui-button-destructive" type="submit" data-confirm="{{ discard_warning }}">{% include "_action_icon.html" with name="delete" label=_("Discard simplified edit") %}</button>
     </form>
     {% endif %}
   </div>

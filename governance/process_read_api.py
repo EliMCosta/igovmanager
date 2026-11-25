@@ -481,9 +481,9 @@ class ProcessReferenceViewSet(viewsets.GenericViewSet):
     )
     def diagram(self, request, key=None):
         """The page's own download: its checks and its file."""
-        from governance.process_reference_views import download
+        from governance.process_reference_views import diagram_response
 
-        return download(request._request, key)
+        return diagram_response(request.user, key)
 
     def retrieve(self, request, key=None, **kwargs):
         legacy_key = None

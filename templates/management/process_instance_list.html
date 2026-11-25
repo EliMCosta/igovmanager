@@ -4,6 +4,7 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Processes" %}</span>
     <h1 id="process-instance-list-heading">{% translate "Process instances" %}</h1>
     <p class="page-header-description">{% translate "Runs of the processes executed by the platform." %}</p>
   </div>
@@ -17,13 +18,13 @@
   <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="process-instance-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Started" %}</th>
-        <th>{% translate "Process" %}</th>
-        <th>{% translate "Status" %}</th>
-        <th>{% if titles %}{% translate "Title" %}{% else %}{% translate "Reference" %}{% endif %}</th>
-        <th>{% translate "Current activity" %}</th>
-        <th>{% translate "Started by" %}</th>
-        <th class="ui-cell-numeric">{% translate "Open incidents" %}</th>
+        <th scope="col">{% translate "Started" %}</th>
+        <th scope="col">{% translate "Process" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% if titles %}{% translate "Title" %}{% else %}{% translate "Reference" %}{% endif %}</th>
+        <th scope="col">{% translate "Current activity" %}</th>
+        <th scope="col">{% translate "Started by" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Open incidents" %}</th>
       </tr>
     </thead>
     <tbody>
