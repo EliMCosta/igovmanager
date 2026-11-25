@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
@@ -111,7 +111,9 @@ class ReleaseTaskAdapter:
     def apply_assignment(self, *, task, assignee, actor, reason=""):
         from governance.services.releases import reassign_release_owner
 
-        release = Release.objects.get(pk=task.source_object_id)
+        release = Release.objects.filter(pk=task.source_object_id).first()
+        if release is None:
+            raise ValidationError(gettext("Select an existing record."))
         if not assignee:
             raise PermissionDenied(
                 gettext("The origin of this responsibility requires a responsible person.")

@@ -98,11 +98,12 @@ def require_editor(actor, project):
 def link_version(*, actor, project, version):
     """Additive entry point for contribution creation outside project settings."""
     from work.models import Project
-    from work.services import _project_activity
+    from work.services import _project_activity, require_open_project
 
     lock_catalog_links()
     project = Project.objects.select_for_update().get(pk=project.pk)
     require_editor(actor, project)
+    require_open_project(project)
     if not visible_versions(actor).filter(pk=version.pk).exists():
         raise PermissionDenied(gettext("Select a version within your access."))
     contribution, created = VersionProject.objects.get_or_create(project=project, version=version)

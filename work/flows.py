@@ -297,7 +297,7 @@ class RunView:
         from governance.services.bpms_engine import context_subject
 
         subject = context_subject(self.source)
-        return self.flow.url(subject) if subject is not None else ""
+        return self.flow.url(subject) if subject is not None and self.flow is not None else ""
 
     @property
     def instance_url(self) -> str:

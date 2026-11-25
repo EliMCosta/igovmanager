@@ -254,28 +254,44 @@ def pool_eligible_user_ids(
     """Return users who would remain eligible for a task's functional requirement."""
     if not (task.required_role_id or task.required_capability_id):
         return set()
-    assignments = RoleAssignment.objects.filter(user__is_active=True, role__active=True)
-    if task.unit_id:
-        units = [task.unit_id]
-        if not task.required_role_id and required_capability_action(task.required_capability_id) == "read":
-            # A read requirement is met from an ancestor unit, as in user_meets_task_requirement.
-            units += unit_tree().ancestor_ids(task.unit_id)
-        assignments = assignments.filter(Q(unit__isnull=True) | Q(unit_id__in=units))
-    else:
-        assignments = assignments.filter(unit__isnull=True)
-    if task.required_role_id:
-        assignments = assignments.filter(role_id=task.required_role_id)
-    else:
-        assignments = assignments.filter(role__capabilities__code=task.required_capability_id)
+    base = RoleAssignment.objects.filter(user__is_active=True, role__active=True)
     if exclude_assignment_id:
-        assignments = assignments.exclude(pk=exclude_assignment_id)
+        base = base.exclude(pk=exclude_assignment_id)
     if exclude_role_id:
-        assignments = assignments.exclude(role_id=exclude_role_id)
+        base = base.exclude(role_id=exclude_role_id)
     if exclude_user_id:
-        assignments = assignments.exclude(user_id=exclude_user_id)
+        base = base.exclude(user_id=exclude_user_id)
     if only_user_id:
-        assignments = assignments.filter(user_id=only_user_id)
-    eligible = set(assignments.values_list("user_id", flat=True).distinct())
+        base = base.filter(user_id=only_user_id)
+
+    def _for_codes(codes, *, inherit_ancestors: bool) -> set[int]:
+        qs = base
+        if task.unit_id:
+            units = [task.unit_id] + (unit_tree().ancestor_ids(task.unit_id) if inherit_ancestors else [])
+            qs = qs.filter(Q(unit__isnull=True) | Q(unit_id__in=units))
+        else:
+            qs = qs.filter(unit__isnull=True)
+        qs = qs.filter(role__capabilities__code__in=codes)
+        if any(not is_configuration_capability(code) for code in codes):
+            qs = qs.exclude(role_id=Role.ADMIN)
+        return set(qs.values_list("user_id", flat=True).distinct())
+
+    if task.required_role_id:
+        assignments = base
+        if task.unit_id:
+            assignments = assignments.filter(Q(unit__isnull=True) | Q(unit_id=task.unit_id))
+        else:
+            assignments = assignments.filter(unit__isnull=True)
+        eligible = set(
+            assignments.filter(role_id=task.required_role_id).values_list("user_id", flat=True).distinct()
+        )
+    else:
+        action = required_capability_action(task.required_capability_id)
+        candidates = action_capability_candidates(task.required_capability_id, action)
+        eligible = _for_codes(candidates, inherit_ancestors=action == "read")
+        if action != "read" and eligible:
+            read_candidates = action_capability_candidates(task.required_capability_id, "read")
+            eligible.intersection_update(_for_codes(read_candidates, inherit_ancestors=True))
 
     if task.project_id:
         memberships = task.project.memberships.filter(unit_id=task.unit_id)

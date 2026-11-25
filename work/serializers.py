@@ -320,6 +320,7 @@ class ProjectSerializer(PortfolioReferencesMixin, serializers.ModelSerializer):
             "id",
             "status",
             "status_note",
+            "schedule_needs_recalculation",
             "created_by",
             "updated_by",
             "created_at",
@@ -494,16 +495,20 @@ class TaskSerializer(serializers.ModelSerializer):
             from .project_queries import workspace_data
 
             row = next(
-                row
-                for row in workspace_data(instance.project, request.user)["tasks"]
-                if row["id"] == str(instance.pk)
+                (
+                    row
+                    for row in workspace_data(instance.project, request.user)["tasks"]
+                    if row["id"] == str(instance.pk)
+                ),
+                None,
             )
-            data.update(
-                start_date=row["start"],
-                due_date=row["end"],
-                status=row["status"],
-                status_label=row["status_label"],
-            )
+            if row is not None:
+                data.update(
+                    start_date=row["start"],
+                    due_date=row["end"],
+                    status=row["status"],
+                    status_label=row["status_label"],
+                )
         if (
             request
             and instance.parent_id

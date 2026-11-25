@@ -16,7 +16,7 @@ from core.models import CapabilityCode
 from core.permissions import has_action_capability
 from work.models import SchedulingMode
 
-from .models import Task, TaskDependency, TaskStatus, TaskStructure
+from .models import Project, Task, TaskDependency, TaskStatus, TaskStructure
 from .permissions import can_be_assigned, task_queryset_for_user
 from .project_queries import workspace_data
 from .project_services import (
@@ -262,6 +262,7 @@ def import_project(*, actor, project, content) -> dict:
     from .services import create_task
 
     lock_graph()
+    project = Project.objects.select_for_update().get(pk=project.pk)
     require_manager(actor, project)
     if not has_action_capability(
         actor, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(project.unit_id or "")
@@ -329,7 +330,7 @@ def import_project(*, actor, project, content) -> dict:
                 and parent.structure_type == TaskStructure.ACTIVITY
             ):
                 # Milestones and packages can't sit under a task: attach them to its package.
-                while parent.structure_type == TaskStructure.ACTIVITY:
+                while parent is not None and parent.structure_type == TaskStructure.ACTIVITY:
                     parent = parent.parent
             if parent is None and structure != TaskStructure.PACKAGE and not project.is_agile:
                 if root_delivery is None:
@@ -355,6 +356,13 @@ def import_project(*, actor, project, content) -> dict:
                     "earliest_start": row["constraint"],
                 }
             try:
+                estimated_hours = (
+                    row["work"].quantize(Decimal("0.01"))
+                    if row["work"]
+                    and structure == TaskStructure.ACTIVITY
+                    and not (row["summary"] or has_children)
+                    else None
+                )
                 task = create_task(
                     actor=actor,
                     project=project,
@@ -365,14 +373,14 @@ def import_project(*, actor, project, content) -> dict:
                     assignee=row["assignee"] or defaults[structure],
                     position=index,
                     deadline=row["deadline"] if structure != TaskStructure.PACKAGE else None,
-                    estimated_hours=row["work"].quantize(Decimal("0.01"))
-                    if row["work"]
-                    and structure == TaskStructure.ACTIVITY
-                    and not (row["summary"] or has_children)
-                    else None,
+                    estimated_hours=estimated_hours,
                     enforce_required=False,
                     **values,
                 )
+            except InvalidOperation as exc:
+                raise ValidationError(
+                    gettext("Task %(task)s has invalid values.") % {"task": row["name"][:80]}
+                ) from exc
             except ValidationError as exc:
                 raise ValidationError(
                     gettext("Task %(task)s: %(error)s")

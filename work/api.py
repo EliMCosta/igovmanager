@@ -187,7 +187,7 @@ class ProjectViewSet(
     @action(
         detail=True,
         methods=["delete"],
-        url_path=r"team/(?P<member_pk>[0-9a-f-]+)",
+        url_path=r"team/(?P<member_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
     )
     def remove_member(self, request, pk=None, member_pk=None):
         project = self.get_object()
@@ -428,7 +428,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["post"],
-        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)/toggle",
+        url_path=r"checklist/(?P<item_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/toggle",
     )
     def checklist_toggle(self, request, pk=None, item_pk=None):
         task = self.get_object()
@@ -442,7 +442,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["patch", "delete"],
-        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)",
+        url_path=r"checklist/(?P<item_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
     )
     def checklist_item(self, request, pk=None, item_pk=None):
         task = self.get_object()
@@ -461,7 +461,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["post"],
-        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)/move",
+        url_path=r"checklist/(?P<item_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/move",
     )
     def checklist_move(self, request, pk=None, item_pk=None):
         task = self.get_object()
@@ -479,7 +479,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["post"],
-        url_path=r"checklist/(?P<item_pk>[0-9a-f-]+)/not-applicable",
+        url_path=r"checklist/(?P<item_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/not-applicable",
     )
     def checklist_not_applicable(self, request, pk=None, item_pk=None):
         task = self.get_object()
@@ -525,7 +525,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["get"],
-        url_path=r"attachments/(?P<attachment_pk>[0-9a-f-]+)/download",
+        url_path=r"attachments/(?P<attachment_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/download",
     )
     def attachment_download(self, request, pk=None, attachment_pk=None):
         # As on the task page: reading evidence follows read access to the task itself;
@@ -554,7 +554,7 @@ class TaskViewSet(viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["delete"],
-        url_path=r"attachments/(?P<attachment_pk>[0-9a-f-]+)",
+        url_path=r"attachments/(?P<attachment_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
     )
     def attachment_remove(self, request, pk=None, attachment_pk=None):
         task = self.get_object()

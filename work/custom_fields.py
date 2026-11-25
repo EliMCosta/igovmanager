@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
@@ -51,6 +51,8 @@ def _value(definition, raw):
         return int(number) if number == number.to_integral_value() else float(number)
     if kind == "DATE":
         try:
+            if isinstance(raw, datetime):
+                return raw.date().isoformat()
             return (raw if isinstance(raw, date) else date.fromisoformat(str(raw))).isoformat()
         except ValueError as exc:
             raise ValidationError(gettext("%(field)s must be a date.") % {"field": definition.label}) from exc

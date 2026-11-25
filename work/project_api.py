@@ -237,7 +237,7 @@ class ProjectWorkspaceMixin:
         detail=True,
         pagination_class=None,
         methods=["patch", "delete"],
-        url_path=r"dependencies/(?P<dependency_pk>[0-9a-f-]+)",
+        url_path=r"dependencies/(?P<dependency_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})",
     )
     def dependency_edit(self, request, pk=None, dependency_pk=None):
         project = self.get_object()
@@ -286,7 +286,7 @@ class ProjectWorkspaceMixin:
         detail=True,
         pagination_class=None,
         methods=["post"],
-        url_path=r"changes/(?P<change_pk>[0-9a-f-]+)/decide",
+        url_path=r"changes/(?P<change_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/decide",
     )
     def decide(self, request, pk=None, change_pk=None):
         project = self.get_object()
@@ -492,7 +492,11 @@ def record_endpoint(kind, *, detail=False):
 
     name = kind.replace("-", "_") + ("_edit" if detail else "_records")
     endpoint.__name__ = name
-    path = kind + (r"/(?P<record_pk>[0-9a-f-]+)" if detail else "")
+    path = kind + (
+        r"/(?P<record_pk>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"
+        if detail
+        else ""
+    )
     if detail:
         endpoint = extend_schema(
             methods=["PATCH"],
