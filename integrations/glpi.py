@@ -138,7 +138,7 @@ def _bounded_request(
                 )
     except GLPIError:
         raise
-    except httpx.HTTPError as exc:
+    except (httpx.HTTPError, ssl.SSLError, OSError) as exc:
         raise GLPIError(gettext("Network failure when consulting GLPI.")) from exc
 
 
@@ -230,9 +230,13 @@ class LegacyGLPIClient(BaseGLPIClient):
                 )
             )
         try:
-            self._token = response.json()["session_token"]
+            payload = response.json()
+            token = payload["session_token"] if isinstance(payload, dict) else None
         except (KeyError, TypeError, ValueError) as exc:
             raise GLPIError(gettext("GLPI did not return a valid session token.")) from exc
+        if not isinstance(token, str) or not token.strip():
+            raise GLPIError(gettext("GLPI did not return a valid session token."))
+        self._token = token
         return self._token
 
     def close(self) -> None:
@@ -281,7 +285,12 @@ class LegacyGLPIClient(BaseGLPIClient):
             raise GLPIError(
                 gettext("GLPI legacy API returned HTTP {value0}.").format(value0=f"{response.status_code}")
             )
-        return response.json() if response.content else None
+        if not response.content:
+            return None
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise GLPIError(gettext("GLPI returned an invalid JSON response.")) from exc
 
     def _raw_list(
         self,
@@ -536,11 +545,18 @@ class V11GLPIClient(BaseGLPIClient):
             )
         try:
             data = response.json()
-            self.connection.access_token = data["access_token"]
+            if not isinstance(data, dict):
+                raise TypeError("OAuth2 token payload must be a JSON object.")
+            token = data["access_token"]
             expires_in = int(data.get("expires_in", 3600))
-        except (KeyError, TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError, OverflowError) as exc:
             raise GLPIError(gettext("GLPI 11 did not return a valid OAuth2 token.")) from exc
-        self.connection.refresh_token = data.get("refresh_token", "")
+        if not isinstance(token, str) or not token.strip() or expires_in <= 0:
+            raise GLPIError(gettext("GLPI 11 did not return a valid OAuth2 token."))
+        expires_in = min(expires_in, 86400 * 30)
+        refresh_token = data.get("refresh_token", "")
+        self.connection.access_token = token
+        self.connection.refresh_token = refresh_token if isinstance(refresh_token, str) else ""
         self.connection.token_expires_at = timezone.now() + timedelta(seconds=expires_in)
         if not self.connection._state.adding:
             self.connection.save(
@@ -584,7 +600,12 @@ class V11GLPIClient(BaseGLPIClient):
             raise GLPIError(
                 gettext("GLPI 11 v2.3 API returned HTTP {value0}.").format(value0=f"{response.status_code}")
             )
-        return response.json() if response.content else None
+        if not response.content:
+            return None
+        try:
+            return response.json()
+        except ValueError as exc:
+            raise GLPIError(gettext("GLPI returned an invalid JSON response.")) from exc
 
     def _route(self, item_type: str) -> str:
         try:

@@ -29,6 +29,7 @@ from integrations.models import (
     WebhookState,
 )
 from integrations.reconciliation import advisory_guard
+from integrations.security import sanitize_connection_error
 from integrations.sync import (
     SYNC_RESOURCES,
     SyncLeaseLostError,
@@ -101,7 +102,7 @@ def _sync_item(
             elif mapping.external_id != normalized_id:
                 mapping.external_id = normalized_id
             mapping.state = SyncState.ERROR
-            mapping.last_error = str(exc)[:8000]
+            mapping.last_error = sanitize_connection_error(connection, exc)
             mapping.save(update_fields=["external_id", "state", "last_error", "updated_at"])
         return False
 
@@ -281,7 +282,7 @@ def sync_connection(payload: dict) -> dict:
         except SyncLeaseLostError:
             raise
         except Exception as exc:
-            connection.last_error = str(exc)[:8000]
+            connection.last_error = sanitize_connection_error(connection, exc)
             connection.save(update_fields=["last_error", "updated_at"])
             raise
         finally:
@@ -353,7 +354,7 @@ def process_webhook(payload: dict) -> dict:
             )
     except Exception as exc:
         event.state = WebhookState.FAILED
-        event.error = str(exc)[:8000]
+        event.error = sanitize_connection_error(event.connection, exc)
         event.processed_at = timezone.now()
         event.save(update_fields=["state", "error", "processed_at"])
         raise

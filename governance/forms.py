@@ -4570,13 +4570,19 @@ class GLPIConnectionForm(StyledModelForm):
     def clean(self):
         cleaned = super().clean()
         if self.instance and self.instance.pk:
-            from integrations.security import ENDPOINT_FIELDS, required_secret_fields, source_access_changed
-
-            endpoint_changed = any(
-                cleaned.get(field) != self.initial.get(field)
-                for field in ENDPOINT_FIELDS
-                if field in self.fields
+            from integrations.security import (
+                ENDPOINT_FIELDS,
+                endpoint_identity_changed,
+                required_secret_fields,
+                source_access_changed,
             )
+
+            present_endpoint = {
+                field: cleaned[field]
+                for field in ENDPOINT_FIELDS
+                if field in self.fields and field in cleaned
+            }
+            endpoint_changed = endpoint_identity_changed(self.instance, present_endpoint)
             if endpoint_changed:
                 required = required_secret_fields(cleaned.get("version", self.instance.version))
                 if self.instance.webhook_secret:

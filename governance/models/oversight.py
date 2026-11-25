@@ -1049,6 +1049,18 @@ class ContinuityPlan(TimeStampedUUIDModel):
             raise ValidationError(
                 {"approved_by": gettext("An approved plan shall record the approval authority.")}
             )
+        previous = (
+            type(self).objects.filter(pk=self.pk).values("unit_id", "owner_id").first()
+            if not self._state.adding and self.pk
+            else None
+        )
+        if self.owner_id and (previous is None or previous["owner_id"] != self.owner_id):
+            if not self.owner.is_active:
+                raise ValidationError({"owner": gettext("Select an active owner.")})
+        if previous is not None and previous["unit_id"] != self.unit_id and self.exercises.exists():
+            raise ValidationError(
+                {"unit": gettext("The unit of a continuity plan with exercises cannot be changed.")}
+            )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         self.code = self.code.strip().upper()
@@ -1208,6 +1220,14 @@ class ContinuityExercise(TimeStampedUUIDModel):
             raise ValidationError({"cancellation_reason": gettext("Give the reason for the cancellation.")})
         if self.outcome == ExerciseOutcome.PLANNED and self.closed_at:
             raise ValidationError({"closed_at": gettext("A planned exercise can't be closed yet.")})
+        if self.outcome == ExerciseOutcome.PLANNED and (
+            self.occurred_on is not None
+            or self.achieved_rto_hours is not None
+            or self.achieved_rpo_hours is not None
+        ):
+            raise ValidationError(
+                {"outcome": gettext("A planned exercise cannot record execution dates or achieved RTO/RPO.")}
+            )
         if self.outcome == ExerciseOutcome.SUCCESS and self.plan_id:
             if self.met_rto is False or self.met_rpo is False:
                 raise ValidationError(

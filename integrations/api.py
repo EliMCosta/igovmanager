@@ -1,9 +1,10 @@
 from django.core.exceptions import ValidationError
+from django.db import IntegrityError, transaction
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
-from rest_framework import decorators, permissions, response, status, viewsets
+from rest_framework import decorators, permissions, response, serializers, status, viewsets
 
-from core.models import CapabilityCode
+from core.models import AuditEvent, CapabilityCode
 from core.permissions import has_action_capability
 from integrations.models import ExternalMapping, GLPIConnection, GLPIWebhookSubscription, webhook_secret
 from integrations.serializers import (
@@ -73,6 +74,13 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
     serializer_class = GLPIConnectionSerializer
     permission_classes = [AdminIntegrationPermission]
 
+    def perform_update(self, serializer):
+        with transaction.atomic():
+            AuditEvent.lock_trail()
+            locked = GLPIConnection.objects.select_for_update().get(pk=serializer.instance.pk)
+            serializer.instance = locked
+            serializer.save()
+
     @decorators.action(detail=True, methods=["post"])
     def sync(self, request, pk=None):
         connection = self.get_object()
@@ -135,15 +143,44 @@ class GLPIWebhookSubscriptionViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        item = serializer.save()
+        connection = serializer.validated_data["connection"]
+        try:
+            with transaction.atomic():
+                AuditEvent.lock_trail()
+                GLPIConnection.objects.select_for_update().get(pk=connection.pk)
+                item = serializer.save()
+                AuditEvent.append(
+                    action="GLPI_WEBHOOK_SUBSCRIPTION_CREATED",
+                    actor=request.user,
+                    source="API",
+                    object_type=item._meta.label_lower,
+                    object_id=str(item.pk),
+                    metadata={"connection": str(connection.pk), "item_type": item.item_type},
+                )
+        except IntegrityError as exc:
+            raise serializers.ValidationError(
+                {"item_type": gettext("A subscription already exists for this item type.")}
+            ) from exc
         return response.Response(
-            {**serializer.data, "secret": item.secret}, status=201, headers={"Cache-Control": "no-store"}
+            {**self.get_serializer(item).data, "secret": item.secret},
+            status=201,
+            headers={"Cache-Control": "private, no-store"},
         )
 
     @extend_schema(request=None, responses=WebhookSecretSerializer)
     @decorators.action(detail=True, methods=["post"])
     def rotate(self, request, pk=None):
-        item = self.get_object()
-        item.secret = webhook_secret()
-        item.save(update_fields=["secret", "updated_at"])
-        return response.Response({"secret": item.secret}, headers={"Cache-Control": "no-store"})
+        with transaction.atomic():
+            AuditEvent.lock_trail()
+            item = GLPIWebhookSubscription.objects.select_for_update().get(pk=self.get_object().pk)
+            item.secret = webhook_secret()
+            item.save(update_fields=["secret", "updated_at"])
+            AuditEvent.append(
+                action="GLPI_WEBHOOK_SECRET_ROTATED",
+                actor=request.user,
+                source="API",
+                object_type=item._meta.label_lower,
+                object_id=str(item.pk),
+                metadata={"connection": str(item.connection_id), "item_type": item.item_type},
+            )
+        return response.Response({"secret": item.secret}, headers={"Cache-Control": "private, no-store"})

@@ -10,6 +10,7 @@ from core.audit import audit_request_id, audit_source
 from core.models import AuditEvent, BackgroundJob
 from integrations.glpi import client_for, close_client
 from integrations.models import GLPIConnection, SyncDirection, SyncState
+from integrations.security import sanitize_connection_error
 
 
 def test_connection(connection, *, actor) -> None:
@@ -18,7 +19,7 @@ def test_connection(connection, *, actor) -> None:
         client = client_for(connection)
         client.test_connection()
     except Exception as exc:
-        connection.last_error = str(exc)[:8000]
+        connection.last_error = sanitize_connection_error(connection, exc)
         connection.save(update_fields=["last_error", "updated_at"])
         raise ValidationError(gettext("Could not authenticate or consult GLPI.")) from exc
     finally:

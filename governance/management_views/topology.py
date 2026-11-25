@@ -4,7 +4,7 @@ from uuid import UUID
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import (
@@ -30,6 +30,7 @@ from governance.forms import (
     TopologyNodeScopeForm,
 )
 from governance.management_views.common import (
+    _error_message,
     _limit_form_units,
     _page,
     capabilities_required,
@@ -46,6 +47,7 @@ from governance.services.topology import (
     graph_payload,
     impacted_business_services,
     impacted_it_processes,
+    lock_closure,
     scoped_topology_nodes,
 )
 
@@ -148,7 +150,18 @@ def topology(request: HttpRequest) -> HttpResponse:
             "related_edges": related_edges,
             "impacted_services": impacted_services,
             "impacted_processes": impacted_processes,
-            "can_scope_node": bool(root and root.kind == NodeKind.CI and root.external_source),
+            "can_scope_node": bool(
+                root
+                and root.kind == NodeKind.CI
+                and root.external_source
+                and not root.is_canonical
+                and has_action_capability(
+                    request.user,
+                    CapabilityCode.TOPOLOGY_MANAGE,
+                    "update",
+                    unit_id=str(root.unit_id) if root.unit_id else "",
+                )
+            ),
             "can_edit_edges": has_action_capability(request.user, CapabilityCode.TOPOLOGY_MANAGE, "update"),
             "can_create_change": bool(
                 root
@@ -290,10 +303,9 @@ def topology_matrix(request: HttpRequest) -> HttpResponse:
     )
 
 
-@login_required
-def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
+def build_topology_matrix_export(user, params, analysis_scope=None) -> StreamingHttpResponse:
     if not has_action_capability(
-        request.user,
+        user,
         CapabilityCode.TOPOLOGY_MANAGE,
         "export",
         unit_id=None,
@@ -301,16 +313,16 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
         raise PermissionDenied
     # Rows need the export action in their own unit, not merely read access there.
     nodes = scoped_topology_nodes(
-        request.user, roles=action_capability_candidates(CapabilityCode.TOPOLOGY_MANAGE, "export")
+        user, roles=action_capability_candidates(CapabilityCode.TOPOLOGY_MANAGE, "export")
     )
-    nodes = apply_analysis_scope(nodes, getattr(request, "analysis_scope", None))
+    nodes = apply_analysis_scope(nodes, analysis_scope)
     consumers = nodes.filter(kind__in=[NodeKind.IT_PROCESS, NodeKind.BUSINESS_SERVICE])
     dependencies = nodes.filter(kind__in=[NodeKind.CI, NodeKind.CONTRACT])
-    if query := request.GET.get("consumer", "").strip():
+    if query := params.get("consumer", "").strip():
         consumers = consumers.filter(label__icontains=query)
-    if query := request.GET.get("dependency", "").strip():
+    if query := params.get("dependency", "").strip():
         dependencies = dependencies.filter(label__icontains=query)
-    if kinds := filter_values(request.GET, "kind", allowed=(NodeKind.CI, NodeKind.CONTRACT)):
+    if kinds := filter_values(params, "kind", allowed=(NodeKind.CI, NodeKind.CONTRACT)):
         dependencies = dependencies.filter(kind__in=kinds)
     relations = (
         TopologyReachability.objects.filter(
@@ -348,8 +360,22 @@ def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
     return response
 
 
+@login_required
+def topology_matrix_export(request: HttpRequest) -> StreamingHttpResponse:
+    return build_topology_matrix_export(request.user, request.GET, getattr(request, "analysis_scope", None))
+
+
 @capabilities_required(CapabilityCode.TOPOLOGY_MANAGE, action="update")
 def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
+    non_canonical = Q(
+        service__isnull=True,
+        product__isnull=True,
+        application__isnull=True,
+        configuration_item__isnull=True,
+        process__isnull=True,
+        contract__isnull=True,
+        supplier__isnull=True,
+    )
     node = get_object_or_404(
         scoped_topology_nodes(
             request.user,
@@ -358,7 +384,7 @@ def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
                 "update",
             ),
         )
-        .filter(kind=NodeKind.CI)
+        .filter(non_canonical, kind=NodeKind.CI)
         .exclude(external_source=""),
         pk=pk,
     )
@@ -386,7 +412,24 @@ def topology_node_scope(request: HttpRequest, pk) -> HttpResponse:
             unit_id=str(unit.pk) if unit else "",
         ):
             raise PermissionDenied
-        form.save()
+        with transaction.atomic():
+            lock_closure()
+            locked = TopologyNode.objects.select_for_update(of=("self",)).get(pk=node.pk)
+            if (
+                locked.kind != NodeKind.CI
+                or not locked.external_source
+                or locked.is_canonical
+                or not has_action_capability(
+                    request.user,
+                    CapabilityCode.TOPOLOGY_MANAGE,
+                    "update",
+                    unit_id=str(locked.unit_id) if locked.unit_id else "",
+                )
+            ):
+                raise PermissionDenied
+            locked.unit = unit
+            locked.full_clean()
+            locked.save(update_fields=["unit", "updated_at"])
         messages.success(request, gettext("Node scope updated."))
         return redirect(f"{reverse('management:topology')}?root={node.pk}")
     return render(
@@ -424,12 +467,29 @@ def edge_edit(request: HttpRequest, pk=None) -> HttpResponse:
     form.fields["source"].queryset = allowed_nodes
     form.fields["target"].queryset = allowed_nodes
     if request.method == "POST" and form.is_valid():
-        saved = form.save()
-        messages.success(
-            request,
-            gettext("Relation updated in topology.") if edge else gettext("Relationship added to topology."),
-        )
-        return redirect(f"{reverse('management:topology')}?root={saved.source_id}")
+        try:
+            with transaction.atomic():
+                lock_closure()
+                if edge is not None:
+                    locked = TopologyEdge.objects.select_for_update(of=("self",)).filter(pk=edge.pk).first()
+                    if locked is None:
+                        raise ValidationError(gettext("This topology relationship no longer exists."))
+                    if not (
+                        allowed_nodes.filter(pk=locked.source_id).exists()
+                        and allowed_nodes.filter(pk=locked.target_id).exists()
+                    ):
+                        raise PermissionDenied
+                saved = form.save()
+        except ValidationError as exc:
+            form.add_error(None, _error_message(exc))
+        else:
+            messages.success(
+                request,
+                gettext("Relation updated in topology.")
+                if edge
+                else gettext("Relationship added to topology."),
+            )
+            return redirect(f"{reverse('management:topology')}?root={saved.source_id}")
     return render(
         request,
         "management/form.html",
@@ -470,29 +530,45 @@ def edge_delete(request: HttpRequest, pk) -> HttpResponse:
             messages.error(request, gettext("Give the reason for removing the relationship."))
         else:
             source_id = edge.source_id
-            with transaction.atomic():
-                edge = (
-                    TopologyEdge.objects.select_for_update()
-                    .select_related("source", "target")
-                    .get(pk=edge.pk)
-                )
-                AuditEvent.append(
-                    action="TOPOLOGY_EDGE_REMOVED",
-                    object_type="governance.topologyedge",
-                    object_id=str(edge.pk),
-                    actor=request.user,
-                    source="WEB",
-                    before={
-                        "source": str(edge.source_id),
-                        "target": str(edge.target_id),
-                        "relation": edge.relation,
-                        "notes": edge.notes,
-                    },
-                    metadata={"reason": reason},
-                )
-                edge.delete()
-            messages.success(request, gettext("Recalculated relationship and range matrix."))
-            return redirect(f"{reverse('management:topology')}?root={source_id}")
+            try:
+                with transaction.atomic():
+                    # Lock closure before the edge row so deletes and saves share one lock order.
+                    lock_closure()
+                    locked = (
+                        TopologyEdge.objects.select_for_update(of=("self",))
+                        .select_related("source", "target")
+                        .filter(pk=edge.pk)
+                        .first()
+                    )
+                    if locked is None:
+                        raise ValidationError(gettext("This topology relationship has already been removed."))
+                    if not (
+                        allowed_nodes.filter(pk=locked.source_id).exists()
+                        and allowed_nodes.filter(pk=locked.target_id).exists()
+                    ):
+                        raise PermissionDenied
+                    snapshot = {
+                        "source": str(locked.source_id),
+                        "target": str(locked.target_id),
+                        "relation": locked.relation,
+                        "notes": locked.notes,
+                    }
+                    locked_pk = str(locked.pk)
+                    locked.delete()
+                    AuditEvent.append(
+                        action="TOPOLOGY_EDGE_REMOVED",
+                        object_type="governance.topologyedge",
+                        object_id=locked_pk,
+                        actor=request.user,
+                        source="WEB",
+                        before=snapshot,
+                        metadata={"reason": reason},
+                    )
+            except ValidationError as exc:
+                messages.error(request, _error_message(exc))
+            else:
+                messages.success(request, gettext("Recalculated relationship and range matrix."))
+                return redirect(f"{reverse('management:topology')}?root={source_id}")
     return render(
         request,
         "management/confirm_action.html",

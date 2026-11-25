@@ -70,3 +70,32 @@ def required_secret_fields(version: str) -> set[str]:
     if version == "11":
         required.update({"client_secret", "oauth_password"})
     return required
+
+
+REDACTED_SECRET_FIELDS = (
+    "app_token",
+    "user_token",
+    "client_secret",
+    "oauth_password",
+    "access_token",
+    "refresh_token",
+    "webhook_secret",
+)
+
+
+def sanitize_connection_error(connection, exc_or_message, *, max_length: int = 8000) -> str:
+    """Scrub configured connection secrets before persisting or surfacing an error message."""
+    text = str(exc_or_message)
+    if connection is not None:
+        secrets = sorted(
+            {
+                str(value)
+                for field in REDACTED_SECRET_FIELDS
+                if (value := getattr(connection, field, "")) and len(str(value)) >= 4
+            },
+            key=len,
+            reverse=True,
+        )
+        for secret in secrets:
+            text = text.replace(secret, "[REDACTED]")
+    return text[:max_length]

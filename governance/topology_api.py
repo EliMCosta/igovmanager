@@ -61,6 +61,16 @@ class TopologyMatrixViewSet(viewsets.ViewSet):
     @decorators.action(detail=False, methods=["get"], url_path=r"export\.csv")
     def export(self, request):
         """The page's own CSV export: its checks and its file."""
-        from governance.management_views.topology import topology_matrix_export
+        from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
+        from rest_framework.exceptions import PermissionDenied
 
-        return topology_matrix_export(request._request)
+        from governance.management_views.topology import build_topology_matrix_export
+
+        try:
+            return build_topology_matrix_export(
+                request.user,
+                request.query_params,
+                getattr(request._request, "analysis_scope", None),
+            )
+        except DjangoPermissionDenied as exc:
+            raise PermissionDenied from exc
