@@ -111,6 +111,7 @@ def integration_edit(request: HttpRequest, pk=None) -> HttpResponse:
         raise PermissionDenied
     if request.method == "POST":
         with transaction.atomic():
+            AuditEvent.lock_trail()
             connection = get_object_or_404(GLPIConnection.objects.select_for_update(), pk=pk) if pk else None
             form = GLPIConnectionForm(request.POST, instance=connection)
             if form.is_valid():

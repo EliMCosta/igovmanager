@@ -548,7 +548,9 @@ def release_callback(request, execution_id):
         if abs(int(time.time()) - int(timestamp)) > 300:
             raise ValueError
     except ValueError:
-        security_event("RELEASE_SIGNATURE_REJECTED", request=request, reason="invalid_timestamp", status=401)
+        security_event(
+            "RELEASE_SIGNATURE_REJECTED", request=request, reason="invalid_signature_or_timestamp", status=401
+        )
         return JsonResponse({"error": gettext("Timestamp invalid or expired.")}, status=401)
     provided = request.headers.get("X-GovTIC-Signature", "")
     expected = signature(operation.executor.secret, request.body, timestamp)

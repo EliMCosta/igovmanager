@@ -836,6 +836,63 @@ def test_release_callback_logs_expired_timestamp_security_event(client, unit, us
     assert resp.status_code == 401
     assert any(
         getattr(rec, "security_event", None) == "RELEASE_SIGNATURE_REJECTED"
-        and getattr(rec, "reason", None) == "invalid_timestamp"
+        and getattr(rec, "reason", None) == "invalid_signature_or_timestamp"
         for rec in caplog.records
     )
+
+
+@pytest.mark.django_db
+def test_glpi_connection_updates_lock_audit_trail_before_connection_row(
+    client, user_factory, settings, monkeypatch
+):
+    settings.GLPI_ALLOWED_ORIGINS = {"https://glpi.example.gov.br"}
+    admin_user = user_factory(role=Role.ADMIN)
+    conn = GLPIConnection.objects.create(
+        name="GLPI Lock Order",
+        base_url="https://glpi.example.gov.br",
+        supplier_tax_country="BR",
+        version=GLPIVersion.V10,
+        app_token="app-123456",
+        user_token="usr-123456",
+    )
+    events: list[str] = []
+    orig_lock_trail = AuditEvent.lock_trail
+    orig_sfu = GLPIConnection.objects.__class__.select_for_update
+
+    def track_lock_trail(cls=AuditEvent):
+        events.append("lock_trail")
+        return orig_lock_trail()
+
+    def track_sfu(self, *args, **kwargs):
+        if self.model is GLPIConnection:
+            events.append("connection_sfu")
+        return orig_sfu(self, *args, **kwargs)
+
+    monkeypatch.setattr(AuditEvent, "lock_trail", classmethod(track_lock_trail))
+    monkeypatch.setattr(GLPIConnection.objects.__class__, "select_for_update", track_sfu)
+
+    client.force_login(admin_user)
+    api_resp = client.patch(
+        f"/api/v1/settings/integrations/glpi/{conn.pk}/",
+        {"sync_interval_minutes": 20},
+        content_type="application/json",
+    )
+    assert api_resp.status_code == 200, api_resp.content
+    assert events.index("lock_trail") < events.index("connection_sfu")
+
+    events.clear()
+    web_resp = client.post(
+        reverse("management:integration-edit", args=[conn.pk]),
+        {
+            "name": conn.name,
+            "base_url": conn.base_url,
+            "supplier_tax_country": "BR",
+            "version": GLPIVersion.V10,
+            "api_version": "v2.3",
+            "direction": SyncDirection.READ_ONLY,
+            "enabled": True,
+            "sync_interval_minutes": 25,
+        },
+    )
+    assert web_resp.status_code == 302
+    assert events.index("lock_trail") < events.index("connection_sfu")

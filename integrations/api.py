@@ -76,6 +76,7 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         with transaction.atomic():
+            AuditEvent.lock_trail()
             locked = GLPIConnection.objects.select_for_update().get(pk=serializer.instance.pk)
             serializer.instance = locked
             serializer.save()
