@@ -1,6 +1,7 @@
 {% extends 'management/base.html' %}
 {% load i18n igovmanager %}
-{% load i18n %}{% block content %}
+{% block title %}{{ report.get_kind_display }}{% endblock %}
+{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <h1>{{ report.get_kind_display }}</h1>
@@ -12,7 +13,7 @@
     </div>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link report %}
-    {% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Back to reports" %}</a>{% endmodule_link %}
+    {% module_link "management:grc-report-list" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to reports") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -28,8 +29,8 @@
       title="{% translate "Edit details" %}"
       aria-label="{% translate "Edit details" %}">{% include "_action_icon.html" with name="edit" label=_("Edit details") %}</a>{% endmodule_link %}<form method="post"
       action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'submit' %}{% endscope_link %}"
-      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit for review") %}</button></form>{% endif %}{% elif report.state == 'REVIEW' %}
-  {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate report") %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive mt-2">{% include "_action_icon.html" with name="back" label=_("Return for adjustments") %}</button></form>{% endif %}
+      class="mt-4">{% csrf_token %}<label for="reviewer">{% translate "Internal reviewer" %}</label><select id="reviewer" name="reviewer" required class="ui-select"><option value="">{% translate "Select another IT user" %}</option>{% for user in reviewers %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-primary mt-2" data-action-keep>{% include "_action_icon.html" with name="send" label=_("Submit for review") %}</button></form>{% endif %}{% elif report.state == 'REVIEW' %}
+  {% if report.reviewer_id == request.user.pk %}<form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'approve' %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Validate report") %}</button></form><form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'return' %}{% endscope_link %}" class="mt-4">{% csrf_token %}<label for="review-notes">{% translate "Reason for return" %}</label><textarea id="review-notes" name="notes" required class="ui-input"></textarea><button type="submit" class="ui-button ui-button-destructive mt-2">{% include "_action_icon.html" with name="back" label=_("Return for adjustments") %}</button></form>{% endif %}
   {% if can_reassign %}<details class="mt-4">
     <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="assign" label=_("Reassign") %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'reassign' %}{% endscope_link %}">{% csrf_token %}
@@ -39,17 +40,17 @@
       <label class="ui-label">{% translate "Reason for reassignment" %}
         <textarea class="ui-input" name="reason" rows="3" required></textarea>
       </label>
-      <button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
+      <button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Confirm reallocation") %}</button>
     </form>
   </details>{% endif %}{% else %}{% if report.generation_state == 'READY' %}
   <div class="inline-flex" data-action-menu="{% translate "Export report" %}" data-action-menu-icon="download">
-    {% module_link "management:grc-report-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-download' report.pk 'PDF' %}{% endscope_link %}" title="{% translate "Download PDF" %}" aria-label="{% translate "Download PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download PDF") %}<span aria-hidden="true">PDF</span></a>{% endmodule_link %} {% module_link "management:grc-report-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-download' report.pk 'CSV' %}{% endscope_link %}" title="{% translate "Download CSV" %}" aria-label="{% translate "Download CSV" %}">{% include "_action_icon.html" with name="download" label=_("Download CSV") %}<span aria-hidden="true">CSV</span></a>{% endmodule_link %}
+    {% module_link "management:grc-report-download" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:grc-report-download' report.pk 'PDF' %}{% endscope_link %}" title="{% translate "Download PDF" %}" aria-label="{% translate "Download PDF" %}">{% include "_action_icon.html" with name="download" label=_("Download PDF") %}</a>{% endmodule_link %} {% module_link "management:grc-report-download" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:grc-report-download' report.pk 'CSV' %}{% endscope_link %}" title="{% translate "Download CSV" %}" aria-label="{% translate "Download CSV" %}">{% include "_action_icon.html" with name="download" label=_("Download CSV") %}</a>{% endmodule_link %}
   </div>
   {% elif report.error %}
   <p class="text-danger">{% translate "Generation failed:" %} {{ report.error }}</p>
   {% else %}
   <p role="status">{% translate "Files in preparation. Update the page to follow." %}</p>
-  {% endif %}{% if can_prepare %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Create corrected version") %}</button></form>{% endif %}{% endif %}
+  {% endif %}{% if can_prepare %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'revise' %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="add" label=_("Create corrected version") %}</button></form>{% endif %}{% endif %}
 </section>{% endif %}
 <section class="panel mb-4">
   <h2>{% translate "Preview" %}</h2>
@@ -60,7 +61,7 @@
       <thead>
         <tr>
           {% for header in preview.headers %}
-          <th>{{ header }}</th>
+          <th scope="col">{{ header }}</th>
           {% endfor %}
         </tr>
       </thead>
@@ -73,7 +74,7 @@
         </tr>
         {% empty %}
         <tr>
-          <td>{% if report.kind == 'RISKS' %}{% translate "No risk included in organizational management by the base date." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}?management_scope=departmental{% endscope_link %}">{% translate "Risks pending inclusion" %}</a>{% endmodule_link %}{% else %}{% translate "No information for the period and filters." %}{% endif %}</td>
+          <td colspan="{{ preview.headers|length|default:1 }}">{% if report.kind == 'RISKS' %}{% translate "No risk included in organizational management by the base date." %} {% module_link "management:risk-list" %}<a href="{% scope_link %}{% url 'management:risk-list' %}?management_scope=departmental{% endscope_link %}">{% translate "Risks pending inclusion" %}</a>{% endmodule_link %}{% else %}{% translate "No information for the period and filters." %}{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -104,7 +105,7 @@
       {% for risk in suggested_risks %}<label class="person-row"><input class="ui-choice" type="checkbox" name="risks" value="{{ risk.pk }}"{% if risk.blocker %} disabled aria-describedby="suggestion-blocker-{{ risk.pk }}"{% endif %}><span>{{ risk.code|record_code }} — {{ risk.title }}</span></label>{% if risk.blocker %}
       <p class="ui-hint" id="suggestion-blocker-{{ risk.pk }}">{{ risk.blocker }} {% module_link "management:risk-edit" %}<a href="{% scope_link %}{% url 'management:risk-edit' risk.pk %}{% endscope_link %}">{% translate "Edit the risk" %}</a>{% endmodule_link %}</p>{% endif %}{% endfor %}
     </fieldset>
-    <button class="ui-button ui-button-primary mt-2">{% include "_action_icon.html" with name="check" label=_("Include selected") %}</button>
+    <button type="submit" class="ui-button ui-button-primary mt-2">{% include "_action_icon.html" with name="check" label=_("Include selected") %}</button>
   </form>
 </details>
 {% endif %}
@@ -116,14 +117,14 @@
   </p>
 {% endif %}
 {% if report.state == 'VALIDATED' and can_prepare %}{% with correspondence=report.correspondence.all %}
-<details class="panel">
+<details class="panel"{% if correspondence_form.errors %} open{% endif %}>
   <summary>{% translate "External shipments and returns" %} ({{ correspondence|length }})</summary>
   {% for item in correspondence %}
   <p>{{ item.get_direction_display }} · {{ item.authority }} · {{ item.reference|record_code }} · {{ item.occurred_on|date:"SHORT_DATE_FORMAT" }}<br>{{ item.notes }}{% if item.document %} {% module_link "management:grc-correspondence-download" %}<a href="{% scope_link %}{% url 'management:grc-correspondence-download' item.pk %}{% endscope_link %}">{% translate "Document" %}</a>{% endmodule_link %}{% endif %}
   {% if report.homologation_id == item.pk %}<span class="ui-badge ui-tone-success">{% translate "Homologation" %}</span>{% elif report.kind == 'RISKS' and not report.homologation_id and item.direction == 'RECEIVED' and item.document %}
-  <form class="inline" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'homologate' %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="correspondence" value="{{ item.pk }}"><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Record as the homologation") %}</button></form>{% endif %}
+  <form class="inline" method="post" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'homologate' %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="correspondence" value="{{ item.pk }}"><button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Record as the homologation") %}</button></form>{% endif %}
   </p>
-  {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Register communication") %}</button></form>
+  {% endfor %}<form method="post" enctype="multipart/form-data" action="{% scope_link %}{% url 'management:grc-report-action' report.pk 'correspondence' %}{% endscope_link %}">{% csrf_token %}{% include "management/_form_fields.html" with form=correspondence_form %}<button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Register communication") %}</button></form>
 </details>
 {% endwith %}{% endif %}{% endblock %}
 

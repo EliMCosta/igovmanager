@@ -18,11 +18,11 @@
   <table class="ui-table ui-table-sticky" aria-labelledby="management-page-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Title" %}</th>
-        <th>{% translate "Slug" %}</th>
-        <th class="ui-cell-numeric">{% translate "Order" %}</th>
-        <th>{% translate "Active" %}</th>
-        <th class="ui-cell-actions">
+        <th scope="col">{% translate "Title" %}</th>
+        <th scope="col">{% translate "Slug" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Order" %}</th>
+        <th scope="col">{% translate "Active" %}</th>
+        <th scope="col" class="ui-cell-actions">
         </th>
       </tr>
     </thead>
@@ -37,7 +37,7 @@
   <td data-label="{% translate "Order" %}" class="ui-cell-numeric">{{ page.navigation_order }}</td>
   <td data-label="{% translate "Active" %}">{{ page.active|yesno:_("Yes,No") }}</td>
   <td data-label="{% translate "Action" %}" class="ui-cell-actions">
-    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PAGE' page.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if 'publication.content.create' in global_capabilities or 'publication.content.update' in global_capabilities %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PAGE' page.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
   </td>
 </tr>
 {% empty %}

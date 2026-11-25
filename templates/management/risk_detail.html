@@ -17,7 +17,7 @@
     {% if risk.status != 'CLOSED' %}{% module_link "management:risk-treatment" hide %}<a class="ui-button {% if next_action_is_primary %}ui-button-secondary{% else %}ui-button-primary{% endif %}" href="{% scope_link %}{% url 'management:risk-treatment' risk.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("Follow treatment") %}</a>{% endmodule_link %}{% endif %}
     {% if can_manage_risk %}{% module_link "management:risk-edit" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:risk-edit' risk.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endmodule_link %}{% endif %}
     <div data-action-menu="{% translate "More actions" %}">{% audit_history_link risk risk.referrals.all history_related %}
-    {% if planning_demand %}{% module_link "management:planning-value-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' planning_demand.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View demand") %}</a>{% endmodule_link %}{% elif can_propose_need and risk.status != 'CLOSED' %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'risk' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if planning_demand %}{% module_link "management:planning-value-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' planning_demand.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View demand") %}</a>{% endmodule_link %}{% elif can_propose_need and risk.status != 'CLOSED' %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'risk' risk.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
     </div>
   </div>
 </header>
@@ -56,13 +56,13 @@
     <div><dt>{% translate "Reason" %}</dt><dd>{{ acceptance_terms.rationale|default:"—" }}</dd></div>
     <div><dt>{% translate "Assessed by" %}</dt><dd>{{ acceptance_terms.assessed_by|person_label }}</dd></div>
   </dl>{% endif %}
-  {% module_link "management:risk-acceptance-approve" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-acceptance-approve' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-success" data-confirm="{% translate "Approve this acceptance above the risk appetite? The owner can then move the risk to monitoring." %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve acceptance") %}</button></form>{% endmodule_link %}
+  {% module_link "management:risk-acceptance-approve" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-acceptance-approve' risk.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-success" data-confirm="{% translate "Approve this acceptance above the risk appetite? The owner can then move the risk to monitoring." %}" data-action-keep>{% include "_action_icon.html" with name="check" label=_("Approve acceptance") %}</button></form>{% endmodule_link %}
   {% module_link "management:risk-acceptance-return" hide %}<details class="mt-3">
     <summary>{% translate "Return to the owner" %}</summary>
     <form method="post" action="{% scope_link %}{% url 'management:risk-acceptance-return' risk.pk %}{% endscope_link %}">{% csrf_token %}
       <label class="ui-label" for="acceptance-return-reason">{% translate "Reason for returning" %}</label>
       <textarea class="ui-input" id="acceptance-return-reason" name="reason" rows="3" required></textarea>
-      <button class="ui-button ui-button-secondary mt-2">{% include "_action_icon.html" with name="back" label=_("Return acceptance") %}</button>
+      <button type="submit" class="ui-button ui-button-secondary mt-2">{% include "_action_icon.html" with name="back" label=_("Return acceptance") %}</button>
     </form>
   </details>{% endmodule_link %}
 </section>
@@ -76,7 +76,7 @@
   <h2>{% translate "Acceptance recorded" %}</h2>
   <p>{% translate "The acceptance needs no second-line approval. Move the risk to monitoring: the recorded terms and justification are kept." %}</p>
   {% endif %}
-  {% module_link "management:risk-start-monitoring" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-start-monitoring' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="play" label=_("Start monitoring") %}</button></form>{% endmodule_link %}
+  {% module_link "management:risk-start-monitoring" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-start-monitoring' risk.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="play" label=_("Start monitoring") %}</button></form>{% endmodule_link %}
 </section>
 {% endif %}
 {% include "management/_risk_planning.html" %}
@@ -134,9 +134,9 @@
       <p class="mb-2">{% translate "Treatment in the sectoral IT risk matrix (RISCOS-TI) ·" %} {{ risk.code|record_code }}</p>
       {% if risk.enterprise_matrix %}
       <p class="mb-2"><span class="ui-badge ui-tone-warning">{% translate "Enterprise risk matrix (COSO ERM)" %}</span></p>
-      {% if central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-enterprise-matrix" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-enterprise-matrix' risk.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="action" value="remove"><button class="ui-button ui-button-quiet">{% include "_action_icon.html" with name="clear" label=_("Remove from enterprise risk matrix (COSO ERM)") %}</button></form>{% endmodule_link %}{% endif %}
-      {% elif central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-enterprise-matrix" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-enterprise-matrix' risk.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="action" value="include"><button class="ui-button ui-button-quiet" aria-describedby="risk-enterprise-help">{% include "_action_icon.html" with name="check" label=_("Mark for enterprise risk matrix (COSO ERM)") %}</button><p class="ui-hint mb-0" id="risk-enterprise-help">{% translate "Escalate this sectoral IT risk so it also appears in the institutional enterprise risk matrix (COSO ERM)." %}</p></form>{% endmodule_link %}{% endif %}
-      {% elif central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-admit" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-admit' risk.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet" aria-describedby="risk-admit-help">{% include "_action_icon.html" with name="check" label=_("Include in sectoral IT risk matrix (RISCOS-TI)") %}</button><p class="ui-hint mb-0" id="risk-admit-help">{% translate "Risks included in the sectoral IT risk matrix enter RISCOS-TI and its periodic reports." %}</p></form>{% endmodule_link %}{% endif %}
+      {% if central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-enterprise-matrix" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-enterprise-matrix' risk.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="action" value="remove"><button type="submit" class="ui-button ui-button-quiet">{% include "_action_icon.html" with name="clear" label=_("Remove from enterprise risk matrix (COSO ERM)") %}</button></form>{% endmodule_link %}{% endif %}
+      {% elif central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-enterprise-matrix" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-enterprise-matrix' risk.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="action" value="include"><button type="submit" class="ui-button ui-button-quiet" aria-describedby="risk-enterprise-help">{% include "_action_icon.html" with name="check" label=_("Mark for enterprise risk matrix (COSO ERM)") %}</button><p class="ui-hint mb-0" id="risk-enterprise-help">{% translate "Escalate this sectoral IT risk so it also appears in the institutional enterprise risk matrix (COSO ERM)." %}</p></form>{% endmodule_link %}{% endif %}
+      {% elif central_manager and risk.status != 'CLOSED' %}{% module_link "management:risk-admit" hide %}<form method="post" action="{% scope_link %}{% url 'management:risk-admit' risk.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-quiet" aria-describedby="risk-admit-help">{% include "_action_icon.html" with name="check" label=_("Include in sectoral IT risk matrix (RISCOS-TI)") %}</button><p class="ui-hint mb-0" id="risk-admit-help">{% translate "Risks included in the sectoral IT risk matrix enter RISCOS-TI and its periodic reports." %}</p></form>{% endmodule_link %}{% endif %}
     </section>
     <details class="panel">
       <summary>{% translate "Control posture" %} · {% translate "Directly linked controls" %}</summary>
@@ -273,10 +273,10 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Control" %}</th>
-              <th>{% translate "Program" %}</th>
-              <th class="ui-cell-numeric">{% translate "Weight" %}</th>
-              <th>{% translate "Result" %}</th>
+              <th scope="col">{% translate "Control" %}</th>
+              <th scope="col">{% translate "Program" %}</th>
+              <th scope="col" class="ui-cell-numeric">{% translate "Weight" %}</th>
+              <th scope="col">{% translate "Result" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -303,10 +303,10 @@
         <table class="ui-table ui-table-compact">
           <thead>
             <tr>
-              <th>{% translate "Finding" %}</th>
-              <th class="ui-cell-numeric">{% translate "Corrections" %}</th>
-              <th>{% translate "Verification" %}</th>
-              <th>{% translate "Approved assessments" %}</th>
+              <th scope="col">{% translate "Finding" %}</th>
+              <th scope="col" class="ui-cell-numeric">{% translate "Corrections" %}</th>
+              <th scope="col">{% translate "Verification" %}</th>
+              <th scope="col">{% translate "Approved assessments" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -368,13 +368,13 @@
         <table class="ui-table align-middle">
           <thead>
             <tr>
-              <th>{% translate "Date" %}</th>
-              <th>{% translate "Decision" %}</th>
-              <th>{% translate "Policy" %}</th>
-              <th>{% translate "Residual" %}</th>
-              <th>{% translate "Accepted until" %}</th>
-              <th>{% translate "Assessed by" %}</th>
-              <th>{% translate "Reason" %}</th>
+              <th scope="col">{% translate "Date" %}</th>
+              <th scope="col">{% translate "Decision" %}</th>
+              <th scope="col">{% translate "Policy" %}</th>
+              <th scope="col">{% translate "Residual" %}</th>
+              <th scope="col">{% translate "Accepted until" %}</th>
+              <th scope="col">{% translate "Assessed by" %}</th>
+              <th scope="col">{% translate "Reason" %}</th>
             </tr>
           </thead>
           <tbody>

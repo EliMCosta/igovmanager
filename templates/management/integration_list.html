@@ -49,7 +49,7 @@
     {% endif %}
     {% if 'settings.integrations.execute' in global_capabilities %}
     <div class="flex gap-2 flex-wrap" data-action-menu="{% translate "Connection actions:" %} {{ item.name }}">
-      <form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% include "_action_icon.html" with name="search" label=_("Test connection") %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% include "_action_icon.html" with name="refresh" label=_("Synchronize now") %}</button></form>
+      <form method="post" action="{% scope_link %}{% url 'management:integration-test' item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary" data-confirm="{% translate "Test authentication and reading in GLPI now?" %}">{% include "_action_icon.html" with name="search" label=_("Test connection") %}</button></form><form method="post" action="{% scope_link %}{% url 'management:integration-sync' item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary" {% if not item.enabled %}disabled{% endif %}>{% include "_action_icon.html" with name="refresh" label=_("Synchronize now") %}</button></form>
     </div>
     {% endif %}
     {% if item.direction == 'READ_ONLY' %}
@@ -101,11 +101,11 @@
     <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-integration-list-heading">
       <thead>
         <tr>
-          <th>{% translate "Connection" %}</th>
-          <th>{% translate "Type" %}</th>
-          <th>{% translate "Identifier" %}</th>
-          <th>{% translate "Reason" %}</th>
-          <th class="ui-cell-actions">{% translate "Action" %}</th>
+          <th scope="col">{% translate "Connection" %}</th>
+          <th scope="col">{% translate "Type" %}</th>
+          <th scope="col">{% translate "Identifier" %}</th>
+          <th scope="col">{% translate "Reason" %}</th>
+          <th scope="col" class="ui-cell-actions">{% translate "Action" %}</th>
         </tr>
       </thead>
       <tbody>

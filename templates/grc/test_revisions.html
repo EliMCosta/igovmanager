@@ -1,13 +1,14 @@
 {% extends 'management/base.html' %}
 {% load compliance_lifecycle i18n semantic_versions igovmanager %}
-{% load i18n %}{% block content %}{% archive_notice test %}
+{% block title %}{% translate "Procedure ·" %} {{ test.name }}{% endblock %}
+{% block content %}{% archive_notice test %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <h1>{% translate "Procedure ·" %} {{ test.name }}</h1>
     <p class="page-header-description">{{ test.program_control.control.code|record_code }} {% translate "· Approved review:" %} {{ test.approved_revision.version|default:_("Pending") }}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% module_link "compliance:baseline-detail" %}<a href="{% scope_link %}{% url 'compliance:baseline-detail' test.program_control.baseline_id %}{% endscope_link %}">{% translate "Back to control" %}</a>{% endmodule_link %}
+    {% module_link "compliance:baseline-detail" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:baseline-detail' test.program_control.baseline_id %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back to control") %}</a>{% endmodule_link %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -33,12 +34,12 @@
   {% endif %}{% if revision.state == 'DRAFT' or revision.state == 'RETURNED' %}{% if can_manage and revision.author_id == request.user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="submit"><label for="reviewer-{{ revision.pk }}">{% translate "Internal reviewer" %}</label><select id="reviewer-{{ revision.pk }}"
       name="reviewer"
       required
-      class="ui-select">{% for user in reviewers %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endfor %}</select><button class="ui-button ui-button-primary mt-2">{% include "_action_icon.html" with name="check" label=_("Commit procedure") %}</button></form>{% endif %}{% elif not test|program_archived and not is_superseded and revision.state == 'REVIEW' and revision.reviewer_id == request.user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="approve"><button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="open" label=_("Approving procedure") %}</button></form><form method="post" class="mt-4">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="return"><label for="notes-{{ revision.pk }}">{% translate "Reason for return" %}</label><textarea id="notes-{{ revision.pk }}" name="notes" required class="ui-input"></textarea><button class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return") %}</button></form>{% endif %}
+      class="ui-select">{% for user in reviewers %}<option value="{{ user.pk }}">{{ user|picker_label }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-primary mt-2">{% include "_action_icon.html" with name="check" label=_("Commit procedure") %}</button></form>{% endif %}{% elif not test|program_archived and not is_superseded and revision.state == 'REVIEW' and revision.reviewer_id == request.user.pk %}<form method="post">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="approve"><button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="open" label=_("Approving procedure") %}</button></form><form method="post" class="mt-4">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><input type="hidden" name="action" value="return"><label for="notes-{{ revision.pk }}">{% translate "Reason for return" %}</label><textarea id="notes-{{ revision.pk }}" name="notes" required class="ui-input"></textarea><button type="submit" class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="back" label=_("Return") %}</button></form>{% endif %}
 </section>
 {% endfor %}{% if can_manage %}
-<details class="panel">
+<details class="panel"{% if form.errors %} open{% endif %}>
   <summary>{% translate "Prepare or update draft" %}</summary>
-  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="draft">{% include "management/_form_fields.html" with form=form %}<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save draft") %}</button></form>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="draft">{% include "management/_form_fields.html" with form=form %}<button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="save" label=_("Save draft") %}</button></form>
 </details>
 {% endif %}{% endblock %}
 

@@ -26,7 +26,7 @@
   form.addEventListener("input", showEdits);
   form.addEventListener("change", showEdits);
   form.addEventListener("submit", event => {
-    if (event.submitter?.value !== "submit" || event.submitter.hasAttribute("data-confirm-resubmit")) return;
+    if (!dialog || event.submitter?.value !== "submit" || event.submitter.hasAttribute("data-confirm-resubmit")) return;
     event.preventDefault();
     dialog.showModal();
   });

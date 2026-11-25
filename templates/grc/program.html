@@ -15,29 +15,29 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% module_link "management:grc-report-list" %}<a href="{% scope_link %}{% url 'management:grc-report-list' %}{% endscope_link %}">{% translate "Periodic reports" %}</a>{% endmodule_link %}
 <div class="mt-3 mb-2 flex flex-wrap gap-2">
-  <a class="ui-button ui-button-small {% if tier != 'enterprise' %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:risk-program' %}{% if query %}?q={{ query|urlencode }}{% endif %}{% endscope_link %}">{% translate "Sectoral IT risk matrix (RISCOS-TI)" %}</a>
-  <a class="ui-button ui-button-small {% if tier == 'enterprise' %}ui-button-primary{% else %}ui-button-secondary{% endif %}" href="{% scope_link %}{% url 'management:risk-program' %}?tier=enterprise{% if query %}&q={{ query|urlencode }}{% endif %}{% endscope_link %}">{% translate "Enterprise risk matrix (COSO ERM)" %} ({{ enterprise_count }})</a>
+  <a class="ui-button ui-button-small {% if tier != 'enterprise' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if tier != 'enterprise' %} aria-current="page"{% endif %} href="{% scope_link %}{% url 'management:risk-program' %}{% if query %}?q={{ query|urlencode }}{% endif %}{% endscope_link %}">{% translate "Sectoral IT risk matrix (RISCOS-TI)" %}</a>
+  <a class="ui-button ui-button-small {% if tier == 'enterprise' %}ui-button-primary{% else %}ui-button-secondary{% endif %}"{% if tier == 'enterprise' %} aria-current="page"{% endif %} href="{% scope_link %}{% url 'management:risk-program' %}?tier=enterprise{% if query %}&amp;q={{ query|urlencode }}{% endif %}{% endscope_link %}">{% translate "Enterprise risk matrix (COSO ERM)" %} ({{ enterprise_count }})</a>
 </div>
 <form data-filter-manual method="get" class="filter-toolbar my-4">{% scope_fields %}{% if tier %}<input type="hidden" name="tier" value="{{ tier }}">{% endif %}<label for="risk-search">{% translate "Search risk" %}</label>
 <div class="input-group">
-  <input id="risk-search" class="ui-input" name="q" value="{{ query }}"><button class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
+  <input id="risk-search" class="ui-input" name="q" value="{{ query }}"><button type="submit" class="ui-button ui-button-secondary" title="{% translate "Search" %}" aria-label="{% translate "Search" %}">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
 </div>
 </form>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "ID / Event" %}</th>
-        <th>{% translate "Unit" %}</th>
-        <th>{% translate "Risk owner" %}</th>
-        <th>{% translate "Mitigation" %}</th>
-        <th>{% translate "Status" %}</th>
+        <th scope="col">{% translate "ID / Event" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Risk owner" %}</th>
+        <th scope="col">{% translate "Mitigation" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
       </tr>
     </thead>
     <tbody>
       {% for risk in page %}
       <tr>
-        <td>
+        <td data-label="{% translate "ID / Event" %}">
           {% module_link "management:risk-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:risk-detail' risk.pk %}{% endscope_link %}">{{ risk.code|record_code }} · {{ risk.title }}</a>{% endmodule_link %}{% if risk.enterprise_matrix %} <span class="ui-badge ui-tone-warning">{% translate "COSO ERM" %}</span>{% endif %}{% if not risk.risk_factors or not risk.observations %}<span class="ui-badge ui-tone-warning">{% translate "Complete factors / observation" %}</span>{% endif %}
         </td>
         <td data-label="{% translate "Unit" %}">{{ risk.unit }}</td>

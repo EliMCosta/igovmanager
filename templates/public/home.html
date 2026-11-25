@@ -56,14 +56,14 @@
           <span class="service-type">{{ snapshot.payload.service_type|snapshot_label:"ServiceType" }}</span>
           <h3>{{ snapshot.payload.name }}</h3>
           <p>{{ snapshot.payload.description|truncatewords:24 }}</p>
-          <span class="card-link">{% translate "View service" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
+          <span class="card-link">{% translate "View service" %} <span class="card-link-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#arrow-right"></use></svg></span></span>
         </a>
       </div>
       {% empty %}
       <div class="col-span-12">
         <div class="empty-state">
           <div class="empty-state-content">
-            <span class="empty-state-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#services"></use></svg></span>
+            <span class="empty-state-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#services"></use></svg></span>
             <p class="mb-0">{% translate "No service has been published yet." %}</p>
           </div>
         </div>
@@ -75,7 +75,7 @@
 {% if institutional %}
 <section class="page-container section-space">
   <div class="institutional-callout">
-    <span class="callout-icon" aria-hidden="true"><svg class="icon"><use href="{{ icon_sprite }}#governance"></use></svg></span>
+    <span class="callout-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#governance"></use></svg></span>
     <div>
       <h2>{{ institutional.payload.title }}</h2>
       <p>{{ institutional.payload.body|truncatewords:38 }}</p>

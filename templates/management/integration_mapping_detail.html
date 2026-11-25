@@ -27,9 +27,9 @@
     <table class="ui-table ui-table-bordered align-middle">
       <thead>
         <tr>
-          <th>{% translate "Field" %}</th>
-          <th>{% translate "Platform" %}</th>
-          <th>GLPI</th>
+          <th scope="col">{% translate "Field" %}</th>
+          <th scope="col">{% translate "Platform" %}</th>
+          <th scope="col">GLPI</th>
         </tr>
       </thead>
       <tbody>
@@ -58,7 +58,7 @@
     <div class="ui-check">
       <input class="ui-choice" type="checkbox" id="confirm-external" name="confirm" value="yes" required><label class="ui-choice-label" for="confirm-external">{% translate "I reviewed the comparison and confirmed this choice." %}</label>
     </div>
-    <button class="ui-button ui-button-primary mt-4" data-confirm="{% translate "Do you confirm the application of GLPI data on the platform?" %}">{% include "_action_icon.html" with name="check" label=_("Use GLPI version") %}</button></form>
+    <button type="submit" class="ui-button ui-button-primary mt-4" data-confirm="{% translate "Do you confirm the application of GLPI data on the platform?" %}">{% include "_action_icon.html" with name="check" label=_("Use GLPI version") %}</button></form>
   </div>
   <div class="col-span-12 lg:col-span-6">
     <form class="panel h-full" method="post" action="{% scope_link %}{% url 'management:integration-reconcile' mapping.pk 'local' %}{% endscope_link %}">{% csrf_token %}
@@ -70,7 +70,7 @@
     <div class="ui-check">
       <input class="ui-choice" type="checkbox" id="confirm-local" name="confirm" value="yes" required><label class="ui-choice-label" for="confirm-local">{% translate "I reviewed the comparison and confirmed the dispatch to GLPI." %}</label>
     </div>
-    <button class="ui-button ui-button-secondary mt-4" data-confirm="{% translate "Do you confirm sending the platform version to GLPI?" %}">{% include "_action_icon.html" with name="check" label=_("Use platform version") %}</button>{% endif %}</form>
+    <button type="submit" class="ui-button ui-button-secondary mt-4" data-confirm="{% translate "Do you confirm sending the platform version to GLPI?" %}">{% include "_action_icon.html" with name="check" label=_("Use platform version") %}</button>{% endif %}</form>
   </div>
 </div>
 {% endif %}

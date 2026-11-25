@@ -30,7 +30,7 @@
     <h2 id="import-confirm-title">{% translate "Review before applying" %}</h2>
     <p>{% blocktranslate with valid=batch.summary.VALID|default:0 warnings=batch.summary.WARNING|default:0 %}Ready to apply · Valid: {{ valid }} · With reservations: {{ warnings }}{% endblocktranslate %}</p>
     <p>{% translate "Review the reservations in the batch lines below." %}</p>
-    <form method="post" action="{% scope_link %}{% url 'management:import-confirm' batch.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of validated lines?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm import") %}</button></form>
+    <form method="post" action="{% scope_link %}{% url 'management:import-confirm' batch.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-primary" data-confirm="{% translate "Do you confirm the definitive application of validated lines?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm import") %}</button></form>
   </section>
   {% endmodule_link %}{% endif %}
   {% if batch.summary.rows != None %}
@@ -90,12 +90,12 @@
   <table class="ui-table ui-table-compact align-middle">
     <thead>
       <tr>
-        <th>{% translate "Line" %}</th>
-        <th>{% translate "Contract" %}</th>
-        <th>{% translate "Company" %}</th>
-        <th>{% translate "Unit" %}</th>
-        <th>{% translate "Instruments" %}</th>
-        <th>{% translate "Validation" %}</th>
+        <th scope="col">{% translate "Line" %}</th>
+        <th scope="col">{% translate "Contract" %}</th>
+        <th scope="col">{% translate "Company" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
+        <th scope="col">{% translate "Instruments" %}</th>
+        <th scope="col">{% translate "Validation" %}</th>
       </tr>
     </thead>
     <tbody>

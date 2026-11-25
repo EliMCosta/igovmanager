@@ -1148,7 +1148,7 @@ def test_t2_16_05_template_tag_missing_context_and_invalid_input_boundaries():
     )
     rendered = tpl.render(Context({}))
     assert "/manage/tasks/" in rendered
-    assert "<th>Name</th>" in rendered
+    assert '<th scope="col">Name</th>' in rendered
     assert "<a href='/manage/tasks/'>Tasks</a>" in rendered
 
     # Invalid syntax / argument boundaries

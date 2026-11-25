@@ -32,7 +32,7 @@
       </details>
       {% empty %}
       <div class="empty-state">{% translate "This role does not grant permissions." %}</div>
-      {% endfor %}{% if access_role.active and can_deactivate_role %}<form method="post" action="{% scope_link %}{% url 'management:access-role-deactivate' access_role.code %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-destructive mt-4" data-confirm="{% translate "Disable the role and interrupt all permissions granted by it?" %}">{% include "_action_icon.html" with name="reject" label=_("Disable role") %}</button></form>{% endif %}
+      {% endfor %}{% if access_role.active and can_deactivate_role %}<form method="post" action="{% scope_link %}{% url 'management:access-role-deactivate' access_role.code %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-destructive mt-4" data-confirm="{% translate "Disable the role and interrupt all permissions granted by it?" %}">{% include "_action_icon.html" with name="reject" label=_("Disable role") %}</button></form>{% endif %}
     </section>
   </div>
 <div class="col-span-12 lg:col-span-5">
@@ -42,8 +42,8 @@
       <table class="ui-table">
         <thead>
           <tr>
-            <th>{% translate "User" %}</th>
-            <th>{% translate "Scope" %}</th>
+            <th scope="col">{% translate "User" %}</th>
+            <th scope="col">{% translate "Scope" %}</th>
           </tr>
         </thead>
         <tbody>

@@ -24,7 +24,7 @@
   {% module_link "compliance:finding-disposition" hide %}<form data-disposition-form method="post" action="{% scope_link %}{% url 'compliance:finding-disposition' finding.pk %}{% endscope_link %}">{% csrf_token %}
     <input type="hidden" name="inline" value="1">
     {% include "management/_form_fields.html" with form=disposition_form %}
-    <button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record decision") %}</button>
+    <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Record decision") %}</button>
   </form>{% endmodule_link %}
   </div>
 </details>

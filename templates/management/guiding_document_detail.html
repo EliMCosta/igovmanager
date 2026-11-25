@@ -12,7 +12,7 @@
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link item revisions %}
     {% if can_create_revision %}{% module_link "management:guiding-document-revision-create" hide %}<a class="ui-button ui-button-primary"
         href="{% scope_link %}{% url 'management:guiding-document-revision-create' item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New revision") %}</a>{% endmodule_link %}{% endif %}{% if can_publish and item.visibility == 'PUBLISHABLE' and item.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post"
-        action="{% scope_link %}{% url 'management:publication-prepare' 'GUIDING_DOCUMENT' item.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}{% if can_manage %}{% module_link "management:guiding-document-edit" hide %}<a class="ui-button ui-button-secondary"
+        action="{% scope_link %}{% url 'management:publication-prepare' 'GUIDING_DOCUMENT' item.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}{% if can_manage %}{% module_link "management:guiding-document-edit" hide %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'management:guiding-document-edit' item.pk %}{% endscope_link %}"
         title="{% translate "Edit document" %}"
         aria-label="{% translate "Edit document" %}">{% include "_action_icon.html" with name="edit" label=_("Edit document") %}</a>{% endmodule_link %}{% endif %}
@@ -89,8 +89,8 @@
           {% url 'management:guiding-document-revision-approve' revision.pk as approve_url %}
           {% url 'management:guiding-document-revision-reassign' revision.pk as reassign_url %}
           {% include "management/_workflow_controls.html" with workflow=revision.workflow edit_url=edit_url submit_url=submit_url return_url=return_url approve_url=approve_url reassign_url=reassign_url approve_label=_("Approve revision") csrf_token=csrf_token only %}
-          {% if can_revoke and revision.state == 'APPROVED' %}{% module_link "management:guiding-document-revision-revoke" hide %}<form method="post" action="{% scope_link %}{% url 'management:guiding-document-revision-revoke' revision.pk %}{% endscope_link %}" class="sensitive-action-form">{% csrf_token %}<label class="sr-only" for="revoke-reason-{{ revision.pk }}">{% translate "Reason" %}</label><input id="revoke-reason-{{ revision.pk }}" class="ui-input" name="reason" placeholder="{% translate "Reason" %}" required><button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the repeal of this review?" %}">{% include "_action_icon.html" with name="reject" label=_("Repeal") %}</button></form>{% endmodule_link %}{% endif %}
-          {% if revision.workflow.can_delete %}{% module_link "management:guiding-document-revision-discard" hide %}<form method="post" action="{% scope_link %}{% url 'management:guiding-document-revision-discard' revision.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Discard this draft revision? Its content and file are removed." %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}{% endif %}
+          {% if can_revoke and revision.state == 'APPROVED' %}{% module_link "management:guiding-document-revision-revoke" hide %}<form method="post" action="{% scope_link %}{% url 'management:guiding-document-revision-revoke' revision.pk %}{% endscope_link %}" class="sensitive-action-form">{% csrf_token %}<label class="sr-only" for="revoke-reason-{{ revision.pk }}">{% translate "Reason" %}</label><input id="revoke-reason-{{ revision.pk }}" class="ui-input" name="reason" placeholder="{% translate "Reason" %}" required><button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Do you confirm the repeal of this review?" %}">{% include "_action_icon.html" with name="reject" label=_("Repeal") %}</button></form>{% endmodule_link %}{% endif %}
+          {% if revision.workflow.can_delete %}{% module_link "management:guiding-document-revision-discard" hide %}<form method="post" action="{% scope_link %}{% url 'management:guiding-document-revision-discard' revision.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Discard this draft revision? Its content and file are removed." %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}{% endif %}
         </div>
       </div>
       {% if revision.return_reason and revision.state == 'DRAFT' or revision.return_reason and revision.state == 'RETURNED' %}
@@ -128,7 +128,7 @@
           <p class="mb-1 detail-prose">{{ theme.description }}</p>
           <small>{{ theme.get_visibility_display }}</small>{% if revision.workflow.can_change_content %}
           <div class="mt-2 flex gap-2">
-            {% if revision.workflow.can_edit %}{% module_link "management:institutional-theme-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-edit' revision.pk theme.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ theme.title|default:theme.code }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=theme.title|default:theme.code %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_delete %}{% module_link "management:institutional-theme-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:institutional-theme-delete' theme.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this theme from the review?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
+            {% if revision.workflow.can_edit %}{% module_link "management:institutional-theme-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-theme-edit' revision.pk theme.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ theme.title|default:theme.code }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=theme.title|default:theme.code %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_delete %}{% module_link "management:institutional-theme-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:institutional-theme-delete' theme.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this theme from the review?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
           </div>
           {% endif %}
         </div>
@@ -153,14 +153,14 @@
               <table class="ui-table ui-table-compact align-middle mb-0">
                 <thead>
                   <tr>
-                    <th>{% translate "Indicator" %}</th>
-                    <th>{% translate "Fiscal year" %}</th>
-                    <th class="ui-cell-numeric">{% translate "Reference value" %}</th>
-                    <th class="ui-cell-numeric">{% translate "Target" %}</th>
-                    <th class="ui-cell-numeric">{% translate "Last approved measurement" %}</th>
-                    <th>{% translate "Progress" %}</th>
+                    <th scope="col">{% translate "Indicator" %}</th>
+                    <th scope="col">{% translate "Fiscal year" %}</th>
+                    <th scope="col" class="ui-cell-numeric">{% translate "Reference value" %}</th>
+                    <th scope="col" class="ui-cell-numeric">{% translate "Target" %}</th>
+                    <th scope="col" class="ui-cell-numeric">{% translate "Last approved measurement" %}</th>
+                    <th scope="col">{% translate "Progress" %}</th>
                     {% if revision.workflow.can_change_content %}
-                    <th class="ui-cell-actions">
+                    <th scope="col" class="ui-cell-actions">
                       <span class="sr-only">{% translate "Actions" %}</span>
                     </th>
                     {% endif %}
@@ -182,7 +182,7 @@
                     </td>
                     {% if revision.workflow.can_change_content %}
                     <td data-label="{% translate "Actions" %}" class="ui-cell-actions">
-                      {% if revision.workflow.can_edit %}{% module_link "management:institutional-target-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-target-edit' objective.pk row.target.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ row.target.fiscal_year }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=row.target.fiscal_year %}</a>{% endmodule_link %}{% endif %} {% if revision.workflow.can_delete %}{% module_link "management:institutional-target-delete" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:institutional-target-delete' row.target.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this annual target?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
+                      {% if revision.workflow.can_edit %}{% module_link "management:institutional-target-edit" hide %}<a class="ui-button ui-button-small ui-button-icon ui-button-secondary" href="{% scope_link %}{% url 'management:institutional-target-edit' objective.pk row.target.pk %}{% endscope_link %}" title="{% translate "Edit" %}" aria-label="{% translate "Edit" %}: {{ row.target.fiscal_year }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=row.target.fiscal_year %}</a>{% endmodule_link %}{% endif %} {% if revision.workflow.can_delete %}{% module_link "management:institutional-target-delete" hide %}<form class="inline" method="post" action="{% scope_link %}{% url 'management:institutional-target-delete' row.target.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive" data-confirm="{% translate "Remove this annual target?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
                     </td>
                     {% endif %}
                   </tr>
@@ -200,7 +200,7 @@
                   href="{% scope_link %}{% url 'management:institutional-objective-edit' revision.pk objective.pk %}{% endscope_link %}"
                   title="{% translate "Edit" %}"
                   aria-label="{% translate "Edit" %}: {{ objective.code }}" data-action-touch-label>{% include "_action_icon.html" with name="edit" label=_("Edit") action_context=objective.code %}</a>{% endmodule_link %}{% endif %}{% if revision.workflow.can_delete %}{% module_link "management:institutional-objective-delete" hide %}<form method="post"
-                  action="{% scope_link %}{% url 'management:institutional-objective-delete' objective.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-destructive"
+                  action="{% scope_link %}{% url 'management:institutional-objective-delete' objective.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-destructive"
                   data-confirm="{% translate "Remove this organizational goal from the review?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
             </div>
             {% endif %}

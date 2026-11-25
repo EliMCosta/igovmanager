@@ -73,7 +73,7 @@
   {% if can_retry %}
   <details class="panel mt-4 sensitive-action">
     <summary class="ui-button ui-button-destructive">{% include "_action_icon.html" with name="refresh" label=_("Repeat job") %}</summary>
-    {% module_link "management:job-retry" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:job-retry' job.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="job-retry-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="job-retry-reason" name="reason" rows="3" required></textarea><button class="ui-button ui-button-danger mt-4" data-confirm="{% translate "Do you confirm a new attempt on this job?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm new attempt") %}</button></form>{% endmodule_link %}
+    {% module_link "management:job-retry" hide %}<form class="mt-4" method="post" action="{% scope_link %}{% url 'management:job-retry' job.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="job-retry-reason">{% translate "Rationale" %} <span class="field-required" aria-hidden="true">*</span></label><textarea class="ui-input" id="job-retry-reason" name="reason" rows="3" required></textarea><button type="submit" class="ui-button ui-button-danger mt-4" data-confirm="{% translate "Do you confirm a new attempt on this job?" %}">{% include "_action_icon.html" with name="check" label=_("Confirm new attempt") %}</button></form>{% endmodule_link %}
   </details>
   {% endif %}
 </div>

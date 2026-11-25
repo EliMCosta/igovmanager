@@ -262,7 +262,7 @@ def test_finding_list_internal_origin_heading_is_translated(client, user_factory
 
     findings_page = without_analysis_html(client.get(reverse("compliance:finding-list")).content.decode())
 
-    assert "<th>Control</th>" in findings_page
+    assert '<th scope="col">Control</th>' in findings_page
     assert "Controle" not in findings_page
 
 

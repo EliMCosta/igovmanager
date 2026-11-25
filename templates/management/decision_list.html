@@ -17,10 +17,10 @@
     <thead>
       <tr>
         {% sort_header "reference" _("Reference") %}
-        <th>{% translate "Decision" %}</th>
-        <th>{% translate "Decision-making body" %}</th>
+        <th scope="col">{% translate "Decision" %}</th>
+        <th scope="col">{% translate "Decision-making body" %}</th>
         {% sort_header "date" _("Date") "ui-cell-numeric" %}{% sort_header "owner" _("Owner") %}{% sort_header "due" _("Deadline") "ui-cell-numeric" %}{% sort_header "status" _("Status") %}
-        <th class="ui-cell-actions">
+        <th scope="col" class="ui-cell-actions">
           <span class="sr-only">{% translate "Actions" %}</span>
         </th>
       </tr>

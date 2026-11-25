@@ -63,13 +63,13 @@
   <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-labelledby="compliance-tracking-list-heading">
     <thead>
       <tr>
-        <th>{% translate "Type" %}</th>
-        <th>{% translate "Registration" context "record" %}</th>
-        <th>{% translate "Program" %}</th>
-        <th>{% translate "Owner" %}</th>
-        <th class="ui-cell-numeric">{% translate "Reply deadline" %}</th>
-        <th class="ui-cell-numeric">{% translate "Deadlines" %}</th>
-        <th>{% translate "Status" %}</th>
+        <th scope="col">{% translate "Type" %}</th>
+        <th scope="col">{% translate "Registration" context "record" %}</th>
+        <th scope="col">{% translate "Program" %}</th>
+        <th scope="col">{% translate "Owner" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Reply deadline" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Deadlines" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -95,7 +95,7 @@
       {% empty %}
       <tr>
         <td colspan="7">
-          {% if applied_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No record matches the applied filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No record matches the applied filters.") variant="compact" %}{% endif %}
+          {% if query or tracking_type or deadline or focus %}{% include "management/_empty_state.html" with icon="filter" title=_("No record matches the applied filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No pending records available.") variant="compact" %}{% endif %}
         </td>
       </tr>
       {% endfor %}

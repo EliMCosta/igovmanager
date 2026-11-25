@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
-{% load i18n %}{% block title %}{% translate "SCF catalog" %}{% endblock %}{% block content %}
+{% block title %}{% translate "SCF catalog" %}{% endblock %}{% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <h1 id="compliance-catalog-list-heading">{% translate "SCF catalog" %}</h1>
@@ -15,9 +15,9 @@
     <thead>
       <tr>
         {% sort_header "version" _("Version") %}
-        <th class="ui-cell-numeric">{% translate "Controls" %}</th>
-        <th class="ui-cell-numeric">{% translate "Sources" %}</th>
-        <th>{% translate "Origin hash" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Controls" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Sources" %}</th>
+        <th scope="col">{% translate "Origin hash" %}</th>
         {% sort_header "imported" _("Available since") "ui-cell-numeric" %}
       </tr>
     </thead>

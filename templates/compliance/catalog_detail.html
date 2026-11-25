@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
-{% load i18n %}{% block title %}{{ release }}{% endblock %}{% block content %}
+{% block title %}{{ release }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <h1>{{ release }}</h1>
@@ -33,11 +33,11 @@
   <table class="ui-table ui-table-compact">
     <thead>
       <tr>
-        <th>{% translate "Code" %}</th>
-        <th>{% translate "Domain" %}</th>
-        <th>{% translate "Control" %}</th>
-        <th class="ui-cell-numeric">{% translate "Weight" %}</th>
-        <th>{% translate "Cadence" %}</th>
+        <th scope="col">{% translate "Code" %}</th>
+        <th scope="col">{% translate "Domain" %}</th>
+        <th scope="col">{% translate "Control" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Weight" %}</th>
+        <th scope="col">{% translate "Cadence" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -69,10 +69,10 @@
     <table class="ui-table ui-table-compact">
       <thead>
         <tr>
-          <th>{% translate "Source" %}</th>
-          <th>{% translate "Type" %}</th>
-          <th class="ui-cell-numeric">{% translate "Mapping" %}</th>
-          {% if 'governance.guiding_documents.create' in capabilities %}<th>
+          <th scope="col">{% translate "Source" %}</th>
+          <th scope="col">{% translate "Type" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Mapping" %}</th>
+          {% if 'governance.guiding_documents.create' in capabilities %}<th scope="col">
           </th>{% endif %}
         </tr>
       </thead>

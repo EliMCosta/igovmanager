@@ -15,5 +15,5 @@
     </article>
     {% empty %}<p class="text-muted">{% translate "No comments yet." %}</p>{% endfor %}
   </div>
-  {% if can_comment %}<form method="post" action="{{ comment_url }}">{% csrf_token %}{{ comment_form.body }}<button class="ui-button ui-button-secondary mt-2" type="submit">{% include "_action_icon.html" with name="comment" label=_("Comment") %}</button></form>{% endif %}
+  {% if can_comment %}<form method="post" action="{{ comment_url }}">{% csrf_token %}{% include "management/_form_errors.html" with form=comment_form %}<label class="sr-only" for="{{ comment_form.body.id_for_label }}">{{ comment_form.body.label }}</label>{{ comment_form.body }}{% if comment_form.body.errors %}<div class="ui-error block" id="{{ comment_form.body.auto_id }}_error">{% for error in comment_form.body.errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}<button class="ui-button ui-button-secondary mt-2" type="submit">{% include "_action_icon.html" with name="comment" label=_("Comment") %}</button></form>{% endif %}
 </section>

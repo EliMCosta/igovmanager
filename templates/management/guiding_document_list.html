@@ -18,11 +18,11 @@
     <thead>
       <tr>
         {% sort_header "code" _("Code") %}{% sort_header "kind" _("Type") %}
-        <th>{% translate "Current approved revision" %}</th>
-        <th>{% translate "Effective status" %}</th>
-        <th>{% translate "Scope" %}</th>
+        <th scope="col">{% translate "Current approved revision" %}</th>
+        <th scope="col">{% translate "Effective status" %}</th>
+        <th scope="col">{% translate "Scope" %}</th>
         {% sort_header "owner" _("Owner") %}
-        <th>{% translate "Visibility" %}</th>
+        <th scope="col">{% translate "Visibility" %}</th>
       </tr>
     </thead>
     <tbody>

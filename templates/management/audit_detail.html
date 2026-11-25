@@ -43,10 +43,10 @@
     <table class="ui-table ui-table-compact" aria-labelledby="audit-event-changes">
       <thead>
         <tr>
-          <th>{% translate "Field" %}</th>
-          {% if is_creation %}<th>{% translate "Initial value" %}</th>{% else %}
-          <th>{% translate "Before" context "audit value" %}</th>
-          <th>{% translate "After" context "audit value" %}</th>{% endif %}
+          <th scope="col">{% translate "Field" %}</th>
+          {% if is_creation %}<th scope="col">{% translate "Initial value" %}</th>{% else %}
+          <th scope="col">{% translate "Before" context "audit value" %}</th>
+          <th scope="col">{% translate "After" context "audit value" %}</th>{% endif %}
         </tr>
       </thead>
       <tbody>

@@ -77,7 +77,7 @@
 {% if baselines %}
 <details class="panel mb-4"{% if request.GET.baseline %} open{% endif %}>
   <summary>{% translate "Comparison with baseline" %}</summary>
-  <form method="get">{% scope_fields %}<label for="baseline">{% translate "Baseline" %}</label><select class="ui-select" name="baseline" id="baseline">{% for item in baselines %}<option value="{{ item.pk }}"{% if item.pk == baseline.pk %} selected{% endif %}>{{ item.title }} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</option>{% endfor %}</select><button class="ui-button ui-button-secondary my-2">{% translate "Compare" %}</button></form>
+  <form method="get">{% scope_fields %}<label for="baseline">{% translate "Baseline" %}</label><select class="ui-select" name="baseline" id="baseline">{% for item in baselines %}<option value="{{ item.pk }}"{% if item.pk == baseline.pk %} selected{% endif %}>{{ item.title }} · {{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-secondary my-2">{% translate "Compare" %}</button></form>
   <div data-scroll-region class="ui-table-scroll operational-table">
     <table class="ui-table">
       <thead>

@@ -26,7 +26,7 @@
         name="justification"
         class="ui-input"
         rows="2"
-        {% if engagement.status == 'IN_PROGRESS' %}required{% endif %}></textarea><button class="ui-button ui-button-primary" data-confirm="{% translate "Closing the audit cannot be undone. Do you confirm the closure of this external audit?" %}"{% if closure_issues %}
+        {% if engagement.status == 'IN_PROGRESS' %}required{% endif %}></textarea><button type="submit" class="ui-button ui-button-primary" data-confirm="{% translate "Closing the audit cannot be undone. Do you confirm the closure of this external audit?" %}"{% if closure_issues %}
         disabled
         aria-describedby="audit-closure-issues"{% endif %}>{% include "_action_icon.html" with name="archive" label=_("Close audit") %}</button></form>
       </details>{% endmodule_link %}{% endif %}
@@ -42,10 +42,10 @@
   <table class="ui-table">
     <thead>
       <tr>
-        <th>{% translate "Registration" context "record" %}</th>
-        <th>{% translate "Next action" %}</th>
-        <th>{% translate "Owner" %}</th>
-        <th>{% translate "Deadline" %}</th>
+        <th scope="col">{% translate "Registration" context "record" %}</th>
+        <th scope="col">{% translate "Next action" %}</th>
+        <th scope="col">{% translate "Owner" %}</th>
+        <th scope="col">{% translate "Deadline" %}</th>
       </tr>
     </thead>
     <tbody>
@@ -123,11 +123,11 @@
     <table class="ui-table">
       <thead>
         <tr>
-          <th>{% translate "Reference" %}</th>
-          <th>{% translate "Request" %}</th>
-          <th>{% translate "Owner" %}</th>
-          <th>{% translate "Deadline" %}</th>
-          <th>{% translate "Status" %}</th>
+          <th scope="col">{% translate "Reference" %}</th>
+          <th scope="col">{% translate "Request" %}</th>
+          <th scope="col">{% translate "Owner" %}</th>
+          <th scope="col">{% translate "Deadline" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -161,10 +161,10 @@
     <table class="ui-table">
       <thead>
         <tr>
-          <th>{% translate "Reference" %}</th>
-          <th>{% translate "Report" %}</th>
-          <th>{% translate "Receipt" %}</th>
-          <th class="ui-cell-numeric">{% translate "Finding" %}</th>
+          <th scope="col">{% translate "Reference" %}</th>
+          <th scope="col">{% translate "Report" %}</th>
+          <th scope="col">{% translate "Receipt" %}</th>
+          <th scope="col" class="ui-cell-numeric">{% translate "Finding" %}</th>
         </tr>
       </thead>
       <tbody>

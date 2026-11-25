@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% load i18n %}{% load igovmanager %}{% block title %}{{ snapshot.payload.title }} {% translate "· ICT governance" %}{% endblock %}{% block content %}
+{% load i18n igovmanager %}
+{% block title %}{{ snapshot.payload.title }} {% translate "· ICT governance" %}{% endblock %}{% block content %}
 <section class="page-heading">
   <div class="page-container">
     <span class="eyebrow">{{ snapshot.payload.kind_code|snapshot_label:"GuidingDocumentKind" }} · {{ snapshot.payload.code|record_code }}</span>
@@ -81,9 +81,9 @@
         <table class="ui-table ui-table-compact align-middle mb-0">
           <thead>
             <tr>
-              <th>{% translate "Indicator" %}</th>
-              <th>{% translate "Fiscal year" %}</th>
-              <th>{% translate "Target" %}</th>
+              <th scope="col">{% translate "Indicator" %}</th>
+              <th scope="col">{% translate "Fiscal year" %}</th>
+              <th scope="col">{% translate "Target" %}</th>
             </tr>
           </thead>
           <tbody>

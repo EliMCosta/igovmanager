@@ -6,7 +6,7 @@
 {% block content %}
 <section class="section-space error-page">
   <div class="page-container">
-    <span class="error-page-icon" aria-hidden="true"><svg class="icon icon-lg"><use href="{{ icon_sprite }}#lock"></use></svg></span>
+    <span class="error-page-icon" aria-hidden="true"><svg class="icon icon-lg" aria-hidden="true"><use href="{{ icon_sprite }}#lock"></use></svg></span>
     <span class="eyebrow text-primary">{% translate "Error 403" %}</span>
     <h1>{% translate "You don't have access to this content" %}</h1>
     <p>{% if reason %}{{ reason }}{% else %}{% translate "Your profile or unit scope does not allow you to perform this operation." %}{% endif %}</p>
