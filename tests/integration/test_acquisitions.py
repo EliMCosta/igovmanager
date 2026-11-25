@@ -17,9 +17,9 @@ from governance.acquisition_models import (
     AcquisitionItem,
 )
 from governance.services import acquisitions as service
+from tests.support.acquisitions import acquire, csv_file, import_rows, publish_rows, row
 from tests.support.acquisitions import actor as _fixture_actor
 from tests.support.acquisitions import catalog as _fixture_catalog
-from tests.support.acquisitions import csv_file, import_rows, publish_rows, row
 from tests.support.acquisitions import private_media as _fixture_private_media
 from tests.support.client import refused_post
 
@@ -31,19 +31,6 @@ pytestmark = pytest.mark.django_db
 actor = _fixture_actor
 catalog = _fixture_catalog
 private_media = _fixture_private_media
-
-
-def acquire(actor, contract, version, code="001", **kwargs):
-    return service.save_item(
-        actor,
-        AcquisitionItem(),
-        {
-            "contract": contract,
-            "original_item": AcquisitionCatalogItem.objects.get(version=version, code=code),
-            "reference_date": date(2026, 1, 1),
-            **kwargs,
-        },
-    )
 
 
 def operate(actor, item, status, day=date(2022, 1, 1)):

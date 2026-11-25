@@ -1,11 +1,17 @@
 import csv
 import io
+from datetime import date
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from core.models import AccessRole, Capability, RoleAssignment
-from governance.acquisition_models import AcquisitionCatalog, AcquisitionImportProfile
+from governance.acquisition_models import (
+    AcquisitionCatalog,
+    AcquisitionCatalogItem,
+    AcquisitionImportProfile,
+    AcquisitionItem,
+)
 from governance.services import acquisitions as service
 
 
@@ -65,3 +71,16 @@ def publish_rows(actor, catalog, rows):
 
 def row(code="001", name="Desk", active="true", group="01"):
     return [code, name, "GOODS", active, group, "Group " + group]
+
+
+def acquire(actor, contract, version, code="001", **kwargs):
+    return service.save_item(
+        actor,
+        AcquisitionItem(),
+        {
+            "contract": contract,
+            "original_item": AcquisitionCatalogItem.objects.get(version=version, code=code),
+            "reference_date": date(2026, 1, 1),
+            **kwargs,
+        },
+    )

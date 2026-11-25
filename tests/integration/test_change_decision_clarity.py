@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 
 import pytest
@@ -345,9 +346,12 @@ def test_completion_and_failure_are_disabled_before_the_window(client, unit, use
 
     assert 'id="change-window-pending"' in html
     failed = reverse("management:change-close", args=[change.pk, "failed"])
-    assert f'formaction="{failed}" disabled aria-describedby="change-window-pending"' in html
+    assert re.search(
+        rf'formaction="{re.escape(failed)}(?:\?[^"]*)?" disabled aria-describedby="change-window-pending"',
+        html,
+    )
     implemented = reverse("management:change-close", args=[change.pk, "implemented"])
-    assert f'formaction="{implemented}" disabled' in html
+    assert re.search(rf'formaction="{re.escape(implemented)}(?:\?[^"]*)?" disabled', html)
 
 
 @pytest.mark.django_db

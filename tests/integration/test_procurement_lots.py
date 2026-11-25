@@ -851,15 +851,20 @@ def test_the_annual_review_points_cloned_action_items_at_the_cloned_need_items(p
         manager, AcquisitionCatalog(), {"identifier": "annual", "name": "Annual", "nature": "GOODS"}
     )
     desk = publish_rows(manager, catalog, [row()]).acquisitioncatalogitem_set.get()
-    n1 = AcquisitionItem.objects.create(
-        need=need,
-        original_item=desk,
-        reference_date=DAY,
-        unit="unit",
-        minimum_state="NONE",
-        maximum_state="DEFINED",
-        maximum_quantity=Decimal("10"),
-    )
+    # Seed the historical need item as if recorded while the need was still in collection.
+    n1 = AcquisitionItem.objects.bulk_create(
+        [
+            AcquisitionItem(
+                need=need,
+                original_item=desk,
+                reference_date=DAY,
+                unit="unit",
+                minimum_state="NONE",
+                maximum_state="DEFINED",
+                maximum_quantity=Decimal("10"),
+            )
+        ]
+    )[0]
     a1 = items.save_item(
         manager,
         AcquisitionItem(),

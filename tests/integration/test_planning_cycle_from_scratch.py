@@ -645,6 +645,7 @@ def test_forms_give_one_help_per_field_and_name_each_solution_copy_by_revision(c
         "",
         "",
     )
+    ICTPlanRevision.objects.filter(pk=strategic.pk).update(state=ICTPlanRevisionState.DRAFT)
     solution = PlanningSolution.objects.get(plan_revision=strategic)
     options = client.get(
         reverse("management:planning-value-create", args=["options"]), {"solution": solution.pk}

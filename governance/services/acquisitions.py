@@ -15,6 +15,7 @@ from tempfile import TemporaryFile
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files import File
+from django.core.validators import DecimalValidator
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
@@ -1083,12 +1084,9 @@ def _check_sources(actor, item, lot, classification, unit, sources):
             qty = Decimal(quantity) if quantity is not None else None
         except (InvalidOperation, ValueError, TypeError) as exc:
             raise ValidationError(_("Supply a positive quantity for each planned item.")) from exc
-        if qty is None or not qty.is_finite() or qty < Decimal("0.000001"):
+        if qty is None or not qty.is_finite() or qty <= 0:
             raise ValidationError(_("Supply a positive quantity for each planned item."))
-        if qty != qty.quantize(Decimal("0.000001")):
-            raise ValidationError(_("Use at most six decimal places for consolidated quantities."))
-        if qty >= Decimal("1e18"):
-            raise ValidationError(_("The consolidated quantity exceeds the allowed limit."))
+        DecimalValidator(24, 6)(qty)
         if source.maximum_state == LimitState.DEFINED:
             committed = (
                 AcquisitionItemSource.objects.filter(

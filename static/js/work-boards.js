@@ -52,19 +52,27 @@
     const updatedMetrics = doc.querySelector("[data-work-metrics]");
     if (metrics && updatedMetrics) {
       window.GovActionUI?.dispose(metrics);
-      metrics.dispatchEvent(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: metrics } }));
+      if (typeof CustomEvent === "function") {
+        metrics.dispatchEvent?.(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: metrics } }));
+      }
       metrics.replaceWith(updatedMetrics);
       window.GovActionUI?.initialize(updatedMetrics);
-      updatedMetrics.dispatchEvent(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: updatedMetrics } }));
+      if (typeof CustomEvent === "function") {
+        updatedMetrics.dispatchEvent?.(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: updatedMetrics } }));
+      }
     }
     const scroll = GovKanban.scrollState(root.querySelector(".project-board"));
     window.GovActionUI?.dispose(root);
-    root.dispatchEvent(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: root } }));
+    if (typeof CustomEvent === "function") {
+      root.dispatchEvent?.(new CustomEvent("htmx:beforeCleanupElement", { bubbles: true, detail: { elt: root } }));
+    }
     root.replaceWith(replacement);
     root = replacement;
     initialize();
     window.GovActionUI?.initialize(root);
-    root.dispatchEvent(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: root } }));
+    if (typeof CustomEvent === "function") {
+      root.dispatchEvent?.(new CustomEvent("htmx:load", { bubbles: true, detail: { elt: root } }));
+    }
     GovKanban.restoreScroll(root.querySelector(".project-board"), scroll);
   }
   async function save(form, data, revert) {

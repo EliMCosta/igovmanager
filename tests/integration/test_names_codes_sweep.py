@@ -104,7 +104,7 @@ def test_publication_names_its_editor_and_publisher(client, unit, user_factory):
 def history_rows(html):
     """The improvement history as (person, action) pairs."""
     section = html[html.index(f"<summary>{gettext('History')} (") :]
-    items = re.findall(r'<li class="py-2">(.*?)</li>', section[: section.index("</ul>")])
+    items = re.findall(r'<li class="ui-list-item">(.*?)</li>', section[: section.index("</ul>")])
     return [tuple(item.split(" · ")[1:]) for item in items]
 
 

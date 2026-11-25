@@ -42,9 +42,9 @@ from governance.grc_models import GRCReport, RiskManagementProgram
 from governance.release_models import Release
 from governance.services import acquisitions as acq_service
 from governance.services.guiding_documents import approve_revision, submit_revision
-from tests.integration.test_acquisitions import publish_rows, row
 from tests.support import compliance as compliance_cases
 from tests.support import planning_workspace as planning_cases
+from tests.support.acquisitions import publish_rows, row
 from tests.support.compliance import configured_baseline as configured_baseline
 from tests.support.compliance import evidence_file
 from tests.support.grc_governance import _draft_revision
@@ -233,20 +233,43 @@ def test_grc_report_edit_malformed_profile_correspondence_errors_and_download_he
     ok_dl.close()
 
 
-def test_grc_program_include_checks_central_manager_before_risk_lookup(client, user_factory, unit):
-    """Non-central managers receive 403 before Risk existence lookup in RiskProgramViewSet.include."""
+def test_grc_program_include_validates_uuid_and_checks_visibility_before_central_manager(
+    client, user_factory, unit
+):
+    """RiskProgramViewSet.include validates risk UUID (400), hides foreign/unknown risks (404), and denies non-central managers on visible risks (403)."""
     unit_manager = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
     program, _ = RiskManagementProgram.objects.get_or_create(
         code="PROG-INC",
         defaults={"name": "Institutional Program"},
     )
+    m.ReferenceValue.objects.get_or_create(
+        kind=m.ReferenceValueKind.RISK_CATEGORY,
+        code="CONTINUITY",
+        defaults={"label": "Continuity", "sort_order": 1},
+    )
+    own_risk = create_risk(code="RSK-PROG-OWN", owner=unit_manager, unit=unit)
     client.force_login(unit_manager)
-    resp = client.post(
+    # Missing/null risk payload validates cleanly with 400 (run_validation).
+    bad_resp = client.post(
+        f"/api/v1/management/risks/program/{program.pk}/include/",
+        data={},
+        content_type="application/json",
+    )
+    assert bad_resp.status_code == 400
+    # Non-visible/nonexistent risk returns 404 (no cross-unit oracle, G18B).
+    unknown_resp = client.post(
         f"/api/v1/management/risks/program/{program.pk}/include/",
         data={"risk": str(uuid.uuid4())},
         content_type="application/json",
     )
-    assert resp.status_code == 403
+    assert unknown_resp.status_code == 404
+    # Own visible risk is denied with 403 for non-central managers.
+    own_resp = client.post(
+        f"/api/v1/management/risks/program/{program.pk}/include/",
+        data={"risk": str(own_risk.pk)},
+        content_type="application/json",
+    )
+    assert own_resp.status_code == 403
 
 
 def test_pdca_copy_controls_distinct_and_review_immutability(client, planning_case, catalog_factory):

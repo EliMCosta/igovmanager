@@ -2380,13 +2380,14 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
 
     @decorators.action(detail=True, methods=["post"], url_path="triage")
     def triage(self, request, pk=None):
+        data = request.data
         need = self.get_object()
         merged_into = None
-        if request.data.get("merged_into"):
+        if data.get("merged_into"):
             merge_candidates = PlanningNeed.objects.filter(campaign=need.campaign)
             if not can_view_cycle(request.user, need.campaign.foundation.cycle, restricted=True):
                 merge_candidates = merge_candidates.exclude(visibility=PlanningVisibility.RESTRICTED)
-            merged_into = get_object_or_404(merge_candidates, pk=request.data["merged_into"])
+            merged_into = get_object_or_404(merge_candidates, pk=data["merged_into"])
         item = triage_need(
             need,
             request.user,
@@ -2397,8 +2398,8 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
                     PlanningNeedState.MERGED,
                     PlanningNeedState.REJECTED,
                 ]
-            ).run_validation(request.data.get("outcome")),
-            reason=serializers.CharField(allow_blank=True).run_validation(request.data.get("reason", "")),
+            ).run_validation(data.get("outcome")),
+            reason=serializers.CharField(allow_blank=True).run_validation(data.get("reason", "")),
             merged_into=merged_into,
         )
         return response.Response(self.get_serializer(item).data)

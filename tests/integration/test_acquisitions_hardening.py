@@ -54,7 +54,7 @@ from governance.models import (
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
 from governance.services.releases import create_version
-from tests.integration.test_acquisitions import (
+from tests.support.acquisitions import (
     acquire,
     csv_file,
     import_rows,
