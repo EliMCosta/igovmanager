@@ -226,25 +226,7 @@ def test_blank_intermediate_classification_level_is_rejected(actor, catalog):
 
 
 def test_terminal_invalid_write_does_not_overwrite_ready_or_published_version(actor, catalog):
-    version = import_rows(actor, catalog, [row()])
-    assert version.state == "READY"
-    # Simulate a racing worker that saw QUEUED before version became READY, then hit a ValidationError.
-    with patch.object(service, "validate_profile", side_effect=ValidationError("boom")):
-        # Force the initial check to pass by patching state on the fetched object once.
-        original_get = AcquisitionCatalogVersion.objects.select_related("catalog").get
-
-        def stale_get(*args, **kwargs):
-            obj = original_get(*args, **kwargs)
-            obj.state = "QUEUED"
-            return obj
-
-        with patch("governance.services.acquisitions.AcquisitionCatalogVersion.objects") as mock_mgr:
-            mock_mgr.select_related.return_value.get.side_effect = stale_get
-            mock_mgr.select_for_update.return_value.get.side_effect = (
-                lambda **kw: AcquisitionCatalogVersion.objects.filter(**kw).select_for_update().get()
-            )
-            # Directly verify the real guarded terminal write by making version READY during read:
-    # Cleaner test: flip version to READY inside open() before raising csv.Error
+    # Flip version to READY mid-import before raising csv.Error; guarded terminal write must not overwrite it.
     profile = AcquisitionImportProfile.objects.get(name="Generic CSV")
     profile.mapping["levels"] = profile.mapping["levels"][:1]
     queued = service.upload(actor, catalog, csv_file([row("009", "Race")]), profile)
@@ -1019,12 +1001,25 @@ def test_posted_sources_locale_parsing_and_reversal_view_description(
     assert rev_page.status_code == 200
     assert "NF-REV-99" in rev_page.context["description"]
 
-    # Locale-aware decimal parsing handles pt-BR thousands separator
+    # Locale-aware decimal parsing validates strict 3-digit grouping and rejects malformed inputs
     rf = RequestFactory()
     with translation.override("pt-br"):
-        req = rf.post("/", {f"source_{item.pk}": "1.000,50"})
-        parsed = _posted_sources(req, [item])
-    assert parsed == [(item, Decimal("1000.50"))]
+        assert _posted_sources(rf.post("/", {f"source_{item.pk}": "1.000,50"}), [item]) == [
+            (item, Decimal("1000.50"))
+        ]
+        assert _posted_sources(rf.post("/", {f"source_{item.pk}": "10,5"}), [item]) == [
+            (item, Decimal("10.5"))
+        ]
+        for bad in ("1.00,50", "1,00.50", "1.00.000", "1,2,3"):
+            with pytest.raises(ValidationError):
+                _posted_sources(rf.post("/", {f"source_{item.pk}": bad}), [item])
+    with translation.override("en"):
+        assert _posted_sources(rf.post("/", {f"source_{item.pk}": "1,000.50"}), [item]) == [
+            (item, Decimal("1000.50"))
+        ]
+        for bad in ("10,5", "1,50", "1.000,50", "1,00,000"):
+            with pytest.raises(ValidationError):
+                _posted_sources(rf.post("/", {f"source_{item.pk}": bad}), [item])
 
 
 def test_check_sources_rejects_sub_quantum_precision_and_overflow(planning_case, user_factory):

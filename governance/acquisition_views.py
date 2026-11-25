@@ -1,4 +1,5 @@
 import io
+import re
 from decimal import Decimal, InvalidOperation
 from functools import wraps
 from uuid import UUID
@@ -599,18 +600,45 @@ def _lot_candidates(request, item, lot, selected):
     return [candidate for candidate in candidates if candidate.current_item == selected]
 
 
+def _strip_thousands(int_part, thousand_sep):
+    if thousand_sep and thousand_sep in int_part:
+        if not re.fullmatch(rf"[+-]?\d{{1,3}}(?:{re.escape(thousand_sep)}\d{{3}})+", int_part):
+            raise InvalidOperation
+        return int_part.replace(thousand_sep, "")
+    return int_part
+
+
 def _parse_localized_decimal(raw):
     raw = raw.strip()
-    decimal_sep = formats.get_format("DECIMAL_SEPARATOR")
-    thousand_sep = formats.get_format("THOUSAND_SEPARATOR")
-    if decimal_sep and decimal_sep != ".":
-        if thousand_sep and thousand_sep in raw and decimal_sep in raw:
-            if raw.rfind(thousand_sep) < raw.rfind(decimal_sep):
-                raw = raw.replace(thousand_sep, "")
-        raw = raw.replace(decimal_sep, ".")
-    elif thousand_sep and thousand_sep != "." and thousand_sep in raw:
-        raw = raw.replace(thousand_sep, "")
-    return Decimal(raw)
+    if not raw:
+        raise InvalidOperation
+    decimal_sep = formats.get_format("DECIMAL_SEPARATOR") or "."
+    thousand_sep = formats.get_format("THOUSAND_SEPARATOR") or ""
+    if decimal_sep == ".":
+        if raw.count(".") > 1:
+            raise InvalidOperation
+        int_part, has_dec, frac_part = raw.partition(".")
+        if thousand_sep and thousand_sep != ".":
+            if thousand_sep in frac_part:
+                raise InvalidOperation
+            int_part = _strip_thousands(int_part, thousand_sep)
+        normalized = f"{int_part}.{frac_part}" if has_dec else int_part
+    elif decimal_sep in raw:
+        if raw.count(decimal_sep) > 1:
+            raise InvalidOperation
+        int_part, _sep, frac_part = raw.partition(decimal_sep)
+        if thousand_sep and thousand_sep in frac_part:
+            raise InvalidOperation
+        int_part = _strip_thousands(int_part, thousand_sep)
+        normalized = f"{int_part}.{frac_part}"
+    elif thousand_sep and thousand_sep in raw:
+        if thousand_sep == "." and raw.count(".") == 1:
+            normalized = raw
+        else:
+            normalized = _strip_thousands(raw, thousand_sep)
+    else:
+        normalized = raw
+    return Decimal(normalized)
 
 
 def _posted_sources(request, candidates):
