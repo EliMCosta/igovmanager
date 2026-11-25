@@ -37,6 +37,11 @@
         layout: { name: "breadthfirst", directed: true, padding: 40, spacingFactor: 1, nodeDimensionsIncludeLabels: true },
         style: stylesheet()
       });
+      const fitGraph = () => {
+        graph.fit(undefined, 32);
+        if (graph.zoom() > 1.35) { graph.zoom(1.35); graph.center(); }
+      };
+      fitGraph();
       if (typeof ResizeObserver !== "undefined") {
         let frame;
         const observer = new ResizeObserver(() => {
@@ -44,8 +49,7 @@
           frame = requestAnimationFrame(() => {
             graph.resize();
             if (!container.dataset.fitOnResize) return;
-            graph.fit(undefined, 32);
-            if (graph.zoom() > 1.5) { graph.zoom(1.5); graph.center(); }
+            fitGraph();
           });
         });
         observer.observe(container);
@@ -62,7 +66,7 @@
             });
           });
         });
-        controls.querySelector("[data-graph-fit]").addEventListener("click", () => graph.fit(undefined, 32));
+        controls.querySelector("[data-graph-fit]").addEventListener("click", fitGraph);
       }
       const updateTheme = () => graph.style(stylesheet());
       document.addEventListener("govtic:theme-change", updateTheme);

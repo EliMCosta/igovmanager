@@ -19,18 +19,18 @@
     <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-label="{% translate "Topology nodes" %}">
       <thead>
         <tr>
-          <th>{% translate "Node" %}</th>
-          <th>{% translate "Type" %}</th>
-          <th>{% translate "Unit" %}</th>
-          <th>{% translate "External origin" %}</th>
-          <th>{% translate "Status" %}</th>
+          <th scope="col">{% translate "Node" %}</th>
+          <th scope="col">{% translate "Type" %}</th>
+          <th scope="col">{% translate "Unit" %}</th>
+          <th scope="col">{% translate "External origin" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for item in page %}
         <tr>
           <td data-label="{% translate "Node" %}">
-            {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.pk }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}
+            {% module_link "management:topology" %}<a class="record-link" href="{% scope_link %}{% url 'management:topology' %}?root={{ item.pk }}{% endscope_link %}">{{ item.label }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Type" %}">{{ item.get_kind_display }}</td>
           <td data-label="{% translate "Unit" %}">
@@ -56,21 +56,21 @@
     <table class="ui-table ui-table-hover ui-table-sticky align-middle mb-0" aria-label="{% translate "Topology relationships" %}">
       <thead>
         <tr>
-          <th>{% translate "Origin" %}</th>
-          <th>{% translate "Relationship" %}</th>
-          <th>{% translate "Destination" %}</th>
-          <th>{% translate "Notes" %}</th>
+          <th scope="col">{% translate "Origin" %}</th>
+          <th scope="col">{% translate "Relationship" %}</th>
+          <th scope="col">{% translate "Destination" %}</th>
+          <th scope="col">{% translate "Notes" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for item in page %}
         <tr>
           <td data-label="{% translate "Origin" %}">
-            {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.source_id }}{% endscope_link %}">{{ item.source.label }}</a>{% endmodule_link %}
+            {% module_link "management:topology" %}<a class="record-link" href="{% scope_link %}{% url 'management:topology' %}?root={{ item.source_id }}{% endscope_link %}">{{ item.source.label }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Relationship" %}">{{ item.get_relation_display }}</td>
           <td data-label="{% translate "Destination" %}">
-            {% module_link "management:topology" %}<a href="{% scope_link %}{% url 'management:topology' %}?root={{ item.target_id }}{% endscope_link %}">{{ item.target.label }}</a>{% endmodule_link %}
+            {% module_link "management:topology" %}<a class="record-link" href="{% scope_link %}{% url 'management:topology' %}?root={{ item.target_id }}{% endscope_link %}">{{ item.target.label }}</a>{% endmodule_link %}
           </td>
           <td data-label="{% translate "Notes" %}">{{ item.notes|default:"—" }}</td>
         </tr>

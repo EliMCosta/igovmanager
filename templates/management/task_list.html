@@ -176,9 +176,9 @@
             <input class="ui-choice" type="checkbox" form="task-bulk-form" data-bulk-select-all aria-label="{% translate "Select all tasks on this page" %}">
           </th>
           {% endif %}
-          <th>{% translate "Task" %}</th>
-          <th>{% translate "Project" %}</th>
-          <th>{% translate "Assignee or requirement" %}</th>
+          <th scope="col">{% translate "Task" %}</th>
+          <th scope="col">{% translate "Project" %}</th>
+          <th scope="col">{% translate "Assignee or requirement" %}</th>
           {% sort_header "status" _("Status") %}{% sort_header "priority" _("Priority") %}{% sort_header "due" _("Due date") "ui-cell-numeric" %}
         </tr>
       </thead>

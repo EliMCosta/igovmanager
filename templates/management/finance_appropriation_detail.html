@@ -35,17 +35,17 @@
     {% if appropriation.notes %}<p class="detail-prose">{{ appropriation.notes }}</p>{% endif %}
   </details>
 </section>
-<section class="panel mb-4">
-  <h2>{% translate "Budget movements" %}</h2>
+<section class="panel mb-4" aria-labelledby="appropriation-movements-title">
+  <h2 id="appropriation-movements-title">{% translate "Budget movements" %}</h2>
   <div data-scroll-region class="ui-table-scroll operational-table">
-    <table class="ui-table">
+    <table class="ui-table ui-table-hover" aria-labelledby="appropriation-movements-title">
       <thead>
         <tr>
-          <th>{% translate "Date" %}</th>
-          <th>{% translate "Type" %}</th>
-          <th>{% translate "Reference" %}</th>
-          <th>{% translate "Reason" %}</th>
-          <th class="text-end">{% translate "Effect" %}</th>
+          <th scope="col">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Type" %}</th>
+          <th scope="col">{% translate "Reference" %}</th>
+          <th scope="col">{% translate "Reason" %}</th>
+          <th scope="col" class="text-end">{% translate "Effect" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -54,7 +54,7 @@
           <td data-label="{% translate "Date" %}">{{ movement.occurred_on|date:"SHORT_DATE_FORMAT" }}</td>
           <td data-label="{% translate "Type" %}">{{ movement.get_kind_display }}{% if movement.target_id == appropriation.pk %} ← {{ movement.appropriation.code|record_code }}{% elif movement.target %} → {{ movement.target.code|record_code }}{% endif %}
           </td>
-          <td data-label="{% translate "Reference" %}">{% if evidence %}<a href="{{ evidence }}" rel="noopener">{% translate "Supporting document" %}</a>{% else %}{{ movement.reference|record_code }}{% endif %}</td>
+          <td data-label="{% translate "Reference" %}">{% if evidence %}<a href="{{ evidence }}" rel="noopener noreferrer">{% translate "Supporting document" %}</a>{% else %}{{ movement.reference|record_code }}{% endif %}</td>
           <td data-label="{% translate "Reason" %}">{{ movement.reason|truncatewords:20 }}</td>
           <td class="text-end" data-label="{% translate 'Effect' %}">{{ effect|money }}</td>
         </tr>
@@ -67,24 +67,24 @@
     </table>
   </div>
 </section>
-<section class="panel mb-4">
-  <h2>{% translate "Plan budget items funded" %}</h2>
+<section class="panel mb-4" aria-labelledby="appropriation-plan-items-title">
+  <h2 id="appropriation-plan-items-title">{% translate "Plan budget items funded" %}</h2>
   <div data-scroll-region class="ui-table-scroll operational-table">
-    <table class="ui-table">
+    <table class="ui-table ui-table-hover" aria-labelledby="appropriation-plan-items-title">
       <thead>
         <tr>
-          <th>{% translate "Plan" %}</th>
-          <th>{% translate "Action" %}</th>
-          <th>{% translate "Category" %}</th>
-          <th class="text-end">{% translate "Planned" context "planned value" %}</th>
-          <th class="text-end">{% translate "Committed" %}</th>
-          <th class="text-end">{% translate "Paid" %}</th>
+          <th scope="col">{% translate "Plan" %}</th>
+          <th scope="col">{% translate "Action" %}</th>
+          <th scope="col">{% translate "Category" %}</th>
+          <th scope="col" class="text-end">{% translate "Planned" context "planned value" %}</th>
+          <th scope="col" class="text-end">{% translate "Committed" %}</th>
+          <th scope="col" class="text-end">{% translate "Paid" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for item in budget_items %}
         <tr>
-          <td data-label="{% translate "Plan" %}">{% if item.plan_url %}<a href="{% scope_link %}{{ item.plan_url }}{% endscope_link %}">{{ item.plan_revision.plan }}</a>{% else %}{{ item.plan_revision.plan }}{% endif %}</td>
+          <td data-label="{% translate "Plan" %}">{% if item.plan_url %}<a class="record-link" href="{% scope_link %}{{ item.plan_url }}{% endscope_link %}">{{ item.plan_revision.plan }}</a>{% else %}{{ item.plan_revision.plan }}{% endif %}</td>
           <td data-label="{% translate "Action" %}">
             {% if item.action_visible %}{{ item.action.code|record_code }} · {{ item.action.title }}{% elif item.action_id %}{% translate "Restricted" %}{% else %}—{% endif %}
           </td>
@@ -104,17 +104,17 @@
     </table>
   </div>
 </section>
-<section class="panel mb-4">
-  <h2>{% translate "Financial entries" %}</h2>
+<section class="panel mb-4" aria-labelledby="appropriation-entries-title">
+  <h2 id="appropriation-entries-title">{% translate "Financial entries" %}</h2>
   <div data-scroll-region class="ui-table-scroll operational-table">
-    <table class="ui-table">
+    <table class="ui-table ui-table-hover" aria-labelledby="appropriation-entries-title">
       <thead>
         <tr>
-          <th>{% translate "Date" %}</th>
-          <th>{% translate "Type" %}</th>
-          <th>{% translate "Reference" %}</th>
-          <th>{% translate "Contract or supplier" %}</th>
-          <th class="text-end">{% translate "Amount" %}</th>
+          <th scope="col">{% translate "Date" %}</th>
+          <th scope="col">{% translate "Type" %}</th>
+          <th scope="col">{% translate "Reference" %}</th>
+          <th scope="col">{% translate "Contract or supplier" %}</th>
+          <th scope="col" class="text-end">{% translate "Amount" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -137,16 +137,16 @@
     </table>
   </div>
 </section>
-<section class="panel">
-  <h2>{% translate "Expected expenses without a contract" %}</h2>
+<section class="panel" aria-labelledby="appropriation-forecasts-title">
+  <h2 id="appropriation-forecasts-title">{% translate "Expected expenses without a contract" %}</h2>
   <div data-scroll-region class="ui-table-scroll operational-table">
-    <table class="ui-table">
+    <table class="ui-table ui-table-hover" aria-labelledby="appropriation-forecasts-title">
       <thead>
         <tr>
-          <th>{% translate "Month" %}</th>
-          <th>{% translate "Supplier" %}</th>
-          <th>{% translate "Description" %}</th>
-          <th class="text-end">{% translate "Expected amount" %}</th>
+          <th scope="col">{% translate "Month" %}</th>
+          <th scope="col">{% translate "Supplier" %}</th>
+          <th scope="col">{% translate "Description" %}</th>
+          <th scope="col" class="text-end">{% translate "Expected amount" %}</th>
         </tr>
       </thead>
       <tbody>

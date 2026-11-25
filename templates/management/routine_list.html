@@ -3,8 +3,9 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Tasks" %}</span>
     <h1>{% translate "Routines" %}</h1>
-    <p>{% translate "Recurring work with a fixed calendar and traceable occurrences." %}</p>
+    <p class="page-header-description">{% translate "Recurring work with a fixed calendar and traceable occurrences." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-list' %}{% endscope_link %}">{% translate "Tasks" %}</a>{% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:routine-create' %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New routine") %}</a>{% endif %}

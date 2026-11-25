@@ -52,9 +52,9 @@
   {% if can_approve and revision.decision_recorder_id == request.user.pk %}{% module_link "management:planning-plan-decide" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:planning-plan-decide' revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register deliberation") %}</a>{% endmodule_link %}{% endif %}{% if can_submit and revision.submitted_by_id == request.user.pk %}{% module_link "management:planning-plan-withdraw" hide %}
   <details class="workflow-action">
     <summary class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="more" label=_("Other submission actions") %}</summary>
-    <form method="post" action="{% scope_link %}{% url 'management:planning-plan-withdraw' revision.pk %}?{{ planning_context_query }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of withdrawal" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>
+    <form method="post" action="{% scope_link %}{% url 'management:planning-plan-withdraw' revision.pk %}?{{ planning_context_query }}{% endscope_link %}" class="workflow-popover">{% csrf_token %}<label class="ui-label">{% translate "Justification of withdrawal" %}<textarea class="ui-input" name="reason" rows="3" minlength="3" required></textarea></label><button type="submit" class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="delete" label=_("Confirm withdrawal") %}</button></form>
   </details>
-  {% endmodule_link %}{% endif %}{% endif %}{% if can_discard %}<details class="mt-4"><summary>{% translate "Draft management" %}</summary>{% module_link "management:planning-plan-revision-discard" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-revision-discard' revision.plan_id revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-destructive" data-confirm="{% blocktranslate with revision=revision.revision plan=revision.plan.code %}Revision {{ revision }} of {{ plan }} will be kept in history as discarded and can no longer be edited, submitted or approved. Urgent starts authorized on it stop authorizing work, and pending requests are closed. Discard it?{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}</details>{% endif %}
+  {% endmodule_link %}{% endif %}{% endif %}{% if can_discard %}<details class="mt-4"><summary>{% translate "Draft management" %}</summary>{% module_link "management:planning-plan-revision-discard" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-plan-revision-discard' revision.plan_id revision.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-destructive" data-confirm="{% blocktranslate with revision=revision.revision plan=revision.plan.code %}Revision {{ revision }} of {{ plan }} will be kept in history as discarded and can no longer be edited, submitted or approved. Urgent starts authorized on it stop authorizing work, and pending requests are closed. Discard it?{% endblocktranslate %}">{% include "_action_icon.html" with name="delete" label=_("Discard draft") %}</button></form>{% endmodule_link %}</details>{% endif %}
 {% if revision.state == 'APPROVED' %}
 <nav class="flex flex-wrap gap-3 mt-3" aria-label="{% translate 'Approved plan navigation' %}">
   <a href="{% scope_link %}{{ plan_actions_url }}{% endscope_link %}">{% translate "Actions and linked work" %}</a>
@@ -106,7 +106,7 @@
   <div class="ui-alert ui-alert-info" id="strategic-solutions">
     <strong>{% translate "Solutions chosen in the strategic plan" %}</strong>
     <p>{% translate "Detailing one here copies its needs, goals, alternatives and assessment; adjust them to this plan." %}</p>
-    {% for solution in derivable_solutions %}<div class="flex gap-2 mb-2"><a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' solution.pk %}{% endscope_link %}">{{ solution }}</a>{% module_link "management:planning-solution-derive" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-solution-derive' solution.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><button class="ui-button ui-button-small ui-button-icon ui-button-secondary" data-action-touch-label>{% include "_action_icon.html" with name="open" label=_("Detail here") %}</button></form>{% endmodule_link %}</div>{% endfor %}
+    {% for solution in derivable_solutions %}<div class="flex gap-2 mb-2"><a href="{% scope_link %}{% url 'management:planning-value-detail' 'solutions' solution.pk %}{% endscope_link %}">{{ solution }}</a>{% module_link "management:planning-solution-derive" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-solution-derive' solution.pk %}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="revision" value="{{ revision.pk }}"><button type="submit" class="ui-button ui-button-small ui-button-icon ui-button-secondary" data-action-touch-label>{% include "_action_icon.html" with name="open" label=_("Detail here") %}</button></form>{% endmodule_link %}</div>{% endfor %}
   </div>
   {% endif %}
   {% for solution in planning_solutions %}
@@ -142,7 +142,7 @@
   <p class="mt-2">{{ objective.description }}</p>
   {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{% translate "Open strategic IT objective" %}</a>{% endmodule_link %}{% if editable and revision.plan.kind != 'TACTICAL' %} · {% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'objective' revision.pk objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit definition" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
       method="post"
-      action="{% scope_link %}{% url 'management:planning-content-delete' 'objective' objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger"
+      action="{% scope_link %}{% url 'management:planning-content-delete' 'objective' objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-quiet text-danger"
       data-confirm="{% translate "Remove this strategic IT objective from the review? Solve your dependent links first." %}">{% include "_action_icon.html" with name="delete" label=_("Remove IT strategic goal") %}</button></form>{% endmodule_link %} · {% module_link "management:planning-ict-alignment-create" %}<a href="{% scope_link %}{% url 'management:planning-ict-alignment-create' objective.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Link organizational goal" %}</a>{% endmodule_link %}{% endif %}
 {% for label, url in objective.ui_links %}
 <p>
@@ -159,7 +159,7 @@
 </div>
 {% endif %}
 {% for alignment in objective.ui_alignments %}
-<p class="mt-2">{{ alignment.institutional_objective_version }} → {{ objective.code|record_code }}: {{ alignment.contribution }} {% if editable and revision.plan.kind != 'TACTICAL' %}{% module_link "management:planning-ict-alignment-edit" %}<a href="{% scope_link %}{% url 'management:planning-ict-alignment-edit' objective.pk alignment.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit link" %}</a>{% endmodule_link %}{% module_link "management:planning-ict-alignment-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-ict-alignment-delete' alignment.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove alignment?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
+<p class="mt-2">{{ alignment.institutional_objective_version }} → {{ objective.code|record_code }}: {{ alignment.contribution }} {% if editable and revision.plan.kind != 'TACTICAL' %}{% module_link "management:planning-ict-alignment-edit" %}<a href="{% scope_link %}{% url 'management:planning-ict-alignment-edit' objective.pk alignment.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit link" %}</a>{% endmodule_link %}{% module_link "management:planning-ict-alignment-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-ict-alignment-delete' alignment.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove alignment?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
 </p>
 {% empty %}
 <p>{% translate "Organizational alignment pending." %}</p>
@@ -234,9 +234,9 @@
     <p class="text-warning">{% translate "Definition updated in the catalog. Check before accepting." %}</p>
     {% endif %}{% if editable and item.plan_revision_id == revision.pk %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'indicator' revision.pk item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit commitment" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form class="inline"
         method="post"
-        action="{% scope_link %}{% url 'management:planning-content-delete' 'indicator' item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger"
+        action="{% scope_link %}{% url 'management:planning-content-delete' 'indicator' item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-quiet text-danger"
         data-confirm="{% translate "Remove commitment?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% if item.definition_stale %}{% module_link "management:planning-indicator-commitment-sync" hide %}<form method="post"
-        action="{% scope_link %}{% url 'management:planning-indicator-commitment-sync' item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-success">{% include "_action_icon.html" with name="check" label=_("Accept new definition") %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
+        action="{% scope_link %}{% url 'management:planning-indicator-commitment-sync' item.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-success">{% include "_action_icon.html" with name="check" label=_("Accept new definition") %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
   </div>
   {% empty %}
   <p>{% translate "Link catalog indicators to objectives." %}</p>
@@ -272,7 +272,7 @@
     <label for="defer-below-reason">{% translate "Justification (required to postpone)" %}</label><input class="ui-input" id="defer-below-reason" name="reason" required>
   </div>
   <div class="col-span-12 md:col-span-2 self-end">
-    <button class="ui-button ui-button-warning" data-confirm="{% translate "Postpone every undecided need that no action covers and that is ranked below this position?" %}">{% include "_action_icon.html" with name="pause" label=_("Postpone") %}</button>
+    <button type="submit" class="ui-button ui-button-warning" data-confirm="{% translate "Postpone every undecided need that no action covers and that is ranked below this position?" %}">{% include "_action_icon.html" with name="pause" label=_("Postpone") %}</button>
   </div>
   </form>{% endmodule_link %}{% endif %}{% for row in disposition_rows %}
   <div class="version-row">
@@ -283,7 +283,7 @@
     <div class="col-span-12 md:col-span-6">
       <label for="disposition-reason-{{ row.need.pk }}">{% translate "Justification (required to postpone)" %}</label><textarea class="ui-input" id="disposition-reason-{{ row.need.pk }}" name="reason" rows="2">{{ row.decision.reason }}</textarea></div>
     <div class="col-span-12 md:col-span-2 self-end">
-      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save decision") %}</button>
+      <button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="save" label=_("Save decision") %}</button>
     </div>
     </form>{% endmodule_link %}{% else %}
     <p>{{ row.decision.get_state_display|default:_("No decision recorded in this review") }}{% if row.decision.reason %} · {{ row.decision.reason }}{% endif %}

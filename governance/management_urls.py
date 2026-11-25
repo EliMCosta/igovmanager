@@ -77,6 +77,7 @@ urlpatterns = [
         {"kind": "indicator"},
         name="indicator-planning-request",
         item="indicators",
+        label=gettext_lazy("Request planning adjustment"),
     ),
     nav_path(
         "projects/<uuid:pk>/planning-request/",
@@ -141,28 +142,33 @@ urlpatterns = [
         routine_views.routine_edit,
         name="routine-create",
         item="tasks",
-        label=gettext_lazy("Routines"),
+        label=gettext_lazy("New routine"),
+        parents=((gettext_lazy("Routines"), "management:routine-list"),),
     ),
     nav_path(
         "tasks/routines/<uuid:pk>/",
         routine_views.routine_detail,
         name="routine-detail",
         item="tasks",
-        label=gettext_lazy("Routines"),
+        label=gettext_lazy("Routine"),
+        label_source="routine.title",
+        parents=((gettext_lazy("Routines"), "management:routine-list"),),
     ),
     nav_path(
         "tasks/routines/<uuid:pk>/edit/",
         routine_views.routine_edit,
         name="routine-edit",
         item="tasks",
-        label=gettext_lazy("Routines"),
+        label=gettext_lazy("Edit routine"),
+        parents=((gettext_lazy("Routines"), "management:routine-list"),),
     ),
     nav_path(
         "tasks/routines/<uuid:pk>/schedule/",
         routine_views.routine_schedule,
         name="routine-schedule",
         item="tasks",
-        label=gettext_lazy("Routines"),
+        label=gettext_lazy("New schedule version"),
+        parents=((gettext_lazy("Routines"), "management:routine-list"),),
     ),
     nav_path(
         "management/strategy/plans/<uuid:plan_pk>/",
@@ -623,6 +629,7 @@ urlpatterns = [
         name="service-management-list",
         item="service-management",
         label=gettext_lazy("Service management"),
+        label_source="title",
         list_destination=True,
     ),
     nav_path(
@@ -630,7 +637,7 @@ urlpatterns = [
         service_management_views.edit,
         name="service-management-create",
         item="service-management",
-        label=gettext_lazy("Service management"),
+        label=gettext_lazy("Create record"),
     ),
     nav_path(
         "management/service-management/<str:kind>/<uuid:pk>/",
@@ -638,13 +645,22 @@ urlpatterns = [
         name="service-management-detail",
         item="service-management",
         label=gettext_lazy("Service management"),
+        label_source="record.title",
+        context_parents=(
+            BreadcrumbSpec(
+                gettext_lazy("Service management"),
+                url_name="management:service-management-list",
+                label_source="title",
+                url_arg_sources=("kind",),
+            ),
+        ),
     ),
     nav_path(
         "management/service-management/<str:kind>/<uuid:pk>/edit/",
         service_management_views.edit,
         name="service-management-edit",
         item="service-management",
-        label=gettext_lazy("Service management"),
+        label=gettext_lazy("Edit"),
     ),
     nav_path(
         "management/releases/",
@@ -1569,6 +1585,7 @@ urlpatterns = [
         name="task-template-create",
         item="tasks",
         label=gettext_lazy("New task template"),
+        parents=((gettext_lazy("Task templates"), "management:task-template-list"),),
     ),
     nav_path(
         "tasks/templates/<uuid:pk>/edit/",
@@ -1576,6 +1593,7 @@ urlpatterns = [
         name="task-template-edit",
         item="tasks",
         label=gettext_lazy("Edit task template"),
+        parents=((gettext_lazy("Task templates"), "management:task-template-list"),),
     ),
     nav_path(
         "tasks/pool-policies/",
@@ -1591,6 +1609,7 @@ urlpatterns = [
         name="pool-policy-create",
         item="tasks",
         label=gettext_lazy("New task pool policy"),
+        parents=((gettext_lazy("Task pool policies"), "management:pool-policy-list"),),
     ),
     nav_path(
         "tasks/pool-policies/<uuid:pk>/edit/",
@@ -1598,6 +1617,7 @@ urlpatterns = [
         name="pool-policy-edit",
         item="tasks",
         label=gettext_lazy("Edit task pool policy"),
+        parents=((gettext_lazy("Task pool policies"), "management:pool-policy-list"),),
     ),
     nav_path(
         "portfolio/projects/",
@@ -3649,6 +3669,7 @@ urlpatterns = [
         name="finance-appropriation-create",
         item="finance",
         label=gettext_lazy("New appropriation"),
+        parents=((gettext_lazy("Appropriations"), "management:finance-appropriation-list"),),
     ),
     nav_path(
         "management/finance/appropriations/export.xlsx",
@@ -3663,6 +3684,7 @@ urlpatterns = [
         item="finance",
         label=gettext_lazy("Appropriation"),
         label_source="appropriation.code",
+        parents=((gettext_lazy("Appropriations"), "management:finance-appropriation-list"),),
     ),
     nav_path(
         "management/finance/appropriations/<uuid:pk>/edit/",
@@ -3670,6 +3692,7 @@ urlpatterns = [
         name="finance-appropriation-edit",
         item="finance",
         label=gettext_lazy("Edit appropriation"),
+        parents=((gettext_lazy("Appropriations"), "management:finance-appropriation-list"),),
     ),
     nav_path(
         "management/finance/appropriations/<uuid:pk>/movements/create/",
@@ -3677,6 +3700,7 @@ urlpatterns = [
         name="finance-movement-create",
         item="finance",
         label=gettext_lazy("New budget movement"),
+        parents=((gettext_lazy("Appropriations"), "management:finance-appropriation-list"),),
     ),
     nav_path(
         "management/finance/entries/",
@@ -3692,6 +3716,7 @@ urlpatterns = [
         name="finance-entry-create",
         item="finance",
         label=gettext_lazy("New expense without a contract"),
+        parents=((gettext_lazy("Financial entries"), "management:finance-entry-list"),),
     ),
     nav_path(
         "management/finance/entries/import/",
@@ -3699,6 +3724,7 @@ urlpatterns = [
         name="finance-import",
         item="finance",
         label=gettext_lazy("Import financial entries"),
+        parents=((gettext_lazy("Financial entries"), "management:finance-entry-list"),),
     ),
     nav_path(
         "management/finance/entries/<uuid:pk>/edit/",
@@ -3706,6 +3732,7 @@ urlpatterns = [
         name="finance-entry-edit",
         item="finance",
         label=gettext_lazy("Edit expense without a contract"),
+        parents=((gettext_lazy("Financial entries"), "management:finance-entry-list"),),
     ),
     nav_path(
         "management/finance/accrual/",

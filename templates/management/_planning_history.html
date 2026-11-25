@@ -16,7 +16,7 @@
   <div class="panel-heading">
     <h2>{{ plan.code|record_code }} {% translate "· Plan documents" %}</h2>
     <div class="flex flex-wrap gap-2">
-      {% if can_manage and not plan.has_open_revision %}{% module_link "management:planning-plan-history-register" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-history-register' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register historical plan") %}</a>{% endmodule_link %}{% endif %}{% if can_publish and plan.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PLAN' plan.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-small ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
+      {% if can_manage and not plan.has_open_revision %}{% module_link "management:planning-plan-history-register" hide %}<a class="ui-button ui-button-small ui-button-secondary" href="{% scope_link %}{% url 'management:planning-plan-history-register' plan.pk %}?{{ planning_context_query }}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Register historical plan") %}</a>{% endmodule_link %}{% endif %}{% if can_publish and plan.current_revision %}{% module_link "management:publication-prepare" hide %}<form method="post" action="{% scope_link %}{% url 'management:publication-prepare' 'PLAN' plan.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-small ui-button-secondary" data-action-keep>{% include "_action_icon.html" with name="publish" label=_("Prepare publication") %}</button></form>{% endmodule_link %}{% endif %}
     </div>
   </div>
   {% for revision in plan.revisions.all|semver_order %}
@@ -50,7 +50,7 @@
             name="reason"
             placeholder="{% translate "Justification of withdrawal" %}"
             minlength="3"
-            required><button class="ui-button ui-button-small ui-button-destructive"
+            required><button type="submit" class="ui-button ui-button-small ui-button-destructive"
             data-confirm="{% translate "Remove this signed artifact? Bytes and checksum will be preserved." %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}{% endif %}
       </div>
     </div>

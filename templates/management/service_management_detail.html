@@ -36,7 +36,7 @@
       </section>
       {% endfor %}
     </section>{% endif %}
-    {% if demand %}{% module_link 'management:planning-value-detail' hide %}<p><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' demand.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View demand") %}</a></p>{% endmodule_link %}{% elif can_refer %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' record.pk %}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
+    {% if demand %}{% module_link 'management:planning-value-detail' hide %}<p><a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-value-detail' 'needs' demand.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="open" label=_("View demand") %}</a></p>{% endmodule_link %}{% elif can_refer %}{% module_link 'management:planning-value-refer' hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-value-refer' 'improvement' record.pk %}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Register as a demand") %}</button></form>{% endmodule_link %}{% endif %}
     {% if kind == 'benefits' %}{% if can_edit and record.owner_id == request.user.pk %}
     <p>
       <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:planning-benefit-review' record.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="search" label=_("Review realized benefit") %}</a>
@@ -47,7 +47,7 @@
       <h2 id="next-action-title">{% translate "Record action" %}</h2>
       <form method="post">{% csrf_token %}{% include "management/_form_fields.html" %}
       <div class="flex flex-wrap gap-2">
-        {% for operation,label in actions %}<button name="operation" value="{{ operation }}"{% if operation == "create-task" or operation == "start" or operation == "approve" %} formnovalidate{% endif %} class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="next" label=label %}</button>{% endfor %}
+        {% for operation,label in actions %}<button type="submit" name="operation" value="{{ operation }}"{% if operation == "create-task" or operation == "start" or operation == "approve" %} formnovalidate{% endif %} class="ui-button {% if forloop.first %}ui-button-primary{% else %}ui-button-secondary{% endif %}">{% include "_action_icon.html" with name="next" label=label %}</button>{% endfor %}
       </div>
       </form>
     </section>
@@ -60,9 +60,9 @@
     {% if operational_context %}
     <section class="panel">
       <h2>{% translate "GLPI operations" %}</h2>
-      <ul>
-        {% for candidate in operational_context.candidate_stages %}<li><a href="{% scope_link %}{% url 'management:release-record' 'stages' candidate %}{% endscope_link %}">{{ candidate }}</a></li>{% endfor %}{% for update in operational_context.writeback %}<li>{{ update.state }} · {{ update.remote_id }}{% if update.error %}
-        <p>{{ update.error }}</p>
+      <ul class="ui-list mb-0">
+        {% for candidate in operational_context.candidate_stages %}<li class="ui-list-item"><a class="record-link" href="{% scope_link %}{% url 'management:release-record' 'stages' candidate %}{% endscope_link %}">{{ candidate }}</a></li>{% endfor %}{% for update in operational_context.writeback %}<li class="ui-list-item">{{ update.state }} · {{ update.remote_id }}{% if update.error %}
+        <p class="text-sm text-danger mb-0 mt-1">{{ update.error }}</p>
         {% endif %}</li>{% endfor %}
       </ul>
     </section>
@@ -70,8 +70,8 @@
     {% if history %}
     <details class="panel"{% if history|length <= 5 %} open{% endif %}>
       <summary>{% translate "History" %} ({{ history|length }})</summary>
-      <ul class="mt-3">
-        {% for event in history %}<li class="py-2">{{ event.occurred_at|localized_date }} · {% if event.actor %}{{ event.actor|person_label }}{% else %}—{% endif %} · {{ event|audit_action }}</li>{% endfor %}
+      <ul class="ui-list mt-3 mb-0">
+        {% for event in history %}<li class="ui-list-item">{{ event.occurred_at|localized_date }} · {% if event.actor %}{{ event.actor|person_label }}{% else %}—{% endif %} · {{ event|audit_action }}</li>{% endfor %}
       </ul>
     </details>
     {% endif %}

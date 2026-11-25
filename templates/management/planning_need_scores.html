@@ -22,7 +22,7 @@
 {% if not criteria %}{% include "management/_empty_state.html" with icon="inbox" title=_("Define the prioritization criteria first.") variant="compact" %}{% else %}
 <form method="post">{% csrf_token %}
 <div data-scroll-region class="panel ui-table-scroll relative">
-  <table class="ui-table ui-table-compact ui-table-sticky" aria-labelledby="need-scores-heading">
+  <table class="ui-table ui-table-hover ui-table-compact ui-table-sticky" aria-labelledby="need-scores-heading">
     <thead>
       <tr>
         <th scope="col">{% translate "Need" %}</th>
@@ -53,7 +53,7 @@
     </tbody>
   </table>
 </div>
-{% if editable and rows %}<button class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="save" label=_("Save scores") %}</button>{% endif %}
+{% if editable and rows %}<button type="submit" class="ui-button ui-button-primary mt-4">{% include "_action_icon.html" with name="save" label=_("Save scores") %}</button>{% endif %}
 </form>{% endif %}
 {% endblock %}
 {% block local_navigation %}{% endblock %}

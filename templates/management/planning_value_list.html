@@ -22,7 +22,7 @@
 {% include "management/_list_filters.html" %}
 {% if kind == 'needs' %}<p class="text-sm text-muted">{% translate "The diagnosis lists only demands you can read. Access changes require an individual review by an authorized person." %}</p>{% endif %}
 <div class="panel ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{{ title }}">
-  <table class="ui-table" aria-labelledby="management-planning-value-list-heading">
+  <table class="ui-table ui-table-hover" aria-labelledby="management-planning-value-list-heading">
     <thead>
       <tr>
         <th scope="col">{% translate "Record" %}</th>

@@ -36,7 +36,7 @@
       </div>
     </div>
   </details>
-  <button class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% include "_action_icon.html" with name="download" label=_("Export CSV") %}</button>
+  <button type="submit" class="ui-button ui-button-secondary" formaction="{% url 'management:topology-matrix-export' %}">{% include "_action_icon.html" with name="download" label=_("Export CSV") %}</button>
 </form>
 <nav class="ui-tabs ui-tabs-pills mb-4" aria-label="{% translate 'Dependency presentation' %}">
   <a class="ui-tab{% if not matrix_list_view %} active{% endif %}"{% if not matrix_list_view %} aria-current="page"{% endif %} href="{% querystring view=None %}">{% translate "Matrix" %}</a>
@@ -59,7 +59,7 @@
 {% else %}
 <div class="matrix-scroll-hint" id="matrix-scroll-hint">{% translate "Slide horizontally to consult all dependencies." %}</div>
 <div data-scroll-region class="panel ui-table-scroll matrix-table-wrap" aria-describedby="matrix-scroll-hint">
-  <table class="ui-table ui-table-bordered align-middle matrix-table">
+  <table class="ui-table ui-table-hover ui-table-bordered align-middle matrix-table">
     <caption class="sr-only">{% translate "Dependency matrix: lines are business processes and services; columns are CIs or contracts." %}</caption>
     <thead>
       <tr>
@@ -86,9 +86,9 @@
 </div>
 {% endif %}
 {% else %}
-<div class="empty-state">{% translate "No dependency matches the filters." %}</div>
+<div class="panel">{% if consumer_query or dependency_query or dependency_kind %}{% include "management/_empty_state.html" with icon="filter" title=_("No dependency matches the filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No dependency matches the filters.") variant="compact" %}{% endif %}</div>
 {% endif %}{% else %}
-<div class="empty-state">{% translate "No business process or service matches the filters." %}</div>
+<div class="panel">{% if consumer_query or dependency_query or dependency_kind %}{% include "management/_empty_state.html" with icon="filter" title=_("No business process or service matches the filters.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No business process or service matches the filters.") variant="compact" %}{% endif %}</div>
 {% endif %}
 {% endblock %}
 

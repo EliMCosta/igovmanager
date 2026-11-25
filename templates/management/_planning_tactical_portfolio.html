@@ -1,15 +1,15 @@
 {% load i18n igovmanager %}
-<section class="panel mb-4">
-  <h2>{% translate "Portfolio by initiative type" %}</h2>
+<section class="panel mb-4" aria-labelledby="tactical-portfolio-heading">
+  <h2 id="tactical-portfolio-heading">{% translate "Portfolio by initiative type" %}</h2>
   <p>{% translate "Structuring initiatives of the plan grouped by type. Classify each action to compare investment and effort across infrastructure, compliance, integration and other fronts." %}</p>
 <div class="ui-table-scroll operational-table" data-scroll-region tabindex="0" role="region" aria-label="{% translate 'Portfolio by initiative type' %}">
-  <table class="ui-table">
+  <table class="ui-table ui-table-hover" aria-labelledby="tactical-portfolio-heading">
     <thead>
       <tr>
-        <th>{% translate "Initiative type" %}</th>
-        <th class="text-end">{% translate "Actions" %}</th>
-        <th class="text-end">{% translate "Estimated cost" %}</th>
-        <th class="text-end">{% translate "Estimated person-days" %}</th>
+        <th scope="col">{% translate "Initiative type" %}</th>
+        <th scope="col" class="text-end">{% translate "Actions" %}</th>
+        <th scope="col" class="text-end">{% translate "Estimated cost" %}</th>
+        <th scope="col" class="text-end">{% translate "Estimated person-days" %}</th>
       </tr>
     </thead>
     <tbody>

@@ -67,13 +67,13 @@
     <details class="panel"{% if key_results|length <= 5 %} open{% endif %}>
       <summary>{% translate "Key results (committed targets)" %} ({{ key_results|length }})</summary>
       {% if key_results %}<p class="text-sm text-muted mt-2">{% term "key_result" %}</p><div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Key results (committed targets)' %}">
           <thead>
             <tr>
-              <th>{% translate "Indicator" %}</th>
-              <th class="ui-cell-numeric">{% translate "Target" %}</th>
-              <th>{% translate "Target date" %}</th>
-              <th>{% translate "Progress" %}</th>
+              <th scope="col">{% translate "Indicator" %}</th>
+              <th scope="col" class="ui-cell-numeric">{% translate "Target" %}</th>
+              <th scope="col">{% translate "Target date" %}</th>
+              <th scope="col">{% translate "Progress" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -93,11 +93,11 @@
     <details class="panel"{% if alignments|length <= 5 %} open{% endif %}>
       <summary>{% translate "Organizational alignment" %} ({{ alignments|length }})</summary>
       {% if alignments %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Organizational alignment' %}">
           <thead>
             <tr>
-              <th>{% translate "Organizational objective" %}</th>
-              <th>{% translate "Contribution" %}</th>
+              <th scope="col">{% translate "Organizational objective" %}</th>
+              <th scope="col">{% translate "Contribution" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -115,12 +115,12 @@
     <details class="panel"{% if tactical_objectives|length <= 5 %} open{% endif %}>
       <summary>{% translate "Tactical breakdown" %} ({{ tactical_objectives|length }})</summary>
       {% if tactical_objectives %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Tactical breakdown' %}">
           <thead>
             <tr>
-              <th>{% translate "Tactical objective" %}</th>
-              <th>{% translate "Plan" %}</th>
-              <th>{% translate "Owner" %}</th>
+              <th scope="col">{% translate "Tactical objective" %}</th>
+              <th scope="col">{% translate "Plan" %}</th>
+              <th scope="col">{% translate "Owner" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -139,11 +139,11 @@
     <details class="panel"{% if services|length <= 5 %} open{% endif %}>
       <summary>{% translate "Linked services" %} ({{ services|length }})</summary>
       {% if services %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Linked services' %}">
           <thead>
             <tr>
-              <th>{% translate "Service" %}</th>
-              <th>{% translate "Criticality" %}</th>
+              <th scope="col">{% translate "Service" %}</th>
+              <th scope="col">{% translate "Criticality" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -161,11 +161,11 @@
     <details class="panel"{% if processes|length <= 5 %} open{% endif %}>
       <summary>{% translate "Attached cases" %} ({{ processes|length }})</summary>
       {% if processes %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Attached cases' %}">
           <thead>
             <tr>
-              <th>{% translate "Process" %}</th>
-              <th>{% translate "Criticality" %}</th>
+              <th scope="col">{% translate "Process" %}</th>
+              <th scope="col">{% translate "Criticality" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -188,11 +188,11 @@
     <details class="panel"{% if indicators|length <= 5 %} open{% endif %}>
       <summary>{% translate "Operational indicators" %} ({{ indicators|length }})</summary>
       {% if indicators %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Operational indicators' %}">
           <thead>
             <tr>
-              <th>{% translate "Indicator" %}</th>
-              <th class="ui-cell-numeric">{% translate "Target" %}</th>
+              <th scope="col">{% translate "Indicator" %}</th>
+              <th scope="col" class="ui-cell-numeric">{% translate "Target" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -211,11 +211,11 @@
     <details class="panel"{% if decisions|length <= 5 %} open{% endif %}>
       <summary>{% translate "Decisions" %} ({{ decisions|length }})</summary>
       {% if decisions %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'Decisions' %}">
           <thead>
             <tr>
-              <th>{% translate "Decision" %}</th>
-              <th>{% translate "Status" %}</th>
+              <th scope="col">{% translate "Decision" %}</th>
+              <th scope="col">{% translate "Status" %}</th>
             </tr>
           </thead>
           <tbody>
@@ -235,13 +235,13 @@
     <details class="panel"{% if history|length <= 5 %} open{% endif %}>
       <summary>{% translate "History of definitions of the strategic IT objective" %} ({{ history|length }})</summary>
       {% if history %}<div data-scroll-region class="ui-table-scroll operational-table mt-3">
-        <table class="ui-table ui-table-compact">
+        <table class="ui-table ui-table-hover ui-table-compact" aria-label="{% translate 'History of definitions of the strategic IT objective' %}">
           <thead>
             <tr>
-              <th>{% translate "Plan revision" %}</th>
-              <th>{% translate "Period" %}</th>
-              <th>{% translate "Status" %}</th>
-              <th>{% translate "Title" %}</th>
+              <th scope="col">{% translate "Plan revision" %}</th>
+              <th scope="col">{% translate "Period" %}</th>
+              <th scope="col">{% translate "Status" %}</th>
+              <th scope="col">{% translate "Title" %}</th>
             </tr>
           </thead>
           <tbody>

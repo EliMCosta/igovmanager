@@ -14,17 +14,17 @@
 
 {% include "management/_list_filters.html" %}
 <div data-scroll-region class="panel ui-table-scroll operational-table">
-  <table class="ui-table ui-table-sticky align-middle" aria-labelledby="management-change-list-heading">
+  <table class="ui-table ui-table-hover ui-table-sticky align-middle" aria-labelledby="management-change-list-heading">
     <thead>
       <tr>
         {% sort_header "reference" _("Reference") %}
-        <th>{% translate "Change" %}</th>
-        <th>{% translate "Type" %}</th>
+        <th scope="col">{% translate "Change" %}</th>
+        <th scope="col">{% translate "Type" %}</th>
         {% sort_header "window" _("Window") "ui-cell-numeric" %}
-        <th>{% translate "Unit" %}</th>
-        <th class="ui-cell-numeric">{% translate "Processes" %}</th>
-        <th class="ui-cell-numeric">{% translate "Services" %}</th>
-        <th>{% translate "Risk" %}</th>
+        <th scope="col">{% translate "Unit" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Processes" %}</th>
+        <th scope="col" class="ui-cell-numeric">{% translate "Services" %}</th>
+        <th scope="col">{% translate "Risk" %}</th>
         {% sort_header "status" _("Status") %}
       </tr>
     </thead>

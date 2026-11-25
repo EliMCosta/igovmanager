@@ -14,7 +14,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 <form method="post" class="panel">{% csrf_token %}{% if process %}<p>{% translate "Process" %}: <strong>{{ process.name }}</strong></p>{% endif %}{% include "management/_form_fields.html" with form=form %}
 <p class="text-sm text-muted">{% translate "Every step of the process becomes a task now, with planned dates; later steps are rescheduled as earlier ones finish." %}</p>
-<button class="ui-button ui-button-primary">{% include "_action_icon.html" with name="play" label=_("Start flow") %}</button></form>
+<button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="play" label=_("Start flow") %}</button></form>
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}

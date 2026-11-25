@@ -30,7 +30,7 @@
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
     {% if revisions|length > 1 %}<details class="planning-revisions"><summary class="ui-button ui-button-secondary">{% translate "Revisions" %} ({{ revisions|length }})</summary><form method="get" class="planning-revision-switcher">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<input type="hidden" name="tab" value="plan"><input type="hidden" name="section" value="{{ section }}">
       <label for="planning-revision" class="sr-only">{% translate "Plan revision" %}</label><select class="ui-select" id="planning-revision" name="revision"><option value="">{% translate "Draft or current revision" %}</option>{% for item in revisions %}<option value="{{ item.pk }}"{% if revision.pk == item.pk %} selected{% endif %}>{% translate "Revision" %} {{ item.revision }} · {{ item.get_state_display }}</option>{% endfor %}</select>
-      <button class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</button>
+      <button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="open" label=_("Open revision") %}</button>
     </form></details>{% endif %}
     <div class="flex gap-2" data-action-menu="{% translate "Cycle actions" %}">
       <a href="{% scope_link %}{% url 'management:planning-value-list' 'needs' %}?cycle={{ cycle.pk }}{% endscope_link %}">{% translate "Demands in this cycle" %}</a>
@@ -45,7 +45,7 @@
 </nav>
 <form class="planning-phase-select mb-4" method="get">{% scope_fields %}{% for key,value in list_filters %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}<label for="planning-phase" class="ui-label">{% translate "Phase" %}</label><select class="ui-select" id="planning-phase" name="tab" aria-label="{% translate 'Planning phase' %}" data-auto-submit>{% for key,label,url in phase_links %}<option value="{{ key }}"{% if tab == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% if revision %}<input type="hidden" name="revision" value="{{ revision.pk }}">{% elif foundation %}<input type="hidden" name="foundation" value="{{ foundation.pk }}">{% endif %}
 <noscript>
-  <button class="ui-button ui-button-primary">{% translate "Open" context "action" %}</button>
+  <button type="submit" class="ui-button ui-button-primary">{% translate "Open" context "action" %}</button>
 </noscript>
 </form>
 {% if related_plans %}
@@ -205,7 +205,7 @@
     {% for objective in source.ui_affected_objectives %}
     <p>{% translate "Objective affected:" %} {% module_link "management:objective-detail" %}<a href="{% scope_link %}{% url 'management:objective-detail' objective.objective_id %}{% endscope_link %}">{{ objective.code|record_code }} — {{ objective.title }}</a>{% endmodule_link %}
     </p>
-    {% endfor %}{% endif %}{% if preparation_editable %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'guiding-document' foundation.pk source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit selection" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-content-delete' 'guiding-document' source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove this document from the cycle context?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
+    {% endfor %}{% endif %}{% if preparation_editable %}{% module_link "management:planning-content-edit" %}<a href="{% scope_link %}{% url 'management:planning-content-edit' 'guiding-document' foundation.pk source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% translate "Edit selection" %}</a>{% endmodule_link %}{% module_link "management:planning-content-delete" hide %}<form method="post" action="{% scope_link %}{% url 'management:planning-content-delete' 'guiding-document' source.pk %}?{{ planning_context_query }}{% endscope_link %}">{% csrf_token %}<button type="submit" class="ui-button ui-button-quiet text-danger" data-confirm="{% translate "Remove this document from the cycle context?" %}">{% include "_action_icon.html" with name="delete" label=_("Remove") %}</button></form>{% endmodule_link %}{% endif %}
   </article>
   {% empty %}
   <p>{% translate "Select at least one approved organizational plan, in force or starting later." %}</p>

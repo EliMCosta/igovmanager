@@ -309,7 +309,7 @@
         <h2>{% translate "Timeline" %}</h2>
       </div>
       <ol class="detail-stream">
-        {% for activity in task.activities.all %}<li class="detail-stream-item"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{% if activity.actor %}{{ activity.actor.get_full_name|default:activity.actor.username|initials }}{% else %}<svg class="icon icon-sm"><use href="{{ icon_sprite }}#history"></use></svg>{% endif %}</span>
+        {% for activity in task.activities.all %}<li class="detail-stream-item"><span class="ui-avatar ui-avatar-sm" aria-hidden="true">{% if activity.actor %}{{ activity.actor.get_full_name|default:activity.actor.username|initials }}{% else %}<svg class="icon icon-sm" aria-hidden="true"><use href="{{ icon_sprite }}#history"></use></svg>{% endif %}</span>
         <div class="detail-stream-body">
           <p class="detail-stream-meta">
             <time datetime="{{ activity.created_at|date:'c' }}">{{ activity.created_at|date:"SHORT_DATETIME_FORMAT" }}</time>{% if activity.actor %}<span>{{ activity.actor.get_full_name|default:activity.actor.username }}</span>{% endif %}
