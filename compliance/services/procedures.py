@@ -302,15 +302,16 @@ def review_revision(revision, actor, *, approve, notes=""):
             copy_requires_review=False,
             **{f: getattr(revision, f) for f in CONTENT},
         )
-    notify(
-        revision.author,
-        key=f"procedure-result:{revision.pk}:{revision.updated_at.isoformat()}",
-        title=gettext_lazy("Procedure approved") if approve else gettext_lazy("Procedure returned"),
-        message=notes or revision.name,
-        link=reverse("compliance:test-revisions", kwargs={"pk": revision.test_id}),
-        severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
-        about=None if approve else revision,
-    )
+    if revision.author_id:
+        notify(
+            revision.author,
+            key=f"procedure-result:{revision.pk}:{revision.updated_at.isoformat()}",
+            title=gettext_lazy("Procedure approved") if approve else gettext_lazy("Procedure returned"),
+            message=notes or revision.name,
+            link=reverse("compliance:test-revisions", kwargs={"pk": revision.test_id}),
+            severity=NotificationSeverity.INFO if approve else NotificationSeverity.WARNING,
+            about=None if approve else revision,
+        )
     from governance.services.grc_work import finish_task
 
     finish_task(revision)

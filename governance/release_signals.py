@@ -124,13 +124,19 @@ def protect_release_item_delete(sender, instance, **kwargs):
 def protect_release_relations(sender, instance, action, reverse, pk_set, **kwargs):
     if action not in {"pre_add", "pre_remove", "pre_clear"}:
         return
-    releases = (
-        Release.objects.filter(pk__in=pk_set)
-        if reverse and pk_set
-        else Release.objects.all()
-        if reverse
-        else Release.objects.filter(pk=instance.pk)
-    )
+    if reverse:
+        if pk_set is not None:
+            releases = Release.objects.filter(pk__in=pk_set)
+        else:
+            field = {
+                Release.risks.through: "risks",
+                Release.contracts.through: "contracts",
+                Release.continuity_plans.through: "continuity_plans",
+                Release.evidence.through: "evidence",
+            }[sender]
+            releases = Release.objects.filter(**{field: instance})
+    else:
+        releases = Release.objects.filter(pk=instance.pk)
     if releases.exclude(state="DRAFT").exists():
         raise ValidationError(gettext("Replan the release before altering your relationships."))
 

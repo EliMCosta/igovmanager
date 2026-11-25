@@ -57,10 +57,10 @@ class RiskProgramViewSet(viewsets.ReadOnlyModelViewSet):
     @decorators.action(detail=True, methods=["post"])
     def include(self, request, pk=None):
         self.get_object()
-        risk_pk = serializers.UUIDField().to_internal_value(request.data.get("risk"))
-        risk = get_object_or_404(risks.visible_risks(request.user), pk=risk_pk)
         if not risks.central_manager(request.user):
             raise PermissionDenied
+        risk_pk = serializers.UUIDField().run_validation(request.data.get("risk"))
+        risk = get_object_or_404(risks.visible_risks(request.user), pk=risk_pk)
         item = risks.institutionalize(risk, request.user)
         return response.Response(
             {

@@ -372,9 +372,12 @@ def referral_download(request, pk):
         object_id=str(item.pk),
         actor=request.user,
     )
-    return FileResponse(
+    response = FileResponse(
         document.open("rb"), as_attachment=True, filename=filename, content_type="application/pdf"
     )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @navigation_read_required("risk-reports")
@@ -435,7 +438,10 @@ def report_edit(request, pk=None):
         "kind": "RISKS" if risks.central_manager(request.user) else "PERFORMANCE",
     }
     if request.GET.get("profile") and not pk:
-        profile = get_object_or_404(GRCReportProfile, pk=request.GET["profile"])
+        try:
+            profile = get_object_or_404(GRCReportProfile, pk=request.GET["profile"])
+        except (ValidationError, ValueError) as exc:
+            raise Http404 from exc
         reports.ensure_report_access(request.user, profile)
         initial.update({f: getattr(profile, f) for f in ("kind", "cadence", "recipients", "columns", "unit")})
         item.profile = profile
@@ -595,7 +601,14 @@ def report_action(request, pk, action):
         elif action == "correspondence":
             form = CorrespondenceForm(request.POST, request.FILES, actor=request.user)
             if not form.is_valid():
-                raise ValidationError(str(form.errors))
+                raise ValidationError(
+                    [
+                        f"{form[name].label}: {' '.join(errors)}"
+                        if name in form.fields
+                        else " ".join(errors)
+                        for name, errors in form.errors.items()
+                    ]
+                )
             reports.record_correspondence(item, request.user, **form.cleaned_data)
         elif action == "homologate":
             correspondence = get_object_or_404(item.correspondence, pk=request.POST.get("correspondence"))
@@ -614,6 +627,8 @@ def report_download(request, pk, format):
     if format not in {"PDF", "CSV"} or item.state != "VALIDATED" or item.generation_state != "READY":
         raise Http404
     field = item.pdf_file if format == "PDF" else item.csv_file
+    if not field:
+        raise Http404
     AuditEvent.append(
         action="DOWNLOAD",
         object_type="governance.grcreport",
@@ -621,12 +636,15 @@ def report_download(request, pk, format):
         actor=request.user,
         metadata={"format": format, "sha256": item.file_hashes.get(format)},
     )
-    return FileResponse(
+    response = FileResponse(
         field.open("rb"),
         as_attachment=True,
         filename=f"report-v{item.version}.{format.lower()}",
         content_type="application/pdf" if format == "PDF" else "text/csv; charset=utf-8",
     )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @login_required
@@ -648,9 +666,12 @@ def correspondence_download(request, pk):
         object_id=str(item.pk),
         actor=request.user,
     )
-    return FileResponse(
+    response = FileResponse(
         item.document.open("rb"), as_attachment=True, filename="document.pdf", content_type="application/pdf"
     )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @login_required

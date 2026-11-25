@@ -446,10 +446,11 @@ def baseline_create(request, pk):
 def copy_controls(request, pk, baseline_pk):
     revision = revision_for_user(request.user, pk, edit=True)
     baseline = get_object_or_404(
-        BaselineRevision,
+        BaselineRevision.objects.filter(
+            program__in=scoped_programs(request.user),
+            planning_commitments__plan_revision=revision,
+        ).distinct(),
         pk=baseline_pk,
-        program__in=scoped_programs(request.user),
-        planning_commitments__plan_revision=revision,
     )
     controls = SCFControl.objects.filter(release=baseline.release).select_related("domain").order_by("code")
     if request.GET.get("q"):
@@ -613,6 +614,8 @@ def review_edit(request, pk, period_pk, review_pk=None):
         initial={"action": request.GET.get("action")} if not review_pk else None,
     )
     form.fields["action"].queryset = visible_actions(revision, request.user)
+    if review_pk:
+        form.fields["action"].disabled = True
     if request.method == "POST" and form.is_valid():
         try:
             instance = form.save(commit=False)

@@ -314,12 +314,15 @@ def download(request, pk):
         stream = version.source_file.open("rb")
     except (FileNotFoundError, ValueError) as exc:
         raise Http404(_("The source file is no longer available.")) from exc
-    return FileResponse(
+    response = FileResponse(
         stream,
         as_attachment=True,
         filename=version.source_name,
         content_type="text/csv",
     )
+    response["X-Content-Type-Options"] = "nosniff"
+    response["Cache-Control"] = "private, no-store"
+    return response
 
 
 @catalog_view
@@ -534,7 +537,14 @@ def item_edit(request, pk=None):
                 persisted = AcquisitionItem.objects.get(pk=pk) if pk else AcquisitionItem(**{kind: parent})
                 values = {**form.cleaned_data}
                 if kind == "lot":
-                    values["sources"] = _posted_sources(request, candidates)
+                    posted_sources = _posted_sources(request, candidates)
+                    existing_visible = [
+                        (candidate, candidate.consolidated)
+                        for candidate in candidates
+                        if candidate.consolidated is not None
+                    ]
+                    if not has_hidden_sources or posted_sources != existing_visible:
+                        values["sources"] = posted_sources
                 if not pk:
                     values.update(
                         {

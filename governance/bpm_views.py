@@ -1846,6 +1846,8 @@ def model_data(request, pk):
     if request.method == "GET":
         response = HttpResponse(revision.xml, content_type="application/xml")
         response["Content-Disposition"] = f'attachment; filename="process-{revision.pk}.bpmn"'
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
         return response
     try:
         data = json.loads(request.body)
