@@ -438,7 +438,7 @@ def decide_change(
         if meeting_date > timezone.localdate():
             raise ValidationError(gettext("The meeting date cannot be in the future."))
         if minutes_url := minutes_url.strip():
-            URLValidator()(minutes_url)
+            URLValidator(schemes=["http", "https"])(minutes_url)
         # A change can be decided again after a return or a stale approval: number its deliberations.
         # Manual or deleted decisions leave gaps and collisions in the prefix: take the next unused suffix.
         base = change.external_reference[:50].upper()
@@ -549,6 +549,20 @@ def close_change(change, actor, *, outcome, notes):
         and change.release_stages.filter(required=True).exclude(state="ACCEPTED").exists()
     ):
         raise ValidationError(gettext("Complete all mandatory release stages before closing the change."))
+    if outcome == ChangeStatus.IMPLEMENTED:
+        from governance.services.service_management import authorization_blockers
+
+        if blockers := authorization_blockers(change, actor):
+            raise ValidationError(blockers)
+    if outcome in {ChangeStatus.CANCELLED, ChangeStatus.RETURNED}:
+        from integrations.release_models import ReleaseExecution
+
+        if ReleaseExecution.objects.filter(
+            stage__change=change, state__in=["QUEUED", "RUNNING", "VERIFYING"]
+        ).exists():
+            raise ValidationError(
+                gettext("Wait for confirmation of pending executions before changing the change status.")
+            )
     change.status = outcome
     if outcome == ChangeStatus.RETURNED:
         change.returned_by = actor

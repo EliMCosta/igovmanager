@@ -92,8 +92,12 @@ def start_activation(*, actor, stage, action, notes):
         stage__target=stage.target, state__in=["QUEUED", "RUNNING", "VERIFYING"]
     ).exists():
         raise ValidationError(_("The destination has an unconfirmed operation."))
-    if not settings.RELEASE_CALLBACK_BASE_URL:
+    callback_base = settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+    if not callback_base:
         raise ValidationError(_("Configure the release callback URL."))
+    from integrations.security import normalized_origin
+
+    normalized_origin(callback_base)
     current = releases.state_map(stage.target)
     target_versions = [
         v
@@ -154,7 +158,9 @@ def finish_activation(operation, data, actor=None):
     success = data["status"] == "SUCCEEDED"
     for result in data["items"]:
         if result["status"] == "SUCCEEDED":
-            row = current[result["item_key"]]
+            row = current.get(result["item_key"])
+            if row is None:
+                raise ValidationError(_("The installed version no longer matches this stage."))
             row.available_id = result["version_id"] if operation.action == "ACTIVATE" else None
             row.confirmation_notes = result["evidence"]
             row.confirmed_at, row.confirmed_by = timezone.now(), actor or operation.requested_by

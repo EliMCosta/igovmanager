@@ -188,11 +188,16 @@ def refresh_contract_values(sender, instance: ContractInstrument, **kwargs) -> N
 
 
 @receiver(m2m_changed, sender=ChangeAssessment.target_nodes.through)
-def protect_assessed_change_scope(sender, instance: ChangeAssessment, action: str, **kwargs) -> None:
-    if action.startswith("pre_") and instance.status not in {
-        ChangeStatus.DRAFT,
-        ChangeStatus.RETURNED,
-    }:
+def protect_assessed_change_scope(sender, instance, action: str, reverse: bool, pk_set, **kwargs) -> None:
+    if action not in {"pre_add", "pre_remove", "pre_clear"}:
+        return
+    changes = ChangeAssessment.objects.all()
+    if reverse:
+        changes = changes.filter(target_nodes=instance) if pk_set is None else changes.filter(pk__in=pk_set)
+    else:
+        changes = changes.filter(pk=instance.pk)
+    states = changes.select_for_update().values_list("status", flat=True)
+    if any(state not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED} for state in states):
         raise ValidationError(gettext("The scope of an assessed change cannot change."))
 
 

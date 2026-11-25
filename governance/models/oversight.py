@@ -763,6 +763,22 @@ class ChangeAssessment(TimeStampedUUIDModel):
         self.external_reference = self.external_reference.strip().upper()
         # Every failing rule is reported together, so one submit shows all that is left to fix.
         errors: dict[str, str | list[str]] = {}
+        if not self._state.adding:
+            old = type(self).objects.filter(pk=self.pk).only("unit_id", "status").first()
+            if old and old.unit_id != self.unit_id:
+                from governance.service_management_models import ChangeReview
+                from integrations.operational_models import OperationalRecord
+
+                if (
+                    self.release_stages.exists()
+                    or self.authorizations.exists()
+                    or self.serviceimprovement_set.exists()
+                    or OperationalRecord.objects.filter(change_id=self.pk).exists()
+                    or ChangeReview.objects.filter(change_id=self.pk).exists()
+                ):
+                    errors["unit"] = gettext(
+                        "The unit cannot change while related stages, records or authorizations exist."
+                    )
         if self.policy_id and self.policy.unit_id != self.unit_id:
             errors["policy"] = gettext("The policy belongs to another unit.")
         elif (

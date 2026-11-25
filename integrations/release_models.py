@@ -43,21 +43,9 @@ class ReleaseExecutor(ValidatedRecord):
         ]
 
     def clean(self):
+        from governance.release_models import ReleaseStage
         from integrations.release_transport import validate_endpoint
 
-        if self.manual:
-            if self.supports_activation:
-                raise ValidationError(gettext("A manual executor does not support activation."))
-        else:
-            if not self.endpoint:
-                raise ValidationError(
-                    {"endpoint": gettext("Enter the HTTPS endpoint or mark the execution as manual.")}
-                )
-            validate_endpoint(self.endpoint, resolve=False)
-            if len(self.secret) < 32:
-                raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
-        if self.supports_activation and self.protocol_version != 2:
-            raise ValidationError(gettext("Activation requires executor protocol version 2."))
         old = type(self).objects.filter(pk=self.pk).first()
         if (
             old
@@ -75,6 +63,33 @@ class ReleaseExecutor(ValidatedRecord):
             and self.executions.filter(state__in=["QUEUED", "RUNNING", "VERIFYING"]).exists()
         ):
             raise ValidationError(gettext("Do not change the connection while there are pending executions."))
+        if (
+            old
+            and old.unit_id != self.unit_id
+            and (ReleaseStage.objects.filter(executor_id=self.pk).exists() or self.executions.exists())
+        ):
+            raise ValidationError(
+                {
+                    "unit": gettext(
+                        "The unit cannot change while stages or executions reference this executor."
+                    )
+                }
+            )
+        if self.manual:
+            if self.supports_activation:
+                raise ValidationError(gettext("A manual executor does not support activation."))
+            self.endpoint = ""
+            self.secret = ""
+        else:
+            if not self.endpoint:
+                raise ValidationError(
+                    {"endpoint": gettext("Enter the HTTPS endpoint or mark the execution as manual.")}
+                )
+            validate_endpoint(self.endpoint, resolve=False)
+            if len(self.secret) < 32:
+                raise ValidationError({"secret": gettext("Use a secret with at least 32 characters.")})
+        if self.supports_activation and self.protocol_version != 2:
+            raise ValidationError(gettext("Activation requires executor protocol version 2."))
 
     def __str__(self):
         return self.name

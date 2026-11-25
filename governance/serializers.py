@@ -2586,8 +2586,56 @@ class IndicatorMeasurementSerializer(ValidatedModelSerializer):
 
 
 class ChangeAssessmentSerializer(ValidatedModelSerializer):
+    def get_fields(self):
+        from governance.service_management_models import ChangePolicy
+        from governance.services.service_management import visible
+
+        fields = super().get_fields()
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is not None and user.is_authenticated and "policy" in fields:
+            fields["policy"].queryset = visible(user, ChangePolicy)
+        return fields
+
+    def to_internal_value(self, data):
+        from governance.service_management_models import ChangePolicy
+        from governance.services.service_management import visible
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if (
+            self.instance is not None
+            and self.instance.policy_id
+            and user is not None
+            and user.is_authenticated
+            and not visible(user, ChangePolicy).filter(pk=self.instance.policy_id).exists()
+        ):
+            attrs = super().to_internal_value(data)
+            if (
+                "policy" in attrs
+                and attrs["policy"] is not None
+                and attrs["policy"].pk != self.instance.policy_id
+            ):
+                raise exceptions.PermissionDenied(gettext("The policy is out of your scope."))
+            if "policy" not in attrs or attrs["policy"] is None:
+                attrs["policy"] = self.instance.policy
+            return attrs
+        return super().to_internal_value(data)
+
     def to_representation(self, instance):
+        from governance.service_management_models import ChangePolicy
+        from governance.services.service_management import visible
+
         data = super().to_representation(instance)
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if (
+            user is not None
+            and user.is_authenticated
+            and instance.policy_id
+            and not visible(user, ChangePolicy).filter(pk=instance.policy_id).exists()
+        ):
+            data["policy"] = None
         # The complete authorization context may include dependent units. Its
         # digest and decision remain public within the change's authorized scope.
         data["authorization_snapshot"] = {
@@ -2617,6 +2665,7 @@ class ChangeAssessmentSerializer(ValidatedModelSerializer):
             "returned_at",
             "return_reason",
             "decision_notes",
+            "implementation_notes",
             "risk_score",
             "risk_level",
         ]

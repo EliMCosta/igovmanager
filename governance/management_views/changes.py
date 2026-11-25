@@ -85,6 +85,16 @@ def _query_uuid(request: HttpRequest, name: str) -> UUID:
         raise Http404 from exc
 
 
+def _parse_optional_date(raw: str):
+    value = raw.strip()
+    if not value:
+        return None
+    parsed = parse_date(value)
+    if parsed is None:
+        raise ValueError("Invalid date.")
+    return parsed
+
+
 CHANGE_SORT_FIELDS = {"reference": "external_reference", "window": "planned_start", "status": "status"}
 
 
@@ -274,29 +284,39 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
         *CHANGE_WRITE_ROLES,
         action="update" if change else "create",
     )
+    if stage or source:
+        form.fields["unit"].disabled = True
     from governance.service_management_models import ChangePolicy
     from governance.services.service_management import visible
 
     form.fields["policy"].queryset = visible(request.user, ChangePolicy)
-    approved = form.fields["policy"].queryset.filter(
-        approved_by__isnull=False, revoked_at__isnull=True, valid_until__gt=timezone.now()
+    hidden_policy = bool(
+        change
+        and change.policy_id
+        and not form.fields["policy"].queryset.filter(pk=change.policy_id).exists()
     )
-    if change:
-        approved = approved.filter(unit_id=change.unit_id)
-    form.fields["policy"].help_text = format_html(
-        "{} {}",
-        format_html(
-            gettext("Required for a standard change. Policies are kept in {link}."),
-            link=format_html(
-                '<a href="{}">{}</a>',
-                reverse("management:service-management-list", args=["policies"]),
-                gettext("Service management › Change policies"),
+    if hidden_policy:
+        del form.fields["policy"]
+    else:
+        approved = form.fields["policy"].queryset.filter(
+            approved_by__isnull=False, revoked_at__isnull=True, valid_until__gt=timezone.now()
+        )
+        if change:
+            approved = approved.filter(unit_id=change.unit_id)
+        form.fields["policy"].help_text = format_html(
+            "{} {}",
+            format_html(
+                gettext("Required for a standard change. Policies are kept in {link}."),
+                link=format_html(
+                    '<a href="{}">{}</a>',
+                    reverse("management:service-management-list", args=["policies"]),
+                    gettext("Service management › Change policies"),
+                ),
             ),
-        ),
-        ""
-        if approved.exists()
-        else gettext("No approved policy is available yet; a policy needs independent approval."),
-    )
+            ""
+            if approved.exists()
+            else gettext("No approved policy is available yet; a policy needs independent approval."),
+        )
     form.fields["target_nodes"].queryset = scoped_topology_nodes(
         request.user, roles=(CapabilityCode.CHANGES_MANAGE,)
     )
@@ -305,6 +325,26 @@ def change_edit(request: HttpRequest, pk=None) -> HttpResponse:
             with transaction.atomic():
                 # The change and the stage are task sources whose saves take the graph lock: before rows.
                 lock_graph()
+                if change:
+                    locked_change = ChangeAssessment.objects.select_for_update().get(pk=change.pk)
+                    _check_action_unit(
+                        request.user,
+                        locked_change.unit_id,
+                        "update",
+                        *CHANGE_WRITE_ROLES,
+                    )
+                    if locked_change.status not in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}:
+                        raise PermissionDenied(
+                            gettext("Replan the change before changing the scope or window.")
+                        )
+                    if hidden_policy:
+                        form.instance.policy_id = locked_change.policy_id
+                _check_action_unit(
+                    request.user,
+                    form.cleaned_data["unit"].pk,
+                    "update" if change else "create",
+                    *CHANGE_WRITE_ROLES,
+                )
                 if source:
                     source = type(source).objects.select_for_update().get(pk=source.pk)
                     if source.change_id:
@@ -433,6 +473,10 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         has_action_capability(request.user, role, "update", unit_id=str(change.unit_id))
         for role in CHANGE_WRITE_ROLES
     )
+    may_execute = any(
+        has_action_capability(request.user, role, "execute", unit_id=str(change.unit_id))
+        for role in CHANGE_WRITE_ROLES
+    )
     editable = change.status in {ChangeStatus.DRAFT, ChangeStatus.RETURNED}
     workflow = _workflow_actions(
         request.user,
@@ -442,7 +486,7 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
         roles=CHANGE_REVIEW_ROLES,
         unit_id=change.unit_id,
         can_edit=editable and may_update,
-        can_submit=(editable or bool(authorization_issues)) and may_update,
+        can_submit=(editable or bool(authorization_issues)) and may_execute,
         exclude_user_ids={change.requester_id, change.owner_id, request.user.pk},
     )
     board = change_board(change.unit_id) if change.operational_class == "NORMAL" else None
@@ -453,10 +497,6 @@ def change_detail(request: HttpRequest, pk) -> HttpResponse:
     deciders = list(workflow["reviewer_choices"][:2]) if workflow["can_submit"] else []
     workflow["preselected_reviewer_id"] = change.decision_reviewer_id or (
         deciders[0].pk if len(deciders) == 1 else None
-    )
-    may_execute = any(
-        has_action_capability(request.user, role, "execute", unit_id=str(change.unit_id))
-        for role in CHANGE_WRITE_ROLES
     )
     can_execute = change.status == ChangeStatus.APPROVED and may_execute
     gate = _change_gate(change, request.user)
@@ -587,7 +627,7 @@ def change_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
             request.user,
             approve=decision == "approve",
             notes=request.POST.get("notes", ""),
-            meeting_date=parse_date(request.POST.get("meeting_date", "")),
+            meeting_date=_parse_optional_date(request.POST.get("meeting_date", "")),
             minutes_url=request.POST.get("minutes_url", ""),
         )
         messages.success(request, gettext("Decision recorded."))

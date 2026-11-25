@@ -128,12 +128,15 @@ def scoped(actor, model):
         ).filter(Q(stage__isnull=True) | Q(stage__in=scoped(actor, ReleaseStage)))
     if model is DeploymentState:
         return (
-            model.objects.filter(target_environment__in=scoped(actor, DeploymentTarget))
+            services.visible(actor, model, services.EXECUTE_CAP, field="target_environment__unit_id")
+            .filter(target_environment__in=scoped(actor, DeploymentTarget))
             .filter(Q(installed__isnull=True) | Q(installed__in=authorized(actor, ItemVersion)))
             .filter(Q(available__isnull=True) | Q(available__in=authorized(actor, ItemVersion)))
         )
     if model is ReleaseExecution:
-        return model.objects.filter(stage__in=scoped(actor, ReleaseStage))
+        return services.visible(actor, model, services.EXECUTE_CAP, field="stage__release__unit_id").filter(
+            stage__in=scoped(actor, ReleaseStage)
+        )
     if model is Project:
         return project_queryset_for_user(actor)
     if model is TopologyNode:
@@ -544,6 +547,21 @@ class ReleaseResourceViewSet(
         relations = {key: values.pop(key) for key in list(values) if model._meta.get_field(key).many_to_many}
         instance = model(**values) if creating else self.get_object()
         old_unit = unit_of(instance)
+        if not creating and model is ReleaseExecutor:
+            will_be_manual = values.get("manual", instance.manual)
+            if not will_be_manual and not values.get("secret"):
+                values["secret"] = instance.secret
+        if not creating and model is ReleaseStage and instance.change_id:
+            from governance.models import ChangeAssessment
+
+            if not authorized(self.request.user, ChangeAssessment).filter(pk=instance.change_id).exists():
+                if (
+                    "change" in values
+                    and values["change"] is not None
+                    and values["change"].pk != instance.change_id
+                ):
+                    raise PermissionDenied(gettext("The linked change is outside your scope."))
+                values["change"] = instance.change
         for key, value in values.items():
             setattr(instance, key, value)
         if (
@@ -579,7 +597,12 @@ class ReleaseResourceViewSet(
         else:
             instance.save()
         for key, rows in relations.items():
-            getattr(instance, key).set(rows)
+            manager = getattr(instance, key)
+            if not creating:
+                permitted = authorized(self.request.user, model._meta.get_field(key).related_model)
+                hidden = list(manager.exclude(pk__in=permitted.values("pk")))
+                rows = [*rows, *hidden]
+            manager.set(rows)
         serializer.instance = instance
         if model in {Release, ReleaseStage}:
             services.hand_off_release_approval(
@@ -660,7 +683,7 @@ class VersionViewSet(ReleaseResourceViewSet):
         return FileResponse(
             run(verified_artifact, version=version, actor=request.user, request=request),
             as_attachment=True,
-            filename=version.original_name,
+            filename=version.original_name or Path(version.file.name).name or "artifact",
             content_type="application/octet-stream",
         )
 
@@ -678,6 +701,7 @@ class VersionViewSet(ReleaseResourceViewSet):
         other = get_object_or_404(self.get_queryset(), pk=request.query_params.get("other"))
         if current.target_key != other.target_key:
             raise ValidationError(gettext("Compare versions of the same item."))
+        context = self.get_serializer_context()
         return Response(
             {
                 "content": {
@@ -687,10 +711,14 @@ class VersionViewSet(ReleaseResourceViewSet):
                 },
                 "dependencies": {
                     "before": DependencySerializer(
-                        scoped(request.user, VersionDependency).filter(source=other), many=True
+                        scoped(request.user, VersionDependency).filter(source=other),
+                        many=True,
+                        context=context,
                     ).data,
                     "after": DependencySerializer(
-                        scoped(request.user, VersionDependency).filter(source=current), many=True
+                        scoped(request.user, VersionDependency).filter(source=current),
+                        many=True,
+                        context=context,
                     ).data,
                 },
             }
@@ -776,6 +804,7 @@ class ReleaseViewSet(ReleaseResourceViewSet):
     @action(detail=True, methods=["post"], url_path="reassign-owner")
     def reassign_owner(self, request, pk=None):
         release = self.get_object()
+        services.require(request.user, services.RELEASE_CAP, "reassign", release.unit_id)
         data = ReassignOwnerSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         record = run(
@@ -810,8 +839,9 @@ class ReleaseStageViewSet(ReleaseResourceViewSet):
     @action(detail=True, methods=["post"])
     def execute(self, request, pk=None):
         result = run(services.start_execution, actor=request.user, stage=self.get_object())
-        return Response(ExecutionSerializer(result).data, status=202)
+        return Response(ExecutionSerializer(result, context=self.get_serializer_context()).data, status=202)
 
+    @extend_schema(request=NotesSerializer, responses=ExecutionSerializer)
     @action(detail=True, methods=["post"])
     def activate(self, request, pk=None):
         result = run(
@@ -821,8 +851,9 @@ class ReleaseStageViewSet(ReleaseResourceViewSet):
             action="ACTIVATE",
             notes=str(request.data.get("notes", "")),
         )
-        return Response(ExecutionSerializer(result).data, status=202)
+        return Response(ExecutionSerializer(result, context=self.get_serializer_context()).data, status=202)
 
+    @extend_schema(request=NotesSerializer, responses=ExecutionSerializer)
     @action(detail=True, methods=["post"])
     def deactivate(self, request, pk=None):
         result = run(
@@ -832,7 +863,7 @@ class ReleaseStageViewSet(ReleaseResourceViewSet):
             action="DEACTIVATE",
             notes=str(request.data.get("notes", "")),
         )
-        return Response(ExecutionSerializer(result).data, status=202)
+        return Response(ExecutionSerializer(result, context=self.get_serializer_context()).data, status=202)
 
     @extend_schema(request=NotesSerializer, responses=ExecutionSerializer)
     @action(detail=True, methods=["post"])
@@ -846,7 +877,7 @@ class ReleaseStageViewSet(ReleaseResourceViewSet):
             action="ROLLBACK",
             **data.validated_data,
         )
-        return Response(ExecutionSerializer(result).data, status=202)
+        return Response(ExecutionSerializer(result, context=self.get_serializer_context()).data, status=202)
 
     @extend_schema(request=NotesSerializer, responses=StageSerializer)
     @action(detail=True, methods=["post"])
@@ -888,17 +919,19 @@ class DeploymentTargetViewSet(ReleaseResourceViewSet):
     @extend_schema(request=ObjectNotesSerializer, responses=StateSerializer)
     @action(detail=True, methods=["post"])
     def confirm(self, request, pk=None):
+        target = self.get_object()
+        services.require(request.user, services.EXECUTE_CAP, "execute", target.unit_id)
         data = ObjectNotesSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         version = get_object_or_404(scoped(request.user, ItemVersion), pk=data.validated_data["version"])
         result = run(
             services.confirm_baseline,
             actor=request.user,
-            target=self.get_object(),
+            target=target,
             version=version,
             notes=data.validated_data["notes"],
         )
-        return Response(StateSerializer(result).data)
+        return Response(StateSerializer(result, context=self.get_serializer_context()).data)
 
     @extend_schema(responses=GraphSerializer)
     @action(detail=True, methods=["get"])
