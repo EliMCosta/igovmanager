@@ -3032,6 +3032,12 @@ details[id^="group-"] .panel-heading > a {
   box-shadow: none;
 }
 
+.filter-toolbar > .ui-select {
+  width: auto;
+  flex: 0 1 auto;
+  max-width: 100%;
+}
+
 .filter-options {
   flex: 0 0 auto;
 }
@@ -4911,6 +4917,10 @@ a.panel:focus-visible {
   .filter-toolbar .ui-select {
     min-height: 2.75rem;
     font-size: var(--gov-text-md);
+  }
+
+  .filter-toolbar > .ui-select {
+    flex: 1 1 12rem;
   }
 
   .filter-toolbar .ui-button,

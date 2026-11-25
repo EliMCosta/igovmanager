@@ -16,8 +16,8 @@
     <label class="sr-only" for="catalog-search">{% translate 'Search catalogs' %}</label>
     <input class="ui-input" id="catalog-search" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Search catalogs' %}">
   </div>
-  <label class="sr-only" for="nature-filter">{% translate 'Nature' %}</label>
-  <select class="ui-select" id="nature-filter" name="nature" aria-label="{% translate 'Nature' %}">
+  <label class="ui-label mb-0" for="nature-filter">{% translate 'Nature' %}</label>
+  <select class="ui-select" id="nature-filter" name="nature">
     <option value="">{% translate 'All' %}</option>
     <option value="GOODS" {% if nature == 'GOODS' %}selected{% endif %}>{% translate 'Goods' %}</option>
     <option value="SERVICES" {% if nature == 'SERVICES' %}selected{% endif %}>{% translate 'Services' %}</option>

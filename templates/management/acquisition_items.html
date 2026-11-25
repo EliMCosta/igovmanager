@@ -14,8 +14,8 @@
     <label class="sr-only" for="acquisition-query">{% translate 'Code or description' %}</label>
     <input class="ui-input" id="acquisition-query" type="search" name="q" value="{{ q }}" placeholder="{% translate 'Code or description' %}">
   </div>
-  <label class="sr-only" for="acquisition-view">{% translate 'Item status' %}</label>
-  <select class="ui-select" id="acquisition-view" name="view" aria-label="{% translate 'Item status' %}">
+  <label class="ui-label mb-0" for="acquisition-view">{% translate 'Item status' %}</label>
+  <select class="ui-select" id="acquisition-view" name="view">
     <option value="">{% translate 'All' %}</option>
     {% for key,label in views %}<option value="{{ key }}" {% if selected_view == key %}selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
