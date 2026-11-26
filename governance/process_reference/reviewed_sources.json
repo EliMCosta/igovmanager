@@ -102,7 +102,7 @@
     "compliance/services/programs.py#apply_baseline_defaults": "7167d012c97b312d01d6dacdf418262e06137bea7740f90b7c1ec0455346061f",
     "compliance/services/programs.py#archive_program": "f9f7a88adbd429540ab63de39f0f9e01142ff2bf2ea5f81bee1fa1bc1a3f932b",
     "compliance/services/programs.py#baseline_readiness": "deda7fd57148b6b47fe9e5b11aa479fe28188c1627e46fbf7aff8214fac41d1c",
-    "compliance/services/programs.py#create_next_baseline": "fad793ee240260308e7bb48a23ef41b7dfff1b7f9ef65c1e5accf15d8d1f07ea",
+    "compliance/services/programs.py#create_next_baseline": "12a9052706c242834e6fa6b0a544c0694350478669865b2a9715b98c09006ce5",
     "compliance/services/programs.py#discard_baseline": "55a4116ae4a8a5ff3469add30482b9a95929b75fe62f465a8559b92ceb7bca2c",
     "compliance/services/workflow.py#suspend_excepted_assessments": "76cabba9be3d6bd8cf132d72c96c9102e7fc4f7c3874a635846c3f449c51e180",
     "compliance/views.py#control_responsibility_add": "371c0b764e32bed944881a77c9f691cbef4b23d980f180e5c7308902b7b4c57a",
@@ -224,7 +224,7 @@
     "work/flows.py#request_cancel_for_subject": "bf8ca681b816b28bffc3cc40d7a29386b8372728456e9cf6522364cc95ca0e99",
     "work/flows.py#start_alerts": "45907230c600ff57294aa5704ab28b18d94cdb0501423ddf839fc9e87320214a",
     "work/flows.py#start_run": "398f216f81130fc4aac076f28fac2e7c436235b52c5b222c492b5c453246c3e8",
-    "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d"
+    "work/services.py#transition_task": "0fa7fa9a223a8f065fa49c19fab83c122f2593defa4ac50fd47dc99e76598238"
   },
   "contract-review": {
     "governance/api.py#ContractPerformanceReviewViewSet": "4d259ee0990c03de20742b499869fb8db1c95dd8b44072a5b032351c004ffe9c",
@@ -329,8 +329,8 @@
     "governance/services/planning_value.py#review_result": "05f2ecc0005b044eec8a133e6ab360bfee3f8de920b674a6cfe7a1b483a6f5fd",
     "governance/services/planning_value.py#save_record": "91d11753041ba07ecacbbfacbfeda09c0c34259432692719b134f6c698308fa7",
     "governance/services/planning_value.py#transition_demand": "7abcf142e91f47cc35637ff538af49cfdcd63e55fac6f0dd12e5d33a81b8caaf",
-    "work/planning.py#link_project": "a111d368b1c80109b1344d0488e9d9b15cea59139c6927559be2314cb2bbd0e9",
-    "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d"
+    "work/planning.py#link_project": "ff713a98449bdc4574eeaa1c29dbd90e3d025070f588313d13414db0ecb90d70",
+    "work/services.py#transition_task": "0fa7fa9a223a8f065fa49c19fab83c122f2593defa4ac50fd47dc99e76598238"
   },
   "execution-authorization": {
     "governance/jobs.py#planning_alerts": "86d0a57b68f71c0a6c2cfc06030e115cc672f5cd25d97d26338a6b87bc539254",
@@ -438,7 +438,7 @@
     "core/management/commands/bootstrap_admin.py": "6b9c2ff7d1f19996eff5e0356dc24c2fede289764d94ffdd7de573dd61357e5b",
     "core/mfa.py#requires_totp": "7b77caf58b7dfb0ae6da63123e92f7cbb3413699ce286a9297f23f17d7e5f2dd",
     "core/models.py#RoleAssignment": "4c2765d5fc8965796861398d5db22ef5b9ce3da095b01227b9c3ca5e8466ef2c",
-    "core/permissions.py": "3248350583a0f777f784eddf6c93a4dfaceaf9064f08781868e70cc22ffb77ec",
+    "core/permissions.py": "489dc666f2c94a21e1b9beb7f3251223ec16fb3471e7b922a7497102fb8df4ea",
     "core/positions.py#save_position": "3d77f331d3e6b55fc3b2cc3f2fe90d516f1a12bda567b4479dde2fb88568c6a1",
     "core/positions.py#sync_position_roles": "9948a329f84d04a814db2dcebb5f6054eeda35d64401431bf7ba9bc67577b392",
     "core/sod.py#assignment_conflicts": "0b85debd166722af08df62603e08bec0b5559d9a19650bf285c3e2a1d12ec3d7",
@@ -520,7 +520,7 @@
   },
   "portfolio-programs": {
     "work/planning.py#link_plan_portfolio": "f04cc1146106bb1556c6212d002e5ec4e4cac29cc90fc057bb4f43df29726025",
-    "work/ppm_queries.py#ManagementData": "bbc26e3de6a6718b6de4a35b260acef3fc5cdcd5273dce3f90eac218c2907183",
+    "work/ppm_queries.py#ManagementData": "62d03670d35a6bd18ac28ab1fc3b73e376a2a91543289b77c0e84449a29f1141",
     "work/ppm_services.py#add_relation": "17964824dfa36d871efa7dc5da82bf6c5079bb763fb8988119b1013fd4d2314e",
     "work/ppm_services.py#associate": "0f4a66e40f4a888bf75b24f1ea9c0c502e9cb933ae027cd164f3e526e9b42275",
     "work/ppm_services.py#dissociate": "eaa3a025ef3f95148fb1377ddf668af56ec0c85a6fe81249e1e7a760dcf6aa36",
@@ -572,7 +572,7 @@
     "work/flows.py#cancel_for_subject": "3df82934ea192927eb9e6113ea7bce02497ef74fa3a3d6366147e0e820d63b6e",
     "work/flows.py#request_cancel_for_subject": "bf8ca681b816b28bffc3cc40d7a29386b8372728456e9cf6522364cc95ca0e99",
     "work/flows.py#start_run": "398f216f81130fc4aac076f28fac2e7c436235b52c5b222c492b5c453246c3e8",
-    "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d"
+    "work/services.py#transition_task": "0fa7fa9a223a8f065fa49c19fab83c122f2593defa4ac50fd47dc99e76598238"
   },
   "project-changes": {
     "work/project_services.py#can_decide_change": "b8b791276c8a0f66a029f82c4717cf74738700a893ab7c757d5d1da1cf6321ef",
@@ -588,7 +588,7 @@
     "governance/services/bpms_engine.py#terminate_for_project": "9ac8d08f451d5295273154aa50a2bfd352e80a53d45a712c126fc0b925565352",
     "governance/services/pdca.py#require_project": "8d4bebeaf5836d657e74b72aef73f6307aa24966e1417e8f60cb1eeced543b56",
     "work/planning.py#create_linked_project": "698fea1a3a81177aa043991f93ecebbf251f4f057b2e13e413643da11bf7e741",
-    "work/planning.py#link_project": "a111d368b1c80109b1344d0488e9d9b15cea59139c6927559be2314cb2bbd0e9",
+    "work/planning.py#link_project": "ff713a98449bdc4574eeaa1c29dbd90e3d025070f588313d13414db0ecb90d70",
     "work/project_configuration.py#require_portfolio_ready": "d119b06dc2831f4f76b5991883406f4550147091ca84850295cc89ef3b02d6f4",
     "work/project_services.py#save_resource": "38380e745704febf00349e9b1f0f3d9f714ac1104b17e168329c699d698f9f12",
     "work/project_templates.py#apply_template": "59d2fa7a8a0ebdcc44fe0722325382dc878d9aee0b4312fcf751382e4011d6ea",
@@ -601,13 +601,13 @@
   },
   "project-scheduling": {
     "work/gantt_services.py#apply_gantt": "da01381c8b98dc202e11a6f45a5fa784b692cb62bba143b2b5f31bf53cdc58af",
-    "work/project_services.py#apply_schedule": "aa5b74569bfb630f7958907e95d6fa8cfcce0653662302a5064fd48c90a3de53",
+    "work/project_services.py#apply_schedule": "2e8d860baa3fef248a3c870cf7053b27379eecb53888c638f7d02f1c3243ae16",
     "work/project_services.py#create_baseline": "42d9902d1d868800fbd87fdb38f969fefb7e570d039b2a592e40db868c193da3",
     "work/project_services.py#save_dependency": "52c60cf4434a0111d285f77cf80cd73006229a2e612cbb9cb84b6caa19681e30",
     "work/project_services.py#save_resource": "38380e745704febf00349e9b1f0f3d9f714ac1104b17e168329c699d698f9f12",
-    "work/project_services.py#simulate_schedule": "069f10d67362fe66e07bd871cb6bd71c950f18b10de93a6e4763c2931edc1294",
+    "work/project_services.py#simulate_schedule": "83fde730941bac126210e06b38f91f5af57d1698c4eb7626b957c6c52aa24cc4",
     "work/services.py#_activation_baseline": "b33d3ef18acafb6879dcaea9885d9de1c8298637e72c8388f0d9adf420bac099",
-    "work/services.py#update_task": "6f7358613625e44d9ce1eaeba3de68092a4625b5889e188539c69f1ef582a93e",
+    "work/services.py#update_task": "d40f85c6a383cbbb6c07a202bfdc8e193d9306fc7cd93ec54a30cd894125a684",
     "work/views.py#project_transition": "d5b5b400006849a546c2294440b55c71575ab764b2a6b59f19c44f602ba55eec"
   },
   "publication": {
@@ -713,7 +713,7 @@
     "work/routines.py#generate": "c64aa15f056b509286fb6ec14c9ee3d207ca258fc79f9d80331fc9bf3c203260",
     "work/routines.py#preview": "d4c5dd593068c2d116bedc6adf80a8aa7d1e96fe7e49c140f72f54b522ddeb29",
     "work/routines.py#save_routine": "4d0725c6340902fc441b967ffa1267b0c240965e1cfcdba36452b9711d1c048d",
-    "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d"
+    "work/services.py#transition_task": "0fa7fa9a223a8f065fa49c19fab83c122f2593defa4ac50fd47dc99e76598238"
   },
   "scrum-delivery": {
     "work/project_services.py#move_card": "5cec30be6e1e685e83b3c87624b11c28feb11323d6cbf6a904d140bed7cc3cc7",
@@ -724,7 +724,7 @@
     "work/scrum_services.py#snapshot": "fad77ff8af01a3c6d1bb0e4adbcde6d9e4e492b3e9f4e4bb49a02c00316ae944",
     "work/scrum_services.py#validate_project_scrum": "1a99c022f536ae7a7c36a938af1af4cfb80fedb5c9103d270bbb3469baf45c61",
     "work/services.py#transition_project": "a1ba26fb893a3f2f471d1e9f4b66355496a6df1a93a2672e234a34c5c72f9818",
-    "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d"
+    "work/services.py#transition_task": "0fa7fa9a223a8f065fa49c19fab83c122f2593defa4ac50fd47dc99e76598238"
   },
   "service-handover": {
     "governance/services/planning_assurance.py#accept_handover": "d9ac8f0ed43164649fef3a8e900bd34c103cbd0481267db72196979839b11bc6",
@@ -850,7 +850,7 @@
     "work/services.py#prepare_task_transition": "d8d8e37f93dd004e0e8ff3eae88293b624521f79ab348dff2c427246e6f2ce69",
     "work/services.py#return_task_to_pool": "3c562e50b7e370e0a8513b00208a94227206370ed98dbad07d3305e3e655b289",
     "work/services.py#toggle_checklist_item": "76cb8ba739096e429a06244761b1102792f03337299493334aa491fd4c2d0f79",
-    "work/services.py#transition_task": "7dbacdeea5c412b5a3bdcbe6990d342fe88b3ebc998ec59f297cf95547c0431d",
+    "work/services.py#transition_task": "0fa7fa9a223a8f065fa49c19fab83c122f2593defa4ac50fd47dc99e76598238",
     "work/task_workflow.py#evaluate_project_transition": "1a57f10ff9a0abe3d7fdad7ba2a6f123325f548f2e26890a6e4082d4f211c520"
   }
 }
