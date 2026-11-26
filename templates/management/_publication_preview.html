@@ -19,11 +19,11 @@
         </div>
         <div>
           <dt>{% translate "Availability" %}</dt>
-          <dd>{{ payload.availability_target|default:"—" }}%</dd>
+          <dd>{% if payload.availability_target == 0 or payload.availability_target %}{{ payload.availability_target }}%{% else %}—{% endif %}</dd>
         </div>
         <div>
           <dt>{% translate "RTO / RPO" %}</dt>
-          <dd>{{ payload.rto_hours|default:"—" }} {% translate "h/" %} {{ payload.rpo_hours|default:"—" }} h</dd>
+          <dd>{{ payload.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ payload.rpo_hours|default_if_none:"—" }} h</dd>
         </div>
         <div>
           <dt>{% translate "Criticality" %}</dt>

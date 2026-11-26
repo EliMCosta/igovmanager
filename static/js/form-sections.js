@@ -91,7 +91,7 @@
         form.addEventListener("input", updateStatus);
         form.addEventListener("change", updateStatus);
         form.addEventListener("submit", event => {
-          if (event.submitter?.hasAttribute("data-form-confirm-save")) return;
+          if (dialog.open && event.submitter?.hasAttribute("data-form-confirm-save")) return;
           event.preventDefault();
           content.replaceChildren(...sections.map(({ title, fields }) => {
             const section = document.createElement("section");

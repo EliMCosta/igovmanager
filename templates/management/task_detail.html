@@ -191,7 +191,7 @@
         {% for label, value, decision in custom_fields %}
         <div>
           <dt>{{ label }}{% if decision %} <span class="ui-badge ui-tone-primary">{% translate "Decision" %}</span>{% endif %}</dt>
-          <dd>{{ value|default:"—" }}</dd>
+          <dd>{% if value == 0 or value %}{{ value }}{% else %}—{% endif %}</dd>
         </div>
         {% endfor %}
       </dl>

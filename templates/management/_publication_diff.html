@@ -12,8 +12,8 @@
       {% for item in rows %}
       <tr>
         <th scope="row">{{ item.field }}</th>
-        <td>{{ item.before|default:"—" }}</td>
-        <td>{{ item.after|default:"—" }}</td>
+        <td>{% if item.before == 0 or item.before %}{{ item.before }}{% else %}—{% endif %}</td>
+        <td>{% if item.after == 0 or item.after %}{{ item.after }}{% else %}—{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

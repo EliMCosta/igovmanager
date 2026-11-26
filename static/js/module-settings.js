@@ -64,7 +64,7 @@
     });
     const dialog = form.querySelector("#module-changes-dialog");
     form.addEventListener("submit", event => {
-      if (event.submitter?.hasAttribute("data-module-confirm") || !refresh()) return;
+      if ((dialog.open && event.submitter?.hasAttribute("data-module-confirm")) || !refresh()) return;
       event.preventDefault();
       dialog.querySelector("[data-module-confirm-count]").textContent = summary.textContent;
       dialog.showModal();
