@@ -315,7 +315,21 @@ def initialize(service):
     )
     set_logger_provider(logs)
     # Instrumentation is initialized post-fork, before Django builds its middleware.
-    DjangoInstrumentor().instrument(excluded_urls=r"/account/(health|live|ready)/")
+    # Place OTel after HealthMiddleware so health probes bypass DisallowedHost checks
+    # triggered by OTel's request.build_absolute_uri() excluded-URL evaluation.
+    middleware_position = 0
+    try:
+        from django.conf import settings as django_settings
+
+        middleware = getattr(django_settings, "MIDDLEWARE", ())
+        if "core.health.HealthMiddleware" in middleware:
+            middleware_position = list(middleware).index("core.health.HealthMiddleware") + 1
+    except (ImproperlyConfigured, ModuleNotFoundError):
+        middleware_position = 0
+    DjangoInstrumentor().instrument(
+        excluded_urls=r"/account/(health|live|ready)/",
+        middleware_position=middleware_position,
+    )
     HTTPXClientInstrumentor().instrument()
     PsycopgInstrumentor().instrument(enable_commenter=False)
     _providers.extend([traces, meter, logs])

@@ -432,6 +432,8 @@ def test_failed_capture_resumes_services_and_leaves_no_set(tmp_path, monkeypatch
 def test_backup_publishes_sealed_sets_and_keeps_rollback_points(tmp_path, monkeypatch):
     ops = backup_operations(tmp_path, monkeypatch, "publish-test")
     rollback = ops.backup(rollback=True)
+    # Rollback captures must not reset the scheduled-backup freshness status file.
+    assert not (ops.directory / "publish-test-backup-status.json").exists()
     published = [ops.backup() for _ in range(3)]
     sets = sorted((ops.directory / "sets").iterdir())
     assert [str(path) for path in sets] == published[1:]
@@ -441,8 +443,90 @@ def test_backup_publishes_sealed_sets_and_keeps_rollback_points(tmp_path, monkey
     assert not list(ops.directory.glob(".partial-*"))
     status = json.loads((ops.directory / "publish-test-backup-status.json").read_text())
     assert status["set"] == published[-1]
+    # A subsequent rollback capture preserves the existing scheduled-backup status.
+    ops.backup(rollback=True)
+    status_after_rollback = json.loads((ops.directory / "publish-test-backup-status.json").read_text())
+    assert status_after_rollback == status
     dump = next(call.args for call in ops.compose.call_args_list if "pg_dump" in call.args)
     assert "-Z0" in dump
+
+
+def test_monitor_skips_disk_ratio_for_stopped_containers_but_reports_zero_for_running_df_failure(
+    tmp_path, monkeypatch
+):
+    from deploy import monitor
+
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "mon-backups"))
+    env_file = tmp_path / "mon.env"
+    env_file.write_text(
+        "COMPOSE_PROJECT_NAME=monproj\n"
+        "OTEL_SDK_DISABLED=false\n"
+        "GOVTIC_PUBLIC_URL=https://portal.example.gov.br\n"
+        "GOVTIC_IMAGE=registry.example/govtic@sha256:" + "b" * 64 + "\n"
+    )
+    env_file.chmod(0o600)
+    monkeypatch.setenv("GOVTIC_ENV_FILE", str(env_file))
+
+    recorded: dict[str, float] = {}
+
+    class FakeGauge:
+        def __init__(self, name):
+            self.name = name
+
+        def set(self, value, attrs=None):
+            if self.name == "govtic.volume.free_ratio" and attrs:
+                recorded[attrs["volume.name"]] = value
+
+    class FakeMeter:
+        def create_gauge(self, name, **_kwargs):
+            return FakeGauge(name)
+
+    class DummyClient:
+        def __init__(self, **_kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def get(self, _url):
+            return Mock(status_code=200, json=lambda: {"status": "ok"})
+
+    def fake_compose(self, *args, **_kwargs):
+        service = args[2]
+        if service == "postgres":
+            return b"Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/sda1 1000 200 800 20% /var/lib/postgresql/data\n"
+        raise RuntimeError(f"{service} exec failed")
+
+    def fake_inspect(self, service):
+        # web is stopped (maintenance); proxy is running but df failed.
+        return {"State": {"Running": service == "proxy"}}
+
+    import os
+
+    saved_env = os.environ.copy()
+    try:
+        with (
+            patch("deploy.monitor.initialize"),
+            patch("deploy.monitor.shutdown"),
+            patch("deploy.monitor.metrics.get_meter", return_value=FakeMeter()),
+            patch("deploy.monitor.httpx.Client", DummyClient),
+            patch("deploy.monitor.socket.create_connection", side_effect=OSError("offline")),
+            patch.object(Operations, "compose", fake_compose),
+            patch.object(Operations, "inspect", fake_inspect),
+        ):
+            monitor.main()
+    finally:
+        os.environ.clear()
+        os.environ.update(saved_env)
+
+    assert "backups" in recorded
+    assert recorded["data"] == pytest.approx(0.8)
+    assert "private-media" not in recorded
+    assert "staticfiles" not in recorded
+    assert recorded["govtic"] == 0
 
 
 @pytest.mark.parametrize("actual_image", ["selected-image", "stale-image"])

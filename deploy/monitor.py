@@ -78,7 +78,17 @@ def main():
                     ops.compose("exec", "-T", service, "df", "-Pk", mount).decode().splitlines()[-1].split()
                 )
                 fraction = int(result[3]) / int(result[1])
-            except (RuntimeError, ValueError, IndexError):
+            except RuntimeError:
+                # Stopped containers (for example during maintenance) are reported by
+                # availability alerts rather than as 0% free disk space.
+                try:
+                    info = ops.inspect(service)
+                except (OSError, RuntimeError, ValueError):
+                    info = None
+                if not info or not info.get("State", {}).get("Running"):
+                    continue
+                fraction = 0
+            except (ValueError, IndexError, ZeroDivisionError):
                 fraction = 0
             free_ratio.set(fraction, {"volume.name": mount.rsplit("/", 1)[-1]})
     finally:

@@ -118,3 +118,63 @@ shutdown()
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+def test_health_endpoints_accept_localhost_host_when_otel_is_enabled(tmp_path):
+    """Health probes sent with Host: localhost must work even when OTel instruments Django."""
+    code = """
+import io, os
+os.environ["DJANGO_DEBUG"] = "false"
+os.environ["DJANGO_SECRET_KEY"] = "a" * 48
+os.environ["CREDENTIAL_ENCRYPTION_KEYS"] = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+os.environ["DJANGO_TEST_SQLITE"] = "true"
+os.environ["DJANGO_ALLOWED_HOSTS"] = "prod.example.gov.br"
+os.environ["DJANGO_SECURE_SSL_REDIRECT"] = "true"
+os.environ["OTEL_SDK_DISABLED"] = "false"
+os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = "https://127.0.0.1:4318"
+
+from config.gunicorn import post_fork
+post_fork(None, None)
+from django.conf import settings
+from config.wsgi import application
+
+otel_mw = "opentelemetry.instrumentation.django.middleware.otel_middleware._DjangoMiddleware"
+assert settings.MIDDLEWARE.index("core.health.HealthMiddleware") < settings.MIDDLEWARE.index(otel_mw)
+
+def call(path, host, proto="http"):
+    status_holder = {}
+    def start_response(status, headers, exc_info=None):
+        status_holder["status"] = status
+    environ = {
+        "REQUEST_METHOD": "GET",
+        "PATH_INFO": path,
+        "QUERY_STRING": "",
+        "SERVER_NAME": "127.0.0.1",
+        "SERVER_PORT": "8000",
+        "HTTP_HOST": host,
+        "HTTP_X_FORWARDED_PROTO": proto,
+        "wsgi.version": (1, 0),
+        "wsgi.url_scheme": "http",
+        "wsgi.input": io.BytesIO(b""),
+        "wsgi.errors": io.BytesIO(),
+        "wsgi.multithread": False,
+        "wsgi.multiprocess": False,
+        "wsgi.run_once": False,
+    }
+    b"".join(application(environ, start_response))
+    return status_holder["status"]
+
+for path in ("/account/live/", "/account/ready/", "/account/health/"):
+    assert call(path, "localhost").startswith("200 "), path
+
+assert call("/account/login/", "localhost").startswith("400 ")
+"""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("OTEL_")}
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        timeout=30,
+    )
+    assert result.returncode == 0, result.stderr.decode()

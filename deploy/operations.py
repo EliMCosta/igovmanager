@@ -379,14 +379,14 @@ class Operations:
             # Names sort chronologically; the backup software keeps history.
             for old in sorted(published.parent.iterdir())[:-2]:
                 shutil.rmtree(old)
-        atomic_json(
-            self.directory / f"{self.project}-backup-status.json",
-            {
-                "status": "ok",
-                "timestamp": datetime.fromisoformat(manifest["created_at"]).timestamp(),
-                "set": str(published),
-            },
-        )
+            atomic_json(
+                self.directory / f"{self.project}-backup-status.json",
+                {
+                    "status": "ok",
+                    "timestamp": datetime.fromisoformat(manifest["created_at"]).timestamp(),
+                    "set": str(published),
+                },
+            )
         return str(published)
 
     def load(self, reference):
