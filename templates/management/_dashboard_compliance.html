@@ -47,18 +47,28 @@
         <h2 class="text-base">{% translate "Programs" %}</h2>
         {% module_link "compliance:program-list" %}<a href="{% scope_link %}{% url 'compliance:program-list' %}{% endscope_link %}">{% translate "Open" context "action" %}</a>{% endmodule_link %}
       </div>
-      {% for item in compliance_dashboard.programs %}
-      <p class="mb-2">
-        {% module_link "compliance:program-detail" %}<a href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}"><strong>{{ item.code|record_code }}</strong> — {{ item.name }}</a>{% endmodule_link %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
-      </p>
-      {% empty %}
-      <p>{% translate "No program visible." %}</p>
-      {% endfor %}
+      {% if compliance_dashboard.programs %}
+      <ul class="ui-list mb-3">
+        {% for item in compliance_dashboard.programs %}
+        <li class="ui-list-item">
+          {% module_link "compliance:program-detail" %}<a class="record-link inline-flex flex-wrap items-center gap-2 text-sm" href="{% scope_link %}{% url 'compliance:program-detail' item.pk %}{% endscope_link %}">{{ item.code|record_code }} <span>{{ item.name }}</span></a>{% endmodule_link %}{% if item.baseline_outdated %} <span class="ui-badge ui-tone-warning">{% translate "Adoption pending" %}</span>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="text-sm text-muted">{% translate "No program visible." %}</p>
+      {% endif %}
       <hr>
-        <p class="mb-1">{% translate "Current average maturity:" %} {% if compliance_dashboard.maturity.current is None %}<strong>—</strong>{% else %}{% module_link compliance_dashboard.urls.maturity_current %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_current }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.current|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}{% endif %}
-        </p>
-        <p>{% translate "Average target:" %} {% if compliance_dashboard.maturity.target is None %}<strong>—</strong>{% else %}{% module_link compliance_dashboard.urls.maturity_target %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_target }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.target|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}{% endif %}
-        </p>
+      <dl class="dashboard-figures">
+        <div>
+          <dt>{% translate "Current average maturity" %}</dt>
+          <dd>{% if compliance_dashboard.maturity.current is None %}<strong>—</strong>{% else %}{% module_link compliance_dashboard.urls.maturity_current %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_current }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.current|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}{% endif %}</dd>
+        </div>
+        <div>
+          <dt>{% translate "Average target" %}</dt>
+          <dd>{% if compliance_dashboard.maturity.target is None %}<strong>—</strong>{% else %}{% module_link compliance_dashboard.urls.maturity_target %}<a href="{% scope_link %}{{ compliance_dashboard.urls.maturity_target }}{% endscope_link %}"><strong>{{ compliance_dashboard.maturity.target|floatformat:1|default:"—" }}</strong></a>{% endmodule_link %}{% endif %}</dd>
+        </div>
+      </dl>
       </section>
     </div>
 </div>

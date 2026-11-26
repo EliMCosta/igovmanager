@@ -14,7 +14,7 @@
 #ppm-gantt .bar-label.big {fill:var(--gov-ink)}
 .ppm-advanced{min-width:10rem}.ppm-filter-fields{display:flex;flex-wrap:wrap;gap:1rem;padding-top:1rem}.ppm-filter-fields>div{display:flex;flex-direction:column;max-width:20rem}.ppm-form input[type=search]{display:block;max-width:100%;width:100%;min-height:var(--gov-control-height,2.5rem);padding:.5rem .75rem;border:1px solid var(--gov-border-strong);border-radius:var(--gov-radius-sm);color:var(--gov-ink);background:var(--gov-surface);font-size:var(--gov-text-sm,.875rem);line-height:var(--gov-leading-normal,1.5);margin-bottom:.5rem}.ppm-form input[type=search]:focus{outline:none;border-color:var(--gov-primary);box-shadow:var(--gov-focus-ring)}.ppm-form select{margin-bottom:.5rem}#ppm-reports,#ppm-relations,#ppm-associations{scroll-margin-top:8rem}@media(max-width:700px){.ppm-advanced,.ppm-filter-fields>div{width:100%;max-width:100%}}
 
-.ppm-metrics > .panel { border: 0; border-radius: 0; padding-inline: 0; background: transparent; }
+.ppm-metrics > .panel { border: 0; border-radius: 0; padding-inline: 0; background: transparent; box-shadow: none; }
 .ppm-metrics strong { color: var(--gov-ink); font-variant-numeric: tabular-nums; }
 .ppm-timeline { border: 1px solid var(--gov-border); border-radius: var(--gov-radius); background: var(--gov-surface); }
 .ppm-tree-row { border-inline-start: 3px solid var(--ppm-color, var(--gov-primary)); }

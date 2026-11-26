@@ -36,7 +36,7 @@
     </div>
     <div>
       <dt>{% translate "Category tolerances" %}</dt>
-      <dd>{% for entry in current_policy.category_tolerances.all %}{{ entry.category }}{% if entry.unit_id %} ({{ entry.unit }}){% endif %}: {{ entry.get_max_level_display }}{% if not forloop.last %}; {% endif %}{% empty %}{% translate "Capacity applies to every category" %}{% endfor %}</dd>
+      <dd>{% for entry in current_policy.category_tolerances.all %}{{ entry.category }}{% if entry.unit_id %} ({{ entry.unit }}){% endif %}: {{ entry.get_max_level_display }}{% if not forloop.last %}; {% endif %}{% empty %}{% blocktranslate with level=current_policy.get_capacity_level_display %}All categories: {{ level }}{% endblocktranslate %}{% endfor %}</dd>
     </div>
   </dl>
   {% include "management/_risk_policy_matrix.html" with policy=current_policy %}

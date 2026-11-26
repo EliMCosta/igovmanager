@@ -23330,11 +23330,11 @@ msgid_plural "%(count)s evaluations awaiting my review"
 msgstr[0] "%(count)s evaluación pendiente de mi revisión"
 msgstr[1] "%(count)s evaluaciones pendientes de mi revisión"
 
-msgid "Current average maturity:"
-msgstr "La madurez promedio actual:"
+msgid "Current average maturity"
+msgstr "La madurez promedio actual"
 
-msgid "Average target:"
-msgstr "Meta media:"
+msgid "Average target"
+msgstr "Meta media"
 
 msgid "Posture of conformity"
 msgstr "Posición de conformidad"
@@ -78637,8 +78637,8 @@ msgid "Category tolerances"
 msgstr "Tolerancias por categoría"
 
 #: templates/management/risk_policy_list.html:39
-msgid "Capacity applies to every category"
-msgstr "La capacidad se aplica a todas las categorías"
+msgid "All categories: %(level)s"
+msgstr "Todas las categorías: %(level)s"
 
 #: templates/management/risk_policy_list.html:53
 msgid "Appetite / capacity / escalation"

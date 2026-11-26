@@ -33,9 +33,12 @@
   };
 
   const apply = () => {
-    root.dataset.theme = resolveTheme();
+    const theme = resolveTheme();
+    root.dataset.theme = theme;
     root.dataset.themeChoice = stored("govtic-theme") || "system";
     root.dataset.density = stored("govtic-density") || "comfortable";
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.content = theme === "dark" ? "#0f1117" : "#f4f5f7";
   };
 
   apply();
