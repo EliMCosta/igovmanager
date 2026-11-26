@@ -164,7 +164,14 @@ def _cadence(raw: str, row_number: int, warnings: list[str]) -> str:
     return mapping[value]
 
 
-def parse_scf_csv(content: bytes) -> ParsedCatalog:
+def parse_scf_csv(content: bytes, *, column_overrides: dict[str, str] | None = None) -> ParsedCatalog:
+    overrides = {k: str(v).strip() for k, v in (column_overrides or {}).items() if str(v or "").strip()}
+
+    def _override_index(key: str) -> int | None:
+        if key not in overrides:
+            return None
+        return _optional_index(headers, overrides[key])
+
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -182,55 +189,73 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
             gettext("The CSV does not contain the expected structural columns of the SCF.")
         )
 
+    def _req(key: str, default_header: str) -> int:
+        idx = _override_index(key)
+        if idx is not None:
+            return idx
+        return _required_index(headers, default_header)
+
+    def _find(key: str, predicate, description: str) -> int:
+        idx = _override_index(key)
+        if idx is not None:
+            return idx
+        return _find_index(headers, predicate, description)
+
     indexes = {
-        "domain": _required_index(headers, "SCF Domain"),
-        "title": _required_index(headers, "SCF Control"),
-        "code": _required_index(headers, "SCF #"),
-        "description": _required_index(headers, "Secure Controls Framework (SCF) Control Description"),
-        "cadence": _required_index(headers, "Conformity Validation Cadence"),
-        "erl": _required_index(headers, "Evidence Request List (ERL) #"),
-        "question": _required_index(headers, "SCF Control Question"),
-        "weight": _required_index(headers, "Relative Control Weighting"),
-        "pptdf": _required_index(headers, "PPTDF Applicability"),
-        "nist": _required_index(headers, "NIST CSF Function Grouping"),
+        "domain": _req("domain", "SCF Domain"),
+        "title": _req("title", "SCF Control"),
+        "code": _req("code", "SCF #"),
+        "description": _req("description", "Secure Controls Framework (SCF) Control Description"),
+        "cadence": _req("cadence", "Conformity Validation Cadence"),
+        "erl": _req("erl", "Evidence Request List (ERL) #"),
+        "question": _req("question", "SCF Control Question"),
+        "weight": _req("weight", "Relative Control Weighting"),
+        "pptdf": _req("pptdf", "PPTDF Applicability"),
+        "nist": _req("nist", "NIST CSF Function Grouping"),
     }
     solution_indexes: dict[str, int] = {}
+    for sol_key in ("micro_small", "small", "medium", "large", "enterprise"):
+        idx = _override_index(f"solutions.{sol_key}")
+        if idx is not None:
+            solution_indexes[sol_key] = idx
     for index, header in enumerate(headers):
         key = _header_key(header)
         if not key.startswith("possible solutions & considerations"):
             continue
         if "micro-small business" in key:
-            solution_indexes["micro_small"] = index
+            solution_indexes.setdefault("micro_small", index)
         elif "small business" in key:
-            solution_indexes["small"] = index
+            solution_indexes.setdefault("small", index)
         elif "medium business" in key:
-            solution_indexes["medium"] = index
+            solution_indexes.setdefault("medium", index)
         elif "large business" in key:
-            solution_indexes["large"] = index
+            solution_indexes.setdefault("large", index)
         elif "enterprise" in key:
-            solution_indexes["enterprise"] = index
+            solution_indexes.setdefault("enterprise", index)
     if set(solution_indexes) != {"micro_small", "small", "medium", "large", "enterprise"}:
         raise CatalogParseError(gettext("The five columns of solutions per size were not found."))
 
     tier_indexes: list[int] = []
-    for tier in ("tier 1 strategic", "tier 2 operational", "tier 3 tactical"):
+    for tier_num, tier in enumerate(("tier 1 strategic", "tier 2 operational", "tier 3 tactical"), start=1):
         tier_indexes.append(
-            _find_index(
-                headers, lambda value, tier=tier: value.startswith("scrm focus") and tier in value, tier
+            _find(
+                f"scrm_tiers.{tier_num}",
+                lambda value, tier=tier: value.startswith("scrm focus") and tier in value,
+                tier,
             )
         )
     maturity_indexes: list[int] = []
     for level in range(6):
         maturity_indexes.append(
-            _find_index(
-                headers,
+            _find(
+                f"maturity.{level}",
                 lambda value, level=level: value.startswith(f"scr-cmm level {level}"),
                 f"SCR-CMM Level {level}",
             )
         )
 
-    community_index = _find_index(
-        headers, lambda value: value == "scf community derived", "SCF Community Derived"
+    community_index = _find(
+        "community", lambda value: value == "scf community derived", "SCF Community Derived"
     )
     external_start = next(
         (
@@ -242,8 +267,8 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
     )
     if external_start is None:
         raise CatalogParseError(gettext("Unable to locate start of external mappings."))
-    minimum_requirements_index = _find_index(
-        headers,
+    minimum_requirements_index = _find(
+        "minimum_requirements",
         lambda value: value.startswith("minimum security requirements"),
         "Minimum Security Requirements",
     )
@@ -260,7 +285,7 @@ def parse_scf_csv(content: bytes) -> ParsedCatalog:
         for index, header in enumerate(headers)
         if _header_key(header).startswith(("threat nt-", "threat mt-"))
     ]
-    errata_index = _find_index(headers, lambda value: value.startswith("errata "), "Errata <version>")
+    errata_index = _find("errata", lambda value: value.startswith("errata "), "Errata <version>")
     version_match = re.search(r"\b(20\d{2})[.\-](\d+)\b", _header_key(headers[errata_index]))
     if not version_match:
         raise CatalogParseError(gettext("Unable to identify version in errata header."))

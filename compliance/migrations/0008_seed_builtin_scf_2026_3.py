@@ -29,10 +29,30 @@ def load_data():
     return data
 
 
+def _has_newer_bundled_edition(base_dir: Path, current: tuple[int, int]) -> bool:
+    if not base_dir.is_dir():
+        return False
+    for entry in base_dir.iterdir():
+        if not entry.is_dir() or not (entry / "manifest.json").is_file():
+            continue
+        parts = entry.name.split(".")
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            if (int(parts[0]), int(parts[1])) > current:
+                return True
+    return False
+
+
 def seed(apps, schema_editor):
     alias = schema_editor.connection.alias
-    data = load_data()
     SCFCatalogRelease = apps.get_model("compliance", "SCFCatalogRelease")
+    base_dir = Path(__file__).resolve().parent.parent / "reference_data"
+    if (
+        _has_newer_bundled_edition(base_dir, (2026, 3))
+        and not SCFCatalogRelease.objects.using(alias).exists()
+    ):
+        # Fresh installation with a newer bundled SCF edition: post_migrate installs only the latest.
+        return
+    data = load_data()
     SCFDomain = apps.get_model("compliance", "SCFDomain")
     SCFControl = apps.get_model("compliance", "SCFControl")
     SCFReferenceSource = apps.get_model("compliance", "SCFReferenceSource")

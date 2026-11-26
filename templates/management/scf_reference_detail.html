@@ -1,9 +1,27 @@
-{% extends "management/base.html" %}{% load i18n igovmanager %}
-{% block title %}{{ entry.code }} — {{ entry.title }}{% endblock %}
+{% extends "management/base.html" %}{% load i18n igovmanager scf_translations %}
+{% block title %}{{ entry.code }} — {{ entry|scf_text:"title" }}{% endblock %}
 {% block content %}
-<header class="page-header"><div class="page-header-main"><span class="page-header-eyebrow">SCF {{ entry.edition.version }} · <span lang="en">{{ entry.grouping }}</span></span>
-<h1 lang="en">{{ entry.code|record_code }} — {{ entry.title }}</h1>
-<p class="page-header-description detail-prose" lang="en">{{ entry.description }}</p></div></header>
+<header class="page-header"><div class="page-header-main"><span class="page-header-eyebrow">SCF {{ entry.edition.version }} · <span lang="{{ entry|scf_lang }}">{{ entry|scf_text:"grouping" }}</span>{% if entry|scf_is_translated %} · <span class="ui-badge ui-tone-info">{% translate "Local translation" %} ({{ entry|scf_lang }})</span>{% endif %}</span>
+<h1 lang="{{ entry|scf_lang }}">{{ entry.code|record_code }} — {{ entry|scf_text:"title" }}</h1>
+<p class="page-header-description detail-prose" lang="{{ entry|scf_lang }}">{{ entry|scf_text:"description" }}</p>
+{% if entry|scf_is_translated %}
+<details class="mt-2">
+  <summary class="text-sm text-muted">{% translate "View original in English (SCF)" %}</summary>
+  <div class="mt-2 text-sm text-muted" lang="en">
+    <p><strong>{{ entry.grouping }} — {{ entry.title }}</strong></p>
+    <p class="detail-prose">{{ entry.description }}</p>
+  </div>
+</details>
+{% endif %}
+</div>
+{% if can_manage_translations and active_translation_lang %}
+<div class="page-header-actions">
+  <a class="ui-button" href="{% scope_link %}{% url 'compliance:catalog-translation-jump' translation_jump_kind entry.pk %}?language={{ active_translation_lang }}&next={{ request.get_full_path|urlencode }}{% endscope_link %}">
+    {% if entry|scf_is_translated %}{% translate "Edit translation" %}{% else %}{% translate "Translate" %}{% endif %}
+  </a>
+</div>
+{% endif %}
+</header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 {% include "management/_scf_reference_tabs.html" %}
 <details class="panel mb-4"><summary>{% translate "Source details and materiality" %}</summary><dl class="detail-grid mt-3">

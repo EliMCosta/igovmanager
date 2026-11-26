@@ -577,6 +577,23 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
         revision.workflow["can_change_content"] = (
             revision.workflow["can_edit"] or revision.workflow["can_delete"]
         )
+    from compliance.services.scf_loader import active_scf_release
+
+    active_release = active_scf_release()
+    upgrade_catalog_release = None
+    if (
+        can_create_revision
+        and item.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN
+        and item.current_revision_id
+        and item.current_revision.catalog_release_id
+        and active_release is not None
+        and (
+            item.current_revision.catalog_release.version_year,
+            item.current_revision.catalog_release.version_minor,
+        )
+        < (active_release.version_year, active_release.version_minor)
+    ):
+        upgrade_catalog_release = active_release
     return render(
         request,
         "management/guiding_document_detail.html",
@@ -588,6 +605,7 @@ def guiding_document_detail(request: HttpRequest, pk) -> HttpResponse:
             "revisions": revisions,
             "can_manage": actions["update"],
             "can_create_revision": can_create_revision,
+            "upgrade_catalog_release": upgrade_catalog_release,
             # A selected past revision is history: the next action belongs to the full page.
             "next_action": None
             if selected_revision
@@ -659,6 +677,62 @@ def guiding_document_revision_edit(request: HttpRequest, document_pk, pk=None) -
                 "url",
             ],
         )
+        if request.GET.get("target_release") and document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
+            from compliance.models import SCFCatalogRelease
+            from compliance.services.scf_equivalence import resolve_target_control
+
+            try:
+                target_release = get_object_or_404(SCFCatalogRelease, pk=request.GET["target_release"])
+            except ValidationError as exc:
+                raise BadRequest(gettext("Invalid SCF catalog version.")) from exc
+            mapped = []
+            seen_ids = set()
+            renamed_pairs: list[str] = []
+            deprecated_codes: list[str] = []
+            removed_codes: list[str] = []
+            for old_ctrl in document.current_revision.controls.all():
+                target_ctrl, _ = resolve_target_control(old_ctrl, target_release)
+                if target_ctrl is None:
+                    removed_codes.append(old_ctrl.code)
+                elif target_ctrl.deprecated:
+                    deprecated_codes.append(target_ctrl.code)
+                elif target_ctrl.pk not in seen_ids:
+                    seen_ids.add(target_ctrl.pk)
+                    mapped.append(target_ctrl)
+                    if target_ctrl.code != old_ctrl.code:
+                        renamed_pairs.append(f"{old_ctrl.code} → {target_ctrl.code}")
+            deprecated_codes.sort()
+            removed_codes.sort()
+            initial["catalog_release"] = target_release
+            initial["controls"] = mapped
+            if request.method == "GET":
+                messages.info(
+                    request,
+                    gettext(
+                        "Pre-mapped {count} controls for SCF {version}. Review and submit for normal governance approval."
+                    ).format(count=len(mapped), version=target_release.version),
+                )
+                if renamed_pairs:
+                    messages.info(
+                        request,
+                        gettext("Controls automatically mapped by identical content: {pairs}.").format(
+                            pairs=", ".join(renamed_pairs)
+                        ),
+                    )
+                if deprecated_codes:
+                    messages.warning(
+                        request,
+                        gettext("Deprecated controls excluded in SCF {version}: {codes}.").format(
+                            version=target_release.version, codes=", ".join(deprecated_codes)
+                        ),
+                    )
+                if removed_codes:
+                    messages.warning(
+                        request,
+                        gettext("Controls not found in SCF {version}: {codes}.").format(
+                            version=target_release.version, codes=", ".join(removed_codes)
+                        ),
+                    )
     if revision is None:
         revision = GuidingDocumentRevision(
             document=document, revision=next_revision_number(document), created_by=request.user

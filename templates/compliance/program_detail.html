@@ -27,6 +27,10 @@
 <div class="ui-alert ui-alert-warning">
   <strong>{% translate "Adoption pending." %}</strong> {% translate "The organizational review has changed. Create a review to analyze diff, resolve assignments/exceptions, and explicitly activate it." %}</div>
 {% endif %}
+{% if newer_catalog_release %}
+<div class="ui-alert ui-alert-info">
+  <strong>{% blocktranslate with version=newer_catalog_release.version %}SCF {{ version }} is available.{% endblocktranslate %}</strong> {% blocktranslate with current=program.current_baseline.release.version target=newer_catalog_release.version %}This program currently operates on SCF {{ current }}. Adopting SCF {{ target }} is optional and can be planned for the next baseline revision cycle.{% endblocktranslate %}</div>
+{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
     <section class="panel" aria-labelledby="program-summary-title">

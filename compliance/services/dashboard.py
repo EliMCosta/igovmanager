@@ -75,30 +75,41 @@ def latest_approved_assessments(controls, queryset=None) -> dict:
         central = item.execution_mode == ExecutionMode.CENTRAL and item.baseline.parent_revision_id
         return item.baseline.parent_revision if central else item.baseline
 
+    from compliance.services.scf_equivalence import equivalent_control_ancestors
+
+    ancestors = equivalent_control_ancestors([item.control for item in controls])
+    ancestor_ids = set().union(*ancestors.values())
     targets = {item.pk: source_revision(item) for item in controls}
     candidates = (
         queryset.filter(
+            Q(program_control__control__code__in={item.control.code for item in controls})
+            | Q(program_control__control_id__in=ancestor_ids),
             state=AssessmentState.APPROVED,
             program_control__baseline__program_id__in={revision.program_id for revision in targets.values()},
-            program_control__control__code__in={item.control.code for item in controls},
         )
         .select_related("campaign__program", "program_control__baseline", "program_control__control")
         .order_by("-approved_at", "-pk")
     )
-    by_program = defaultdict(list)
+    by_code = defaultdict(list)
+    by_control = defaultdict(list)
     for assessment in candidates:
-        baseline = assessment.program_control.baseline
-        by_program[(baseline.program_id, assessment.program_control.control.code)].append(assessment)
+        assessed = assessment.program_control
+        by_code[(assessed.baseline.program_id, assessed.control.code)].append(assessment)
+        by_control[(assessed.baseline.program_id, assessed.control_id)].append(assessment)
     result = {}
     for item in controls:
         revision = targets[item.pk]
-        assessment = next(
+        results = by_code[(revision.program_id, item.control.code)].copy()
+        for control_id in ancestors[item.control_id] - {item.control_id}:
+            results.extend(by_control[(revision.program_id, control_id)])
+        assessment = max(
             (
                 candidate
-                for candidate in by_program[(revision.program_id, item.control.code)]
+                for candidate in results
                 if candidate.program_control.baseline.revision <= revision.revision
             ),
-            None,
+            key=lambda candidate: (candidate.approved_at, candidate.pk),
+            default=None,
         )
         if assessment is None:
             continue

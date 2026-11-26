@@ -1,13 +1,13 @@
 {% extends "management/base.html" %}
-{% load i18n igovmanager static %}
+{% load i18n igovmanager scf_translations static %}
 {% block title %}{% translate "Perform assessment" %}{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
     {% with item=assessment.program_control control=assessment.program_control.control %}
-    <h1>{% translate "Perform assessment" %} · {{ control.code|record_code }} — <span{% if control.release.is_builtin and not item.local_title %} lang="en"{% endif %}>{{ item.local_title|default:control.title }}</span></h1>
-    {% if control.description %}<p class="page-header-description detail-prose"{% if control.release.is_builtin %} lang="en"{% endif %}>{{ control.description }}</p>{% endif %}
+    <h1>{% translate "Perform assessment" %} · {{ control.code|record_code }} — <span{% if control.release.is_builtin and not item.local_title %} lang="{{ control|scf_lang }}"{% endif %}>{{ item|scf_control_title }}</span></h1>
+    {% if control.description %}<p class="page-header-description detail-prose"{% if control.release.is_builtin %} lang="{{ control|scf_lang }}"{% endif %}>{{ control|scf_text:"description" }}</p>{% endif %}
     {% endwith %}
   </div>
 </header>
@@ -59,7 +59,7 @@
   <p>{% translate "Justify each result and select supporting work for applicable objectives. If the whole control is not applicable, justify that conclusion once for the control." %}</p>
   {% for objective_form in objective_forms %}
   <details class="form-section" {% if objective_form.errors or objective_forms|length <= 5 %}open{% endif %}>
-    <summary><strong>{{ objective_form.objective.code|record_code }}</strong> · {{ objective_form.result_label }} · {% if assessment.program_control.control.release.is_builtin %}<span lang="en">{{ objective_form.objective.statement|truncatewords:12 }}</span>{% else %}{{ objective_form.objective.statement|truncatewords:12 }}{% endif %}</summary>
+    <summary><strong>{{ objective_form.objective.code|record_code }}</strong> · {{ objective_form.result_label }} · {% if assessment.program_control.control.release.is_builtin %}<span lang="{{ objective_form.objective|scf_lang }}">{{ objective_form.objective|scf_text:"statement"|truncatewords:12 }}</span>{% else %}{{ objective_form.objective|scf_text:"statement"|truncatewords:12 }}{% endif %}</summary>
     <div class="detail-section mt-3">
       {% include "compliance/_scf_objective_statement.html" with objective=objective_form.objective english=assessment.program_control.control.release.is_builtin %}
       <div class="form-fields-grid">

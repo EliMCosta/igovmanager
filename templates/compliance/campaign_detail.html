@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load compliance_lifecycle i18n igovmanager %}
+{% load compliance_lifecycle i18n igovmanager scf_translations %}
 {% block title %}{{ campaign.name }}{% endblock %}
 {% block content %}
 {% archive_notice campaign %}
@@ -96,7 +96,7 @@
       {% for item in visible_assessments %}
       <tr>
         <td data-label="{% translate "Control" %}">
-          {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code|record_code }} — {% if item.program_control.control.release.is_builtin %}<span lang="en">{{ item.program_control.control.title }}</span>{% else %}{{ item.program_control.control.title }}{% endif %}</a>{% endmodule_link %}
+          {% module_link "compliance:assessment-detail" %}<a class="record-link" href="{% scope_link %}{% url 'compliance:assessment-detail' item.pk %}{% endscope_link %}">{{ item.program_control.control.code|record_code }} — {% if item.program_control.control.release.is_builtin %}<span lang="{{ item.program_control.control|scf_lang }}">{{ item.program_control|scf_control_title }}</span>{% else %}{{ item.program_control|scf_control_title }}{% endif %}</a>{% endmodule_link %}
           {% include "compliance/_assessment_roles.html" %}
         </td>
         <td data-label="{% translate "Next step" %}">{{ item.guidance.action }}</td>

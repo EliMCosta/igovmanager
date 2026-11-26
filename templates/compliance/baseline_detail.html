@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load compliance_lifecycle i18n igovmanager static %}
+{% load compliance_lifecycle i18n igovmanager scf_translations static %}
 {% block title %}{% term "baseline" plain_text=True %} {{ baseline.revision }}{% endblock %}{% block content %}
 {% archive_notice baseline %}
 <header class="page-header content-heading">
@@ -169,6 +169,22 @@
 {% endif %}
 
 
+{% if prior_exceptions %}
+<div class="ui-alert ui-alert-warning mb-4">
+  <strong>{% translate "Active exceptions from the previous revision." %}</strong>
+  {% translate "Exceptions are not automatically copied across revisions; renew explicitly if still needed:" %}
+  <ul class="mt-2 mb-0">
+    {% for item in prior_exceptions %}
+    <li>
+      <code>{{ item.new_code }}</code>{% if item.renamed %} ({% blocktranslate with old=item.old_code %}previously {{ old }}{% endblocktranslate %}){% endif %}
+      · {% translate "Valid until" %}: {{ item.exception.valid_until|date:"SHORT_DATE_FORMAT" }}
+      {% if item.content_equal %}· {% translate "Identical control content" %}{% endif %}
+      {% module_link "compliance:exception-create" hide %} — <a href="{% scope_link %}{% url 'compliance:exception-create' item.program_control.pk %}{% endscope_link %}">{% translate "Request exception" %}</a>{% endmodule_link %}
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 {% if diff.included or diff.changed or diff.removed or diff.sources_included or diff.sources_changed or diff.sources_removed %}
 <div class="ui-alert ui-alert-info">
   <strong>{% translate "Prior:" %}</strong> {% blocktranslate with included=diff.included|length changed=diff.changed|length removed=diff.removed|length %}{{ included }} controls included, {{ changed }} changed and {{ removed }} removed.{% endblocktranslate %}<br><strong>{% translate "Requirements:" %}</strong> {% blocktranslate with included=diff.sources_included|length changed=diff.sources_changed|length removed=diff.sources_removed|length %}{{ included }} included, {{ changed }} changed and {{ removed }} removed.{% endblocktranslate %}{% if diff.sources_included %}
@@ -206,7 +222,7 @@
       {% for item in page %}
       <tr>
         <td data-label="{% translate "Control" %}">
-          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{% if item.local_title %}{{ item.local_title }}{% elif baseline.release.is_builtin %}<span lang="en">{{ item.control.title }}</span>{% else %}{{ item.control.title }}{% endif %}</strong></a>{% endmodule_link %}<br><small>{{ item.control.code|record_code }} · {% if baseline.release.is_builtin %}<span lang="en">{{ item.control.title }}</span>{% else %}{{ item.control.title }}{% endif %}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}
+          {% module_link "compliance:control-detail" %}<a href="{% scope_link %}{% url 'compliance:control-detail' item.control.pk %}{% endscope_link %}"><strong>{% if item.local_title %}{{ item.local_title }}{% elif baseline.release.is_builtin %}<span lang="{{ item.control|scf_lang }}">{{ item.control|scf_text:"title" }}</span>{% else %}{{ item.control|scf_text:"title" }}{% endif %}</strong></a>{% endmodule_link %}<br><small>{{ item.control.code|record_code }} · {% if baseline.release.is_builtin %}<span lang="{{ item.control|scf_lang }}">{{ item.control|scf_text:"title" }}</span>{% else %}{{ item.control|scf_text:"title" }}{% endif %}</small>{% if item.inherited %}<br><span class="ui-badge ui-tone-info">{% translate "Inherited" %}</span>{% endif %}
         </td>
         <td data-label="{% term "obligation" plain_text=True %}">
           <strong class="block mb-1">{% term item.classification %}</strong>

@@ -12,25 +12,44 @@ MATRIX_HASH = "d1b85b12d3477ded45457c910270579649608f1bfb1eee708bd7fa90798c74b1"
 SOURCE_HASH = "5a89bf2d3c106a9a87d4b6e3d62dd3e147d0e960d4c07473045a10aa8a7df697"
 
 
+def _has_newer_bundled_edition(base_dir: Path, current: tuple[int, int]) -> bool:
+    if not base_dir.is_dir():
+        return False
+    for entry in base_dir.iterdir():
+        if not entry.is_dir() or not (entry / "manifest.json").is_file():
+            continue
+        parts = entry.name.split(".")
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            if (int(parts[0]), int(parts[1])) > current:
+                return True
+    return False
+
+
 def seed(apps, schema_editor):
-    root = Path(__file__).resolve().parent.parent / "reference_data" / "2026.3"
+    alias = schema_editor.connection.alias
+    base_dir = Path(__file__).resolve().parent.parent / "reference_data"
+    Edition = apps.get_model("compliance", "SCFReferenceEdition")
+    Release = apps.get_model("compliance", "SCFCatalogRelease")
+    if (
+        _has_newer_bundled_edition(base_dir, (2026, 3))
+        and not Edition.objects.using(alias).exists()
+        and not Release.objects.using(alias).exists()
+    ):
+        # Fresh installation with a newer bundled SCF edition: post_migrate installs only the latest.
+        return
+    root = base_dir / "2026.3"
     for name, expected in (("catalog.json", CATALOG_HASH), ("matrix.json", MATRIX_HASH)):
         if hashlib.sha256((root / name).read_bytes()).hexdigest() != expected:
             raise ValueError(f"SCF 2026.3 bundled data hash mismatch: {name}")
     data = json.loads((root / "catalog.json").read_bytes())
-    alias = schema_editor.connection.alias
-    edition, _ = (
-        apps.get_model("compliance", "SCFReferenceEdition")
-        .objects.using(alias)
-        .get_or_create(
-            version="2026.3",
-            defaults={
-                "id": uuid5(NAMESPACE_URL, "https://securecontrolsframework.com/scf/2026.3"),
-                "source_hash": SOURCE_HASH,
-                "catalog_hash": CATALOG_HASH,
-                "matrix_hash": MATRIX_HASH,
-            },
-        )
+    edition, _ = Edition.objects.using(alias).get_or_create(
+        version="2026.3",
+        defaults={
+            "id": uuid5(NAMESPACE_URL, "https://securecontrolsframework.com/scf/2026.3"),
+            "source_hash": SOURCE_HASH,
+            "catalog_hash": CATALOG_HASH,
+            "matrix_hash": MATRIX_HASH,
+        },
     )
     if (edition.source_hash, edition.catalog_hash, edition.matrix_hash) != (
         SOURCE_HASH,

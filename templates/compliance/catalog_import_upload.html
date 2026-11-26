@@ -1,0 +1,61 @@
+{% extends "management/base.html" %}
+{% load i18n igovmanager %}
+{% block title %}{% translate "Import SCF workbook" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Compliance · SCF catalog" %}</span>
+    <h1>{% translate "Import official SCF workbook (.xlsx)" %}</h1>
+    <p class="page-header-description">{% translate "Upload the official Excel workbook from github.com/securecontrolsframework/securecontrolsframework. Validation, diff calculation, and content-equivalence detection run asynchronously before publication." %}</p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:catalog-list' %}{% endscope_link %}">{% translate "Back to catalog" %}</a>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+{% if error %}<div data-error-message class="ui-alert ui-alert-danger mb-4">{{ error }}</div>{% endif %}
+
+<section class="panel mb-4">
+  <h2 class="text-base">{% translate "Upload workbook" %}</h2>
+  <p class="text-sm text-muted">{% translate "Only one .xlsx file is required. Existing editions, baselines, assessments, and findings remain untouched; once confirmed, the new edition becomes the default active catalog for new work." %}</p>
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+    <div class="mb-3">
+      <label class="ui-label" for="scf-xlsx-file">{% translate "Official SCF Excel file (.xlsx)" %}</label>
+      <input class="ui-input" id="scf-xlsx-file" type="file" name="file" accept=".xlsx" required>
+    </div>
+    <button type="submit" class="ui-button ui-button-primary">{% translate "Upload and validate" %}</button>
+  </form>
+</section>
+
+{% if recent_imports %}
+<section class="panel">
+  <h2 class="text-base">{% translate "Recent workbook imports" %}</h2>
+  <div class="ui-table-scroll operational-table">
+    <table class="ui-table ui-table-compact">
+      <thead>
+        <tr>
+          <th scope="col">{% translate "File" %}</th>
+          <th scope="col">{% translate "Version" %}</th>
+          <th scope="col">{% translate "Status" %}</th>
+          <th scope="col">{% translate "Received" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in recent_imports %}
+        <tr>
+          <td><a class="record-link" href="{% scope_link %}{% url 'management:scf-import-detail' item.pk %}{% endscope_link %}">{{ item.original_name }}</a></td>
+          <td>{{ item.detected_version|default:"—" }}</td>
+          <td><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td>
+          <td>{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% include "compliance/_attribution.html" %}
+{% endblock %}
+{% block local_navigation %}{% endblock %}

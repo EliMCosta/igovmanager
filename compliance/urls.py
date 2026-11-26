@@ -4,7 +4,7 @@ from django.urls import register_converter
 from django.utils.translation import gettext_lazy
 
 from compliance import catalog_views as compliance_catalog_views
-from compliance import confirmation_views, review_views, views
+from compliance import confirmation_views, review_views, translation_views, views
 from core.navigation import BreadcrumbSpec, nav_path
 from work import discussion_views
 
@@ -168,6 +168,73 @@ urlpatterns = [
         item="guiding_documents",
         label=gettext_lazy("SCF catalog"),
         list_destination=True,
+    ),
+    compliance_path(
+        "catalog/import/",
+        compliance_catalog_views.catalog_import_create,
+        name="catalog-import-create",
+        item="guiding_documents",
+        label=gettext_lazy("Import SCF workbook"),
+        parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
+    ),
+    compliance_path(
+        "catalog/import/<uuid:pk>/map/",
+        compliance_catalog_views.catalog_import_map,
+        name="catalog-import-map",
+        item="guiding_documents",
+        label=gettext_lazy("Map SCF headers"),
+        parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
+    ),
+    compliance_path(
+        "catalog/import/<uuid:pk>/confirm/",
+        compliance_catalog_views.catalog_import_confirm,
+        name="catalog-import-confirm",
+        item="guiding_documents",
+        label=gettext_lazy("Confirm SCF import"),
+        parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
+    ),
+    compliance_path(
+        "catalog/translations/",
+        translation_views.catalog_translations_list,
+        name="catalog-translations",
+        item="guiding_documents",
+        label=gettext_lazy("SCF catalog translations"),
+        parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
+        list_destination=True,
+    ),
+    compliance_path(
+        "catalog/translations/initialize/",
+        translation_views.catalog_translations_initialize,
+        name="catalog-translations-initialize",
+        item="guiding_documents",
+        label=gettext_lazy("Initialize SCF translations"),
+        parents=(
+            (gettext_lazy("SCF catalog"), "compliance:catalog-list"),
+            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translations"),
+        ),
+    ),
+    compliance_path(
+        "catalog/translations/jump/<str:kind>/<uuid:object_pk>/",
+        translation_views.catalog_translation_jump,
+        name="catalog-translation-jump",
+        item="guiding_documents",
+        label=gettext_lazy("Translate SCF item"),
+        parents=(
+            (gettext_lazy("SCF catalog"), "compliance:catalog-list"),
+            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translations"),
+        ),
+    ),
+    compliance_path(
+        "catalog/translations/<uuid:pk>/",
+        translation_views.catalog_translation_edit,
+        name="catalog-translation-edit",
+        item="guiding_documents",
+        label=gettext_lazy("Edit SCF translation"),
+        label_source="entry.reference_code",
+        parents=(
+            (gettext_lazy("SCF catalog"), "compliance:catalog-list"),
+            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translations"),
+        ),
     ),
     compliance_path(
         "catalog/<uuid:pk>/",

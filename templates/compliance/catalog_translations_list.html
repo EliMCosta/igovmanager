@@ -1,0 +1,164 @@
+{% extends "management/base.html" %}
+{% load i18n igovmanager scf_translations %}
+{% block title %}{% translate "SCF catalog translations" %}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{% translate "Local working overlay · CC BY-ND 4.0 compliant" %}</span>
+    <h1 id="scf-translations-heading">{% translate "SCF catalog translations" %}</h1>
+    <p class="page-header-description">{% translate "Local per-instance translations for SCF domains, controls, assessment objectives, risks, and threats. Official English catalogs remain immutable; entries can be initialized with the original English text and translated via UI, REST API, or MCP." %}</p>
+  </div>
+  {% if can_manage and selected_language %}
+  <div class="page-header-actions">
+    <form method="post" action="{% scope_link %}{% url 'compliance:catalog-translations-initialize' %}{% endscope_link %}">
+      {% csrf_token %}
+      <input type="hidden" name="language" value="{{ selected_language }}">
+      <input type="hidden" name="edition" value="{{ selected_edition }}">
+      <button type="submit" class="ui-button ui-button-primary">
+        {% if summary and summary.total %}{% translate "Synchronize new items" %}{% else %}{% translate "Initialize with original text" %}{% endif %}
+      </button>
+    </form>
+  </div>
+  {% endif %}
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+<section class="panel mb-4" aria-label="{% translate 'Translation progress' %}">
+  <div class="detail-grid">
+    <div>
+      <dt>{% translate "Target language" %}</dt>
+      <dd><strong>{{ selected_language }}</strong></dd>
+    </div>
+    <div>
+      <dt>{% translate "Edition" %}</dt>
+      <dd>{% if selected_edition == 'all' %}{% translate "All editions" %}{% else %}SCF {{ selected_edition }}{% endif %}</dd>
+    </div>
+    <div>
+      <dt>{% translate "Progress" %}</dt>
+      <dd>
+        {% if summary and summary.total %}
+          <strong>{{ summary.translated }} / {{ summary.total }}</strong> ({% blocktranslate with pct=summary.percent %}{{ pct }}% translated{% endblocktranslate %} · {{ summary.original }} {% translate "pending" %})
+        {% else %}
+          {% translate "Not initialized yet for this language." %}
+        {% endif %}
+      </dd>
+    </div>
+  </div>
+  {% if summary and summary.total %}
+  <div class="mt-3">
+    {% for row in kind_rows %}
+      <span class="ui-badge {% if row.translated == row.total and row.total %}ui-tone-success{% else %}ui-tone-secondary{% endif %}">
+        {{ row.label }}: {{ row.translated }}/{{ row.total }}
+      </span>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+<form method="get" class="filter-toolbar mb-4" data-filter-manual aria-label="{% translate 'Filter translations' %}">
+  {% scope_fields %}
+  <div class="filter-search">
+    <label class="sr-only" for="q">{% translate "Search" %}</label>
+    <input id="q" class="ui-input" type="search" name="q" value="{{ query }}" placeholder="{% translate 'Code, English text, or translation' %}">
+  </div>
+  <div class="filter-field">
+    <label class="ui-label" for="lang-select">{% translate "Language" %}</label>
+    <select id="lang-select" name="language" class="ui-select">
+      {% for code, label in languages %}
+      <option value="{{ code }}"{% if selected_language == code %} selected{% endif %}>{{ label }} ({{ code }})</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-field">
+    <label class="ui-label" for="kind-select">{% translate "Type" %}</label>
+    <select id="kind-select" name="entity_kind" class="ui-select">
+      <option value="">{% translate "All types" %}</option>
+      {% for code, label in entity_kind_choices %}
+      <option value="{{ code }}"{% if entity_kind == code %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-field">
+    <label class="ui-label" for="status-select">{% translate "Status" %}</label>
+    <select id="status-select" name="status" class="ui-select">
+      <option value="">{% translate "All statuses" %}</option>
+      {% for code, label in status_choices %}
+      <option value="{{ code }}"{% if status_filter == code %} selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <div class="filter-field">
+    <label class="ui-label" for="edition-select">{% translate "Edition" %}</label>
+    <select id="edition-select" name="edition" class="ui-select">
+      {% for ver in editions %}
+      <option value="{{ ver }}"{% if selected_edition == ver %} selected{% endif %}>SCF {{ ver }}{% if ver == active_version %} ({% translate "Current" %}){% endif %}</option>
+      {% endfor %}
+      <option value="all"{% if selected_edition == 'all' %} selected{% endif %}>{% translate "All editions" %}</option>
+    </select>
+  </div>
+  {% if domain_choices %}
+  <div class="filter-field">
+    <label class="ui-label" for="domain-select">{% translate "Domain" %}</label>
+    <select id="domain-select" name="domain" class="ui-select">
+      <option value="">{% translate "All" %}</option>
+      {% for dom in domain_choices %}
+      <option value="{{ dom }}"{% if domain_filter == dom %} selected{% endif %}>{{ dom }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  {% endif %}
+  {% include "management/_filter_apply.html" %}
+</form>
+
+<div data-scroll-region class="panel ui-table-scroll operational-table">
+  <table class="ui-table ui-table-compact" aria-labelledby="scf-translations-heading">
+    <thead>
+      <tr>
+        <th scope="col">{% translate "Code" %}</th>
+        <th scope="col">{% translate "Type" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% translate "Text" %}</th>
+        <th scope="col">{% translate "Edition" %}</th>
+        <th scope="col">{% translate "Actions" %}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in page %}
+      <tr>
+        <td data-label="{% translate 'Code' %}">{{ item.reference_code|record_code }}</td>
+        <td data-label="{% translate 'Type' %}">{{ item.get_entity_kind_display }}</td>
+        <td data-label="{% translate 'Status' %}">
+          {% if item.status == 'TRANSLATED' %}
+          <span class="ui-badge ui-tone-success">{% translate "Translated" %}</span>
+          {% else %}
+          <span class="ui-badge ui-tone-secondary">{% translate "Original (pending)" %}</span>
+          {% endif %}
+        </td>
+        <td data-label="{% translate 'Text' %}" lang="{% if item.status == 'TRANSLATED' %}{{ item.language }}{% else %}en{% endif %}">
+          {{ item|scf_preview|truncatechars:140 }}
+        </td>
+        <td data-label="{% translate 'Edition' %}">{{ item.latest_edition|default:"—" }}</td>
+        <td data-label="{% translate 'Actions' %}">
+          <a class="record-link" href="{% scope_link %}{% url 'compliance:catalog-translation-edit' item.pk %}{% endscope_link %}">
+            {% if can_manage %}{% translate "Translate / edit" %}{% else %}{% translate "View" %}{% endif %}
+          </a>
+        </td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="6">
+          {% if summary and summary.total %}
+            {% translate "No translation entries match these filters." %}
+          {% else %}
+            {% translate "No entries initialized for this language yet. Use the button above or the API/MCP initialize endpoint to populate them with the original English text." %}
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% include "management/_pagination.html" %}
+{% include "compliance/_attribution.html" %}
+{% endblock %}
+{% block local_navigation %}{% endblock %}

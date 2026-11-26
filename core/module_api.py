@@ -202,6 +202,11 @@ API_MODULES = {
     "compliance.api.ExceptionViewSet": ("compliance-programs", "compliance-exceptions", "compliance"),
     "compliance.api.ReportViewSet": ("compliance-reports", "compliance"),
     "compliance.api.CatalogImportViewSet": ("imports", "compliance"),
+    "compliance.translation_api.CatalogTranslationViewSet": (
+        "compliance-programs",
+        "guiding_documents",
+        "compliance",
+    ),
     "compliance.worklist_api.TrackingViewSet": ("compliance-findings", "compliance"),
     "compliance.worklist_api.AwaitingDecisionViewSet": ("compliance-dashboard", "compliance"),
     "compliance.worklist_api.EffectiveControlViewSet": ("compliance-programs", "compliance"),

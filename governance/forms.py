@@ -1358,9 +1358,7 @@ class SupplierForm(StyledModelForm):
 
         self.fields["tax_country"].description = FIELD_DESCRIPTIONS["tax_country"]
         self.fields["blocked_until"].help_text = gettext("Leave empty for a block without an end date.")
-        categories = ReferenceValue.objects.filter(
-            kind=ReferenceValueKind.SUPPLIER_CATEGORY, active=True
-        )
+        categories = ReferenceValue.objects.filter(kind=ReferenceValueKind.SUPPLIER_CATEGORY, active=True)
         if self.instance and not self.instance._state.adding and self.instance.category_id:
             categories = categories | ReferenceValue.objects.filter(pk=self.instance.category_id)
         self.fields["category"].queryset = categories.distinct()
@@ -1536,9 +1534,7 @@ class ResponsibleForm(StyledModelForm):
     def save(self, commit=True):
         creating = not self.instance.pk
         account_type = (
-            self.cleaned_data.get("account_type") or UserIdentitySource.REFERENCE
-            if creating
-            else None
+            self.cleaned_data.get("account_type") or UserIdentitySource.REFERENCE if creating else None
         )
         user = super().save(commit=False)
         if creating:
@@ -2900,6 +2896,29 @@ class GuidingDocumentRevisionForm(StyledModelForm):
         ):
             self.fields[name].required = True
             self.fields[name].error_messages["required"] = message
+
+        from compliance.services.scf_loader import active_scf_release
+
+        active_release = active_scf_release()
+        if (
+            not self.is_bound
+            and not self.instance.catalog_release_id
+            and not self.initial.get("catalog_release")
+            and active_release is not None
+        ):
+            self.initial["catalog_release"] = active_release.pk
+        if active_release is not None:
+            active_id = active_release.pk
+
+            def _release_label(obj, active_id=active_id):
+                base = str(obj)
+                if not obj.is_builtin:
+                    return base
+                if obj.pk == active_id:
+                    return f"{base} ({gettext('Current')})"
+                return f"{base} ({gettext('Historical')})"
+
+            self.fields["catalog_release"].label_from_instance = _release_label
 
         release_id = (
             self.data.get(self.add_prefix("catalog_release"))

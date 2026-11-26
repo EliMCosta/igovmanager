@@ -107,3 +107,31 @@ def objective_review_rows(assessment, runs):
             }
         )
     return rows
+
+
+def previous_equivalent_objective_results(assessment) -> dict[str, dict]:
+    """Map current assessment objective codes to prior approved results via AO equivalences."""
+    from compliance.services.dashboard import latest_approved_assessments
+    from compliance.services.scf_equivalence import previous_equivalent_objective_codes
+
+    latest = latest_approved_assessments([assessment.program_control]).get(assessment.program_control_id)
+    if not latest:
+        return {}
+    prior_assessment = latest[0]
+    prior_by_code = {
+        row["code"]: row for row in (prior_assessment.objective_results or []) if row.get("code")
+    }
+    if not prior_by_code:
+        return {}
+    ao_map = previous_equivalent_objective_codes(assessment.program_control.control)
+    matched: dict[str, dict] = {}
+    for objective in assessment.snapshot.get("assessment_objectives", []):
+        code = objective["code"]
+        if code in prior_by_code:
+            matched[code] = prior_by_code[code]
+            continue
+        for old_code in ao_map.get(code, ()):
+            if old_code in prior_by_code:
+                matched[code] = {**prior_by_code[old_code], "previous_code": old_code}
+                break
+    return matched

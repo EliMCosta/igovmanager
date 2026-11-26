@@ -593,7 +593,10 @@ def effective_control_list(request: HttpRequest) -> HttpResponse:
     )
     available_sources = cleaned.available_sources
     result_labels = dict(ConformityResult.choices)
+    from compliance.services.scf_translations import attach_control_translations
+
     page = _page(request, rows)
+    attach_control_translations([row["control"] for row in page.object_list], include_domains=False)
     applied_filters = [
         label
         for label in [
@@ -1014,8 +1017,13 @@ def exception_list(request: HttpRequest) -> HttpResponse:
         return exceptions
 
     exceptions = filter_options(exceptions, request.GET, "focus", focus, _filter_focus, allowed=focuses)
+    from compliance.services.scf_translations import attach_control_translations
+
     page = _page(request, exceptions.order_by("valid_until", "program_control__control__code"))
     page.object_list = link_renewals(page.object_list)
+    attach_control_translations(
+        [item.program_control.control for item in page.object_list], include_domains=False
+    )
     filters = list_filter_context(
         clear_url=reverse("compliance:exception-list"),
         total=page.paginator.count,
@@ -1207,6 +1215,22 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
     can_decide_exceptions = has_action_capability(
         request.user, CapabilityCode.COMPLIANCE_PROGRAMS_REVIEW, "approve", unit_id=""
     )
+    from compliance.services.scf_loader import active_scf_release
+
+    active_release = active_scf_release()
+    newer_catalog_release = None
+    if (
+        active_release is not None
+        and program.status != ProgramStatus.ARCHIVED
+        and not program.parent_id
+        and program.current_baseline_id
+        and (
+            program.current_baseline.release.version_year,
+            program.current_baseline.release.version_minor,
+        )
+        < (active_release.version_year, active_release.version_minor)
+    ):
+        newer_catalog_release = active_release
     return render(
         request,
         "compliance/program_detail.html",
@@ -1225,6 +1249,7 @@ def program_detail(request: HttpRequest, pk) -> HttpResponse:
             "can_decide_exceptions": can_decide_exceptions and program.status != ProgramStatus.ARCHIVED,
             "exceptions": exceptions,
             "draft": draft,
+            "newer_catalog_release": newer_catalog_release,
             "active_campaign_count": active_campaign_count,
             "archive_impact": archive_impact(program) if program.status != ProgramStatus.ARCHIVED else [],
             "can_archive": can_manage_program(request.user, program, action="delete"),
@@ -1312,7 +1337,10 @@ def baseline_detail(
     page = Paginator(controls, PAGE_SIZE).get_page(request.GET.get("page"))
     from django.db.models import prefetch_related_objects
 
-    from compliance.services.procedures import approved_procedure
+    from compliance.services.procedures import approved_procedure, preload_procedure_origin_revisions
+    from compliance.services.scf_translations import attach_control_translations
+
+    attach_control_translations([item.control for item in page.object_list], include_domains=False)
 
     reused = [
         item
@@ -1332,6 +1360,17 @@ def baseline_detail(
             "products",
             "applications",
             "configuration_items",
+        )
+        preload_procedure_origin_revisions(
+            [
+                *reused,
+                *(
+                    test.approved_revision.test.program_control
+                    for item in reused
+                    for test in item.tests.all()
+                    if test.approved_revision_id and test.approved_revision.test_id != test.pk
+                ),
+            ]
         )
     for item in page.object_list:
         for test in item.tests.all():
@@ -1379,11 +1418,17 @@ def baseline_detail(
             .values("control__domain_id")
             .annotate(total=Count("pk"), unscheduled=Count("pk", filter=Q(next_due__isnull=True)))
         }
+    from compliance.services.programs import prior_active_exceptions_for_draft
+
+    prior_exceptions = (
+        prior_active_exceptions_for_draft(baseline) if baseline.state == BaselineState.DRAFT else []
+    )
     return render(
         request,
         "compliance/baseline_detail.html",
         {
             "baseline": baseline,
+            "prior_exceptions": prior_exceptions,
             "planning_references": references,
             "planning_paths": paths,
             "planning_request_url": planning_request_url,
@@ -2449,6 +2494,11 @@ def campaign_detail(request: HttpRequest, pk) -> HttpResponse:
             if counts[state]
         ],
     }
+    from compliance.services.scf_translations import attach_control_translations
+
+    attach_control_translations(
+        [item.program_control.control for item in visible_assessments], include_domains=False
+    )
     return render(
         request,
         "compliance/campaign_detail.html",
@@ -2627,7 +2677,12 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             "program_control__control__code",
             "pk",
         )
+    from compliance.services.scf_translations import attach_control_translations
+
     page = _page(request, selected)
+    attach_control_translations(
+        [item.program_control.control for item in page.object_list], include_domains=False
+    )
     focus_labels = {
         "open": gettext("open assessments in running campaigns"),
         "overdue": gettext("Overdue assessments in running campaigns"),
@@ -2865,6 +2920,18 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
         and not holds(request.user, assessment, "executor")
         and (unassigned(assessment, "reviewer") or holds(request.user, assessment, "reviewer"))
     )
+    from compliance.services.scf_translations import (
+        attach_control_translations,
+        attach_snapshot_objective_translations,
+    )
+
+    attach_control_translations([assessment.program_control.control], include_domains=False)
+    objective_rows = objective_review_rows(assessment, runs)
+    localized_snapshot_objectives = attach_snapshot_objective_translations(
+        [row["objective"] for row in objective_rows]
+    )
+    for row, localized_obj in zip(objective_rows, localized_snapshot_objectives, strict=False):
+        row["objective"] = localized_obj
     return render(
         request,
         "compliance/assessment_detail.html",
@@ -2879,7 +2946,7 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
             "can_create_test": editable and can_manage,
             "test_form": AssessmentTestForm(assessment=assessment) if can_add_test else None,
             "runs": runs,
-            "objective_rows": objective_review_rows(assessment, runs),
+            "objective_rows": objective_rows,
             "can_execute": can_execute,
             "can_reassign": assessment.campaign.status == CampaignStatus.ACTIVE
             and assessment.state not in CLOSED_ASSESSMENT_STATES
@@ -2968,6 +3035,15 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         *AssessmentMethod.choices,
         *((str(run.pk), gettext("Test: %(name)s") % {"name": run.reference_label}) for run in tests),
     ]
+    from compliance.services.scf_translations import (
+        attach_control_translations,
+        attach_snapshot_objective_translations,
+    )
+
+    attach_control_translations([assessment.program_control.control], include_domains=False)
+    localized_objectives = attach_snapshot_objective_translations(
+        assessment.snapshot.get("assessment_objectives", [])
+    )
     existing_outcomes = {row["code"]: row for row in assessment.objective_results}
     objective_forms = [
         AssessmentObjectiveForm(
@@ -2976,7 +3052,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             outcome=existing_outcomes.get(objective["code"], {}),
             source_choices=source_choices,
         )
-        for objective in assessment.snapshot.get("assessment_objectives", [])
+        for objective in localized_objectives
     ]
     evidence_form = EvidenceForm(
         data,
@@ -4274,6 +4350,15 @@ def finding_detail(
         and finding.actions.exclude(status="CANCELLED").exists()
         and not finding.actions.exclude(status__in=["COMPLETED", "CANCELLED"]).exists()
     )
+    from compliance.services.scf_translations import attach_control_translations
+
+    control_choices = (
+        list(finding_control_choices(finding))
+        if can_coordinate_findings(request.user, finding.program, action="update")
+        else None
+    )
+    if control_choices:
+        attach_control_translations(control_choices, include_domains=False)
     followup = finding_followup(finding)
     return render(
         request,
@@ -4321,9 +4406,7 @@ def finding_detail(
             "verification": verification,
             "followup": followup,
             "followup_summary": followup_summary(followup),
-            "control_choices": finding_control_choices(finding)
-            if can_coordinate_findings(request.user, finding.program, action="update")
-            else None,
+            "control_choices": control_choices,
             "linked_control_ids": {control.pk for control in finding.related_controls.all()},
         },
     )

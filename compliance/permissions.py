@@ -360,6 +360,27 @@ def can_view_catalog_imports(user) -> bool:
     return has_action_capability(user, CapabilityCode.SCF_CATALOG_IMPORT, "read", unit_id="")
 
 
+def can_manage_catalog_imports(user) -> bool:
+    return has_action_capability(user, CapabilityCode.SCF_CATALOG_IMPORT, "import", unit_id="")
+
+
+def can_read_catalog_translations(user) -> bool:
+    return can_access_compliance(user) or has_action_capability(
+        user, CapabilityCode.SCF_CATALOG_TRANSLATIONS, "read", unit_id=""
+    )
+
+
+def can_manage_catalog_translations(user) -> bool:
+    return has_action_capability(user, CapabilityCode.SCF_CATALOG_TRANSLATIONS, "update", unit_id="")
+
+
+class CatalogTranslationAccessPermission(BasePermission):
+    def has_permission(self, request, view) -> bool:
+        if request.method in ("GET", "HEAD", "OPTIONS"):
+            return can_read_catalog_translations(request.user)
+        return can_manage_catalog_translations(request.user)
+
+
 def ensure_program_access(
     user,
     program,

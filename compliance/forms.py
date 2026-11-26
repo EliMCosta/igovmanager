@@ -207,8 +207,24 @@ class ProgramForm(ComplianceStyledForm):
         )
 
 
+class _SCFReleaseChoiceField(forms.ModelChoiceField):
+    def __init__(self, *args, active_release_id=None, **kwargs):
+        self.active_release_id = active_release_id
+        super().__init__(*args, **kwargs)
+
+    def label_from_instance(self, obj):
+        base = str(obj)
+        if not obj.is_builtin:
+            return base
+        if self.active_release_id and obj.pk == self.active_release_id:
+            return f"{base} ({gettext('Current')})"
+        if self.active_release_id:
+            return f"{base} ({gettext('Historical')})"
+        return base
+
+
 class BaselineCreateForm(forms.Form):
-    release = forms.ModelChoiceField(
+    release = _SCFReleaseChoiceField(
         label=gettext_lazy("SCF catalog version"), queryset=SCFCatalogRelease.objects.none()
     )
     parent_revision = forms.ModelChoiceField(
@@ -218,7 +234,11 @@ class BaselineCreateForm(forms.Form):
 
     def __init__(self, *args, program=None, **kwargs):
         super().__init__(*args, **kwargs)
+        from compliance.services.scf_loader import active_scf_release
+
         self.program = program
+        active_release = active_scf_release()
+        self.fields["release"].active_release_id = active_release.pk if active_release else None
         self.fields["release"].queryset = SCFCatalogRelease.objects.all()
         self.fields["release"].widget.attrs["class"] = "ui-select"
         self.fields["parent_revision"].widget.attrs["class"] = "ui-select"
@@ -230,6 +250,8 @@ class BaselineCreateForm(forms.Form):
                 self.fields["release"].initial = program.parent.current_baseline.release_id
         else:
             self.fields.pop("parent_revision")
+            if active_release is not None and not self.initial.get("release"):
+                self.fields["release"].initial = active_release.pk
 
     def clean(self):
         data = super().clean()

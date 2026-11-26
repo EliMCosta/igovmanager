@@ -1,11 +1,11 @@
 {% extends "management/base.html" %}
-{% load compliance_lifecycle i18n igovmanager static %}
+{% load compliance_lifecycle i18n igovmanager scf_translations static %}
 {% block title %}{% translate "Evaluation" %} {{ assessment.program_control.control.code }}{% endblock %}{% block content %}
 {% archive_notice assessment %}
 <header class="page-header content-heading">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{{ assessment.campaign.program.code|record_code }} · {{ assessment.campaign.name }}</span>
-    <h1>{{ assessment.program_control.control.code|record_code }} — {% if assessment.program_control.control.release.is_builtin %}<span lang="en">{{ assessment.program_control.control.title }}</span>{% else %}{{ assessment.program_control.control.title }}{% endif %}</h1>
+    <h1>{{ assessment.program_control.control.code|record_code }} — {% if assessment.program_control.control.release.is_builtin %}<span lang="{{ assessment.program_control.control|scf_lang }}">{{ assessment.program_control|scf_control_title }}</span>{% else %}{{ assessment.program_control|scf_control_title }}{% endif %}</h1>
     <div class="detail-header-meta">
       <span class="ui-badge ui-tone-{{ assessment.state|status_class }}">{{ assessment|archive_status:assessment.get_state_display }}</span>
       <span class="ui-chip">{% translate "Deadline" %} {{ assessment.due_date|date:"SHORT_DATE_FORMAT" }}</span>

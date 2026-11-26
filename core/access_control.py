@@ -61,6 +61,7 @@ LEGACY_CAPABILITY_ACTIONS = {
     ),
     CapabilityCode.COMPLIANCE_VIEW: ("read", "export"),
     CapabilityCode.COMPLIANCE_ASSURANCE_READ: ("read", "export"),
+    CapabilityCode.SCF_CATALOG_TRANSLATIONS: ("read", "update"),
     CapabilityCode.PUBLICATIONS_REVIEW: (*LEGACY_ACTIONS["review"], "export"),
 }
 
@@ -79,6 +80,7 @@ RESOURCE_LABELS = {
     "compliance": gettext_lazy("Compliance"),
     "compliance.assurance": gettext_lazy("Compliance assurance"),
     "compliance.catalog": gettext_lazy("Compliance catalog"),
+    "compliance.catalog.translations": gettext_lazy("SCF catalog translations"),
     "compliance.external-audits": gettext_lazy("External audits"),
     "compliance.findings": gettext_lazy("Compliance findings"),
     "compliance.programs": gettext_lazy("Compliance programs"),
@@ -241,6 +243,7 @@ PROTECTED_ROLE_DEFINITIONS = {
             CapabilityCode.COMPLIANCE_PROGRAMS_MANAGE,
             CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
             CapabilityCode.SCF_CATALOG_IMPORT,
+            CapabilityCode.SCF_CATALOG_TRANSLATIONS,
             TASK_PARTICIPATION,
             "portfolio.projects.read",
             "portfolio.versions.manage",

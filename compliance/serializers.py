@@ -47,6 +47,7 @@ from compliance.models import (
 from compliance.permissions import can_export_program
 from compliance.services.assessment_objectives import validate_objective_links
 from compliance.services.dashboard import FindingStatus, with_finding_status
+from compliance.services.scf_translations import resolve_field, resolve_lang
 from core.holder_api import HolderField, HolderSerializerMixin, VisibilitySerializerMixin
 from core.semver import validate as validate_semver
 from core.semver_api import SemVerSerializerMixin
@@ -70,9 +71,18 @@ class CatalogReleaseSerializer(ProgramArchiveSerializerMixin, serializers.ModelS
 
 
 class DomainSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
+    name = serializers.SerializerMethodField()
+    translation_language = serializers.SerializerMethodField()
+
+    def get_name(self, instance) -> str:
+        return resolve_field(instance, "name")
+
+    def get_translation_language(self, instance) -> str:
+        return resolve_lang(instance)
+
     class Meta:
         model = SCFDomain
-        fields = ["id", "release", "code", "name", "sort_order"]
+        fields = ["id", "release", "code", "name", "sort_order", "translation_language"]
 
 
 class ReferenceSourceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
@@ -91,14 +101,29 @@ class ReferenceSourceSerializer(ProgramArchiveSerializerMixin, serializers.Model
 
 
 class SCFAssessmentObjectiveSerializer(serializers.ModelSerializer):
+    statement = serializers.SerializerMethodField()
+    translation_language = serializers.SerializerMethodField()
+
+    def get_statement(self, instance) -> str:
+        return resolve_field(instance, "statement")
+
+    def get_translation_language(self, instance) -> str:
+        return resolve_lang(instance)
+
     class Meta:
         model = SCFAssessmentObjective
-        fields = ["code", "statement", "source_row", "source_metadata"]
+        fields = ["code", "statement", "source_row", "source_metadata", "translation_language"]
 
 
 class ControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializer):
     domain_code = serializers.CharField(source="domain.code", read_only=True)
     parent_code = serializers.CharField(source="parent.code", read_only=True, allow_null=True)
+    title = serializers.SerializerMethodField()
+    description = serializers.SerializerMethodField()
+    question = serializers.SerializerMethodField()
+    solutions = serializers.SerializerMethodField()
+    maturity_criteria = serializers.SerializerMethodField()
+    translation_language = serializers.SerializerMethodField()
     citations = serializers.SerializerMethodField()
     assessment_objectives = SCFAssessmentObjectiveSerializer(many=True, read_only=True)
     erl_codes = serializers.SlugRelatedField(
@@ -110,6 +135,24 @@ class ControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializ
     threat_codes = serializers.SlugRelatedField(
         source="threat_references", slug_field="code", many=True, read_only=True
     )
+
+    def get_title(self, instance) -> str:
+        return resolve_field(instance, "title")
+
+    def get_description(self, instance) -> str:
+        return resolve_field(instance, "description")
+
+    def get_question(self, instance) -> str:
+        return resolve_field(instance, "question")
+
+    def get_solutions(self, instance) -> dict:
+        return resolve_field(instance, "solutions")
+
+    def get_maturity_criteria(self, instance) -> dict:
+        return resolve_field(instance, "maturity_criteria")
+
+    def get_translation_language(self, instance) -> str:
+        return resolve_lang(instance)
 
     def get_citations(self, instance) -> list[dict[str, str]]:
         return [
@@ -152,6 +195,7 @@ class ControlSerializer(ProgramArchiveSerializerMixin, serializers.ModelSerializ
             "erl_codes",
             "risk_codes",
             "threat_codes",
+            "translation_language",
         ]
 
 

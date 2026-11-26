@@ -11,7 +11,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import connection, models, transaction
+from django.db import DEFAULT_DB_ALIAS, connection, connections, models, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -38,10 +38,11 @@ TASK_GRAPH_LOCK = 734_821_057
 SCHEDULER_LOCK = 734_821_062
 
 
-def lock_task_graph() -> None:
+def lock_task_graph(*, using: str = DEFAULT_DB_ALIAS) -> None:
     """Take the task-graph lock (held until the transaction ends) before any row lock."""
-    if connection.vendor == "postgresql":
-        with connection.cursor() as cursor:
+    database = connections[using]
+    if database.vendor == "postgresql":
+        with database.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(%s)", [TASK_GRAPH_LOCK])
 
 
@@ -285,7 +286,11 @@ class CapabilityCode(models.TextChoices):
         "management.acquisition-catalogs.execute",
         gettext_lazy("Reconcile acquisition classifications"),
     )
-    SCF_CATALOG_IMPORT = "compliance.catalog.import", gettext_lazy("SCF import history")
+    SCF_CATALOG_IMPORT = "compliance.catalog.import", gettext_lazy("Import and consult SCF catalogs")
+    SCF_CATALOG_TRANSLATIONS = (
+        "compliance.catalog.translations.manage",
+        gettext_lazy("Translate SCF catalogs"),
+    )
     CONTRACT_IMPORT_VIEW = "operation.contract-imports.view", gettext_lazy("Consult contractual imports")
     CONTRACT_IMPORT_MANAGE = "operation.contract-imports.manage", gettext_lazy("Execute contractual imports")
     JOBS_VIEW = "operation.jobs.view", gettext_lazy("Consult processing queue")
@@ -514,8 +519,12 @@ CAPABILITY_METADATA = {
     CapabilityCode.SCF_CATALOG_IMPORT: (
         CapabilityCategory.COMPLIANCE,
         gettext_lazy(
-            "Consult historical SCF catalog imports. Catalog updates are shipped with application upgrades."
+            "Upload, validate, and publish official SCF Excel workbooks (.xlsx) and consult import history."
         ),
+    ),
+    CapabilityCode.SCF_CATALOG_TRANSLATIONS: (
+        CapabilityCategory.COMPLIANCE,
+        gettext_lazy("Initialize and edit local translations of SCF catalogs."),
     ),
     CapabilityCode.CONTRACT_IMPORT_VIEW: (
         CapabilityCategory.OPERATION,
@@ -1941,9 +1950,7 @@ class NotificationEventPreference(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Notification event preference")
         verbose_name_plural = gettext_lazy("Notification event preferences")
         constraints = [
-            models.UniqueConstraint(
-                fields=["user", "event_type"], name="uniq_notification_event_preference"
-            )
+            models.UniqueConstraint(fields=["user", "event_type"], name="uniq_notification_event_preference")
         ]
 
     def __str__(self) -> str:
@@ -2465,9 +2472,7 @@ _FORBIDDEN_CUSTOM_HEADERS = frozenset(
         "accept-encoding",
     }
 )
-_FORBIDDEN_AUTH_HEADERS = frozenset(
-    {"host", "content-length", "transfer-encoding", "connection", "cookie"}
-)
+_FORBIDDEN_AUTH_HEADERS = frozenset({"host", "content-length", "transfer-encoding", "connection", "cookie"})
 
 
 class EmailServiceConfiguration(ImmutableIdentityModel):
@@ -2575,12 +2580,12 @@ class EmailServiceConfiguration(ImmutableIdentityModel):
         default=dict,
         blank=True,
         verbose_name=gettext_lazy("Extra HTTP headers"),
-        help_text=gettext_lazy("Optional JSON object of additional non-secret HTTP headers for generic APIs."),
+        help_text=gettext_lazy(
+            "Optional JSON object of additional non-secret HTTP headers for generic APIs."
+        ),
     )
     # Last verification status
-    last_tested_at = models.DateTimeField(
-        null=True, blank=True, verbose_name=gettext_lazy("Last tested at")
-    )
+    last_tested_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last tested at"))
     last_test_ok = models.BooleanField(
         null=True, blank=True, verbose_name=gettext_lazy("Last test succeeded")
     )
@@ -2738,7 +2743,9 @@ class EmailServiceConfiguration(ImmutableIdentityModel):
                 errors["from_email"] = gettext("Enter a sender e-mail address.")
             if not self.smtp_host:
                 errors["smtp_host"] = gettext("Enter the SMTP host.")
-            elif any(ch.isspace() for ch in self.smtp_host) or "://" in self.smtp_host or "/" in self.smtp_host:
+            elif (
+                any(ch.isspace() for ch in self.smtp_host) or "://" in self.smtp_host or "/" in self.smtp_host
+            ):
                 errors["smtp_host"] = gettext("Enter a hostname or IP address without scheme or path.")
             elif not settings.DEBUG and self.smtp_host.lower() in {"localhost", "127.0.0.1", "::1"}:
                 errors["smtp_host"] = gettext(
@@ -2746,11 +2753,7 @@ class EmailServiceConfiguration(ImmutableIdentityModel):
                 )
             if not self.smtp_port or not 1 <= int(self.smtp_port) <= 65535:
                 errors["smtp_port"] = gettext("SMTP port must be between 1 and 65535.")
-            if (
-                not settings.DEBUG
-                and self.smtp_security == EmailSmtpSecurity.NONE
-                and self.smtp_password
-            ):
+            if not settings.DEBUG and self.smtp_security == EmailSmtpSecurity.NONE and self.smtp_password:
                 errors["smtp_security"] = gettext(
                     "Unencrypted SMTP cannot be used with a password in production."
                 )

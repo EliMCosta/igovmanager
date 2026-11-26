@@ -58,8 +58,9 @@ def test_existing_database_upgrade_protects_catalog_and_link_identifiers(
         "compliance": "0004_controltestrevision_approval_context_procedurereuse",
         "governance": "0010_publication_correction_request",
     }
-    # All other apps are already current, so their migrations cannot install the missing guards.
-    previous = [(app, old_versions.get(app, name)) for app, name in latest]
+    # Target only the two apps being rewound. Targeting dependent leaf migrations
+    # would ask Django to reapply them in the same plan that rolls them back.
+    previous = list(old_versions.items())
     catalogs = [
         (app, "0005_scfreferenceedition_scfriskcatalogentry_and_more" if app == "compliance" else name)
         for app, name in previous

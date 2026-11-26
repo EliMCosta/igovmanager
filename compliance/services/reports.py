@@ -126,6 +126,12 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 selected.append((assessment, item, inherited))
         # Evidence only for the chosen results, not every historical approval.
         prefetch_related_objects([assessment for assessment, _item, _inherited in selected], "evidence")
+    from compliance.services.scf_translations import attach_control_translations, resolve_field
+
+    attach_control_translations(
+        [effective_control.control for _assessment, effective_control, _inherited in selected],
+        include_domains=False,
+    )
     results = []
     evidence_manifest = []
     for assessment, effective_control, inherited in selected:
@@ -134,7 +140,7 @@ def build_report_snapshot(report: ComplianceReport) -> dict:
                 "assessment_id": str(assessment.pk),
                 "campaign": assessment.campaign.name,
                 "control": effective_control.control.code,
-                "title": effective_control.control.title,
+                "title": effective_control.local_title or resolve_field(effective_control.control, "title"),
                 "classification": effective_control.classification,
                 "inherited": inherited,
                 "result": assessment.result,

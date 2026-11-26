@@ -1,3 +1,5 @@
+import json
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.urls import reverse
@@ -12,13 +14,90 @@ from core.models import NotificationSeverity
 from core.review import notify, record_transition, request_subject, settle_requests
 
 CONTENT = ("name", "objective", "procedure", "expected_result")
-APPROVAL_CONTEXT_VERSION = 3
+APPROVAL_CONTEXT_VERSION = 4
+
+
+_NORMATIVE_SCOPE_FIELDS = (
+    "title",
+    "summary",
+    "issuer",
+    "reference",
+    "jurisdiction",
+    "approval_body_id",
+    "published_on",
+    "effective_from",
+    "effective_to",
+    "source_kind",
+    "source_sha256",
+)
+
+
+def preload_procedure_origin_revisions(items):
+    """Load immutable normative scope once for the supplied program controls."""
+    from governance.models import GuidingDocumentRevision
+
+    controls = [item for item in items if item is not None]
+    source_ids = {
+        str(origin["source_revision_id"])
+        for item in controls
+        for origin in item.origins
+        if origin.get("source_revision_id")
+    }
+    source_revs = {
+        str(row["id"]): {
+            field: str(row[field]) if row[field] is not None else ""
+            for field in ("document_id", *_NORMATIVE_SCOPE_FIELDS)
+        }
+        for row in GuidingDocumentRevision.objects.filter(pk__in=source_ids).values(
+            "id", "document_id", *_NORMATIVE_SCOPE_FIELDS
+        )
+    }
+    for item in controls:
+        item._canonical_origin_revs = source_revs
+    return source_revs
+
+
+def _canonical_origins(item, *, version: int) -> list[dict]:
+    if version < 4:
+        return sorted(
+            [
+                {key: value for key, value in origin.items() if key not in {"direct_id", "requirement_id"}}
+                for origin in item.origins
+            ],
+            key=lambda value: json.dumps(value, sort_keys=True),
+        )
+
+    source_revs = getattr(item, "_canonical_origin_revs", None)
+    if source_revs is None:
+        source_revs = preload_procedure_origin_revisions([item])
+    normalized = []
+    for origin in item.origins:
+        if origin.get("type") == "INHERITED":
+            normalized.append(
+                {
+                    "type": "INHERITED",
+                    "parent_program": str(item.baseline.program.parent_id or ""),
+                    "classification": origin.get("classification", ""),
+                }
+            )
+        elif origin.get("source_revision_id") and str(origin["source_revision_id"]) in source_revs:
+            normalized.append(
+                {
+                    "type": origin.get("type", ""),
+                    **source_revs[str(origin["source_revision_id"])],
+                    "classification": origin.get("classification", ""),
+                    "rationale": origin.get("rationale", ""),
+                }
+            )
+        else:
+            normalized.append(
+                {key: value for key, value in origin.items() if key not in {"direct_id", "requirement_id"}}
+            )
+    return sorted(normalized, key=lambda value: json.dumps(value, sort_keys=True))
 
 
 def approval_context(test, *, content=None, version=APPROVAL_CONTEXT_VERSION):
     """Versioned, conservative application scope; no baseline IDs or operational dates."""
-    import json
-
     item = test.program_control
     configuration = {
         field: getattr(item, field)
@@ -39,18 +118,9 @@ def approval_context(test, *, content=None, version=APPROVAL_CONTEXT_VERSION):
         "version": version,
         "program": str(item.baseline.program_id),
         "unit": str(item.baseline.program.unit_id or ""),
-        "release": str(item.baseline.release_id),
-        "control": str(item.control_id),
-        "control_hash": item.control.content_hash,
         "content": {field: getattr(content or test, field) for field in CONTENT},
         "configuration": configuration,
-        "origins": sorted(
-            [
-                {key: value for key, value in origin.items() if key not in {"direct_id", "requirement_id"}}
-                for origin in item.origins
-            ],
-            key=lambda value: json.dumps(value, sort_keys=True),
-        ),
+        "origins": _canonical_origins(item, version=version),
         "rasci": sorted((str(row.user_id), row.responsibility) for row in item.responsibilities.all()),
         "executor": str(test.default_executor_id or ""),
         "resources": {
@@ -65,6 +135,13 @@ def approval_context(test, *, content=None, version=APPROVAL_CONTEXT_VERSION):
             )
         },
     }
+    if version < 4:
+        context["release"] = str(item.baseline.release_id)
+        context["control"] = str(item.control_id)
+        context["control_hash"] = item.control.content_hash
+    else:
+        context["control_code"] = item.control.code
+        context["requirement_hash"] = item.control.requirement_hash
     if version >= 2:
         context["executor_holder"] = str(test.default_executor_holder_id or "")
     if version >= 3:
@@ -85,13 +162,11 @@ def _has_holder_identities(test) -> bool:
 
 
 def _matching_approval_context(test, revision):
-    import json
-
     stored = revision.approval_context
     if not isinstance(stored, dict) or not stored:
         return None
     version = stored.get("version")
-    if version not in (1, 2, APPROVAL_CONTEXT_VERSION):
+    if version not in (1, 2, 3, APPROVAL_CONTEXT_VERSION):
         return None
     # Legacy v1 contexts never stored holder IDs.
     if version == 1 and (_has_holder_identities(test) or _has_holder_identities(revision.test)):
@@ -101,7 +176,41 @@ def _matching_approval_context(test, revision):
         # Both v2 formats were written. Only an exact match to the holder-only format
         # can pass here. An occupant recorded in the original v2 remains binding.
         _use_holder_identities(current)
-    return current if current == stored else None
+    if current == stored:
+        if version >= 4 and not current.get("requirement_hash"):
+            return None
+        return current
+
+    # Cross-release equivalence: keep historical approval_context immutable while allowing
+    # reuse when the control's substantive content (requirement_hash or content-equal
+    # equivalence across renamed codes / renumbered AOs) and canonical v4 context match.
+    if (
+        version in (2, 3, APPROVAL_CONTEXT_VERSION)
+        and test.program_control.baseline.release_id != revision.test.program_control.baseline.release_id
+    ):
+        from compliance.services.scf_equivalence import controls_content_equivalent
+
+        source_ctrl = revision.test.program_control.control
+        target_ctrl = test.program_control.control
+        if not controls_content_equivalent(source_ctrl, target_ctrl):
+            return None
+        source_original = json.loads(
+            json.dumps(approval_context(revision.test, content=revision, version=version))
+        )
+        if version == 2 and source_original != stored:
+            _use_holder_identities(source_original)
+        if source_original != stored:
+            return None
+        source_v4 = json.loads(json.dumps(approval_context(revision.test, content=revision, version=4)))
+        target_v4 = json.loads(json.dumps(approval_context(test, version=4)))
+        # Content-equal controls (including renamed codes or renumbered AOs) compare by canonical body_hash.
+        for ctx, ctrl in ((source_v4, source_ctrl), (target_v4, target_ctrl)):
+            ctx.pop("control_code", None)
+            ctx.pop("requirement_hash", None)
+            ctx["body_hash"] = ctrl.body_hash
+        if source_ctrl.body_hash and source_v4 == target_v4:
+            return stored
+    return None
 
 
 def approved_procedure(test):

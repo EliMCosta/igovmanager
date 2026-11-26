@@ -507,6 +507,8 @@
     "glpi.reconcile_mapping": "Platform integration mechanics with GLPI; no independent business decision or workflow task.",
     "compliance.catalog.validate": "Retired SCF upload job; pre-upgrade jobs drain without changing catalogs or import history.",
     "compliance.catalog.import": "Retired SCF upload job; pre-upgrade jobs drain without changing catalogs or import history.",
+    "compliance.catalog.validate_xlsx": "Extracts SCF workbook data and prepares the preview for the catalog administrator.",
+    "compliance.catalog.install_xlsx": "Materializes the workbook and equivalences after the catalog administrator confirms the preview.",
     "contract.import_batch": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
     "contract.stage_import": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
     "export.generate": "Platform export mechanics; the report contents belong to the business process of the exported records.",

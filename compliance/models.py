@@ -36,23 +36,54 @@ from governance.models import (
 class CatalogImportStatus(models.TextChoices):
     UPLOADED = "UPLOADED", gettext_lazy("Received")
     VALIDATING = "VALIDATING", gettext_lazy("Validating")
+    NEEDS_MAPPING = "NEEDS_MAPPING", gettext_lazy("Needs column mapping")
     VALIDATED = "VALIDATED", gettext_lazy("Validated")
     PROCESSING = "PROCESSING", gettext_lazy("Importing")
     COMPLETED = "COMPLETED", gettext_lazy("Completed")
     FAILED = "FAILED", gettext_lazy("Failed")
 
 
+class CatalogImportFormat(models.TextChoices):
+    CSV_LEGACY = "CSV_LEGACY", gettext_lazy("Legacy CSV")
+    XLSX = "XLSX", gettext_lazy("SCF Excel workbook")
+
+
 class SCFCatalogImport(TimeStampedUUIDModel):
     original_name = models.CharField(max_length=255, verbose_name=gettext_lazy("Original name"))
+    import_format = models.CharField(
+        max_length=16,
+        choices=CatalogImportFormat.choices,
+        default=CatalogImportFormat.CSV_LEGACY,
+        verbose_name=gettext_lazy("Import format"),
+    )
     source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
     source_content = models.BinaryField(
         null=True, blank=True, editable=False, verbose_name=gettext_lazy("Source content")
+    )
+    staged_bundle = models.BinaryField(
+        null=True, blank=True, editable=False, verbose_name=gettext_lazy("Staged bundle")
     )
     uploaded_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,
         related_name="scf_catalog_imports",
         verbose_name=gettext_lazy("Uploaded by"),
+    )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="confirmed_scf_catalog_imports",
+        verbose_name=gettext_lazy("Confirmed by"),
+    )
+    installed_release = models.ForeignKey(
+        "SCFCatalogRelease",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="import_batches",
+        verbose_name=gettext_lazy("Installed release"),
     )
     status = models.CharField(
         max_length=16,
@@ -62,6 +93,12 @@ class SCFCatalogImport(TimeStampedUUIDModel):
     )
     detected_version = models.CharField(
         max_length=32, blank=True, verbose_name=gettext_lazy("Detected version")
+    )
+    mapping_overrides = models.JSONField(
+        default=dict, blank=True, verbose_name=gettext_lazy("Mapping overrides")
+    )
+    equivalence_overrides = models.JSONField(
+        default=dict, blank=True, verbose_name=gettext_lazy("Equivalence overrides")
     )
     summary = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Summary"))
     diff = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Diff"))
@@ -94,6 +131,8 @@ class ImmutableCatalogModel(ImmutableIdentityModel):
 
 class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
     version = models.CharField(max_length=32, verbose_name=gettext_lazy("Version"))
+    version_year = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Version year"))
+    version_minor = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Version minor"))
     source_hash = models.CharField(max_length=64, unique=True, verbose_name=gettext_lazy("Source hash"))
     is_builtin = models.BooleanField(default=False, verbose_name=gettext_lazy("Built-in catalog"))
     source_columns = models.JSONField(default=list, blank=True, verbose_name=gettext_lazy("Source columns"))
@@ -111,10 +150,17 @@ class SCFCatalogRelease(ImmutableCatalogModel, TimeStampedUUIDModel):
     class Meta:
         verbose_name = gettext_lazy("SCF catalog release")
         verbose_name_plural = gettext_lazy("SCF catalog releases")
-        ordering = ["-is_builtin", "-created_at"]
+        ordering = ["-is_builtin", "-version_year", "-version_minor", "-created_at"]
         constraints = [
             models.UniqueConstraint(fields=["version", "is_builtin"], name="uniq_scf_release_version_origin")
         ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding and not self.version_year and not self.version_minor:
+            from compliance.scf_versioning import parse_scf_version
+
+            self.version_year, self.version_minor = parse_scf_version(self.version)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         origin = gettext("Built-in") if self.is_builtin else gettext("Preserved import")
@@ -131,6 +177,9 @@ class SCFDomain(ImmutableCatalogModel, TimeStampedUUIDModel):
     code = models.CharField(max_length=16, verbose_name=gettext_lazy("Code"))
     name = models.CharField(max_length=220, verbose_name=gettext_lazy("Name"))
     sort_order = models.PositiveSmallIntegerField(default=0, verbose_name=gettext_lazy("Display order"))
+    translation_hash = models.CharField(
+        max_length=64, blank=True, db_index=True, verbose_name=gettext_lazy("Translation hash")
+    )
 
     class Meta:
         verbose_name = gettext_lazy("SCF domain")
@@ -139,6 +188,13 @@ class SCFDomain(ImmutableCatalogModel, TimeStampedUUIDModel):
         constraints = [
             models.UniqueConstraint(fields=["release", "code"], name="uniq_scf_domain_release_code")
         ]
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding and not self.translation_hash:
+            from compliance.scf_versioning import domain_translation_hash
+
+            self.translation_hash = domain_translation_hash(self.name)
+        super().save(*args, **kwargs)
 
     def __str__(self) -> str:
         return f"{self.code} — {self.name}"
@@ -200,6 +256,15 @@ class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
     errata = models.TextField(blank=True, verbose_name=gettext_lazy("Errata"))
     deprecated = models.BooleanField(default=False, verbose_name=gettext_lazy("Deprecated"))
     content_hash = models.CharField(max_length=64, verbose_name=gettext_lazy("Content hash"))
+    requirement_hash = models.CharField(
+        max_length=64, blank=True, db_index=True, verbose_name=gettext_lazy("Requirement hash")
+    )
+    body_hash = models.CharField(
+        max_length=64, blank=True, db_index=True, verbose_name=gettext_lazy("Canonical body hash")
+    )
+    translation_hash = models.CharField(
+        max_length=64, blank=True, db_index=True, verbose_name=gettext_lazy("Translation hash")
+    )
     source_values = models.JSONField(
         default=list, blank=True, verbose_name=gettext_lazy("Original source values")
     )
@@ -217,6 +282,43 @@ class SCFControl(ImmutableCatalogModel, TimeStampedUUIDModel):
             models.Index(fields=["release", "weight"], name="scf_control_weight_idx"),
         ]
 
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding:
+            from compliance.scf_versioning import (
+                control_body_hash,
+                control_requirement_hash,
+                control_translation_hash,
+            )
+
+            if not self.requirement_hash:
+                self.requirement_hash = control_requirement_hash(
+                    code=self.code,
+                    title=self.title,
+                    description=self.description,
+                    question=self.question,
+                    maturity_criteria=self.maturity_criteria,
+                    deprecated=self.deprecated,
+                    objectives=(),
+                )
+            if not self.body_hash:
+                self.body_hash = control_body_hash(
+                    title=self.title,
+                    description=self.description,
+                    question=self.question,
+                    maturity_criteria=self.maturity_criteria,
+                    deprecated=self.deprecated,
+                    objective_statements=(),
+                )
+            if not self.translation_hash:
+                self.translation_hash = control_translation_hash(
+                    title=self.title,
+                    description=self.description,
+                    question=self.question,
+                    maturity_criteria=self.maturity_criteria,
+                    solutions=self.solutions,
+                )
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return f"{self.code} — {self.title}"
 
@@ -225,6 +327,7 @@ class SCFAssessmentObjective(ImmutableCatalogModel, TimeStampedUUIDModel):
     control = models.ForeignKey(SCFControl, on_delete=models.PROTECT, related_name="assessment_objectives")
     code = models.CharField(max_length=64)
     statement = models.TextField()
+    statement_hash = models.CharField(max_length=64, blank=True, db_index=True)
     source_row = models.PositiveSmallIntegerField()
     source_metadata = models.JSONField(default=dict)
 
@@ -234,8 +337,120 @@ class SCFAssessmentObjective(ImmutableCatalogModel, TimeStampedUUIDModel):
             models.UniqueConstraint(fields=["control", "code"], name="uniq_scf_control_objective_code")
         ]
 
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        if self._state.adding and not self.statement_hash:
+            from compliance.scf_versioning import objective_statement_hash
+
+            self.statement_hash = objective_statement_hash(self.statement)
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return self.code
+
+
+class EquivalenceMatchKind(models.TextChoices):
+    EXACT_CODE = "EXACT_CODE", gettext_lazy("Same code")
+    CONTENT_EXACT = "CONTENT_EXACT", gettext_lazy("Identical content")
+    MANUAL = "MANUAL", gettext_lazy("Confirmed mapping")
+
+
+class SCFControlEquivalence(ImmutableCatalogModel, TimeStampedUUIDModel):
+    """Immutable mapping linking a control in an older SCF release to its counterpart in a newer release."""
+
+    source_release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="outgoing_control_equivalences",
+        verbose_name=gettext_lazy("Source release"),
+    )
+    target_release = models.ForeignKey(
+        SCFCatalogRelease,
+        on_delete=models.PROTECT,
+        related_name="incoming_control_equivalences",
+        verbose_name=gettext_lazy("Target release"),
+    )
+    source_control = models.ForeignKey(
+        SCFControl,
+        on_delete=models.PROTECT,
+        related_name="outgoing_equivalences",
+        verbose_name=gettext_lazy("Source control"),
+    )
+    target_control = models.ForeignKey(
+        SCFControl,
+        on_delete=models.PROTECT,
+        related_name="incoming_equivalences",
+        verbose_name=gettext_lazy("Target control"),
+    )
+    match_kind = models.CharField(
+        max_length=16,
+        choices=EquivalenceMatchKind.choices,
+        default=EquivalenceMatchKind.EXACT_CODE,
+        verbose_name=gettext_lazy("Match kind"),
+    )
+    content_equal = models.BooleanField(default=False, verbose_name=gettext_lazy("Identical content"))
+
+    class Meta:
+        verbose_name = gettext_lazy("SCF control equivalence")
+        verbose_name_plural = gettext_lazy("SCF control equivalences")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["source_release", "target_release", "source_control"],
+                name="uniq_scf_ctrl_equiv_source",
+            ),
+            models.UniqueConstraint(
+                fields=["source_release", "target_release", "target_control"],
+                name="uniq_scf_ctrl_equiv_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_control.code} -> {self.target_control.code} ({self.match_kind})"
+
+
+class SCFObjectiveEquivalence(ImmutableCatalogModel, TimeStampedUUIDModel):
+    """Immutable mapping linking an Assessment Objective across SCF releases."""
+
+    control_equivalence = models.ForeignKey(
+        SCFControlEquivalence,
+        on_delete=models.PROTECT,
+        related_name="objective_equivalences",
+        verbose_name=gettext_lazy("Control equivalence"),
+    )
+    source_objective = models.ForeignKey(
+        SCFAssessmentObjective,
+        on_delete=models.PROTECT,
+        related_name="outgoing_equivalences",
+        verbose_name=gettext_lazy("Source objective"),
+    )
+    target_objective = models.ForeignKey(
+        SCFAssessmentObjective,
+        on_delete=models.PROTECT,
+        related_name="incoming_equivalences",
+        verbose_name=gettext_lazy("Target objective"),
+    )
+    match_kind = models.CharField(
+        max_length=16,
+        choices=EquivalenceMatchKind.choices,
+        default=EquivalenceMatchKind.EXACT_CODE,
+        verbose_name=gettext_lazy("Match kind"),
+    )
+
+    class Meta:
+        verbose_name = gettext_lazy("SCF objective equivalence")
+        verbose_name_plural = gettext_lazy("SCF objective equivalences")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["control_equivalence", "source_objective"],
+                name="uniq_scf_ao_equiv_source",
+            ),
+            models.UniqueConstraint(
+                fields=["control_equivalence", "target_objective"],
+                name="uniq_scf_ao_equiv_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.source_objective.code} -> {self.target_objective.code}"
 
 
 class ReferenceSourceKind(models.TextChoices):
@@ -3297,6 +3512,11 @@ from compliance.scf_reference_models import (  # noqa: E402, F401
     SCFReferenceEdition,
     SCFRiskCatalogEntry,
     SCFThreatCatalogEntry,
+)
+from compliance.scf_translation_models import (  # noqa: E402, F401
+    SCFCatalogTranslation,
+    SCFCatalogTranslationKind,
+    SCFCatalogTranslationStatus,
 )
 
 register_held(ProgramControl, "owner")

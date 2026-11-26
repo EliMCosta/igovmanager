@@ -85,6 +85,9 @@ class Command(BaseCommand):
             validate_configuration()
         except Exception as exc:
             errors.append(str(exc))
+        from compliance.services.scf_loader import check_scf_catalogs
+
+        errors.extend(check_scf_catalogs(offline=True))
         if not options["offline"]:
             bucket = getattr(settings, "MEDIA_S3_BUCKET", "")
             for path in (settings.STATIC_ROOT,) if bucket else (settings.MEDIA_ROOT, settings.STATIC_ROOT):
@@ -135,6 +138,7 @@ class Command(BaseCommand):
                 if executor.migration_plan(executor.loader.graph.leaf_nodes()):
                     errors.append("Unapplied migrations")
                 else:
+                    errors.extend(check_scf_catalogs(offline=False))
                     from core.models import EmailServiceConfiguration, EmailTransport
 
                     email_cfg = EmailServiceConfiguration.objects.filter(singleton=1).first()

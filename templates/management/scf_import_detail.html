@@ -14,23 +14,80 @@
       </div>
     </div>
     <div class="page-header-actions" data-action-overflow data-action-limit="3">
+      {% if batch.installed_release %}{% module_link "compliance:catalog-detail" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:catalog-detail' batch.installed_release.pk %}{% endscope_link %}">{% translate "Open published catalog" %}</a>{% endmodule_link %}{% endif %}
       {% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}
     </div>
   </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-  {% if batch.error %}<div data-error-message class="ui-alert ui-alert-danger">{{ batch.error }}</div>{% endif %}
-  <p class="ui-alert ui-alert-info">{% translate "Historical import record. SCF catalogs are now included with application upgrades; this import cannot be resumed." %}</p>
+  {% if batch.error %}<div data-error-message class="ui-alert ui-alert-danger mb-4">{{ batch.error }}</div>{% endif %}
+
+  {% if not is_xlsx %}
+  <p class="ui-alert ui-alert-info">{% translate "Historical import record. Legacy CSV imports are read-only and cannot be resumed." %}</p>
+  {% elif batch.status == 'UPLOADED' or batch.status == 'VALIDATING' %}
+  <p class="ui-alert ui-alert-info">{% translate "Validating workbook security, headers, controls, objectives, and content equivalences in the background. Reload this page to check progress." %}</p>
+  {% elif batch.status == 'PROCESSING' %}
+  <p class="ui-alert ui-alert-info">{% translate "Publishing the validated SCF edition into the database. Reload this page shortly." %}</p>
+  {% elif batch.status == 'COMPLETED' %}
+  <p class="ui-alert ui-alert-success">{% translate "Edition published and set as the default active SCF catalog. Historical editions and baselines remain preserved." %}</p>
+  {% endif %}
+
+  {% if is_xlsx and batch.status == 'NEEDS_MAPPING' and mapping_state and can_manage_imports %}
+  <section class="panel mb-4">
+    <h2 class="text-base">{% translate "Map renamed worksheets or columns" %}</h2>
+    <p class="text-sm text-muted">{% translate "Some expected SCF titles were not automatically recognized in this workbook. Select the matching worksheet or column below and re-validate." %}</p>
+    <form method="post" action="{% scope_link %}{% url 'compliance:catalog-import-map' batch.pk %}{% endscope_link %}">
+      {% csrf_token %}
+      {% for item in mapping_state.missing_sheets %}
+      <div class="mb-3">
+        <label class="ui-label" for="sheet-{{ item.key }}">{{ item.label }}</label>
+        <select class="ui-select" id="sheet-{{ item.key }}" name="sheet_{{ item.key }}" required>
+          <option value="">{% translate "Select worksheet" %}</option>
+          {% for name in mapping_state.available_sheets %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+      {% for item in mapping_state.missing_columns %}
+      <div class="mb-3">
+        <label class="ui-label" for="col-{{ item.key }}">{{ item.label }}</label>
+        <select class="ui-select" id="col-{{ item.key }}" name="col_{{ item.key }}" required>
+          <option value="">{% translate "Select column" %}</option>
+          {% for name in mapping_state.available_columns %}<option value="{{ name }}">{{ name }}</option>{% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+      <button type="submit" class="ui-button ui-button-primary">{% translate "Save mapping and re-validate" %}</button>
+    </form>
+  </section>
+  {% endif %}
+
+  {% if is_xlsx and batch.status == 'VALIDATED' and can_manage_imports %}
+  <section class="panel mb-4">
+    <h2 class="text-base">{% translate "Confirm publication" %}</h2>
+    <p class="text-sm text-muted">{% translate "Review the validated summary, differences, and automatic content-equivalence mappings below. Confirming installs this edition alongside previous editions without altering any active baseline or historical record." %}</p>
+    <form method="post" action="{% scope_link %}{% url 'compliance:catalog-import-confirm' batch.pk %}{% endscope_link %}">
+      {% csrf_token %}
+      <button type="submit" class="ui-button ui-button-primary" data-confirm="{% translate "Publish this SCF edition as the default active catalog?" %}">{% translate "Confirm and publish edition" %}</button>
+    </form>
+  </section>
+  {% endif %}
+
   <div class="grid grid-cols-12 gap-4">
     <div class="col-span-12 lg:col-span-6">
       <div class="panel">
         <h2 class="text-base">{% translate "Validated summary" %}</h2>
-        {% if batch.summary %}
+        {% if batch.summary and batch.summary.controls %}
         <dl class="detail-grid">
           <div>
             <dt>{% translate "Controls" %}</dt>
             <dd>{{ batch.summary.controls }}</dd>
           </div>
+          {% if batch.summary.assessment_objectives %}
+          <div>
+            <dt>{% translate "Assessment objectives" %}</dt>
+            <dd>{{ batch.summary.assessment_objectives }}</dd>
+          </div>
+          {% endif %}
           <div>
             <dt>{% translate "Domains" %}</dt>
             <dd>{{ batch.summary.domains }}</dd>
@@ -74,6 +131,16 @@
             <dt>{% translate "Controls included / changed / withdrawn" %}</dt>
             <dd>{{ batch.diff.controls_added }} / {{ batch.diff.controls_changed }} / {{ batch.diff.controls_removed }}</dd>
           </div>
+          {% if batch.diff.controls_renamed_identical is not None %}
+          <div>
+            <dt>{% translate "Auto-mapped renamed controls (identical content)" %}</dt>
+            <dd>{{ batch.diff.controls_renamed_identical }}</dd>
+          </div>
+          <div>
+            <dt>{% translate "Auto-mapped renumbered objectives" %}</dt>
+            <dd>{{ batch.diff.objectives_renumbered }}</dd>
+          </div>
+          {% endif %}
           <div>
             <dt>{% translate "Sources included / withdrawn" %}</dt>
             <dd>{{ batch.diff.sources_added }} / {{ batch.diff.sources_removed }}</dd>
@@ -89,9 +156,39 @@
       </div>
     </div>
   </div>
+
+  {% if batch.diff.renamed_controls %}
+  <section class="panel mt-4">
+    <h2 class="text-base">{% translate "Automatic equivalences by identical content" %}</h2>
+    <p class="text-sm text-muted">{% translate "Tests, configurations, normatives, risk links, and posture from the previous control will copy automatically to the new code." %}</p>
+    <div class="ui-table-scroll operational-table">
+      <table class="ui-table ui-table-compact">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Previous code" %}</th>
+            <th scope="col">{% translate "New code" %}</th>
+            <th scope="col">{% translate "Title" %}</th>
+            <th scope="col">{% translate "Matched objectives" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in batch.diff.renamed_controls %}
+          <tr>
+            <td><code>{{ row.old_code }}</code></td>
+            <td><code>{{ row.new_code }}</code></td>
+            <td lang="en">{{ row.title }}</td>
+            <td>{{ row.ao_matched }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  {% endif %}
+
   {% if batch.warnings %}
   <div class="panel mt-4">
-    <h2 class="text-base">{% translate "Preserved warnings" %}</h2>
+    <h2 class="text-base">{% translate "Warnings" %}</h2>
     <ul>
       {% for warning in batch.warnings %}<li>{{ warning }}</li>{% endfor %}
     </ul>

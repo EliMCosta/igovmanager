@@ -29,6 +29,7 @@ from compliance.api import (
     TestViewSet,
 )
 from compliance.review_api import FindingDispositionViewSet, ProcedureRevisionViewSet
+from compliance.translation_api import CatalogTranslationViewSet
 from compliance.worklist_api import AwaitingDecisionViewSet, EffectiveControlViewSet, TrackingViewSet
 from core.api import Router
 
@@ -88,6 +89,11 @@ router.register(
 router.register("exceptions", ExceptionViewSet, basename="compliance-exception")
 router.register("reports", ReportViewSet, basename="compliance-report")
 router.register("imports", CatalogImportViewSet, basename="compliance-import")
+router.register(
+    "catalog-translations",
+    CatalogTranslationViewSet,
+    basename="compliance-catalog-translation",
+)
 # Basenames name the routes as the pages are named, so an explicit scope defaults to the page's coverage.
 router.register("tracking", TrackingViewSet, basename="tracking")
 router.register("decisions", AwaitingDecisionViewSet, basename="awaiting-decision")

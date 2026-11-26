@@ -1,5 +1,11 @@
-{% load i18n %}
-<p class="detail-prose"{% if english %} lang="en"{% endif %}>{{ objective.statement }}</p>
+{% load i18n scf_translations %}
+<p class="detail-prose"{% if english %} lang="{{ objective|scf_lang }}"{% endif %}>{{ objective|scf_text:"statement" }}</p>
+{% if objective|scf_is_translated %}
+<details class="mb-2">
+  <summary class="text-sm text-muted">{% translate "View original in English (SCF)" %}</summary>
+  <p class="text-sm text-muted detail-prose" lang="en">{{ objective.statement }}</p>
+</details>
+{% endif %}
 {% with metadata=objective.source_metadata %}
 <p class="text-sm text-muted detail-prose">
   {% if metadata.origins %}{% translate "Origin" %} <span{% if english %} lang="en"{% endif %}>{{ metadata.origins }}</span> · {% endif %}

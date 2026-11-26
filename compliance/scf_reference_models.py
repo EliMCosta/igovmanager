@@ -9,13 +9,24 @@ from core.models import TimeStampedUUIDModel
 
 class SCFReferenceEdition(ImmutableCatalogModel, TimeStampedUUIDModel):
     version = models.CharField(max_length=32, unique=True, verbose_name=_("Version"))
+    version_year = models.PositiveSmallIntegerField(default=0, verbose_name=_("Version year"))
+    version_minor = models.PositiveSmallIntegerField(default=0, verbose_name=_("Version minor"))
     source_hash = models.CharField(max_length=64, verbose_name=_("Source hash"))
     catalog_hash = models.CharField(max_length=64, verbose_name=_("Catalog hash"))
     matrix_hash = models.CharField(max_length=64, verbose_name=_("Matrix hash"))
+    catalog_payload = models.BinaryField(blank=True, default=b"", editable=False)
+    matrix_payload = models.BinaryField(blank=True, default=b"", editable=False)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ["-version_year", "-version_minor", "-created_at"]
         verbose_name = _("SCF reference edition")
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.version_year and not self.version_minor:
+            from compliance.scf_versioning import parse_scf_version
+
+            self.version_year, self.version_minor = parse_scf_version(self.version)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"SCF {self.version}"
@@ -31,10 +42,24 @@ class SCFCatalogEntry(ImmutableCatalogModel, TimeStampedUUIDModel):
     materiality = models.JSONField(default=dict, verbose_name=_("Source materiality"))
     source_order = models.PositiveSmallIntegerField(default=0, verbose_name=_("Display order"))
     source_row = models.PositiveSmallIntegerField(verbose_name=_("Source row"))
+    translation_hash = models.CharField(
+        max_length=64, blank=True, db_index=True, verbose_name=_("Translation hash")
+    )
 
     class Meta:
         abstract = True
         ordering = ["edition__version", "source_order", "code"]
+
+    def save(self, *args, **kwargs):
+        if self._state.adding and not self.translation_hash:
+            from compliance.scf_versioning import reference_entry_translation_hash
+
+            self.translation_hash = reference_entry_translation_hash(
+                grouping=self.grouping,
+                title=self.title,
+                description=self.description,
+            )
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"SCF {self.edition.version} · {self.code} — {self.title}"

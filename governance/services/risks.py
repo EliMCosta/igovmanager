@@ -859,9 +859,15 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
         .select_related("program_control__control", "risk")
         .order_by("risk_id", "pk")
     )
+    from compliance.services.scf_equivalence import resolve_target_control
+
     for link in links:
         old_id = str(link.program_control_id)
         replacement = current.get(link.program_control.control.code)
+        if replacement is None:
+            target_ctrl, _ = resolve_target_control(link.program_control.control, baseline.release)
+            if target_ctrl is not None:
+                replacement = current.get(target_ctrl.code)
         if replacement:
             existing = GovernanceRiskControl.objects.filter(
                 risk=link.risk, program_control=replacement

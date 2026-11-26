@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError
-from django.db.models.signals import m2m_changed, pre_delete
+from django.db import connections, router
+from django.db.migrations.recorder import MigrationRecorder
+from django.db.models.signals import m2m_changed, post_migrate, pre_delete
 from django.dispatch import receiver
 from django.utils.translation import gettext
 
@@ -163,3 +165,22 @@ def connect_archive_deletion_guards():
 
 
 connect_archive_deletion_guards()
+
+
+@receiver(post_migrate)
+def ensure_latest_scf_catalog(sender, using, plan=None, **kwargs):
+    """Ensure the latest bundled SCF edition is installed on fresh installs and upgrades."""
+    if sender.name != "compliance" or any(backwards for _migration, backwards in plan or ()):
+        return
+    from compliance.models import SCFCatalogRelease
+
+    if not router.allow_migrate_model(using, SCFCatalogRelease):
+        return
+    applied = MigrationRecorder(connections[using]).applied_migrations()
+    if ("compliance", "0021_scf_catalog_translations") not in applied:
+        return
+    from compliance.services.scf_loader import latest_bundled_version, sync_scf_edition
+
+    if latest_bundled_version() is None:
+        return
+    sync_scf_edition(using=using)

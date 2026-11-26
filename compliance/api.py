@@ -48,6 +48,7 @@ from compliance.models import (
     ResponsibilityKind,
     SCFCatalogImport,
     SCFCatalogRelease,
+    SCFCatalogTranslationKind,
     SCFControl,
     SCFDomain,
     SCFReferenceSource,
@@ -154,6 +155,11 @@ from compliance.services.programs import (
     discard_baseline,
     rebuild_baseline_controls,
 )
+from compliance.services.scf_translations import (
+    attach_control_translations,
+    attach_translations,
+    matching_translated_hashes,
+)
 from compliance.services.workflow import (
     add_assessment_test,
     approve_assessment,
@@ -201,6 +207,22 @@ class DomainViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
             queryset = queryset.filter(release_id=serializers.UUIDField().run_validation(release))
         return queryset
 
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            attach_translations(page, SCFCatalogTranslationKind.DOMAIN)
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        items = list(queryset)
+        attach_translations(items, SCFCatalogTranslationKind.DOMAIN)
+        return Response(self.get_serializer(items, many=True).data)
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        attach_translations([instance], SCFCatalogTranslationKind.DOMAIN)
+        return Response(self.get_serializer(instance).data)
+
 
 @extend_schema_view(
     list=extend_schema(
@@ -228,8 +250,28 @@ class ControlViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
         if domain := self.request.query_params.get("domain"):
             queryset = queryset.filter(domain__code=domain)
         if query := self.request.query_params.get("q"):
-            queryset = queryset.filter(Q(code__icontains=query) | Q(title__icontains=query))
+            matched_hashes = matching_translated_hashes(SCFCatalogTranslationKind.CONTROL, query)
+            q_filter = Q(code__icontains=query) | Q(title__icontains=query)
+            if matched_hashes:
+                q_filter |= Q(translation_hash__in=matched_hashes)
+            queryset = queryset.filter(q_filter)
         return queryset
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        page = self.paginate_queryset(queryset)
+        if page is not None:
+            attach_control_translations(page, include_domains=True, include_objectives=True)
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+        items = list(queryset)
+        attach_control_translations(items, include_domains=True, include_objectives=True)
+        return Response(self.get_serializer(items, many=True).data)
+
+    def retrieve(self, request, *args, **kwargs):
+        instance = self.get_object()
+        attach_control_translations([instance], include_domains=True, include_objectives=True)
+        return Response(self.get_serializer(instance).data)
 
 
 @extend_schema_view(list=extend_schema(parameters=[OpenApiParameter("release", OpenApiTypes.UUID)]))

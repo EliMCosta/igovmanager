@@ -1,0 +1,100 @@
+{% extends "management/base.html" %}
+{% load i18n igovmanager %}
+{% block title %}{{ entry.reference_code }} · {{ entry.language }}{% endblock %}
+{% block content %}
+<header class="page-header content-heading">
+  <div class="page-header-main">
+    <span class="page-header-eyebrow">{{ entry.get_entity_kind_display }} · SCF {{ entry.latest_edition|default:"—" }} · {{ entry.language }}</span>
+    <h1>{{ entry.reference_code|record_code }} — {% translate "Local translation" %}</h1>
+    <p class="page-header-description">
+      {% if entry.status == 'TRANSLATED' %}
+        <span class="ui-badge ui-tone-success">{% translate "Translated" %}</span>
+      {% else %}
+        <span class="ui-badge ui-tone-secondary">{% translate "Original (pending)" %}</span>
+      {% endif %}
+      {% if entry.updated_by %}
+        · {% translate "Last updated by" %} {{ entry.updated_by.get_full_name|default:entry.updated_by.username }}
+      {% endif %}
+    </p>
+  </div>
+  <div class="page-header-actions">
+    <a class="ui-button" href="{% scope_link %}{{ next_url|default:list_url }}{% endscope_link %}">{% translate "Back" %}</a>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+{% if error %}
+<div class="ui-alert ui-tone-danger mb-4" role="alert">{{ error }}</div>
+{% endif %}
+
+{% if hint and hint_rows %}
+<details class="panel mb-4">
+  <summary>{% translate "Previous translation available from an earlier SCF edition" %} ({{ hint.latest_edition|default:"—" }})</summary>
+  <dl class="detail-grid mt-3">
+    {% for row in hint_rows %}
+    <div class="detail-field-wide">
+      <dt>{{ row.label }}</dt>
+      <dd class="detail-prose" lang="{{ hint.language }}">{{ row.value }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</details>
+{% endif %}
+
+<form method="post" class="panel">
+  {% csrf_token %}
+  {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+
+  {% for field in scalar_fields %}
+  <div class="detail-grid mb-4">
+    <div>
+      <label class="ui-label">{{ field.label }} ({% translate "Official English original" %})</label>
+      <div class="detail-prose text-muted" lang="en">{{ field.original|default:"—" }}</div>
+    </div>
+    <div>
+      <label class="ui-label" for="{{ field.input_name }}">{{ field.label }} ({{ entry.language }})</label>
+      {% if field.multiline %}
+      <textarea id="{{ field.input_name }}" name="{{ field.input_name }}" rows="5" class="ui-textarea" lang="{{ entry.language }}"{% if not can_manage %} readonly{% endif %}>{{ field.value }}</textarea>
+      {% else %}
+      <input id="{{ field.input_name }}" name="{{ field.input_name }}" type="text" class="ui-input" value="{{ field.value }}" lang="{{ entry.language }}"{% if not can_manage %} readonly{% endif %}>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+
+  {% for section in dict_sections %}
+  <h2 class="text-base mt-4 mb-3">{{ section.label }}</h2>
+  {% for row in section.rows %}
+  <div class="detail-grid mb-3">
+    <div>
+      <label class="ui-label">{{ row.subkey }} ({% translate "Official English original" %})</label>
+      <div class="detail-prose text-muted" lang="en">{{ row.original|default:"—" }}</div>
+    </div>
+    <div>
+      <label class="ui-label" for="{{ row.input_name }}">{{ row.subkey }} ({{ entry.language }})</label>
+      <textarea id="{{ row.input_name }}" name="{{ row.input_name }}" rows="3" class="ui-textarea" lang="{{ entry.language }}"{% if not can_manage %} readonly{% endif %}>{{ row.value }}</textarea>
+    </div>
+  </div>
+  {% endfor %}
+  {% endfor %}
+
+  {% if can_manage %}
+  <div class="mt-4">
+    <label class="ui-checkbox">
+      <input type="checkbox" name="mark_translated" value="1"{% if entry.status == 'TRANSLATED' %} checked{% endif %}>
+      <span>{% translate "Mark as translated even if text matches the original English" %}</span>
+    </label>
+  </div>
+  <div class="page-header-actions mt-4">
+    <button type="submit" name="action" value="save" class="ui-button ui-button-primary">{% translate "Save translation" %}</button>
+    <button type="submit" name="action" value="save_next" class="ui-button">{% translate "Save and open next pending" %}</button>
+    {% if entry.status == 'TRANSLATED' %}
+    <button type="submit" name="action" value="reset" class="ui-button">{% translate "Restore original English" %}</button>
+    {% endif %}
+  </div>
+  {% endif %}
+</form>
+
+{% include "compliance/_attribution.html" %}
+{% endblock %}
+{% block local_navigation %}{% endblock %}

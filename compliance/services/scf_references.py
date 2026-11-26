@@ -1,5 +1,6 @@
 """Read-only, version-exact resolution of bundled SCF catalogs and matrices."""
 
+import gzip
 import hashlib
 import json
 import re
@@ -11,8 +12,20 @@ from django.db.models import Q
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from compliance.models import SCFControl, SCFReferenceEdition, SCFRiskCatalogEntry, SCFThreatCatalogEntry
+from compliance.models import (
+    SCFCatalogTranslationKind,
+    SCFControl,
+    SCFReferenceEdition,
+    SCFRiskCatalogEntry,
+    SCFThreatCatalogEntry,
+)
 from compliance.permissions import can_access_compliance
+from compliance.services.scf_translations import (
+    attach_translations,
+    matching_translated_hashes,
+    resolve_field,
+    resolve_lang,
+)
 from core.module_access import availability_for_request
 
 ROOT = Path(__file__).resolve().parent.parent / "reference_data"
@@ -24,6 +37,15 @@ MATERIALITY_LABELS = {
     "total_equity_1_percent": _("≥ 1% of total equity"),
     "total_revenue_0_5_percent": _("≥ 0.5% of total revenue"),
 }
+
+
+def _build_inverse(matrix):
+    inverse = {}
+    for code, buckets in matrix.items():
+        for rating in RATINGS:
+            for control in buckets[rating]:
+                inverse.setdefault(control, {})[code] = rating
+    return inverse
 
 
 @lru_cache(maxsize=16)
@@ -40,17 +62,50 @@ def bundle(version):
             if hashlib.sha256(raw).hexdigest() != manifest["files"][name]:
                 raise ValueError(f"SCF data hash mismatch: {name}")
             content[name] = json.loads(raw)
-        inverse = {}
-        for code, buckets in content["matrix.json"].items():
-            for rating in RATINGS:
-                for control in buckets[rating]:
-                    inverse.setdefault(control, {})[code] = rating
-        return manifest, content["catalog.json"], content["matrix.json"], inverse
+        return (
+            manifest,
+            content["catalog.json"],
+            content["matrix.json"],
+            _build_inverse(content["matrix.json"]),
+        )
     except (OSError, ValueError, KeyError) as exc:
         raise ImproperlyConfigured(f"SCF {version} reference assets are missing or invalid") from exc
 
 
+@lru_cache(maxsize=16)
+def _stored_bundle(version, source_hash, catalog_hash, matrix_hash, catalog_payload, matrix_payload):
+    try:
+        catalog_raw = gzip.decompress(catalog_payload)
+        matrix_raw = gzip.decompress(matrix_payload)
+        if hashlib.sha256(catalog_raw).hexdigest() != catalog_hash:
+            raise ValueError("SCF stored catalog hash mismatch")
+        if hashlib.sha256(matrix_raw).hexdigest() != matrix_hash:
+            raise ValueError("SCF stored matrix hash mismatch")
+        catalog = json.loads(catalog_raw)
+        matrix = json.loads(matrix_raw)
+    except (OSError, ValueError, KeyError) as exc:
+        raise ImproperlyConfigured(f"SCF {version} stored reference assets are invalid") from exc
+    manifest = {
+        "version": version,
+        "files": {
+            "source.xlsx": source_hash,
+            "catalog.json": catalog_hash,
+            "matrix.json": matrix_hash,
+        },
+    }
+    return manifest, catalog, matrix, _build_inverse(matrix)
+
+
 def edition_bundle(edition):
+    if edition.catalog_payload and edition.matrix_payload:
+        return _stored_bundle(
+            edition.version,
+            edition.source_hash,
+            edition.catalog_hash,
+            edition.matrix_hash,
+            bytes(edition.catalog_payload),
+            bytes(edition.matrix_payload),
+        )
     result = bundle(edition.version)
     files = result[0]["files"]
     if (edition.source_hash, edition.catalog_hash, edition.matrix_hash) != (
@@ -62,16 +117,30 @@ def edition_bundle(edition):
     return result
 
 
-def entries(kind, params):
+def default_edition():
+    return SCFReferenceEdition.objects.order_by("-version_year", "-version_minor", "-created_at").first()
+
+
+def entries(kind, params, *, default_to_latest=False):
     query = KINDS[kind].objects.select_related("edition")
-    if version := params.get("edition", "").strip():
+    version = (params.get("edition") or "").strip()
+    if version == "all":
+        pass
+    elif version == "latest" or (not version and default_to_latest):
+        latest = default_edition()
+        if latest is not None:
+            query = query.filter(edition=latest)
+    elif version:
         query = query.filter(edition__version=version)
-    if grouping := params.get("grouping", "").strip():
+    if grouping := (params.get("grouping") or "").strip():
         query = query.filter(grouping=grouping)
-    if text := params.get("q", "").strip():
-        query = query.filter(
-            Q(code__icontains=text) | Q(title__icontains=text) | Q(description__icontains=text)
-        )
+    if text := (params.get("q") or "").strip():
+        entity_kind = SCFCatalogTranslationKind.RISK if kind == "risks" else SCFCatalogTranslationKind.THREAT
+        matched_hashes = matching_translated_hashes(entity_kind, text)
+        q_filter = Q(code__icontains=text) | Q(title__icontains=text) | Q(description__icontains=text)
+        if matched_hashes:
+            q_filter |= Q(translation_hash__in=matched_hashes)
+        query = query.filter(q_filter)
     return query
 
 
@@ -97,16 +166,21 @@ def link_controls(rows, edition, request):
         "compliance:control-detail"
     ):
         return rows
-    controls = SCFControl.objects.filter(
-        release__version=edition.version, code__in=[r["code"] for r in rows]
-    ).order_by("release__is_builtin", "release__created_at", "pk")
-    ids = {c.code: c.pk for c in controls}
+    controls = list(
+        SCFControl.objects.filter(
+            release__version=edition.version, code__in=[r["code"] for r in rows]
+        ).order_by("release__is_builtin", "release__created_at", "pk")
+    )
+    attach_translations(controls, SCFCatalogTranslationKind.CONTROL)
+    by_code = {c.code: c for c in controls}
     return [
         {
             **row,
-            "control_id": ids.get(row["code"]),
-            "url": reverse("compliance:control-detail", args=[ids[row["code"]]])
-            if row["code"] in ids
+            "title": resolve_field(by_code[row["code"]], "title") if row["code"] in by_code else row["title"],
+            "lang": resolve_lang(by_code[row["code"]]) if row["code"] in by_code else "en",
+            "control_id": by_code[row["code"]].pk if row["code"] in by_code else None,
+            "url": reverse("compliance:control-detail", args=[by_code[row["code"]].pk])
+            if row["code"] in by_code
             else "",
         }
         for row in rows

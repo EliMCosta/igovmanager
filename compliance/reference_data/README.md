@@ -2,49 +2,84 @@
 
 Original Secure Controls Framework® (SCF) content, © Secure Controls Framework Council, LLC,
 used under [CC BY-ND 4.0](https://creativecommons.org/licenses/by-nd/4.0/).
+Official source workbooks: <https://github.com/securecontrolsframework/securecontrolsframework>.
 Source and terms: <https://securecontrolsframework.com/terms-and-conditions>.
 The SCF Council does not endorse iGovManager.
 
-Each edition retains the unchanged source workbook and SHA-256 manifest. JSON files
-are a deterministic extraction for storage and presentation; source wording, codes,
+Each edition retains a SHA-256 manifest referencing the unchanged source workbook. JSON/gzip
+files are a deterministic extraction for storage and presentation; source wording, codes,
 line breaks and ratings are preserved. Institutional assessments and decisions are
 separate records. This third-party content is licensed separately from application code.
+`.dockerignore` excludes `compliance/reference_data/*/source.xlsx` from runtime container images;
+requests, migrations, and workers read verified JSON/gzip assets only.
+
+## Onboarding a new SCF edition
+
+Official Excel workbooks are published at
+<https://github.com/securecontrolsframework/securecontrolsframework>.
+
+### Option A — Directly through the UI (zero CLI / zero deploy)
+
+Users with global `compliance.catalog.import` permission can upload the official `.xlsx`
+workbook at **Compliance → SCF catalog → Import SCF workbook**:
+
+1. Defensive ZIP/XML hardening blocks non-OOXML files, zip bombs, path traversal, and
+   `<!DOCTYPE` / `<!ENTITY` declarations before `openpyxl` opens the workbook.
+2. An asynchronous worker job (`compliance.catalog.validate_xlsx`) auto-detects sheets and
+   headers, extracts all controls, assessment objectives, risks, threats, and matrices, and
+   computes both diffs and automatic **content-equality equivalences** (`SCFControlEquivalence`
+   and `SCFObjectiveEquivalence`) against the latest installed edition that precedes the workbook.
+3. If a future SCF release renames a required worksheet or column, the batch pauses in
+   `NEEDS_MAPPING` so the administrator can map only the renamed header in the UI and re-validate.
+4. Once `VALIDATED`, the administrator reviews the summary, diff, and auto-mapped renamed controls
+   and confirms publication (`compliance.catalog.install_xlsx`). If another publication changes
+   the predecessor, the worker prepares a fresh preview for confirmation. Publication stores
+   the edition, risk and threat matrices, and reviewed mappings atomically. The newest edition
+   becomes the default active catalog in the UI.
+
+### Option B — Bundled release preparation (development / CI)
+
+To bundle an edition directly with an application release:
+
+```sh
+DJANGO_SETTINGS_MODULE=tests.settings.sqlite python -m compliance.reference_data.extract_scf_edition \
+  path/to/secure-controls-framework-scf-2026-4.xlsx \
+  --version 2026.4 \
+  --previous 2026.3
+```
+
+No new per-edition Django data migration is required:
+
+- **Fresh installations:** `manage.py migrate` triggers `compliance`'s `post_migrate` sync hook,
+  installing **only the newest bundled edition** (and skipping historical `2026.3` seeders when
+  a newer edition is bundled).
+- **Upgrades of existing installations:** all prior `SCFCatalogRelease` and `SCFReferenceEdition`
+  rows — along with their baselines, assessments, findings, normatives, and self-contained
+  risk/threat matrices stored in PostgreSQL — remain completely untouched, while `post_migrate`
+  adds the new edition alongside them.
+- **Logical active edition in the UI:** the newest built-in edition (by numeric `(year, minor)`)
+  automatically becomes the default active catalog for new baselines, new guiding documents, and
+  the risk/threat reference list; prior editions remain labeled as historical and fully readable.
+- **Verification CLI:** run `python manage.py sync_scf_catalogs --check` (or `--check --offline`
+  during image validation) to verify manifests, hashes, and database sync state.
+
+Never overwrite a published edition in the database. Historical `SCFReferenceEdition` rows store
+their compressed `catalog.json` and `matrix.json` payloads in PostgreSQL so older editions remain
+fully auditable when later images ship only the newest bundle. The first upgrade through migration
+`0019` must still include the verified `catalog.json` and `matrix.json` for every existing reference
+edition. The migration copies those assets into the database and stops if they are missing or differ
+from the recorded hashes.
+
+## Reproducing historical 2026.3 assets
 
 Reproduce 2026.3 with:
 
 ```sh
 python -m compliance.reference_data.extract_scf_catalog compliance/reference_data/2026.3/source.xlsx
-```
-
-Never overwrite a published edition. Ship additional editions with new data migrations,
-retaining old assets and referenced identities. Requests and migrations read JSON, not Excel.
-
-## Complete control editions shipped with the application
-
-The complete 2026.3 control catalog is installed by `compliance.0008` during
-`migrate`. No user, network access, CSV fixture, or running worker is required.
-`controls.json.gz` contains every normalized control field, all profile/external
-mappings and ERL/risk/threat relationships, plus all 431 original source columns
-and their cell values. Its SHA-256 is pinned in the migration and the manifest.
-The release retains the workbook hash as its source identity.
-
-The same workbook contains 6,446 assessment objectives. The catalog extraction
-command above also reproduces `objectives.json.gz` from the Assessment Objectives
-tab. Migration `compliance.0010` installs this hash-checked asset against the
-built-in release and preserves each objective's wording, metadata and worksheet row.
-Preserved imports with the same version number retain their own content.
-
-Build the additional release asset with Django configured (development only):
-
-```sh
 DJANGO_SETTINGS_MODULE=tests.settings.sqlite python -m compliance.reference_data.extract_scf_controls compliance/reference_data/2026.3/source.xlsx
 ```
 
-New SCF editions require new immutable assets and a new data migration. Freeze the
-loader in that migration; do not import the current parser or current model classes
-from historical migrations. Publish the complete asset in the application image
-before running migrations. Catalog content is never downloaded or parsed from
-Excel during installation, upgrade, requests, or worker execution.
+## Preservation & legacy imports
 
 Each release is identified by UUID and origin. Existing imported releases retain
 their UUIDs, importer, source hash, contents, and every institutional link. A legacy
@@ -53,14 +88,11 @@ identify `Built-in` and `Preserved import`. Upgrades never switch a baseline's
 release or rewrite an assessment, procedure, evidence, snapshot, or audit event.
 The source reference catalog links to builtin controls when both origins exist.
 
-SCF upload and confirmation endpoints no longer exist. Historical import lists,
-details and read-only API records remain accessible under their existing read
-permissions. Pending legacy jobs drain as retired, without changing import records
-or catalogs. Reconciliation cancels obsolete confirmation tasks while retaining
-their identities, links and activity history. Legacy importer fixtures live only
-under `tests/support`, for preservation regressions and disposable scenarios.
+Legacy CSV upload and confirmation routes remain retired; historical CSV import records
+(`import_format=CSV_LEGACY`) stay read-only and their legacy queued jobs drain as retired.
+Only hardened official `.xlsx` workbook imports (`import_format=XLSX`) can be validated and
+published via the UI.
 
-Reversing the data migration deliberately keeps all catalog rows. A schema
-downgrade to unique version numbers can be blocked when both origins exist;
-recover the matching pre-upgrade backup for a full application rollback instead
-of deleting catalogs or repointing their links.
+Reversing a data migration deliberately keeps all catalog rows. Recover the matching
+pre-upgrade backup for a full application rollback instead of deleting catalogs or
+repointing their links.

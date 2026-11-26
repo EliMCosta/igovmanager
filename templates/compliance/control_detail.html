@@ -1,12 +1,28 @@
 {% extends "management/base.html" %}
-{% load i18n igovmanager %}
+{% load i18n igovmanager scf_translations %}
 {% block title %}{{ control.code }}{% endblock %}{% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
-    <span class="page-header-eyebrow">{{ control.release }} · {{ control.domain.code|record_code }}</span>
-    <h1>{{ control.code|record_code }} — {% if control.release.is_builtin %}<span lang="en">{{ control.title }}</span>{% else %}{{ control.title }}{% endif %}</h1>
-    <p class="page-header-description detail-prose"{% if control.release.is_builtin %} lang="en"{% endif %}>{{ control.description }}</p>
+    <span class="page-header-eyebrow">{{ control.release }} · {{ control.domain.code|record_code }}{% if control|scf_is_translated %} · <span class="ui-badge ui-tone-info">{% translate "Local translation" %} ({{ control|scf_lang }})</span>{% endif %}</span>
+    <h1>{{ control.code|record_code }} — {% if control.release.is_builtin %}<span lang="{{ control|scf_lang }}">{{ control|scf_text:"title" }}</span>{% else %}{{ control|scf_text:"title" }}{% endif %}</h1>
+    <p class="page-header-description detail-prose"{% if control.release.is_builtin %} lang="{{ control|scf_lang }}"{% endif %}>{{ control|scf_text:"description" }}</p>
+    {% if control|scf_is_translated %}
+    <details class="mt-2">
+      <summary class="text-sm text-muted">{% translate "View original in English (SCF)" %}</summary>
+      <div class="mt-2 text-sm text-muted" lang="en">
+        <p><strong>{{ control.title }}</strong></p>
+        <p class="detail-prose">{{ control.description }}</p>
+      </div>
+    </details>
+    {% endif %}
   </div>
+  {% if can_manage_translations and active_translation_lang %}
+  <div class="page-header-actions">
+    <a class="ui-button" href="{% scope_link %}{% url 'compliance:catalog-translation-jump' 'control' control.pk %}?language={{ active_translation_lang }}&next={{ request.get_full_path|urlencode }}{% endscope_link %}">
+      {% if control|scf_is_translated %}{% translate "Edit translation" %}{% else %}{% translate "Translate control" %}{% endif %}
+    </a>
+  </div>
+  {% endif %}
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
@@ -50,15 +66,15 @@
   <div class="detail-layout-main">
     <div class="panel">
       <h2 class="text-base">{% translate "Basic criterion" %}</h2>
-      <p class="detail-prose"{% if control.release.is_builtin and control.question %} lang="en"{% endif %}>{{ control.question|default:_("Not informed.") }}</p>
+      <p class="detail-prose"{% if control.release.is_builtin and control.question %} lang="{{ control|scf_lang }}"{% endif %}>{{ control|scf_text:"question"|default:_("Not informed.") }}</p>
       {# The criteria keep the catalog's line breaks, so each bullet starts its own line. #}
       <h2 class="text-base">{% translate "SCR-CMM 0–5 criteria" %}</h2>
-      {% for level,text in control.maturity_criteria.items %}
-      <p class="detail-prose"><strong>{% translate "Level" %} {{ level }}:</strong> {% if control.release.is_builtin and text %}<span lang="en">{{ text }}</span>{% else %}{{ text|default:"—" }}{% endif %}</p>
+      {% for level,text in control|scf_dict_items:"maturity_criteria" %}
+      <p class="detail-prose"><strong>{% translate "Level" %} {{ level }}:</strong> {% if control.release.is_builtin and text %}<span lang="{{ control|scf_lang }}">{{ text }}</span>{% else %}{{ text|default:"—" }}{% endif %}</p>
       {% endfor %}
       <h2 class="text-base">{% translate "Possible solutions" %}</h2>
-      {% for size,text in control.solutions.items %}
-      <p class="detail-prose"><strong{% if control.release.is_builtin %} lang="en"{% endif %}>{{ size }}:</strong> {% if control.release.is_builtin and text %}<span lang="en">{{ text }}</span>{% else %}{{ text|default:"—" }}{% endif %}</p>
+      {% for size,text in control|scf_dict_items:"solutions" %}
+      <p class="detail-prose"><strong{% if control.release.is_builtin %} lang="en"{% endif %}>{{ size }}:</strong> {% if control.release.is_builtin and text %}<span lang="{{ control|scf_lang }}">{{ text }}</span>{% else %}{{ text|default:"—" }}{% endif %}</p>
       {% endfor %}
     </div>
     {% with objectives=control.assessment_objectives.all %}
@@ -67,7 +83,12 @@
       <summary>{% translate "SCF assessment objectives" %} ({{ objectives|length }})</summary>
       <dl class="mt-3">
         {% for objective in objectives %}
-        <dt>{{ objective.code|record_code }}</dt>
+        <dt>
+          {{ objective.code|record_code }}
+          {% if can_manage_translations and active_translation_lang %}
+          · <a class="text-sm" href="{% scope_link %}{% url 'compliance:catalog-translation-jump' 'objective' objective.pk %}?language={{ active_translation_lang }}&next={{ request.get_full_path|urlencode }}{% endscope_link %}">{% if objective|scf_is_translated %}{% translate "Edit translation" %}{% else %}{% translate "Translate" %}{% endif %}</a>
+          {% endif %}
+        </dt>
         <dd>{% include "compliance/_scf_objective_statement.html" with english=control.release.is_builtin %}</dd>
         {% endfor %}
       </dl>

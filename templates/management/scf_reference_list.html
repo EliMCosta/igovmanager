@@ -1,4 +1,4 @@
-{% extends "management/base.html" %}{% load i18n igovmanager %}
+{% extends "management/base.html" %}{% load i18n igovmanager scf_translations %}
 {% block title %}{% translate "SCF catalogs" %}{% endblock %}
 {% block content %}
 <header class="page-header"><div class="page-header-main">
@@ -12,7 +12,7 @@
   <div class="filter-search"><label class="sr-only" for="scf-query">{% translate "Search" %}</label><input type="search" class="ui-input" id="scf-query" name="q" value="{{ request.GET.q }}" placeholder="{% translate 'Code, title or description' %}"></div>
   {% include "management/_filter_apply.html" %}
   <details class="filter-options"><summary>{% translate "Filters" %}</summary><div class="filter-options-body"><div class="filter-fields">
-    <div class="filter-field"><label class="ui-label" for="scf-edition">{% translate "Edition" %}</label><select class="ui-select" id="scf-edition" name="edition"><option value="">{% translate "All" %}</option>{% for edition in editions %}<option value="{{ edition.version }}"{% if request.GET.edition == edition.version %} selected{% endif %}>{{ edition }}</option>{% endfor %}</select></div>
+    <div class="filter-field"><label class="ui-label" for="scf-edition">{% translate "Edition" %}</label><select class="ui-select" id="scf-edition" name="edition">{% for edition in editions %}<option value="{{ edition.version }}"{% if selected_edition == edition.version %} selected{% endif %}>{{ edition }}{% if active_edition and edition.pk == active_edition.pk %} ({% translate "Current" %}){% elif editions|length > 1 %} ({% translate "Historical" %}){% endif %}</option>{% endfor %}{% if editions|length > 1 %}<option value="all"{% if selected_edition == 'all' %} selected{% endif %}>{% translate "All editions" %}</option>{% endif %}</select></div>
     <div class="filter-field"><label class="ui-label" for="scf-grouping">{% translate "Grouping" %}</label><select class="ui-select" id="scf-grouping" name="grouping"><option value="">{% translate "All" %}</option>{% for grouping in groupings %}<option value="{{ grouping }}"{% if request.GET.grouping == grouping %} selected{% endif %} lang="en">{{ grouping }}</option>{% endfor %}</select></div>
   </div><a class="filter-clear" href="{% scope_link %}{% url 'management:scf-reference-kind-list' kind %}{% endscope_link %}">{% translate "Clear filters" %}</a></div></details>
 </form>
@@ -22,8 +22,8 @@
   <thead><tr><th scope="col">{% translate "Code" %}</th><th scope="col">{% translate "Title" %}</th><th scope="col">{% translate "Grouping" %}</th><th scope="col">{% translate "Edition" %}</th></tr></thead>
   <tbody>{% for item in page %}<tr>
     <td data-label="{% translate 'Code' %}"><a class="record-link" href="{% scope_link %}{% url 'management:scf-reference-detail' kind item.pk %}{% endscope_link %}">{{ item.code|record_code }}</a></td>
-    <td data-label="{% translate 'Title' %}" lang="en">{{ item.title }}</td>
-    <td data-label="{% translate 'Grouping' %}" lang="en">{{ item.grouping }}</td><td data-label="{% translate 'Edition' %}">{{ item.edition.version }}</td>
+    <td data-label="{% translate 'Title' %}" lang="{{ item|scf_lang }}">{{ item|scf_text:"title" }}</td>
+    <td data-label="{% translate 'Grouping' %}" lang="{{ item|scf_lang }}">{{ item|scf_text:"grouping" }}</td><td data-label="{% translate 'Edition' %}">{{ item.edition.version }}</td>
   </tr>{% empty %}<tr><td colspan="4">{% translate "No references found for these filters." %}</td></tr>{% endfor %}</tbody>
 </table></div>
 {% include "management/_pagination.html" %}

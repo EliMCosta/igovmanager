@@ -1,6 +1,6 @@
 {% extends "management/base.html" %}
 {% load compliance_lifecycle i18n semantic_versions %}
-{% load igovmanager static %}
+{% load igovmanager scf_translations static %}
 {% block title %}{{ finding.display_title }}{% endblock %}
 {% block content %}
 {% archive_notice finding %}
@@ -193,7 +193,7 @@
       {% endif %}{% if control_choices is not None %}{% module_link "compliance:finding-link-controls" hide %}
       <details id="finding-link-controls" tabindex="-1">
         <summary class="ui-button ui-button-small ui-button-secondary">{% include "_action_icon.html" with name="link" label=_("Link controls") %}</summary>
-        <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:finding-link-controls' finding.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="finding-controls">{% translate "Related controls" %}</label><select class="ui-select" id="finding-controls" name="controls" multiple data-searchable="true">{% for control in control_choices %}<option value="{{ control.pk }}"{% if control.pk in linked_control_ids %} selected{% endif %}>{{ control.code }} — {{ control.title|truncatechars:80 }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-small ui-button-primary mt-2">{% include "_action_icon.html" with name="save" label=_("Save") %}</button></form>
+        <form method="post" class="mt-2" action="{% scope_link %}{% url 'compliance:finding-link-controls' finding.pk %}{% endscope_link %}">{% csrf_token %}<label class="ui-label" for="finding-controls">{% translate "Related controls" %}</label><select class="ui-select" id="finding-controls" name="controls" multiple data-searchable="true">{% for control in control_choices %}<option value="{{ control.pk }}"{% if control.pk in linked_control_ids %} selected{% endif %}>{{ control.code }} — {{ control|scf_text:"title"|truncatechars:80 }}</option>{% endfor %}</select><button type="submit" class="ui-button ui-button-small ui-button-primary mt-2">{% include "_action_icon.html" with name="save" label=_("Save") %}</button></form>
       </details>
       {% endmodule_link %}{% endif %}
     </section>

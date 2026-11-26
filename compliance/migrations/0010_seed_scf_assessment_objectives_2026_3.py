@@ -14,6 +14,25 @@ OBJECTIVES_HASH = "dbc2a1418d4141a497e70d637de8ba07cc3cb7fa243c0f9a891cebb3217f7
 
 def seed(apps, schema_editor):
     alias = schema_editor.connection.alias
+    release = (
+        apps.get_model("compliance", "SCFCatalogRelease")
+        .objects.using(alias)
+        .filter(version=VERSION, is_builtin=True, source_hash=SOURCE_HASH)
+        .first()
+    )
+    if release is None:
+        base_dir = Path(__file__).resolve().parent.parent / "reference_data"
+        has_newer = base_dir.is_dir() and any(
+            entry.is_dir()
+            and (entry / "manifest.json").is_file()
+            and len(entry.name.split(".")) == 2
+            and all(p.isdigit() for p in entry.name.split("."))
+            and tuple(int(p) for p in entry.name.split(".")) > (2026, 3)
+            for entry in base_dir.iterdir()
+        )
+        if has_newer:
+            return
+        raise ValueError("Built-in SCF 2026.3 control catalog is missing")
     root = Path(__file__).resolve().parent.parent / "reference_data" / VERSION
     raw = (root / "objectives.json.gz").read_bytes()
     if hashlib.sha256(raw).hexdigest() != OBJECTIVES_HASH:
@@ -21,12 +40,6 @@ def seed(apps, schema_editor):
     data = json.loads(gzip.decompress(raw))
     if data["version"] != VERSION or len(data["objectives"]) != 6446:
         raise ValueError("Unexpected SCF assessment objective edition")
-
-    release = (
-        apps.get_model("compliance", "SCFCatalogRelease")
-        .objects.using(alias)
-        .get(version=VERSION, is_builtin=True, source_hash=SOURCE_HASH)
-    )
     controls = dict(
         apps.get_model("compliance", "SCFControl")
         .objects.using(alias)

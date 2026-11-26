@@ -229,12 +229,10 @@ def protect_guiding_document_control_mapping(
         return
     revisions = GuidingDocumentRevision.objects.all()
     if reverse:
-        revisions = (
-            revisions.filter(controls=instance) if pk_set is None else revisions.filter(pk__in=pk_set)
-        )
+        revisions = revisions.filter(controls=instance) if pk_set is None else revisions.filter(pk__in=pk_set)
     else:
         revisions = revisions.filter(pk=instance.pk)
-    states = revisions.select_for_update().values_list("state", flat=True)
+    states = revisions.order_by("pk").select_for_update(of=("self",)).values_list("state", flat=True)
     if any(
         state not in {GuidingDocumentRevisionState.DRAFT, GuidingDocumentRevisionState.RETURNED}
         for state in states

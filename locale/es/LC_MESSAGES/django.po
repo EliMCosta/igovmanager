@@ -80310,3 +80310,655 @@ msgstr "No se pueden mover tareas a un proyecto cerrado."
 
 msgid "This task is already in the task pool."
 msgstr "Esta tarea ya está en la bolsa de tareas."
+
+#, python-brace-format
+msgid ""
+"Active exceptions from the previous revision require explicit renewal on "
+"this draft: {codes}."
+msgstr ""
+"Las excepciones vigentes de la revisión anterior requieren renovación "
+"explícita en este borrador: {codes}."
+
+msgid "Active exceptions from the previous revision."
+msgstr "Excepciones vigentes de la revisión anterior."
+
+msgid "All editions"
+msgstr "Todas las ediciones"
+
+msgid "An XML worksheet exceeds the safety size limit."
+msgstr "Una hoja XML supera el límite de tamaño seguro."
+
+msgid "Auto-mapped renamed controls (identical content)"
+msgstr "Controles renombrados mapeados automáticamente (contenido idéntico)"
+
+msgid "Auto-mapped renumbered objectives"
+msgstr "Objetivos renumerados mapeados automáticamente"
+
+msgid "Automatic equivalences by identical content"
+msgstr "Equivalencias automáticas por contenido idéntico"
+
+msgid "Back to catalog"
+msgstr "Volver al catálogo"
+
+msgid ""
+"Built-in and imported SCF editions. Historical catalogs and their links "
+"are always preserved."
+msgstr ""
+"Ediciones SCF integradas e importadas. Los catálogos históricos y sus "
+"vínculos siempre se preservan."
+
+msgid "Canonical body hash"
+msgstr "Hash canónico del contenido"
+
+msgid "Compliance · SCF catalog"
+msgstr "Cumplimiento · Catálogo SCF"
+
+msgid "Confirm SCF import"
+msgstr "Confirmar importación del SCF"
+
+msgid "Confirm and publish edition"
+msgstr "Confirmar y publicar edición"
+
+msgid "Confirm publication"
+msgstr "Confirmar publicación"
+
+msgid "Confirmed mapping"
+msgstr "Mapeo confirmado"
+
+msgid "Control equivalence"
+msgstr "Equivalencia de control"
+
+#, python-brace-format
+msgid "Control {old} was automatically mapped to {new} (identical content)."
+msgstr "El control {old} se mapeó automáticamente a {new} (contenido idéntico)."
+
+#, python-brace-format
+msgid "Control {value0} is deprecated in SCF {value1} and should be reviewed."
+msgstr "El control {value0} está obsoleto en SCF {value1} y debe revisarse."
+
+#, python-brace-format
+msgid "Controls automatically mapped by identical content: {pairs}."
+msgstr "Controles mapeados automáticamente por contenido idéntico: {pairs}."
+
+#, python-brace-format
+msgid "Controls not found in SCF {version}: {codes}."
+msgstr "Controles no encontrados en SCF {version}: {codes}."
+
+#, python-brace-format
+msgid "Deprecated controls excluded in SCF {version}: {codes}."
+msgstr "Controles obsoletos excluidos en SCF {version}: {codes}."
+
+msgid ""
+"Edition published and set as the default active SCF catalog. Historical "
+"editions and baselines remain preserved."
+msgstr ""
+"Edición publicada y establecida como catálogo SCF activo predeterminado. "
+"Las ediciones históricas y líneas base permanecen preservadas."
+
+msgid "Equivalence overrides"
+msgstr "Anulaciones de equivalencia"
+
+msgid ""
+"Exceptions are not automatically copied across revisions; renew "
+"explicitly if still needed:"
+msgstr ""
+"Las excepciones no se copian automáticamente entre revisiones; renuévelas"
+" explícitamente si aún son necesarias:"
+
+msgid "Header mappings saved. Re-validation has been queued."
+msgstr "Mapeos de encabezados guardados. La revalidación se puso en cola."
+
+msgid "Historical"
+msgstr "Histórica"
+
+msgid "Historical CSV imports cannot be confirmed."
+msgstr "Las importaciones CSV históricas no pueden confirmarse."
+
+msgid "Historical CSV imports cannot be modified."
+msgstr "Las importaciones CSV históricas no pueden modificarse."
+
+msgid ""
+"Historical import record. Legacy CSV imports are read-only and cannot be "
+"resumed."
+msgstr ""
+"Registro histórico de importación. Las importaciones CSV heredadas son de"
+" solo lectura y no pueden reanudarse."
+
+msgid "Identical content"
+msgstr "Contenido idéntico"
+
+msgid "Identical control content"
+msgstr "Contenido de control idéntico"
+
+msgid "Import SCF workbook"
+msgstr "Importar libro SCF"
+
+msgid "Import and consult SCF catalogs"
+msgstr "Importar y consultar catálogos SCF"
+
+msgid "Import format"
+msgstr "Formato de importación"
+
+msgid "Import official SCF workbook (.xlsx)"
+msgstr "Importar libro oficial del SCF (.xlsx)"
+
+msgid "Installed release"
+msgstr "Edición instalada"
+
+msgid "Invalid SCF catalog version."
+msgstr "Versión del catálogo SCF no válida."
+
+msgid "Legacy CSV"
+msgstr "CSV heredado"
+
+msgid "Map SCF headers"
+msgstr "Mapear encabezados del SCF"
+
+msgid "Map renamed worksheets or columns"
+msgstr "Mapear hojas o columnas renombradas"
+
+msgid "Mapping overrides"
+msgstr "Anulaciones de mapeo"
+
+msgid "Match kind"
+msgstr "Tipo de coincidencia"
+
+msgid "Matched objectives"
+msgstr "Objetivos coincidentes"
+
+msgid "Needs column mapping"
+msgstr "Requiere mapeo de columnas"
+
+msgid "Official SCF Excel file (.xlsx)"
+msgstr "Archivo Excel oficial del SCF (.xlsx)"
+
+msgid ""
+"Only one .xlsx file is required. Existing editions, baselines, "
+"assessments, and findings remain untouched; once confirmed, the new "
+"edition becomes the default active catalog for new work."
+msgstr ""
+"Solo se requiere un archivo .xlsx. Las ediciones existentes, líneas base,"
+" evaluaciones y hallazgos permanecen intactos; tras la confirmación, la "
+"nueva edición pasa a ser el catálogo activo predeterminado para nuevos "
+"trabajos."
+
+msgid "Only validated SCF workbook imports can be published."
+msgstr "Solo se pueden publicar importaciones de libros SCF validadas."
+
+msgid "Open published catalog"
+msgstr "Abrir catálogo publicado"
+
+#, python-brace-format
+msgid ""
+"Pre-mapped {count} controls for SCF {version}. Review and submit for "
+"normal governance approval."
+msgstr ""
+"{count} controles premapeados para SCF {version}. Revise y envíe para la "
+"aprobación normal de gobernanza."
+
+#, python-format
+msgid "Prepare revision for SCF %(version)s"
+msgstr "Preparar revisión para SCF %(version)s"
+
+msgid ""
+"Publication confirmed. The new SCF edition is being installed in the "
+"background."
+msgstr ""
+"Publicación confirmada. La nueva edición del SCF se está instalando en "
+"segundo plano."
+
+msgid "Publish this SCF edition as the default active catalog?"
+msgstr "¿Publicar esta edición del SCF como catálogo activo predeterminado?"
+
+msgid ""
+"Publishing the validated SCF edition into the database. Reload this page "
+"shortly."
+msgstr ""
+"Publicando la edición validada del SCF en la base de datos. Recargue esta"
+" página en breve."
+
+msgid "Recent workbook imports"
+msgstr "Importaciones recientes de libros"
+
+msgid "Request exception"
+msgstr "Solicitar excepción"
+
+msgid "Requirement hash"
+msgstr "Hash del requisito"
+
+msgid ""
+"Review the validated summary, differences, and automatic content-"
+"equivalence mappings below. Confirming installs this edition alongside "
+"previous editions without altering any active baseline or historical "
+"record."
+msgstr ""
+"Revise el resumen validado, las diferencias y los mapeos automáticos por "
+"contenido equivalente a continuación. Confirmar instala esta edición "
+"junto a las anteriores sin alterar ninguna línea base activa ni registro "
+"histórico."
+
+#, python-format
+msgid "SCF %(version)s is available."
+msgstr "SCF %(version)s está disponible."
+
+msgid "SCF Excel workbook"
+msgstr "Libro Excel del SCF"
+
+msgid "SCF control equivalence"
+msgstr "Equivalencia de control SCF"
+
+msgid "SCF control equivalences"
+msgstr "Equivalencias de controles SCF"
+
+msgid "SCF objective equivalence"
+msgstr "Equivalencia de objetivo SCF"
+
+msgid "SCF objective equivalences"
+msgstr "Equivalencias de objetivos SCF"
+
+msgid "SCF workbook installation"
+msgstr "Instalación de libro SCF"
+
+msgid "SCF workbook validation"
+msgstr "Validación de libro SCF"
+
+#, python-brace-format
+msgid "SCF {version} is already installed in this environment."
+msgstr "SCF {version} ya está instalada en este entorno."
+
+msgid "Same code"
+msgstr "Mismo código"
+
+msgid "Save mapping and re-validate"
+msgstr "Guardar mapeo y revalidar"
+
+msgid "Select an official SCF Excel workbook (.xlsx)."
+msgstr "Seleccione un libro Excel oficial del SCF (.xlsx)."
+
+msgid "Select column"
+msgstr "Seleccionar columna"
+
+msgid "Select worksheet"
+msgstr "Seleccionar hoja"
+
+msgid ""
+"Some expected SCF titles were not automatically recognized in this "
+"workbook. Select the matching worksheet or column below and re-validate."
+msgstr ""
+"Algunos títulos esperados del SCF no se reconocieron automáticamente en "
+"este libro. Seleccione la hoja o columna correspondiente a continuación y"
+" revalide."
+
+msgid "Source control"
+msgstr "Control de origen"
+
+msgid "Source objective"
+msgstr "Objetivo de origen"
+
+msgid "Source release"
+msgstr "Edición de origen"
+
+msgid "Staged bundle"
+msgstr "Paquete preparado"
+
+msgid "Target control"
+msgstr "Control de destino"
+
+msgid "Target objective"
+msgstr "Objetivo de destino"
+
+msgid "Target release"
+msgstr "Edición de destino"
+
+msgid ""
+"Tests, configurations, normatives, risk links, and posture from the "
+"previous control will copy automatically to the new code."
+msgstr ""
+"Las pruebas, configuraciones, normativas, vínculos de riesgo y postura "
+"del control anterior se copiarán automáticamente al nuevo código."
+
+#, python-brace-format
+msgid "The Excel workbook exceeds the maximum allowed size ({limit} MB)."
+msgstr "El libro Excel supera el tamaño máximo permitido ({limit} MB)."
+
+msgid "The uploaded file is empty."
+msgstr "El archivo subido está vacío."
+
+msgid "The uploaded file is missing required Excel workbook structure."
+msgstr "Al archivo subido le falta la estructura obligatoria de un libro Excel."
+
+msgid "The uploaded file is not a valid .xlsx workbook."
+msgstr "El archivo subido no es un libro .xlsx válido."
+
+msgid "The workbook archive contains too many entries."
+msgstr "El archivo del libro contiene demasiadas entradas."
+
+msgid "The workbook archive contains unsafe entry paths."
+msgstr "El archivo del libro contiene rutas de entrada inseguras."
+
+msgid "The workbook contains disallowed XML entity or DOCTYPE declarations."
+msgstr "El libro contiene declaraciones XML ENTITY o DOCTYPE no permitidas."
+
+msgid "The workbook exceeds the uncompressed safety limit."
+msgstr "El libro supera el límite seguro de tamaño descomprimido."
+
+msgid "The workbook has an abnormal compression ratio and was rejected."
+msgstr "El libro tiene una relación de compresión anormal y fue rechazado."
+
+msgid "This import cannot accept mapping changes in its current state."
+msgstr "Esta importación no acepta cambios de mapeo en su estado actual."
+
+msgid "This official SCF workbook has already been installed."
+msgstr "Este libro oficial del SCF ya fue instalado."
+
+msgid "This official SCF workbook has already been uploaded."
+msgstr "Este libro oficial del SCF ya fue subido."
+
+#, python-format
+msgid ""
+"This program currently operates on SCF %(current)s. Adopting SCF "
+"%(target)s is optional and can be planned for the next baseline revision "
+"cycle."
+msgstr ""
+"Este programa opera actualmente con SCF %(current)s. Adoptar SCF "
+"%(target)s es opcional y puede planificarse para el próximo ciclo de "
+"revisión de la línea base."
+
+msgid "Upload an official SCF Excel workbook (.xlsx)."
+msgstr "Suba un libro Excel oficial del SCF (.xlsx)."
+
+msgid "Upload and validate"
+msgstr "Subir y validar"
+
+msgid ""
+"Upload the official Excel workbook from "
+"github.com/securecontrolsframework/securecontrolsframework. Validation, "
+"diff calculation, and content-equivalence detection run asynchronously "
+"before publication."
+msgstr ""
+"Suba el libro Excel oficial de "
+"github.com/securecontrolsframework/securecontrolsframework. La "
+"validación, el cálculo de diferencias y la detección de equivalencia por "
+"contenido se ejecutan de forma asíncrona antes de la publicación."
+
+msgid "Upload workbook"
+msgstr "Subir libro"
+
+msgid ""
+"Upload, validate, and publish official SCF Excel workbooks (.xlsx) and "
+"consult import history."
+msgstr ""
+"Subir, validar y publicar libros Excel oficiales del SCF (.xlsx) y "
+"consultar el historial de importaciones."
+
+msgid "Validated SCF bundle is missing."
+msgstr "Falta el paquete SCF validado."
+
+msgid ""
+"Validating workbook security, headers, controls, objectives, and content "
+"equivalences in the background. Reload this page to check progress."
+msgstr ""
+"Validando la seguridad del libro, encabezados, controles, objetivos y "
+"equivalencias de contenido en segundo plano. Recargue esta página para "
+"ver el progreso."
+
+msgid "Version minor"
+msgstr "Versión menor"
+
+msgid "Version year"
+msgstr "Año de la versión"
+
+msgid "Workbook received. Asynchronous validation has been queued."
+msgstr "Libro recibido. La validación asíncrona se puso en cola."
+
+msgid "Workbook source bytes are missing."
+msgstr "Faltan los bytes originales del libro."
+
+#, python-format
+msgid "previously %(old)s"
+msgstr "anteriormente %(old)s"
+
+#, python-brace-format
+msgid "All items of this type are now translated for {lang}."
+msgstr "Todos los elementos de este tipo ya están traducidos para {lang}."
+
+#, python-brace-format
+msgid "All values inside {field} must be strings."
+msgstr "Todos los valores dentro de {field} deben ser cadenas de texto."
+
+msgid "Assessment objective"
+msgstr "Objetivo de evaluación"
+
+msgid "Assessment objective statement"
+msgstr "Enunciado del objetivo de evaluación"
+
+msgid "Assessment question"
+msgstr "Pregunta de evaluación"
+
+#, python-brace-format
+msgid "At most {limit} translations can be updated per request."
+msgstr "Se pueden actualizar como máximo {limit} traducciones por solicitud."
+
+msgid "Code, English text, or translation"
+msgstr "Código, texto en inglés o traducción"
+
+msgid "Domain code"
+msgstr "Código de dominio"
+
+msgid "Domain name"
+msgstr "Nombre del dominio"
+
+msgid "Each item must include an id."
+msgstr "Cada elemento debe incluir un identificador (id)."
+
+msgid "Edit SCF translation"
+msgstr "Editar traducción SCF"
+
+msgid "Edit translation"
+msgstr "Editar traducción"
+
+msgid "Expected a text value."
+msgstr "Se esperaba un valor de texto."
+
+msgid "Expected an object mapping keys to text values."
+msgstr "Se esperaba un objeto que asigne claves a textos."
+
+msgid "Filter translations"
+msgstr "Filtrar traducciones"
+
+msgid "Initialize SCF translations"
+msgstr "Inicializar traducciones SCF"
+
+msgid "Initialize and edit local translations of SCF catalogs."
+msgstr "Inicializar y editar traducciones locales de los catálogos SCF."
+
+msgid "Initialize with original text"
+msgstr "Inicializar con texto original"
+
+msgid "Invalid translation status."
+msgstr "Estado de traducción no válido."
+
+#, python-brace-format
+msgid ""
+"Language {lang} synchronized for SCF {edition}: {created} new item(s) "
+"initialized with original English text, {preserved} existing "
+"translation(s) preserved."
+msgstr ""
+"Idioma {lang} sincronizado para SCF {edition}: {created} elemento(s) "
+"nuevo(s) inicializado(s) con el texto original en inglés y {preserved} "
+"traducción(es) existente(s) preservada(s)."
+
+msgid "Last updated by"
+msgstr "Última actualización por"
+
+msgid "Latest edition"
+msgstr "Última edición"
+
+msgid ""
+"Local per-instance translations for SCF domains, controls, assessment "
+"objectives, risks, and threats. Official English catalogs remain "
+"immutable; entries can be initialized with the original English text and "
+"translated via UI, REST API, or MCP."
+msgstr ""
+"Traducciones locales por instancia para dominios, controles, objetivos de"
+" evaluación, riesgos y amenazas SCF. Los catálogos oficiales en inglés "
+"permanecen inmutables; los registros pueden inicializarse con el texto "
+"original en inglés y traducirse mediante UI, API REST o MCP."
+
+msgid "Local translation"
+msgstr "Traducción local"
+
+msgid "Local translation saved."
+msgstr "Traducción local guardada."
+
+msgid "Local working overlay · CC BY-ND 4.0 compliant"
+msgstr "Capa local de trabajo · conforme a CC BY-ND 4.0"
+
+msgid "Mark as translated even if text matches the original English"
+msgstr "Marcar como traducido aunque el texto coincida con el original en inglés"
+
+msgid ""
+"No entries initialized for this language yet. Use the button above or the"
+" API/MCP initialize endpoint to populate them with the original English "
+"text."
+msgstr ""
+"Aún no hay registros inicializados para este idioma. Use el botón "
+"superior o el endpoint de inicialización de la API/MCP para poblarlos con"
+" el texto original en inglés."
+
+msgid "No translation entries match these filters."
+msgstr "Ningún registro de traducción coincide con estos filtros."
+
+msgid "Not initialized yet for this language."
+msgstr "Aún no inicializado para este idioma."
+
+msgid "Official English original"
+msgstr "Original oficial en inglés"
+
+msgid "Original (pending)"
+msgstr "Original (pendiente)"
+
+msgid "Original English fields"
+msgstr "Campos originales en inglés"
+
+msgid "Previous translation available from an earlier SCF edition"
+msgstr "Traducción previa disponible de una edición SCF anterior"
+
+msgid "Provide a non-empty list of translation updates."
+msgstr "Proporcione una lista no vacía de actualizaciones de traducción."
+
+msgid "Restore original English"
+msgstr "Restaurar original en inglés"
+
+msgid "SCF catalog translation"
+msgstr "Traducción del catálogo SCF"
+
+msgid "SCF catalog translations"
+msgstr "Traducciones del catálogo SCF"
+
+#, python-brace-format
+msgid "SCF edition {version} is not installed."
+msgstr "La edición SCF {version} no está instalada."
+
+msgid "SCF risk"
+msgstr "Riesgo SCF"
+
+msgid "SCF threat"
+msgstr "Amenaza SCF"
+
+msgid "SCR-CMM 0–5 maturity criteria"
+msgstr "Criterios de madurez SCR-CMM 0–5"
+
+msgid "Save and open next pending"
+msgstr "Guardar y abrir siguiente pendiente"
+
+msgid "Save translation"
+msgstr "Guardar traducción"
+
+#, python-brace-format
+msgid "Select a valid non-English system language ({allowed})."
+msgstr "Seleccione un idioma válido del sistema distinto del inglés ({allowed})."
+
+msgid "Synchronize new items"
+msgstr "Sincronizar nuevos elementos"
+
+msgid "Target language"
+msgstr "Idioma destino"
+
+msgid "This field cannot be blank."
+msgstr "Este campo no puede quedar vacío."
+
+msgid "Translate"
+msgstr "Traducir"
+
+msgid "Translate / edit"
+msgstr "Traducir / editar"
+
+msgid "Translate SCF catalogs"
+msgstr "Traducir catálogos SCF"
+
+msgid "Translate SCF item"
+msgstr "Traducir elemento SCF"
+
+msgid "Translate control"
+msgstr "Traducir control"
+
+msgid "Translated"
+msgstr "Traducido"
+
+msgid "Translated at"
+msgstr "Traducido en"
+
+msgid "Translated fields"
+msgstr "Campos traducidos"
+
+msgid "Translated fields must be a JSON object."
+msgstr "Los campos traducidos deben ser un objeto JSON."
+
+msgid "Translation progress"
+msgstr "Progreso de la traducción"
+
+msgid "Translation restored to the original English text."
+msgstr "Traducción restaurada al texto original en inglés."
+
+msgid "Translations"
+msgstr "Traducciones"
+
+#, python-brace-format
+msgid "Unexpected fields for {kind}: {fields}."
+msgstr "Campos inesperados para {kind}: {fields}."
+
+#, python-brace-format
+msgid "Unexpected keys in {field}: {keys}."
+msgstr "Claves inesperadas en {field}: {keys}."
+
+#, python-brace-format
+msgid "Unknown translation id(s): {ids}."
+msgstr "Identificador(es) de traducción desconocido(s): {ids}."
+
+msgid "Unsupported catalog entity type."
+msgstr "Tipo de entidad del catálogo no soportado."
+
+msgid "View original in English (SCF)"
+msgstr "Ver original en inglés (SCF)"
+
+msgid "pending"
+msgstr "pendientes"
+
+#, python-format
+msgid "%(pct)s%% translated"
+msgstr "%(pct)s%% traducidos"
+
+msgid "Translation hash"
+msgstr "Hash de traducción"
+
+msgid "The workbook archive has inconsistent entry sizes and was rejected."
+msgstr ""
+"El archivo del libro tiene tamaños de entrada inconsistentes y fue "
+"rechazado."
+
+msgid "Unexpected error while validating the Excel workbook."
+msgstr "Error inesperado al validar el libro de Excel."
+
+msgid "The previous SCF edition changed. Review and confirm the updated preview."
+msgstr "La edición anterior del SCF cambió. Revise y confirme la vista previa actualizada."

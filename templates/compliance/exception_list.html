@@ -1,5 +1,5 @@
 {% extends "management/base.html" %}
-{% load compliance_lifecycle i18n igovmanager %}
+{% load compliance_lifecycle i18n igovmanager scf_translations %}
 {% block title %}{% translate "Exceptions" %}{% endblock %}
 {% block content %}
 <header class="page-header">
@@ -29,7 +29,7 @@
       {% url 'compliance:program-detail' item.program_control.baseline.program_id as program_url %}
         <tr>
           <td>
-            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{{ item.program_control.control.code|record_code }} — {% if item.program_control.control.release.is_builtin %}<span lang="en">{{ item.program_control.control.title }}</span>{% else %}{{ item.program_control.control.title }}{% endif %}</a>{% endmodule_link %}
+            {% module_link "compliance:program-detail" %}<a class="record-link" href="{% scope_link %}{{ program_url }}{% endscope_link %}#exception-{{ item.pk }}">{{ item.program_control.control.code|record_code }} — {% if item.program_control.control.release.is_builtin %}<span lang="{{ item.program_control.control|scf_lang }}">{{ item.program_control|scf_control_title }}</span>{% else %}{{ item.program_control|scf_control_title }}{% endif %}</a>{% endmodule_link %}
             {# The program under the control keeps the list inside small laptop screens. #}
             <small class="block text-muted">{% translate "Program" %} {{ item.program_control.baseline.program.code|record_code }}</small>
           </td>

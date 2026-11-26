@@ -1009,6 +1009,64 @@ def _mapped_control(release, code: str):
     return release.controls.filter(code=code).first()
 
 
+def prior_active_exceptions_for_draft(baseline: BaselineRevision) -> list[dict]:
+    """Identify active DSR exceptions on the current baseline that need explicit renewal on a draft."""
+    if baseline.state != BaselineState.DRAFT:
+        return []
+    current = baseline.program.current_baseline
+    if current is None or current.pk == baseline.pk:
+        return []
+    from compliance.services.scf_equivalence import resolve_target_control
+
+    today = timezone.localdate()
+    draft_controls = {
+        item.control_id: item
+        for item in baseline.controls.select_related("control").filter(classification=RequirementClass.DSR)
+    }
+    if not draft_controls:
+        return []
+    existing_on_draft = set(
+        ControlException.objects.filter(
+            program_control__baseline=baseline,
+            status__in=[ExceptionStatus.REQUESTED, ExceptionStatus.APPROVED],
+        ).values_list("program_control_id", flat=True)
+    )
+    active_prior = (
+        ControlException.objects.filter(
+            program_control__baseline=current,
+            program_control__classification=RequirementClass.DSR,
+            status=ExceptionStatus.APPROVED,
+            valid_until__gte=today,
+        )
+        .select_related("program_control__control")
+        .order_by("valid_until", "program_control__control__code")
+    )
+    reminders: list[dict] = []
+    for exc in active_prior:
+        old_ctrl = exc.program_control.control
+        target_ctrl, eq = resolve_target_control(old_ctrl, baseline.release)
+        if target_ctrl is None:
+            continue
+        target_pc = draft_controls.get(target_ctrl.pk)
+        if target_pc is None or target_pc.pk in existing_on_draft:
+            continue
+        reminders.append(
+            {
+                "exception": exc,
+                "program_control": target_pc,
+                "old_code": old_ctrl.code,
+                "new_code": target_ctrl.code,
+                "renamed": old_ctrl.code != target_ctrl.code,
+                "content_equal": bool(
+                    old_ctrl.release_id == target_ctrl.release_id
+                    or (eq is not None and eq.content_equal)
+                    or (old_ctrl.body_hash and old_ctrl.body_hash == target_ctrl.body_hash)
+                ),
+            }
+        )
+    return reminders
+
+
 @program_write("program")
 @transaction.atomic
 def create_next_baseline(
@@ -1051,32 +1109,77 @@ def create_next_baseline(
         notes=notes,
         created_by=actor,
     )
+    from compliance.services.scf_equivalence import resolve_target_control
+
     warnings: list[str] = []
     if source:
         for old in source.direct_controls.select_related("control"):
-            mapped = _mapped_control(release, old.control.code)
+            mapped, eq = resolve_target_control(old.control, release)
             if mapped:
                 BaselineDirectControl.objects.create(
                     baseline=baseline, control=mapped, rationale=old.rationale
                 )
+                if mapped.code != old.control.code:
+                    warnings.append(
+                        gettext(
+                            "Control {old} was automatically mapped to {new} (identical content)."
+                        ).format(old=old.control.code, new=mapped.code)
+                    )
+                if mapped.deprecated and not old.control.deprecated:
+                    warnings.append(
+                        gettext(
+                            "Control {value0} is deprecated in SCF {value1} and should be reviewed."
+                        ).format(value0=f"{mapped.code}", value1=f"{release.version}")
+                    )
             else:
                 warnings.append(gettext("Control withdrawn: {value0}").format(value0=f"{old.control.code}"))
-        for old in source.requirements.select_related("source_revision").prefetch_related("controls"):
+        for old in source.requirements.select_related(
+            "source_revision__document__current_revision"
+        ).prefetch_related("controls"):
             source_revision = old.source_revision
-            if source_revision and source_revision.state != GuidingDocumentRevisionState.APPROVED:
-                warnings.append(
-                    gettext("Standard {value0} is no longer approved and should be reassessed.").format(
-                        value0=f"{old.reference}"
+            if source_revision:
+                if (
+                    source_revision.state != GuidingDocumentRevisionState.APPROVED
+                    or source_revision.catalog_release_id != release.pk
+                ):
+                    current_doc_rev = source_revision.document.current_revision
+                    if (
+                        current_doc_rev is not None
+                        and current_doc_rev.state == GuidingDocumentRevisionState.APPROVED
+                        and current_doc_rev.catalog_release_id == release.pk
+                    ):
+                        copied = BaselineRequirementSnapshot.objects.create(
+                            baseline=baseline,
+                            source_revision=current_doc_rev,
+                            source_type=old.source_type,
+                            classification=old.classification,
+                            rationale=old.rationale,
+                            title=current_doc_rev.title,
+                            reference=current_doc_rev.reference,
+                            description=current_doc_rev.summary,
+                            url=current_doc_rev.url,
+                            starts_on=current_doc_rev.effective_from,
+                            ends_on=current_doc_rev.effective_to,
+                            content_hash=current_doc_rev.content_hash,
+                        )
+                        copied.controls.set(current_doc_rev.controls.all())
+                        continue
+                    if (
+                        current_doc_rev is not None
+                        and current_doc_rev.state == GuidingDocumentRevisionState.APPROVED
+                    ):
+                        warnings.append(
+                            gettext("Normative {value0} requires further mapping for SCF {value1}.").format(
+                                value0=f"{old.reference}", value1=f"{release.version}"
+                            )
+                        )
+                        continue
+                    warnings.append(
+                        gettext("Standard {value0} is no longer approved and should be reassessed.").format(
+                            value0=f"{old.reference}"
+                        )
                     )
-                )
-                continue
-            if source_revision and source_revision.catalog_release_id != release.pk:
-                warnings.append(
-                    gettext("Normative {value0} requires further mapping for SCF {value1}.").format(
-                        value0=f"{old.reference}", value1=f"{release.version}"
-                    )
-                )
-                continue
+                    continue
             copied = BaselineRequirementSnapshot.objects.create(
                 baseline=baseline,
                 source_revision=source_revision,
@@ -1093,7 +1196,7 @@ def create_next_baseline(
             )
             mapped = []
             for control in old.controls.all():
-                target = _mapped_control(release, control.code)
+                target, _ = resolve_target_control(control, release)
                 if target:
                     mapped.append(target)
                 else:
@@ -1105,10 +1208,11 @@ def create_next_baseline(
             copied.controls.set(mapped)
     rebuild_baseline_controls(baseline)
     if source:
-        old_config = {
-            item.control.code: item
-            for item in source.controls.select_related("control", "owner", "default_reviewer")
-        }
+        old_config: dict[str, ProgramControl] = {}
+        for old_item in source.controls.select_related("control", "owner", "default_reviewer"):
+            target_ctrl, _ = resolve_target_control(old_item.control, release)
+            target_code = target_ctrl.code if target_ctrl is not None else old_item.control.code
+            old_config.setdefault(target_code, old_item)
         for item in baseline.controls.select_related("control"):
             old = old_config.get(item.control.code)
             if not old:
@@ -1175,17 +1279,18 @@ def create_next_baseline(
                 )
     test_source = source or parent_revision
     if test_source:
-        source_tests = {
-            item.control.code: list(
-                item.tests.select_related(
+        source_tests: dict[str, list[ControlTest]] = {}
+        for old_item in test_source.controls.select_related("control").prefetch_related("tests"):
+            target_ctrl, _ = resolve_target_control(old_item.control, release)
+            target_code = target_ctrl.code if target_ctrl is not None else old_item.control.code
+            source_tests.setdefault(target_code, []).extend(
+                old_item.tests.select_related(
                     "default_executor",
                     "default_executor_holder__role",
                     "default_executor_holder__unit",
                     "default_executor_holder__position",
                 )
             )
-            for item in test_source.controls.select_related("control").prefetch_related("tests")
-        }
         from compliance.permissions import can_execute_program
         from compliance.services.procedures import reuse_procedure
 
@@ -1246,16 +1351,27 @@ def create_next_baseline(
             warnings.append(
                 gettext("Procedures requiring independent review: {count}.").format(count=needs_review)
             )
+    prior_excs = prior_active_exceptions_for_draft(baseline)
+    if prior_excs:
+        warnings.append(
+            gettext(
+                "Active exceptions from the previous revision require explicit renewal on this draft: {codes}."
+            ).format(codes=", ".join(item["new_code"] for item in prior_excs))
+        )
     return baseline, warnings
 
 
 def baseline_diff(baseline: BaselineRevision) -> dict:
     current = baseline.program.current_baseline
     new = {
-        item.control.code: item.control.content_hash for item in baseline.controls.select_related("control")
+        item.control.code: (item.control.content_hash, item.control.requirement_hash)
+        for item in baseline.controls.select_related("control")
     }
     old = (
-        {item.control.code: item.control.content_hash for item in current.controls.select_related("control")}
+        {
+            item.control.code: (item.control.content_hash, item.control.requirement_hash)
+            for item in current.controls.select_related("control")
+        }
         if current and current.pk != baseline.pk
         else {}
     )
@@ -1293,10 +1409,17 @@ def baseline_diff(baseline: BaselineRevision) -> dict:
     new_sources = requirements_by_source(baseline)
     old_sources = requirements_by_source(current if current and current.pk != baseline.pk else None)
     shared_sources = set(new_sources) & set(old_sources)
+    shared_controls = set(old) & set(new)
     return {
         "included": sorted(set(new) - set(old)),
         "removed": sorted(set(old) - set(new)),
-        "changed": sorted(code for code in set(old) & set(new) if old[code] != new[code]),
+        "changed": sorted(
+            code for code in shared_controls if old[code][0] != new[code][0] or old[code][1] != new[code][1]
+        ),
+        "changed_requirements": sorted(code for code in shared_controls if old[code][1] != new[code][1]),
+        "changed_metadata": sorted(
+            code for code in shared_controls if old[code][1] == new[code][1] and old[code][0] != new[code][0]
+        ),
         "sources_included": sorted(new_sources[key][0] for key in set(new_sources) - set(old_sources)),
         "sources_removed": sorted(old_sources[key][0] for key in set(old_sources) - set(new_sources)),
         "sources_changed": sorted(
