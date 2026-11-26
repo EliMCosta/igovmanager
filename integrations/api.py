@@ -78,8 +78,9 @@ class GLPIConnectionViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             AuditEvent.lock_trail()
             locked = GLPIConnection.objects.select_for_update().get(pk=serializer.instance.pk)
-            serializer.instance = locked
-            serializer.save()
+            revalidated = self.get_serializer(locked, data=serializer.initial_data, partial=serializer.partial)
+            revalidated.is_valid(raise_exception=True)
+            serializer.instance = revalidated.save()
 
     @decorators.action(detail=True, methods=["post"])
     def sync(self, request, pk=None):

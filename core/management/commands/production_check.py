@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from django.apps import apps
 from django.conf import settings
 from django.core import checks
 from django.core.exceptions import ValidationError
@@ -15,6 +16,15 @@ from django.db.migrations.executor import MigrationExecutor
 
 from core.outbound import normalized_origin
 from core.telemetry import validate_configuration
+
+
+def _run_app_production_checks(*, offline: bool) -> list[str]:
+    errors: list[str] = []
+    for app_config in apps.get_app_configs():
+        check = getattr(app_config, "production_check", None)
+        if callable(check):
+            errors.extend(check(offline=offline))
+    return errors
 
 
 class Command(BaseCommand):
@@ -85,9 +95,7 @@ class Command(BaseCommand):
             validate_configuration()
         except Exception as exc:
             errors.append(str(exc))
-        from compliance.services.scf_loader import check_scf_catalogs
-
-        errors.extend(check_scf_catalogs(offline=True))
+        errors.extend(_run_app_production_checks(offline=True))
         if not options["offline"]:
             bucket = getattr(settings, "MEDIA_S3_BUCKET", "")
             for path in (settings.STATIC_ROOT,) if bucket else (settings.MEDIA_ROOT, settings.STATIC_ROOT):
@@ -138,7 +146,7 @@ class Command(BaseCommand):
                 if executor.migration_plan(executor.loader.graph.leaf_nodes()):
                     errors.append("Unapplied migrations")
                 else:
-                    errors.extend(check_scf_catalogs(offline=False))
+                    errors.extend(_run_app_production_checks(offline=False))
                     from core.models import EmailServiceConfiguration, EmailTransport
 
                     email_cfg = EmailServiceConfiguration.objects.filter(singleton=1).first()

@@ -17,6 +17,7 @@ def _safe_parts(member: tarfile.TarInfo) -> tuple[str, ...]:
         not name
         or "\\" in name
         or path.is_absolute()
+        or not path.parts
         or ".." in path.parts
         or path.parts[0].startswith(".restore-")
     ):

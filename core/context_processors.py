@@ -7,7 +7,7 @@ from django.utils.translation import gettext
 
 from compliance.permissions import can_access_compliance
 
-from .access_control import LEGACY_ACTIONS
+from .access_control import granular_codes_for_capability
 from .local_accounts import can_change_local_password
 from .models import CONFIGURATION_CAPABILITIES, AccessRole, CapabilityCode, Notification, Role, RoleAssignment
 from .navigation import (
@@ -79,8 +79,7 @@ def navigation_context(request):
         }
         result = set()
         for capability in CapabilityCode.values:
-            legacy_action = capability.rsplit(".", 1)[-1]
-            actions = LEGACY_ACTIONS.get(legacy_action, ("read",))
+            actions = tuple(code.rsplit(".", 1)[-1] for code in granular_codes_for_capability(capability))
             if all(
                 any(candidate in available for candidate in action_capability_candidates(capability, action))
                 for action in actions

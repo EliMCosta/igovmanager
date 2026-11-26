@@ -2394,7 +2394,7 @@ class GovernanceSettings(ImmutableIdentityModel):
         if self.urgent_renewal_days > self.start_renewal_days:
             raise ValidationError(gettext("The urgent deadline must be on or before the recommended start."))
         if not isinstance(self.alert_days, list) or not all(
-            isinstance(value, int) and value > 0 for value in self.alert_days
+            isinstance(value, int) and not isinstance(value, bool) and value > 0 for value in self.alert_days
         ):
             raise ValidationError({"alert_days": gettext("Please provide a list of whole positive days.")})
 
