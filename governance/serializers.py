@@ -504,7 +504,9 @@ class PlanningActionSerializer(
             from governance.services.planning_access import scoped_planning_cycles
 
             fields["solution"].queryset = planning_solutions.visible(request.user)
-            fields["contributing_goals"].queryset = planning_solutions.related(request.user, PlanningGoal)
+            fields["contributing_goals"].child_relation.queryset = planning_solutions.related(
+                request.user, PlanningGoal
+            )
             for name in self.scoped_links:
                 relation = fields[name].child_relation
                 relation.queryset = planning_solutions.related(request.user, relation.queryset.model)

@@ -273,7 +273,7 @@ def overview_data(request) -> dict:
         row["category"] = reference.localized(entries[group["parent"]])
         row["figures"] = figures.get(key)
         row["health"] = _health(row["figures"]) if row["figures"] else ""
-        row["owners"] = sorted(names[pk] for pk in owners.get(key, ()))
+        row["owners"] = sorted(names[pk] for pk in owners.get(key, ()) if pk in names)
         row["mine"] = request.user.pk in owners.get(key, ())
         rows.append(row)
     executable = {"key": "executable", "name": gettext("Executable processes")}
@@ -300,7 +300,7 @@ def overview_data(request) -> dict:
                 "category": executable,
                 "figures": figures.get(key),
                 "health": _health(figures[key]) if key in figures else "",
-                "owners": sorted(names[pk] for pk in owners.get(key, ())),
+                "owners": sorted(names[pk] for pk in owners.get(key, ()) if pk in names),
                 "mine": request.user.pk in owners.get(key, ()),
             }
         )

@@ -245,11 +245,32 @@ class RiskPolicy(BusinessVersionMixin, TimeStampedUUIDModel):
         validate_level_matrix(self.level_matrix)
         validate_scale(self.probability_scale, "probability_scale")
         validate_scale(self.impact_scale, "impact_scale")
-        if level_rank(self.appetite_level) > level_rank(self.capacity_level):
+        if (
+            self.appetite_level in Criticality.values
+            and self.capacity_level in Criticality.values
+            and level_rank(self.appetite_level) > level_rank(self.capacity_level)
+        ):
             raise ValidationError({"capacity_level": gettext("Capacity cannot be below appetite.")})
-        if level_rank(self.escalation_level) < level_rank(self.capacity_level):
+        if (
+            self.escalation_level in Criticality.values
+            and self.capacity_level in Criticality.values
+            and level_rank(self.escalation_level) < level_rank(self.capacity_level)
+        ):
             raise ValidationError({"escalation_level": gettext("Escalation cannot occur below capacity.")})
-        if self.next_review < self.effective_from:
+        if (
+            not self._state.adding
+            and self.pk
+            and self.capacity_level in Criticality.values
+            and not getattr(self, "_defer_tolerance_check", False)
+            and any(
+                level_rank(max_level) > level_rank(self.capacity_level)
+                for max_level in self.category_tolerances.values_list("max_level", flat=True)
+            )
+        ):
+            raise ValidationError(
+                {"capacity_level": gettext("Capacity cannot be below an existing category tolerance.")}
+            )
+        if self.effective_from and self.next_review and self.next_review < self.effective_from:
             raise ValidationError({"next_review": gettext("The review should take place after expiry.")})
         if self.state == RiskPolicyState.APPROVED and not self.approved_by_id and self.version != 1:
             raise ValidationError(

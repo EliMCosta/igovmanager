@@ -2948,7 +2948,13 @@ class GuidingDocumentRevisionForm(StyledModelForm):
             selected_values = self.instance.controls.all()
         else:
             selected_values = self.initial.get("controls", [])
-        selected_ids = [str(getattr(item, "pk", item)) for item in selected_values]
+        selected_ids = []
+        for item in selected_values:
+            raw_id = getattr(item, "pk", item)
+            try:
+                selected_ids.append(str(UUID(str(raw_id))))
+            except (TypeError, ValueError):
+                continue
         selected_items = (
             list(
                 SCFControl.objects.filter(
@@ -3508,11 +3514,28 @@ class GovernanceRiskForm(StyledModelForm):
             not editing or bool({"response", "accepted_until"} & changed)
         )
         if self.actor is not None:
+            from core.holders import holds, resolved_user_id
+            from core.models import Holder, RoleAssignment
+
             owner = cleaned.get("owner")
             treating_for_owner = (
-                editing and self.instance.owner_id != self.actor.pk and RISK_TREATMENT_FIELDS & changed
+                editing and not holds(self.actor, self.instance, "owner") and RISK_TREATMENT_FIELDS & changed
             )
-            accepting_for_owner = accepting and owner and owner != self.actor
+            if isinstance(owner, Holder):
+                if owner.position_id:
+                    actor_is_owner = resolved_user_id(owner) == self.actor.pk
+                elif owner.role_id:
+                    actor_is_owner = RoleAssignment.objects.filter(
+                        user_id=self.actor.pk,
+                        role_id=owner.role_id,
+                        unit_id=owner.unit_id,
+                        role__active=True,
+                    ).exists()
+                else:
+                    actor_is_owner = False
+            else:
+                actor_is_owner = owner == self.actor
+            accepting_for_owner = accepting and owner and not actor_is_owner
             message = gettext(
                 "Only the person responsible for the risk can register treatment or acceptance."
             )

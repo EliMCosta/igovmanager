@@ -502,7 +502,7 @@ def consolidate(request, pk):
             )
         else:
             messages.success(request, _("Assessment completed."))
-        if request.GET.get("origin") == "assurance":
+        if request.GET.get("origin") == "assurance" or not item.solution_id:
             return redirect("management:planning-assurance", pk=item.plan_revision_id)
         return redirect("management:planning-value-detail", kind="solutions", pk=item.solution_id)
 

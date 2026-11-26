@@ -689,7 +689,11 @@ def supplier_evaluation_evaluator(request: HttpRequest, pk) -> HttpResponse:
     evaluation = get_object_or_404(authorized_queryset(SupplierEvaluation.objects.all(), request.user), pk=pk)
     _check_action_unit(request.user, evaluation.unit_id, "reassign", *SUPPLIER_EVALUATION_ROLES)
     value = request.POST.get("evaluator", "")
-    evaluator = _evaluator_choices(evaluation).filter(pk=value).first() if value.isdecimal() else None
+    evaluator = (
+        _evaluator_choices(evaluation).filter(pk=value).first()
+        if 0 < len(value) <= 18 and value.isascii() and value.isdigit()
+        else None
+    )
     try:
         if evaluator is None:
             raise ValidationError(gettext("Select a valid evaluator."))

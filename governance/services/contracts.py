@@ -1523,15 +1523,15 @@ def procurement_projection(contract, item):
     allocations = PlanningProcurementAllocation.objects.filter(
         procurement_id__in=procurements, action_id__in=action_lineage(item.action)
     )
+    relevant = set(allocations.values_list("procurement_id", flat=True))
     if (
-        not procurements
-        or not allocations.exists()
+        not relevant
         or allocations.filter(budget_item__isnull=True, fiscal_year=item.fiscal_year).exists()
     ):
         return None
     contracts = set(
-        ProcurementLot.objects.filter(procurement_id__in=procurements, contract__isnull=False).values_list(
+        ProcurementLot.objects.filter(procurement_id__in=relevant, contract__isnull=False).values_list(
             "contract_id", flat=True
         )
     )
-    return projected_amount(item, procurements=procurements), contracts
+    return projected_amount(item, procurements=relevant), contracts

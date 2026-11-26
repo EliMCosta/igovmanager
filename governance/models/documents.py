@@ -94,17 +94,24 @@ class GuidingDocument(TimeStampedUUIDModel):
         self.code = self.code.strip().upper()
         if self.kind == GuidingDocumentKind.INSTITUTIONAL_PLAN and self.unit_id:
             raise ValidationError({"unit": gettext("Organizational plans should have organizational scope.")})
-        if self.pk:
-            previous = type(self).objects.filter(pk=self.pk).values("unit_id", "kind").first()
-            if (
-                previous
-                and (previous["unit_id"] != self.unit_id or previous["kind"] != self.kind)
-                and self.revisions.exists()
-            ):
-                raise ValidationError(
-                    gettext("The type and scope of the document cannot change after creating a revision.")
-                )
-        if self.owner_id:
+        previous = (
+            type(self).objects.filter(pk=self.pk).values("unit_id", "kind", "owner_id").first()
+            if self.pk
+            else None
+        )
+        if (
+            previous
+            and (previous["unit_id"] != self.unit_id or previous["kind"] != self.kind)
+            and self.revisions.exists()
+        ):
+            raise ValidationError(
+                gettext("The type and scope of the document cannot change after creating a revision.")
+            )
+        if self.owner_id and (
+            previous is None
+            or previous["owner_id"] != self.owner_id
+            or previous["unit_id"] != self.unit_id
+        ):
             if not self.owner.is_active:
                 raise ValidationError(
                     {"owner": gettext("The person responsible for the document shall be active.")}
@@ -745,12 +752,15 @@ class InstitutionalIndicatorTarget(TimeStampedUUIDModel):
                 {"indicator": gettext("The indicator shall be linked to this organizational objective.")}
             )
         revision = self.institutional_objective_version.document_revision
-        if revision.effective_from and self.fiscal_year < revision.effective_from.year:
-            raise ValidationError(
-                {"fiscal_year": gettext("The exercise shall not precede the beginning of the plan.")}
-            )
-        if revision.effective_to and self.fiscal_year > revision.effective_to.year:
-            raise ValidationError({"fiscal_year": gettext("The exercise cannot exceed the end of the plan.")})
+        if self.fiscal_year is not None:
+            if revision.effective_from and self.fiscal_year < revision.effective_from.year:
+                raise ValidationError(
+                    {"fiscal_year": gettext("The exercise shall not precede the beginning of the plan.")}
+                )
+            if revision.effective_to and self.fiscal_year > revision.effective_to.year:
+                raise ValidationError(
+                    {"fiscal_year": gettext("The exercise cannot exceed the end of the plan.")}
+                )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:

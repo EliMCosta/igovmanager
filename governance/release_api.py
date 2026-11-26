@@ -517,8 +517,8 @@ def unit_of(record):
     if hasattr(record, "unit_id"):
         return record.unit_id
     for name in ("release", "stage", "source", "version", "contribution", "target_environment"):
-        if hasattr(record, name):
-            return unit_of(getattr(record, name))
+        if (parent := getattr(record, name, None)) is not None:
+            return unit_of(parent)
     raise ValidationError(gettext("Could not determine the scope of the record."))
 
 
@@ -547,6 +547,9 @@ class ReleaseResourceViewSet(
         relations = {key: values.pop(key) for key in list(values) if model._meta.get_field(key).many_to_many}
         instance = model(**values) if creating else self.get_object()
         old_unit = unit_of(instance)
+        old_project = None
+        if not creating and model in {VersionProject, ReleaseDelivery}:
+            old_project = instance.project if model is VersionProject else instance.contribution.project
         if not creating and model is ReleaseExecutor:
             will_be_manual = values.get("manual", instance.manual)
             if not will_be_manual and not values.get("secret"):
@@ -586,8 +589,9 @@ class ReleaseResourceViewSet(
             from work.permissions import can_manage_project
 
             project = instance.project if model is VersionProject else instance.contribution.project
-            if not can_manage_project(self.request.user, project):
-                raise PermissionDenied(gettext("It is necessary to manage the contributing project."))
+            for target_project in {p for p in (old_project, project) if p is not None}:
+                if not can_manage_project(self.request.user, target_project):
+                    raise PermissionDenied(gettext("It is necessary to manage the contributing project."))
         if model is VersionProject and creating:
             from work.catalog_links import link_version
 
@@ -847,24 +851,28 @@ class ReleaseStageViewSet(ReleaseResourceViewSet):
     @extend_schema(request=NotesSerializer, responses=ExecutionSerializer)
     @action(detail=True, methods=["post"])
     def activate(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
         result = run(
             services.start_execution,
             actor=request.user,
             stage=self.get_object(),
             action="ACTIVATE",
-            notes=str(request.data.get("notes", "")),
+            **data.validated_data,
         )
         return Response(ExecutionSerializer(result, context=self.get_serializer_context()).data, status=202)
 
     @extend_schema(request=NotesSerializer, responses=ExecutionSerializer)
     @action(detail=True, methods=["post"])
     def deactivate(self, request, pk=None):
+        data = NotesSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
         result = run(
             services.start_execution,
             actor=request.user,
             stage=self.get_object(),
             action="DEACTIVATE",
-            notes=str(request.data.get("notes", "")),
+            **data.validated_data,
         )
         return Response(ExecutionSerializer(result, context=self.get_serializer_context()).data, status=202)
 

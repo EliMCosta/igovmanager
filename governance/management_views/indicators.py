@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from urllib.parse import urlencode
+from uuid import UUID
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -416,6 +417,11 @@ def _indicator_form_gate(form, indicator, actor):
         return None
     # A new indicator is never a plan commitment yet: it starts where require_indicator would stop it.
     unit_id = form["unit"].value() if "unit" in form.fields else None
+    if unit_id:
+        try:
+            unit_id = UUID(str(unit_id))
+        except (TypeError, ValueError):
+            unit_id = None
     return {
         "title": PLANNING_GATE_TITLES["governance.performanceindicator"],
         "issues": [

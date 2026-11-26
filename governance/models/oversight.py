@@ -1059,7 +1059,7 @@ class ContinuityPlan(TimeStampedUUIDModel):
             raise ValidationError({"service": gettext("The service and plan must belong to the same unit.")})
         if self.process_id and self.process.unit_id != self.unit_id:
             raise ValidationError({"process": gettext("The process and plan must belong to the same unit.")})
-        if self.last_review and self.next_review <= self.last_review:
+        if self.last_review and self.next_review and self.next_review <= self.last_review:
             raise ValidationError({"next_review": gettext("The next revision should be after the last one.")})
         if self.status == ContinuityPlanStatus.APPROVED and not self.approved_by_id:
             raise ValidationError(
@@ -1222,7 +1222,7 @@ class ContinuityExercise(TimeStampedUUIDModel):
             ReferenceValueKind.EXERCISE_TYPE,
             "exercise_type",
         )
-        if self.occurred_on and self.occurred_on < self.scheduled_for:
+        if self.occurred_on and self.scheduled_for and self.occurred_on < self.scheduled_for:
             raise ValidationError({"occurred_on": gettext("The execution cannot precede the planned date.")})
         if self.occurred_on and self.occurred_on > timezone.localdate():
             raise ValidationError({"occurred_on": gettext("Execution cannot be on a future date.")})

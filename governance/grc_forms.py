@@ -149,7 +149,9 @@ class GRCReportForm(StyledModelForm):
         queryset=get_user_model().objects.filter(is_active=True, is_superuser=False),
         required=False,
     )
-    save_profile = forms.CharField(label=gettext_lazy("Save as template (optional name)"), required=False)
+    save_profile = forms.CharField(
+        label=gettext_lazy("Save as template (optional name)"), required=False, max_length=220
+    )
 
     class Meta:
         model = GRCReport

@@ -339,6 +339,8 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
     if policy and policy.state != RiskPolicyState.DRAFT:
         raise PermissionDenied(gettext("Approved or replaced policies are immutable."))
     form = RiskPolicyForm(request.POST or None, instance=policy)
+    if policy is not None:
+        form.instance._defer_tolerance_check = True
     tolerance_formset = RiskCategoryToleranceFormSet(
         request.POST or None, instance=policy or RiskPolicy(), prefix="tolerances"
     )
@@ -352,6 +354,8 @@ def risk_policy_edit(request: HttpRequest, pk=None) -> HttpResponse:
                 item.save()
                 tolerance_formset.instance = item
                 tolerance_formset.save()
+                item._defer_tolerance_check = False
+                item.clean()
                 if created:
                     announce_risk_policy_draft(item, request.user)
         except ValidationError as exc:

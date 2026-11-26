@@ -291,6 +291,8 @@ class ArchitectureScenario(ArchitectureRecord):
             raise ValidationError(_("Architecture proposals belong to an editable plan revision."))
         if self.baseline_id and self.baseline.unit_id != self.unit_id:
             raise ValidationError(_("Select a baseline from this unit."))
+        if self.baseline_id and "elements" not in (self.baseline.content or {}):
+            raise ValidationError(_("Select an architecture baseline snapshot."))
 
 
 class ArchitectureTransition(ArchitectureRecord):
@@ -541,6 +543,7 @@ class PlanningProcurementAllocation(ValidatedRecord):
             raise ValidationError(_("The authorization must cover the procurement need."))
         if (
             self.action_id
+            and self.fiscal_year is not None
             and not self.action.plan_revision.start_date.year
             <= self.fiscal_year
             <= self.action.plan_revision.end_date.year

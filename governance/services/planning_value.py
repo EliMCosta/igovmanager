@@ -1123,15 +1123,26 @@ def collection_guidance(actor, demand):
 
 def can_refer(actor, source, field):
     """Match refer_source's visibility, existing-need and creation checks."""
-    if not related(actor, type(source)).filter(pk=source.pk).exists():
+    from governance.services.service_management import visible as service_visible
+
+    queryset = (
+        service_visible(actor, type(source))
+        if field == "source_improvement"
+        else related(actor, type(source))
+    )
+    if not queryset.filter(pk=source.pk).exists():
         return False
-    if visible_demands(actor).filter(**{field: source}).exists():
+    closed = {"state__in": ["SATISFIED", "WITHDRAWN"]} if field == "source_contract" else {}
+    if visible_demands(actor).filter(**{field: source}).exclude(**closed).exists():
         return True
-    if m.PlanningDemand.objects.filter(**{field: source}).exists():
+    if m.PlanningDemand.objects.filter(**{field: source}).exclude(**closed).exists():
         return False
     if field == "source_improvement" and source.effective is True:
         return False  # a verified improvement has nothing left to ask planning for
-    unit_id = source.program.unit_id if field == "source_finding" else getattr(source, "unit_id", None)
+    subject = source.demand or source.benefit if field == "source_result" else source
+    unit_id = (
+        subject.program.unit_id if field == "source_finding" else getattr(subject, "unit_id", None)
+    )
     if unit_id is None:
         return False
     return any(
@@ -1167,7 +1178,11 @@ def refer_source(actor, kind, pk):
         raise ValidationError(_("Unknown demand source."))
     model, field = sources[kind]
     queryset = service_visible(actor, model) if kind == "improvement" else related(actor, model)
-    source = queryset.select_for_update().get(pk=pk)
+    if not queryset.filter(pk=pk).exists():
+        raise model.DoesNotExist
+    source = model.objects.select_for_update().get(pk=pk)
+    if not queryset.filter(pk=source.pk).exists():
+        raise model.DoesNotExist
     subject = source.demand or source.benefit if kind == "result" else source
     unit = subject.program.unit if kind == "finding" else subject.unit
     if unit is None:

@@ -509,13 +509,13 @@ def reconcile_acceptance_task(risk: GovernanceRisk) -> None:
 
 
 def _accepted_by(risk: GovernanceRisk) -> set:
-    """Who stands behind the acceptance: its owner and whoever recorded it, even after a hand-over."""
+    """Who stands behind the acceptance: its owner (and role co-holders) and whoever recorded it, even after a hand-over."""
     recorder = (
         risk.assessments.filter(decision=RiskAssessmentDecision.ACCEPTANCE)
         .values_list("assessed_by_id", flat=True)
         .first()
     )
-    return {risk.owner_id, recorder}
+    return {risk.owner_id, recorder, *(user.pk for user in holder_users(risk, "owner"))}
 
 
 def can_approve_acceptance(user, risk: GovernanceRisk) -> bool:
@@ -863,11 +863,8 @@ def reconcile_baseline_risk_controls(baseline, actor) -> None:
 
     for link in links:
         old_id = str(link.program_control_id)
-        replacement = current.get(link.program_control.control.code)
-        if replacement is None:
-            target_ctrl, _ = resolve_target_control(link.program_control.control, baseline.release)
-            if target_ctrl is not None:
-                replacement = current.get(target_ctrl.code)
+        target_ctrl, _ = resolve_target_control(link.program_control.control, baseline.release)
+        replacement = current.get(target_ctrl.code) if target_ctrl is not None else None
         if replacement:
             existing = GovernanceRiskControl.objects.filter(
                 risk=link.risk, program_control=replacement

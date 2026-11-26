@@ -3809,10 +3809,6 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
         indicator = serializer.validated_data.get("indicator")
         if indicator is None and serializer.instance is not None:
             indicator = serializer.instance.indicator
-        if serializer.instance is None and indicator is not None and not indicator.active:
-            raise serializers.ValidationError(
-                {"indicator": gettext("Select an active indicator to record the measurement.")}
-            )
         action = _request_action(self, self.request)
         if not indicator or not any(
             has_action_capability(
@@ -3824,6 +3820,10 @@ class IndicatorMeasurementViewSet(viewsets.ModelViewSet):
             for role in self.write_roles
         ):
             raise PermissionDenied(gettext("The indicator is out of its scope."))
+        if serializer.instance is None and not indicator.active:
+            raise serializers.ValidationError(
+                {"indicator": gettext("Select an active indicator to record the measurement.")}
+            )
         data = serializer.validated_data
         instance = serializer.instance
         # Only a new or changed period is checked: a PATCH of the notes keeps a prepared draft's period.
@@ -4836,7 +4836,7 @@ class ResponsibleViewSet(viewsets.ModelViewSet):
         item = serializer.save()
         AuditEvent.append(
             action="settings.user.created",
-            object_type=gettext("User"),
+            object_type="auth.user",
             object_id=str(item.pk),
             actor=self.request.user,
         )
@@ -4847,7 +4847,7 @@ class ResponsibleViewSet(viewsets.ModelViewSet):
         item = serializer.save()
         AuditEvent.append(
             action="settings.user.updated",
-            object_type=gettext("User"),
+            object_type="auth.user",
             object_id=str(item.pk),
             actor=self.request.user,
         )

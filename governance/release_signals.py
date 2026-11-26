@@ -91,10 +91,19 @@ def sync_version_scope(sender, instance, raw=False, **kwargs):
 @receiver(pre_save, sender=TopologyEdge)
 @receiver(pre_delete, sender=TopologyEdge)
 def protect_catalog_edges(sender, instance, raw=False, **kwargs):
-    if raw or projection_write.get() or instance.relation not in {"DEPENDS_ON", "COMPOSED_OF", "HOSTED_ON"}:
+    if raw or projection_write.get():
+        return
+    controlled_relations = {"DEPENDS_ON", "COMPOSED_OF", "HOSTED_ON"}
+    old = (
+        TopologyEdge.objects.filter(pk=instance.pk).select_related("source").first()
+        if instance.pk
+        else None
+    )
+    if instance.relation not in controlled_relations and (
+        old is None or old.relation not in controlled_relations
+    ):
         return
     sources = [instance.source]
-    old = TopologyEdge.objects.filter(pk=instance.pk).select_related("source").first()
     if old:
         sources.append(old.source)
     for node in sources:

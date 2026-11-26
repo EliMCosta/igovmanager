@@ -53,7 +53,7 @@ class ProcessCycleSerializer(StrictSerializer):
             if "process" in fields and not fields["process"].read_only:
                 fields["process"].queryset = creatable_processes
             if "participants" in fields and not fields["participants"].read_only:
-                fields["participants"].queryset = creatable_processes
+                fields["participants"].child_relation.queryset = creatable_processes
             if "indicator" in fields and not fields["indicator"].read_only:
                 fields["indicator"].queryset = bpm.related(request.user, m.PerformanceIndicator)
             if "value_stream" in fields and not fields["value_stream"].read_only:
@@ -131,7 +131,7 @@ class ProcessCycleUpdateSerializer(StrictSerializer):
         request = self.context.get("request")
         if request and request.user.is_authenticated:
             if "participants" in fields:
-                fields["participants"].queryset = bpm.processes(request.user, action="update")
+                fields["participants"].child_relation.queryset = bpm.processes(request.user, action="update")
             if "indicator" in fields:
                 fields["indicator"].queryset = bpm.related(request.user, m.PerformanceIndicator)
             if "value_stream" in fields:
