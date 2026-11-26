@@ -1949,8 +1949,10 @@ def test_executor_reassignment_keeps_an_independent_reviewer(
 
 @pytest.mark.parametrize("stored_occupants", [True, False], ids=["original-v2", "holder-only-v2"])
 def test_v2_approval_reuse_with_occupied_positions(catalog_factory, user_factory, unit, stored_occupants):
+    import json
+
     from compliance.models import ControlTestRevision, ProcedureReuse
-    from compliance.services.procedures import approved_procedure
+    from compliance.services.procedures import APPROVAL_CONTEXT_VERSION, approval_context, approved_procedure
 
     release, _, manager, program, baseline, item = _setup_role_held_program(
         catalog_factory, user_factory, unit
@@ -1971,13 +1973,13 @@ def test_v2_approval_reuse_with_occupied_positions(catalog_factory, user_factory
     )
     approve_test(test)
     revision = test.approved_revision
-    stored = revision.approval_context
-    assert stored["version"] == 3
-    assert stored["configuration"]["owner_id"] is None and stored["executor"] == ""
-    stored["version"] = 2
-    if stored_occupants:
-        stored["configuration"]["owner_id"] = manager.pk
-        stored["executor"] = str(manager.pk)
+    current_stored = revision.approval_context
+    assert current_stored["version"] == APPROVAL_CONTEXT_VERSION
+    assert current_stored["configuration"]["owner_id"] is None and current_stored["executor"] == ""
+    stored = json.loads(json.dumps(approval_context(test, content=revision, version=2)))
+    if not stored_occupants:
+        stored["configuration"]["owner_id"] = None
+        stored["executor"] = ""
     ControlTestRevision.objects.filter(pk=revision.pk).update(approval_context=stored)
 
     draft, warnings = create_next_baseline(program, release, manager)

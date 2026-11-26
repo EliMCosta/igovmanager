@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import io
+import lzma
 import zipfile
+import zlib
 
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext
@@ -112,6 +114,15 @@ def validate_safe_xlsx(raw_bytes: bytes, *, filename: str = "") -> str:
                 raise ValidationError(
                     gettext("The uploaded file is missing required Excel workbook structure.")
                 )
-    except (zipfile.BadZipFile, zipfile.LargeZipFile, RuntimeError, OSError) as exc:
+    except (
+        zipfile.BadZipFile,
+        zipfile.LargeZipFile,
+        zlib.error,
+        lzma.LZMAError,
+        EOFError,
+        RuntimeError,
+        NotImplementedError,
+        OSError,
+    ) as exc:
         raise ValidationError(gettext("The uploaded file is not a valid .xlsx workbook.")) from exc
     return hashlib.sha256(raw_bytes).hexdigest()

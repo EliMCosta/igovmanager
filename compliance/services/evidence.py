@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import lzma
 import mimetypes
 import stat
 import zipfile
+import zlib
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from xml.etree import ElementTree
@@ -114,6 +116,33 @@ def _validate_office_member(info: zipfile.ZipInfo) -> str:
     return name.casefold()
 
 
+def _read_office_member(
+    archive: zipfile.ZipFile,
+    info: zipfile.ZipInfo,
+    *,
+    remaining_budget: int,
+    collect: bool,
+) -> tuple[int, bytes]:
+    actual = 0
+    chunks: list[bytes] = []
+    with archive.open(info, "r") as member:
+        while True:
+            to_read = min(64 * 1024, remaining_budget - actual + 1)
+            chunk = member.read(to_read)
+            if not chunk:
+                break
+            actual += len(chunk)
+            if actual > remaining_budget:
+                raise ValidationError(gettext("The uncompressed Office document exceeds the safe limit."))
+            if collect:
+                chunks.append(chunk)
+    if actual != info.file_size:
+        raise ValidationError(gettext("The Office document signature is invalid."))
+    if actual > 1024 * 1024 and actual > max(1, info.compress_size) * 100:
+        raise ValidationError(gettext("The Office document has an unsafe compression rate."))
+    return actual, b"".join(chunks) if collect else b""
+
+
 def _validate_passive_office(content: bytes, extension: str) -> None:
     try:
         with zipfile.ZipFile(BytesIO(content)) as archive:
@@ -142,19 +171,29 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                 raise ValidationError(
                     gettext("The internal structure of the document does not match the format.")
                 )
+            actual_total = 0
             for info, name in zip(infos, names, strict=True):
-                if not (name.endswith(".xml") or name.endswith(".rels")):
+                if info.is_dir():
                     continue
-                xml = archive.read(info)
-                if b"<!DOCTYPE" in xml.upper() or b"<!ENTITY" in xml.upper():
+                is_xml = name.endswith(".xml") or name.endswith(".rels")
+                member_size, xml = _read_office_member(
+                    archive,
+                    info,
+                    remaining_budget=MAX_OFFICE_UNCOMPRESSED - actual_total,
+                    collect=is_xml,
+                )
+                actual_total += member_size
+                if not is_xml:
+                    continue
+                normalized = xml.replace(b"\x00", b"").lower()
+                if b"<!doctype" in normalized or b"<!entity" in normalized:
                     raise ValidationError(gettext("The Office document contains unsafe XML statements."))
                 try:
                     root = safe_fromstring(xml, forbid_dtd=True)
                 except (ElementTree.ParseError, DefusedXmlException) as exc:
                     raise ValidationError(gettext("The Office document contains invalid XML.")) from exc
                 if name == "[content_types].xml":
-                    serialized = xml.lower()
-                    if b"macroenabled" in serialized or b"vba" in serialized:
+                    if b"macroenabled" in normalized or b"vba" in normalized:
                         raise ValidationError(gettext("The Office document declares macro content."))
                 if name.endswith(".rels"):
                     for relationship in root.iter():
@@ -172,7 +211,16 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                             )
     except ValidationError:
         raise
-    except (zipfile.BadZipFile, OSError) as exc:
+    except (
+        zipfile.BadZipFile,
+        zipfile.LargeZipFile,
+        zlib.error,
+        lzma.LZMAError,
+        EOFError,
+        RuntimeError,
+        NotImplementedError,
+        OSError,
+    ) as exc:
         raise ValidationError(gettext("The Office document signature is invalid.")) from exc
 
 

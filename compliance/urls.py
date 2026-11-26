@@ -196,7 +196,7 @@ urlpatterns = [
     compliance_path(
         "catalog/translations/",
         translation_views.catalog_translations_list,
-        name="catalog-translations",
+        name="catalog-translation-list",
         item="guiding_documents",
         label=gettext_lazy("SCF catalog translations"),
         parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
@@ -210,7 +210,7 @@ urlpatterns = [
         label=gettext_lazy("Initialize SCF translations"),
         parents=(
             (gettext_lazy("SCF catalog"), "compliance:catalog-list"),
-            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translations"),
+            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translation-list"),
         ),
     ),
     compliance_path(
@@ -221,7 +221,7 @@ urlpatterns = [
         label=gettext_lazy("Translate SCF item"),
         parents=(
             (gettext_lazy("SCF catalog"), "compliance:catalog-list"),
-            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translations"),
+            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translation-list"),
         ),
     ),
     compliance_path(
@@ -233,7 +233,7 @@ urlpatterns = [
         label_source="entry.reference_code",
         parents=(
             (gettext_lazy("SCF catalog"), "compliance:catalog-list"),
-            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translations"),
+            (gettext_lazy("SCF catalog translations"), "compliance:catalog-translation-list"),
         ),
     ),
     compliance_path(

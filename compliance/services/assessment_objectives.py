@@ -123,15 +123,32 @@ def previous_equivalent_objective_results(assessment) -> dict[str, dict]:
     }
     if not prior_by_code:
         return {}
-    ao_map = previous_equivalent_objective_codes(assessment.program_control.control)
+    current_control = assessment.program_control.control
+    prior_control = prior_assessment.program_control.control
+    same_control = prior_control.pk == current_control.pk
+    ao_map = (
+        {}
+        if same_control
+        else previous_equivalent_objective_codes(current_control, source_control=prior_control)
+    )
+    has_equivalences = bool(ao_map)
     matched: dict[str, dict] = {}
     for objective in assessment.snapshot.get("assessment_objectives", []):
         code = objective["code"]
+        if same_control:
+            if code in prior_by_code:
+                matched[code] = prior_by_code[code]
+            continue
+        if has_equivalences:
+            for old_code in ao_map.get(code, ()):
+                if old_code in prior_by_code:
+                    matched[code] = (
+                        prior_by_code[old_code]
+                        if old_code == code
+                        else {**prior_by_code[old_code], "previous_code": old_code}
+                    )
+                    break
+            continue
         if code in prior_by_code:
             matched[code] = prior_by_code[code]
-            continue
-        for old_code in ao_map.get(code, ()):
-            if old_code in prior_by_code:
-                matched[code] = {**prior_by_code[old_code], "previous_code": old_code}
-                break
     return matched

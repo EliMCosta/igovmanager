@@ -749,7 +749,7 @@ def test_translations_survive_scf_edition_upgrade_including_renames_and_surface_
     # 4) Filtering by historical edition 2026.3 still includes unchanged controls whose latest_edition is 2026.9!
     client.force_login(admin)
     hist_list = client.get(
-        reverse("compliance:catalog-translations"),
+        reverse("compliance:catalog-translation-list"),
         {"language": "pt-br", "edition": "2026.3", "entity_kind": "CONTROL", "q": scenario["unchanged_code"]},
     )
     assert hist_list.status_code == 200

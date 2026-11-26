@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -305,6 +307,16 @@ class BaselineRequirementForm(forms.Form):
         return data
 
 
+def _valid_uuids(values) -> list[str]:
+    valid = []
+    for value in values:
+        try:
+            valid.append(str(UUID(str(value).strip())))
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return valid
+
+
 class DirectControlForm(ComplianceStyledForm):
     class Meta:
         model = BaselineDirectControl
@@ -316,7 +328,12 @@ class DirectControlForm(ComplianceStyledForm):
             self.instance.baseline = baseline
             self.fields["control"].queryset = baseline.release.controls.filter(deprecated=False)
             selected_id = self.data.get(self.add_prefix("control")) if self.is_bound else None
-            selected_items = baseline.release.controls.filter(pk=selected_id).select_related("domain")
+            selected_ids = _valid_uuids([selected_id]) if selected_id else []
+            selected_items = (
+                baseline.release.controls.filter(pk__in=selected_ids).select_related("domain")
+                if selected_ids
+                else baseline.release.controls.none()
+            )
             self.control_picker = {
                 "field_name": "control",
                 "search_url": (f"{reverse('management:control-search')}?release={baseline.release_id}"),
@@ -684,10 +701,13 @@ class CampaignForm(ComplianceStyledForm):
                         selected_ids = [selected_ids]
             else:
                 selected_ids = self.initial.get("controls", [])
+            valid_selected_ids = _valid_uuids(selected_ids)
             selected_items = (
-                controls.filter(pk__in=selected_ids)
+                controls.filter(pk__in=valid_selected_ids)
                 .select_related("control__domain")
                 .order_by("control__source_order", "control__code")
+                if valid_selected_ids
+                else controls.none()
             )
             controls_auto_id = self["controls"].auto_id
             selected_include = f"[data-control-query], #{controls_auto_id}_selected input"
