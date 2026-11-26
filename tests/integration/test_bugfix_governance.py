@@ -782,8 +782,10 @@ def test_planning_assurance_consolidate_handles_legacy_assessment_without_soluti
 
 
 @pytest.mark.django_db
-def test_clone_plan_contents_survives_removed_strategic_objective_and_macro_action(unit, planning_case):
-    """Cloning a tactical revision onto a newer strategic revision that dropped an objective/macro-action must succeed."""
+def test_clone_plan_contents_retargets_dropped_objectives_and_validates_macro_action(unit, planning_case):
+    """Cloning onto a newer strategic revision cleans dropped objectives/goals and rejects dropped macro-actions."""
+    from django.core.exceptions import ValidationError
+
     from governance.models import (
         ICTPlan,
         ICTPlanKind,
@@ -835,6 +837,17 @@ def test_clone_plan_contents_survives_removed_strategic_objective_and_macro_acti
         objective=kept_ver,
         code="ACT-DROP-MACRO",
         title="Dropped Macro Action",
+        description="Desc",
+        owner=manager,
+        execution_unit=unit,
+        planned_start=today,
+        planned_end=strat_r1.end_date,
+    )
+    kept_macro = PlanningAction.objects.create(
+        plan_revision=strat_r1,
+        objective=kept_ver,
+        code="ACT-KEPT-MACRO",
+        title="Kept Macro Action",
         description="Desc",
         owner=manager,
         execution_unit=unit,
@@ -938,7 +951,7 @@ def test_clone_plan_contents_survives_removed_strategic_objective_and_macro_acti
     tact_plan.current_revision = tact_r1
     tact_plan.save(update_fields=["current_revision", "updated_at"])
 
-    # Create strategic R2 with ONLY kept_ver (dropping dropped_ver, dropped_goal, dropped_macro).
+    # Create strategic R2 with kept_ver and kept_macro_r2 (dropping dropped_ver, dropped_goal, dropped_macro).
     strat_r2 = ICTPlanRevision.objects.create(
         plan=strat_r1.plan,
         foundation=foundation,
@@ -961,19 +974,39 @@ def test_clone_plan_contents_survives_removed_strategic_objective_and_macro_acti
         start_date=today,
         target_date=strat_r1.end_date,
     )
+    kept_macro_r2 = PlanningAction.objects.create(
+        plan_revision=strat_r2,
+        objective=kept_ver_r2,
+        predecessor_action=kept_macro,
+        code="ACT-KEPT-MACRO",
+        title="Kept Macro Action R2",
+        description="Desc",
+        owner=manager,
+        execution_unit=unit,
+        planned_start=today,
+        planned_end=strat_r1.end_date,
+    )
     ICTPlanRevision.objects.filter(pk=strat_r1.pk).update(state=ICTPlanRevisionState.SUPERSEDED)
     ICTPlanRevision.objects.filter(pk=strat_r2.pk).update(state=ICTPlanRevisionState.APPROVED)
     strat_r2.refresh_from_db()
     strat_r1.plan.current_revision = strat_r2
     strat_r1.plan.save(update_fields=["current_revision", "updated_at"])
 
+    # A dropped macro-action must fail validation rather than silently clearing strategic_action.
+    with pytest.raises(ValidationError) as exc_info:
+        create_plan_revision(tact_plan, manager, strategic_plan_revision=strat_r2)
+    assert "strategic_action" in exc_info.value.message_dict
+    assert not tact_plan.revisions.filter(state=ICTPlanRevisionState.DRAFT).exists()
+
+    # Once aligned to a kept macro-action, cloning succeeds while cleanly dropping removed objectives/goals.
+    PlanningAction.objects.filter(pk=tact_act_kept.pk).update(strategic_action=kept_macro)
     tact_r2 = create_plan_revision(tact_plan, manager, strategic_plan_revision=strat_r2)
     tact_objs = PlanningTacticalObjective.objects.filter(plan_revision=tact_r2)
     assert tact_objs.count() == 1
     assert tact_objs.get().strategic_objective_id == kept_ver_r2.pk
     tact_actions = PlanningAction.objects.filter(plan_revision=tact_r2)
     cloned_action = tact_actions.get(code="TA-KEPT")
-    assert cloned_action.strategic_action_id is None
+    assert cloned_action.strategic_action_id == kept_macro_r2.pk
     assert not cloned_action.contributing_goals.exists()
     assert not tact_actions.filter(code="TA-DROP").exists()
 

@@ -5927,11 +5927,7 @@ def _clone_plan_contents(
             **mapped_parents,
             predecessor_action_id=item.pk,
             solution_id=solution_map[item.solution_id].pk if item.solution_id in solution_map else None,
-            strategic_action_id=(
-                strategic_action_map.get(item.strategic_action_id)
-                if retargeting
-                else item.strategic_action_id
-            ),
+            strategic_action_id=strategic_action_map.get(item.strategic_action_id, item.strategic_action_id),
             annex_id=annex_map[item.annex_id].pk if item.annex_id else None,
         )
         action.needs.set(
