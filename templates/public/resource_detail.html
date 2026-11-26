@@ -34,12 +34,12 @@
       <div>
         <dt>{% translate "Availability" %}</dt>
         <dd>
-          {% if snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}{% translate "Not provided" %}{% endif %}
+          {% if snapshot.payload.availability_target == 0 or snapshot.payload.availability_target %}{{ snapshot.payload.availability_target }}%{% else %}{% translate "Not provided" %}{% endif %}
         </dd>
       </div>
       <div>
         <dt>{% translate "RTO / RPO" %}</dt>
-        <dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd>
+        <dd>{{ snapshot.payload.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default_if_none:"—" }} h</dd>
       </div>
       <div>
         <dt>{% translate "Criticality" %}</dt>
@@ -62,7 +62,7 @@
       <div><dt>{% translate "Next revision" %}</dt><dd>{{ snapshot.payload.next_review|localized_date }}</dd></div>
       <div>
         <dt>{% translate "RTO / RPO" %}</dt>
-        <dd>{{ snapshot.payload.rto_hours|default:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default:"—" }} h</dd>
+        <dd>{{ snapshot.payload.rto_hours|default_if_none:"—" }} {% translate "h/" %} {{ snapshot.payload.rpo_hours|default_if_none:"—" }} h</dd>
       </div>
       <div>
         <dt>{% translate "Documentation" %}</dt>

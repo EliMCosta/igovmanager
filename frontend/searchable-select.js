@@ -57,14 +57,14 @@ const ensureSearchableWrapper = select => {
 const initialize = (root = document) => {
   // Filter selects are complete native controls before this optional enhancement loads.
   root.querySelectorAll('select[data-filter-multiple]').forEach(select => {
-    if (select.dataset.searchable || select.disabled) return;
+    if (select.dataset.searchable || (select.disabled && select.dataset.hidesDisabled !== 'true')) return;
     ensureSearchableWrapper(select);
     select.dataset.searchable = 'true';
   });
   const selects = Array.from(root.querySelectorAll('select[data-searchable]'));
   if (root.matches?.('select[data-searchable]')) selects.unshift(root);
   for (const select of selects) {
-    if (select.disabled || select.tomselect) continue;
+    if ((select.disabled && select.dataset.hidesDisabled !== 'true') || select.tomselect) continue;
     const { field, search } = ensureSearchableWrapper(select);
     const query = search?.querySelector('[data-searchable-query]');
     if (!query) continue;

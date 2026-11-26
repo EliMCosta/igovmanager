@@ -1097,7 +1097,15 @@
           const hide = hidden.includes(wrapper.dataset.fieldName);
           wrapper.hidden = hide;
           wrapper.querySelectorAll("input, select, textarea").forEach((input) => {
-            input.disabled = hide;
+            if (hide) {
+              if (!input.disabled) {
+                input.disabled = true;
+                input.dataset.hidesDisabled = "true";
+              }
+            } else if (input.dataset.hidesDisabled === "true") {
+              delete input.dataset.hidesDisabled;
+              input.disabled = false;
+            }
           });
         });
       };
