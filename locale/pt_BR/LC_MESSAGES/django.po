@@ -81419,3 +81419,21 @@ msgstr "Erro inesperado ao validar a pasta de trabalho do Excel."
 
 msgid "The previous SCF edition changed. Review and confirm the updated preview."
 msgstr "A edição anterior do SCF mudou. Revise e confirme a prévia atualizada."
+
+msgid "You do not have permission to repeat this job."
+msgstr "Você não possui permissão para repetir este trabalho."
+
+msgid "Capacity cannot be below an existing category tolerance."
+msgstr "A capacidade não pode ficar abaixo de uma tolerância de categoria existente."
+
+msgid "The linked item is out of your scope."
+msgstr "O item vinculado está fora do seu escopo."
+
+msgid "A cancelled treatment action cannot be reviewed."
+msgstr "Uma ação de tratamento cancelada não pode ser revisada."
+
+msgid "Cannot extend the deadline of a closed task."
+msgstr "Não é possível prorrogar o prazo de uma tarefa encerrada."
+
+msgid "Closed project tasks are immutable."
+msgstr "Tarefas de projetos encerrados são imutáveis."
