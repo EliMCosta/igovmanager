@@ -129,7 +129,7 @@ class GLPIConnection(TimeStampedUUIDModel):
         validate_configured_base_url(self.base_url)
         from core.localization import validate_tax_identity
 
-        validate_tax_identity("", self.supplier_tax_country)
+        validate_tax_identity("", self.supplier_tax_country, country_field="supplier_tax_country")
 
         if self.version == GLPIVersion.V10 and (not self.user_token or not self.app_token):
             raise ValidationError(gettext("GLPI 10 requires App-Token and User-Token."))

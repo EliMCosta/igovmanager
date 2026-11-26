@@ -155,9 +155,10 @@ class AccessTokenMiddleware:
 
     @staticmethod
     def _touch(request, token) -> None:
+        import ipaddress
         from datetime import timedelta
 
-        from django.db.models import Q
+        from django.db.models import Q, QuerySet
         from django.utils import timezone
 
         from .auth_throttle import client_address
@@ -165,10 +166,16 @@ class AccessTokenMiddleware:
 
         now = timezone.now()
         address = client_address(request)
-        # A queryset update skips the audit signals: usage is telemetry, not a change of record.
-        AccessToken.objects.filter(
+        try:
+            last_used_ip = str(ipaddress.ip_address(address))
+        except ValueError:
+            last_used_ip = None
+        # Usage is telemetry, not a change of record: call QuerySet.update directly so
+        # AuditQuerySetMixin does not acquire row/audit locks or log UPDATE events on reads.
+        queryset = AccessToken.objects.filter(
             Q(last_used_at__isnull=True) | Q(last_used_at__lt=now - timedelta(minutes=1)), pk=token.pk
-        ).update(last_used_at=now, last_used_ip=address if address != "unknown" else None)
+        )
+        QuerySet.update(queryset, last_used_at=now, last_used_ip=last_used_ip)
 
 
 class RequestContextMiddleware:

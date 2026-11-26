@@ -110,17 +110,15 @@ def invalidate_capability_snapshot(instance):
 def _load_snapshot_grants(snapshot, user, capabilities):
     if snapshot["grants"] is None:
         snapshot["decisions"] = {}
-        all_grants, business_grants = {}, {}
+        grants = {}
         for role, unit, code in RoleAssignment.objects.filter(user=user, role__active=True).values_list(
             "role_id", "unit_id", "role__capabilities__code"
         ):
-            if code:
+            if code and not (role == Role.ADMIN and not is_configuration_capability(code)):
                 scope = str(unit) if unit is not None else ""
-                all_grants.setdefault(code, set()).add(scope)
-                if role != Role.ADMIN:
-                    business_grants.setdefault(code, set()).add(scope)
-        snapshot["grants"] = (all_grants, business_grants)
-    return snapshot["grants"][any(not is_configuration_capability(code) for code in capabilities)]
+                grants.setdefault(code, set()).add(scope)
+        snapshot["grants"] = grants
+    return snapshot["grants"]
 
 
 def _active_snapshot(user):
@@ -325,6 +323,18 @@ def is_configuration_capability(capability: str) -> bool:
     return capability in CONFIGURATION_CAPABILITIES or str(capability).startswith("settings.")
 
 
+def _capability_filter(capabilities: Iterable[str]) -> Q:
+    """Match capabilities while preventing Role.ADMIN from granting non-configuration access."""
+    config = [code for code in capabilities if is_configuration_capability(code)]
+    business = [code for code in capabilities if not is_configuration_capability(code)]
+    condition = Q()
+    if config:
+        condition |= Q(role__capabilities__code__in=config)
+    if business:
+        condition |= Q(role__capabilities__code__in=business) & ~Q(role_id=Role.ADMIN)
+    return condition if (config or business) else Q(pk__in=[])
+
+
 def _assignments_in_scope(user, *, unit_id, ancestors_only=False):
     assignments = RoleAssignment.objects.filter(user=user, role__active=True)
     if ancestors_only:
@@ -372,13 +382,10 @@ def has_any_capability(
         return cached
 
     def granted(assignments):
-        assignments = assignments.filter(role__capabilities__code__in=effective)
         # A user holding the built-in Administrator role still cannot obtain data
         # access through that role, even if an old database row contains legacy
         # business capabilities.
-        if any(not is_configuration_capability(capability) for capability in effective):
-            assignments = assignments.exclude(role_id=Role.ADMIN)
-        return assignments.exists()
+        return assignments.filter(_capability_filter(effective)).exists()
 
     if granted(_assignments_in_scope(user, unit_id=unit_id)):
         return True
@@ -459,7 +466,8 @@ class CapabilityGrants:
         for role, unit, code in rows:
             if code:
                 scope = str(unit) if unit is not None else ""
-                self.all.setdefault(code, set()).add(scope)
+                if not (role == Role.ADMIN and not is_configuration_capability(code)):
+                    self.all.setdefault(code, set()).add(scope)
                 if role != Role.ADMIN:
                     self.business.setdefault(code, set()).add(scope)
 
@@ -467,8 +475,7 @@ class CapabilityGrants:
         candidates = action_capability_candidates(capability, action)
         if self.superuser and any(is_configuration_capability(code) for code in candidates):
             return {""}
-        grants = self.business if any(not is_configuration_capability(c) for c in candidates) else self.all
-        return set().union(*(grants.get(code, ()) for code in candidates))
+        return set().union(*(self.all.get(code, ()) for code in candidates))
 
     def allows(self, capability: str, action: str, global_only: bool = False) -> bool:
         """``has_action_capability`` at some unit, or with ``global_only`` globally, without queries."""
@@ -567,9 +574,7 @@ def globally_scoped(
         cached = _snapshot_has_capability(user, sorted(capability_values), "")
         if cached is not None:
             return cached
-        if any(not is_configuration_capability(value) for value in capability_values):
-            assignments = assignments.exclude(role_id=Role.ADMIN)
-        assignments = assignments.filter(role__capabilities__code__in=capability_values)
+        assignments = assignments.filter(_capability_filter(capability_values))
     elif roles is not None:
         role_values = list(roles)
         if role_values and all(role in CapabilityCode.values or "." in str(role) for role in role_values):
@@ -579,9 +584,7 @@ def globally_scoped(
             cached = _snapshot_has_capability(user, effective_roles, "")
             if cached is not None:
                 return cached
-            assignments = assignments.filter(role__capabilities__code__in=effective_roles)
-            if any(not is_configuration_capability(value) for value in effective_roles):
-                assignments = assignments.exclude(role_id=Role.ADMIN)
+            assignments = assignments.filter(_capability_filter(effective_roles))
         else:
             # Some legacy form helpers prepend the built-in ADMIN role to a
             # set of business role ids.  ADMIN is configuration-only and can
@@ -625,23 +628,19 @@ def _assigned_unit_ids(user, role_values, *, capability) -> set[str]:
     queryset = RoleAssignment.objects.filter(user=user, unit__isnull=False, role__active=True)
     if capability is not None:
         capability_values = set(action_capability_candidates(capability, "read"))
-        if any(not is_configuration_capability(value) for value in capability_values):
-            queryset = queryset.exclude(role_id=Role.ADMIN)
         cached = _snapshot_unit_ids(user, capability_values)
         if cached is not None:
             return cached
-        queryset = queryset.filter(role__capabilities__code__in=capability_values)
+        queryset = queryset.filter(_capability_filter(capability_values))
     elif role_values is not None:
         if role_values and all(role in CapabilityCode.values or "." in str(role) for role in role_values):
             effective_roles = _effective_capabilities(user, role_values)
             if not effective_roles:
                 return set()
-            if any(not is_configuration_capability(value) for value in effective_roles):
-                queryset = queryset.exclude(role_id=Role.ADMIN)
             cached = _snapshot_unit_ids(user, effective_roles)
             if cached is not None:
                 return cached
-            queryset = queryset.filter(role__capabilities__code__in=effective_roles)
+            queryset = queryset.filter(_capability_filter(effective_roles))
         else:
             queryset = queryset.filter(role_id__in=role_values).exclude(role_id=Role.ADMIN)
     else:
