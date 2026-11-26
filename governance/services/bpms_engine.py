@@ -344,7 +344,6 @@ def start(
         raise ValidationError(_("The reference has at most 120 characters."))
     if target_date is not None and not _is_list_of_steps(deployment.graph):
         raise ValidationError(_("Only a list of steps takes a target date."))
-    responsibilities = _check_responsibilities(responsibilities, deployment)
     project = parent = None
     events = deployment.triggers.filter(kind=Starts.EVENT, element_id=element_id)
     trigger = subject is not None and events.filter(object_type=subject._meta.label_lower).first()
@@ -357,12 +356,11 @@ def start(
             project, parent, refusal = _event_project(trigger, process, subject, actor, manual=True)
             if refusal:
                 raise ValidationError(refusal)
-            if project is not None:
-                responsibilities = _check_responsibilities(responsibilities, deployment, project)
     elif subject is not None:  # the version that starts (a pilot) may start otherwise at this event
         raise ValidationError(_("This start event does not start the process for records of this type."))
     else:
         element_id, variables = _manual_start(deployment, element_id, variables)
+    responsibilities = _check_responsibilities(responsibilities, deployment, project)
     instance = _start_at(
         deployment,
         element_id,

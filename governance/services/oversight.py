@@ -450,6 +450,23 @@ def decide_change(
         suffix = len(taken) + 1
         while f"{base}-{suffix}" in taken:
             suffix += 1
+        from core.permissions import GOVERNANCE_READ_CAPABILITIES
+
+        unit_key = str(change.unit_id or "")
+        candidates = (change.owner, actor, board.chair, *board.members.all())
+        decision_owner = next(
+            (
+                user
+                for user in candidates
+                if user is not None
+                and user.is_active
+                and any(
+                    has_action_capability(user, capability, "read", unit_id=unit_key)
+                    for capability in GOVERNANCE_READ_CAPABILITIES
+                )
+            ),
+            change.owner,
+        )
         change.committee_decision = GovernanceDecision.objects.create(
             reference=f"{base}-{suffix}",
             title=change.title,
@@ -458,7 +475,7 @@ def decide_change(
             decided_on=meeting_date,
             decision=gettext("Normal change approved.") if approve else gettext("Normal change rejected."),
             rationale=notes.strip(),
-            owner=change.owner,
+            owner=decision_owner,
             status=DecisionStatus.IMPLEMENTED,
             evidence_url=minutes_url,
         )

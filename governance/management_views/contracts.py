@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import calendar
 import re
 from datetime import date, timedelta
 from decimal import Decimal
@@ -1223,11 +1224,15 @@ def contract_review_list(request: HttpRequest) -> HttpResponse:
     else:
         selected_contract = ""
     month_match = re.fullmatch(r"(\d{4})-(\d{2})", selected_month)
-    if month_match and 1 <= int(month_match.group(2)) <= 12:
-        # Records whose period overlaps the selected month.
-        month_start = date(int(month_match.group(1)), int(month_match.group(2)), 1)
-        month_end = (month_start + timedelta(days=32)).replace(day=1) - timedelta(days=1)
-        reviews = reviews.filter(period_start__lte=month_end, period_end__gte=month_start)
+    if month_match:
+        year_num, month_num = int(month_match.group(1)), int(month_match.group(2))
+        if 1 <= year_num <= 9999 and 1 <= month_num <= 12:
+            # Records whose period overlaps the selected month.
+            month_start = date(year_num, month_num, 1)
+            month_end = date(year_num, month_num, calendar.monthrange(year_num, month_num)[1])
+            reviews = reviews.filter(period_start__lte=month_end, period_end__gte=month_start)
+        else:
+            selected_month = ""
     else:
         selected_month = ""
 

@@ -551,7 +551,11 @@ class ConfigurationObservation(ManagedRecord):
         super().clean()
         if self.deployment_id and self.deployment.target_environment.unit_id != self.unit_id:
             raise ValidationError(_("The deployment belongs to another unit."))
-        if self.observed_version_id and self.observed_version.target_key != self.deployment.target_key:
+        if (
+            self.deployment_id
+            and self.observed_version_id
+            and self.observed_version.target_key != self.deployment.target_key
+        ):
             raise ValidationError(_("The observed version belongs to another catalog item."))
         if not self._state.adding:
             raise ValidationError(_("Configuration observations are immutable."))

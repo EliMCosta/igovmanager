@@ -156,7 +156,7 @@ def entries_for(user, action: str = "read"):
             base.filter(contract__isnull=True),
             user,
             "appropriation__unit_id",
-            roles=roles(action, *(WRITE_ROLES if write else (BUDGET,))),
+            roles=roles(action, *(WRITE_ROLES if write else (BUDGET, *WRITE_ROLES))),
         )
         return base.filter(Q(pk__in=contract.values("pk")) | Q(pk__in=direct.values("pk")))
 
@@ -194,7 +194,11 @@ def filter_entries(
         found = m.PlanningBudgetItem.objects.filter(pk=item).first() if _is_uuid(item) else None
         entries = entries.filter(budget_item__in=m.budget_item_lineage(found)) if found else entries.none()
     years = filter_values({"year": year}, "year")
-    years = [int(value) for value in years if value.isascii() and value.isdigit()]
+    years = [
+        int(value)
+        for value in years
+        if len(value) == 4 and value.isascii() and value.isdigit() and 2000 <= int(value) <= 2100
+    ]
     if years:
         entries = entries.filter(fiscal_year__in=years)
     if entry_type:

@@ -523,8 +523,9 @@ def item_edit(request, pk=None):
         if pk:
             service.attach_current([item])
             classification = item.current_item
-            has_hidden_sources = item.sources.exclude(source__in=service.scoped_items(request.user)).exists()
         candidates = _lot_candidates(request, item, parent, classification) if classification else []
+        if pk:
+            has_hidden_sources = item.sources.exclude(source_id__in=[c.pk for c in candidates]).exists()
     selection_error = ""
     status = 200
     if request.method == "POST":
@@ -543,8 +544,18 @@ def item_edit(request, pk=None):
                         for candidate in candidates
                         if candidate.consolidated is not None
                     ]
-                    if not has_hidden_sources or posted_sources != existing_visible:
+                    if not has_hidden_sources:
                         values["sources"] = posted_sources
+                    elif posted_sources != existing_visible:
+                        if item.sources.exclude(source__in=service.scoped_items(request.user)).exists():
+                            values["sources"] = posted_sources
+                        else:
+                            raise ValidationError(
+                                _(
+                                    "This lot item consolidates planned items from another revision; "
+                                    "its consolidated sources cannot be replaced here."
+                                )
+                            )
                 if not pk:
                     values.update(
                         {

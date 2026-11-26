@@ -65,14 +65,18 @@ BUDGET = CapabilityCode.BUDGET_MANAGE
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
+def _parse_fiscal_year(value: str) -> int | None:
+    if len(value) == 4 and value.isascii() and value.isdigit():
+        parsed = int(value)
+        if 2000 <= parsed <= 2100:
+            return parsed
+    return None
+
+
 def finance_year(params) -> int:
     """The fiscal year a finance page reads: ?year= from 2000 to 2100, otherwise the current one."""
-    value = params.get("year", "")
-    return (
-        int(value)
-        if value.isascii() and value.isdigit() and 2000 <= int(value) <= 2100
-        else timezone.localdate().year
-    )
+    parsed = _parse_fiscal_year(params.get("year", ""))
+    return parsed if parsed is not None else timezone.localdate().year
 
 
 def _year_choices(user, selected: int):
@@ -491,8 +495,8 @@ def entry_list(request: HttpRequest) -> HttpResponse:
             choice_filter(
                 "year",
                 gettext("Fiscal year"),
-                year,
-                _year_choices(request.user, int(year) if year.isascii() and year.isdigit() else current),
+                year if _parse_fiscal_year(year) is not None else "",
+                _year_choices(request.user, _parse_fiscal_year(year) or current),
                 empty_label=gettext("All years"),
             ),
             choice_filter("type", gettext("Type"), entry_type, FinancialEntryType.choices),
@@ -525,7 +529,7 @@ def entry_list(request: HttpRequest) -> HttpResponse:
         "management/finance_entry_list.html",
         _context(
             request,
-            int(year) if year.isascii() and year.isdigit() else current,
+            _parse_fiscal_year(year) or current,
             "entries",
             page=page,
             appropriation=appropriation,

@@ -28,7 +28,7 @@ from work.flows import (
     schedule_status,
     start_alerts,
 )
-from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
+from work.models import Task, TaskStatus
 from work.project_services import WorkCalendar, lock_graph
 
 logger = logging.getLogger(__name__)
@@ -63,9 +63,9 @@ def tasks(instance):
 
 
 def _actual(task, today):
-    if task is None or task.status == TaskStatus.TODO:
+    if task is None or task.status in {TaskStatus.TODO, TaskStatus.CANCELLED}:
         return StepActual()
-    if task.status in TERMINAL_TASK_STATUSES:
+    if task.status == TaskStatus.DONE:
         closed = timezone.localdate(task.closed_at) if task.closed_at else today
         return StepActual(min(task.start_date or closed, closed), closed)
     return StepActual(min(task.start_date or today, today))

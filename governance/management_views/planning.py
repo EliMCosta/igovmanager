@@ -231,8 +231,23 @@ def _planning_has_scope(
     }.get(capability.rsplit(".", 1)[-1], "read")
     if cycle.scope == PlanningScope.INSTITUTIONAL:
         return has_action_capability(user, capability, action, unit_id="")
-    unit_ids = cycle.covered_units.values_list("pk", flat=True)
-    return all(has_action_capability(user, capability, action, unit_id=str(unit_id)) for unit_id in unit_ids)
+    unit_ids = list(cycle.covered_units.values_list("pk", flat=True))
+    return bool(unit_ids) and all(
+        has_action_capability(user, capability, action, unit_id=str(unit_id)) for unit_id in unit_ids
+    )
+
+
+def _save_scoped_m2m(form, instance, *, creating: bool) -> None:
+    if not creating:
+        from governance.services.portfolio import preserve_hidden_portfolio_links
+
+        querysets = {
+            name: field.queryset
+            for name, field in form.fields.items()
+            if isinstance(field, forms.ModelMultipleChoiceField) and hasattr(instance, name)
+        }
+        preserve_hidden_portfolio_links(instance, form.cleaned_data, querysets)
+    form.save_m2m()
 
 
 def _monitoring_return_url(request, period):
@@ -1632,9 +1647,20 @@ def planning_content_edit(request: HttpRequest, kind: str, parent_pk, pk=None) -
                     saved = save_action(request.user, saved, values)
                 else:
                     saved.save()
-                    form.save_m2m()
+                    _save_scoped_m2m(form, saved, creating=item is None)
                     if model is PlanningGoal and context_solution:
-                        context_solution.goals.add(saved)
+                        from governance.services import planning_solutions
+
+                        visible_goals = list(
+                            planning_solutions.related(request.user, PlanningGoal).filter(
+                                pk__in=context_solution.goals.values("pk")
+                            )
+                        )
+                        if saved not in visible_goals:
+                            visible_goals.append(saved)
+                        planning_solutions.save_solution(
+                            request.user, context_solution, {"goals": visible_goals}
+                        )
         except ValidationError as exc:
             form.add_error(None, _error_message(exc))
         else:
@@ -1992,7 +2018,7 @@ def planning_need_edit(request: HttpRequest, campaign_pk, pk=None) -> HttpRespon
                     ):
                         setattr(item, field, getattr(locked_need, field))
                 item.save()
-                form.save_m2m()
+                _save_scoped_m2m(form, locked_need or item, creating=locked_need is None)
         except (ValidationError, PermissionDenied) as exc:
             form.add_error(None, _error_message(exc) if isinstance(exc, ValidationError) else str(exc))
         else:
@@ -2196,7 +2222,13 @@ def planning_foundation_action(request: HttpRequest, pk, action: str) -> HttpRes
 @login_required
 def planning_foundation_decide(request: HttpRequest, pk, gate: str) -> HttpResponse:
     foundation = get_object_or_404(PlanningFoundationRevision.objects.select_related("cycle"), pk=pk)
-    if not _planning_has_scope(request.user, foundation.cycle, CapabilityCode.PLANNING_APPROVE):
+    if not _planning_has_scope(
+        request.user,
+        foundation.cycle,
+        CapabilityCode.PLANNING_MANAGE
+        if foundation.cycle.external_decisions
+        else CapabilityCode.PLANNING_APPROVE,
+    ):
         raise PermissionDenied
     if gate not in {"work", "inventory"}:
         raise Http404

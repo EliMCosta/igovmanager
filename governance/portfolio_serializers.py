@@ -32,6 +32,39 @@ class PortfolioReferencesMixin:
                 )
         return fields
 
+    def to_internal_value(self, data):
+        from django.utils.translation import gettext
+        from rest_framework import exceptions
+
+        attrs = super().to_internal_value(data)
+        if self.instance is None or not hasattr(self.instance, "_meta"):
+            return attrs
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        for name in self.portfolio_fields:
+            field = self.fields.get(name)
+            if field is None or field.read_only:
+                continue
+            model_field = self.instance._meta.get_field(name)
+            if model_field.many_to_many:
+                continue
+            current_id = getattr(self.instance, f"{name}_id", None)
+            if current_id is None:
+                continue
+            is_visible = (
+                user is not None
+                and user.is_authenticated
+                and self._scope_portfolio_field(
+                    name, model_field.related_model.objects.filter(pk=current_id), user
+                ).exists()
+            )
+            if not is_visible:
+                if name in attrs and attrs[name] is not None and attrs[name].pk != current_id:
+                    raise exceptions.PermissionDenied(gettext("The linked item is out of your scope."))
+                if name not in attrs or attrs[name] is None:
+                    attrs[name] = getattr(self.instance, name)
+        return attrs
+
     def update(self, instance, validated_data):
         from governance.services.portfolio import preserve_hidden_portfolio_links
 

@@ -637,6 +637,8 @@ class ReleaseStage(ValidatedRecord):
         if self.change_id and self.change.unit_id != self.release.unit_id:
             raise ValidationError(gettext("The change must belong to the release unit."))
         old = type(self).objects.filter(pk=self.pk).first()
+        if old and old.release_id != self.release_id:
+            raise ValidationError(gettext("The link to the release is unchangeable."))
         fields = (
             "release_id",
             "acceptance_owner_id",

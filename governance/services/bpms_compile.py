@@ -669,6 +669,8 @@ def profile(graph):
             _("The flow loops back to %(element)s.")
             % {"element": element_label(target, nodes[target]["name"])}
         )
+    if not texts and not any(kind in {"userTask", "manualTask"} for kind in top):
+        texts.append(_("A list of steps needs at least one step."))
     return texts
 
 

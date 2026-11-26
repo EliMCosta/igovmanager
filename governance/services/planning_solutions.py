@@ -315,6 +315,25 @@ def save_action(actor, instance, values):
     if not creating:
         instance = m.PlanningAction.objects.select_for_update().get(pk=instance.pk)
         planning_access.ensure_cycle_manager(actor, instance.plan_revision.plan.cycle)
+        if (
+            "plan_revision" in values
+            and getattr(values["plan_revision"], "pk", values["plan_revision"]) != instance.plan_revision_id
+        ):
+            raise ValidationError(_("The plan revision of an action is immutable."))
+        planning_access.editable(instance.plan_revision)
+        concrete_fields = {f.name: f for f in instance._meta.fields}
+        for name, value in values.items():
+            field = concrete_fields.get(name)
+            if field is None or not field.is_relation or field.related_model is get_user_model():
+                continue
+            previous_id = getattr(instance, field.attname)
+            new_id = getattr(value, "pk", value)
+            if (
+                previous_id
+                and previous_id != new_id
+                and not related(actor, field.related_model).filter(pk=previous_id).exists()
+            ):
+                raise PermissionDenied(_("A linked record is outside your access."))
     many = apply_scoped_values(actor, instance, values, related)
     instance.plan_revision = m.ICTPlanRevision.objects.select_for_update().get(pk=instance.plan_revision_id)
     planning_access.ensure_cycle_manager(
@@ -322,9 +341,18 @@ def save_action(actor, instance, values):
     )
     planning_access.editable(instance.plan_revision)
     if instance.solution_id:
-        needs = many.get("needs", instance.needs.all() if not creating else [])
-        goals = list(
-            many.get("contributing_goals", instance.contributing_goals.all() if not creating else [])
+        needs = (
+            [*many["needs"], *(_hidden_links(actor, instance, "needs") if not creating else ())]
+            if "needs" in many
+            else list(instance.needs.all() if not creating else [])
+        )
+        goals = (
+            [
+                *many["contributing_goals"],
+                *(_hidden_links(actor, instance, "contributing_goals") if not creating else ()),
+            ]
+            if "contributing_goals" in many
+            else list(instance.contributing_goals.all() if not creating else [])
         )
         if instance.goal_id:
             goals.append(instance.goal)

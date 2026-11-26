@@ -679,6 +679,20 @@ def apply_cycle_edit(cycle: PlanningCycle, previous: PlanningCycle) -> None:
         follow_cycle_final_body(plan)
     # Only the cycle owner holds the coordination tasks: a new owner takes them once the save commits.
     if cycle.owner_id != previous.owner_id:
+        member = PlanningTeamMember.objects.filter(cycle=cycle, user=cycle.owner).first()
+        if member is None:
+            member = PlanningTeamMember(
+                cycle=cycle, user=cycle.owner, role=PlanningTeamRole.COORDINATOR, active=True
+            )
+            member.full_clean()
+            super(PlanningTeamMember, member).save()
+        elif member.role != PlanningTeamRole.COORDINATOR or not member.active:
+            member.role = PlanningTeamRole.COORDINATOR
+            member.active = True
+            member.full_clean()
+            PlanningTeamMember.objects.filter(pk=member.pk).update(
+                role=PlanningTeamRole.COORDINATOR, active=True, updated_at=timezone.now()
+            )
         from work.reconciliation import reconcile_after_commit
 
         reconcile_after_commit({previous.owner_id, cycle.owner_id})
@@ -5770,10 +5784,11 @@ def _clone_plan_contents(
     indicator_map = {}
     strategic_action_map = {}
     goal_map = {}
-    if (
+    retargeting = bool(
         source.strategic_plan_revision_id != target.strategic_plan_revision_id
         and target.strategic_plan_revision_id
-    ):
+    )
+    if retargeting:
         # A tactical revision can resume after its authorizing strategy was superseded.
         replacements = {
             item.objective_id: item
@@ -5803,6 +5818,8 @@ def _clone_plan_contents(
                 predecessor = predecessor.predecessor_action
     tactical_map = {}
     for item in PlanningTacticalObjective.objects.filter(plan_revision=source):
+        if retargeting and item.strategic_objective_id and item.strategic_objective_id not in objective_map:
+            continue
         cloned = _clone_row(
             item,
             plan_revision_id=target.pk,
@@ -5817,22 +5834,56 @@ def _clone_plan_contents(
             tactical_objective_id=tactical_map[item.tactical_objective_id].pk,
         )
         for item in PlanningOperationalObjective.objects.filter(plan_revision=source)
+        if item.tactical_objective_id in tactical_map
     }
+
+    def _map_parent(mapping, pk):
+        if pk is None:
+            return None
+        if pk in mapping:
+            return mapping[pk].pk
+        return None if retargeting else pk
 
     def parents(item, strategic_field):
         return {
-            f"{strategic_field}_id": _mapped_pk(objective_map, getattr(item, f"{strategic_field}_id")),
-            "tactical_objective_id": _mapped_pk(tactical_map, item.tactical_objective_id),
-            "operational_objective_id": _mapped_pk(operational_map, item.operational_objective_id),
+            f"{strategic_field}_id": _map_parent(objective_map, getattr(item, f"{strategic_field}_id")),
+            "tactical_objective_id": _map_parent(tactical_map, item.tactical_objective_id),
+            "operational_objective_id": _map_parent(operational_map, item.operational_objective_id),
         }
 
+    def _has_parent(item, strategic_field):
+        return any(
+            (
+                getattr(item, f"{strategic_field}_id"),
+                item.tactical_objective_id,
+                item.operational_objective_id,
+            )
+        )
+
+    def _mapped_goals(goals_iterable):
+        mapped = []
+        for goal in goals_iterable:
+            if goal.pk in goal_map:
+                mapped.append(goal_map[goal.pk])
+            elif not retargeting and goal.plan_revision_id != source.pk:
+                mapped.append(goal)
+        return mapped
+
     for item in PlanningIndicatorCommitment.objects.filter(plan_revision=source):
-        indicator_map[item.pk] = _clone_row(item, plan_revision_id=target.pk, **parents(item, "objective"))
+        mapped_parents = parents(item, "objective")
+        if _has_parent(item, "objective") and not any(mapped_parents.values()):
+            continue
+        indicator_map[item.pk] = _clone_row(item, plan_revision_id=target.pk, **mapped_parents)
 
     for item in PlanningGoal.objects.filter(plan_revision=source):
-        goal = _clone_row(item, plan_revision_id=target.pk, **parents(item, "strategic_objective"))
+        mapped_parents = parents(item, "strategic_objective")
+        if _has_parent(item, "strategic_objective") and not any(mapped_parents.values()):
+            continue
+        goal = _clone_row(item, plan_revision_id=target.pk, **mapped_parents)
         goal.indicator_commitments.set(
-            indicator_map.get(value.pk, value) for value in item.indicator_commitments.all()
+            indicator_map[value.pk]
+            for value in item.indicator_commitments.all()
+            if value.pk in indicator_map
         )
         goal_map[item.pk] = goal
 
@@ -5853,21 +5904,34 @@ def _clone_plan_contents(
             for n in original.needs.all()
             if (str(n.unit_id), n.code) in need_by_key
         )
-        cloned.goals.set(goal_map.get(goal.pk, goal) for goal in original.goals.all())
+        cloned.goals.set(_mapped_goals(original.goals.all()))
         for option in original.options.all():
             option_map[option.pk] = _clone_row(option, solution_id=cloned.pk)
         solution_map[original.pk] = cloned
 
     action_map = {}
     for item in PlanningAction.objects.filter(plan_revision=source):
+        mapped_parents = parents(item, "objective")
+        if _has_parent(item, "objective") and not any(mapped_parents.values()):
+            continue
+        mapped_goal_id = None
+        if item.goal_id:
+            if item.goal_id in goal_map:
+                mapped_goal_id = goal_map[item.goal_id].pk
+            elif not retargeting and item.goal.plan_revision_id != source.pk:
+                mapped_goal_id = item.goal_id
         action = _clone_row(
             item,
             plan_revision_id=target.pk,
-            goal_id=_mapped_pk(goal_map, item.goal_id),
-            **parents(item, "objective"),
+            goal_id=mapped_goal_id,
+            **mapped_parents,
             predecessor_action_id=item.pk,
             solution_id=solution_map[item.solution_id].pk if item.solution_id in solution_map else None,
-            strategic_action_id=strategic_action_map.get(item.strategic_action_id, item.strategic_action_id),
+            strategic_action_id=(
+                strategic_action_map.get(item.strategic_action_id)
+                if retargeting
+                else item.strategic_action_id
+            ),
             annex_id=annex_map[item.annex_id].pk if item.annex_id else None,
         )
         action.needs.set(
@@ -5875,7 +5939,7 @@ def _clone_plan_contents(
             for need in item.needs.all()
             if (str(need.unit_id), need.code) in need_by_key
         )
-        action.contributing_goals.set(goal_map.get(goal.pk, goal) for goal in item.contributing_goals.all())
+        action.contributing_goals.set(_mapped_goals(item.contributing_goals.all()))
         action.services.set(item.services.all())
         action.products.set(item.products.all())
         action.applications.set(item.applications.all())
@@ -5888,9 +5952,13 @@ def _clone_plan_contents(
         action_map[item.pk] = action
 
     for item in pdca.m.PlanningManagementCommitment.objects.filter(plan_revision=source):
+        if item.action_id not in action_map:
+            continue
         _clone_row(item, plan_revision_id=target.pk, action_id=action_map[item.action_id].pk)
 
     for item in PlanningMilestone.objects.filter(plan_revision=source):
+        if item.action_id not in action_map:
+            continue
         _clone_row(
             item,
             plan_revision_id=target.pk,
@@ -5922,7 +5990,7 @@ def _clone_plan_contents(
         _clone_row(
             item,
             plan_revision_id=target.pk,
-            action_id=action_map[item.action_id].pk if item.action_id else None,
+            action_id=action_map[item.action_id].pk if item.action_id in action_map else None,
         )
     for item in PlanningCriticalSuccessFactor.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)
@@ -5930,14 +5998,16 @@ def _clone_plan_contents(
         _clone_row(
             item,
             plan_revision_id=target.pk,
-            action_id=action_map[item.action_id].pk if item.action_id else None,
+            action_id=action_map[item.action_id].pk if item.action_id in action_map else None,
         )
 
     for item in PlanningResourceEnvelope.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)
     for item in PlanningStrategicReference.objects.filter(plan_revision=source):
         _clone_row(
-            item, plan_revision_id=target.pk, goal_id=goal_map[item.goal_id].pk if item.goal_id else None
+            item,
+            plan_revision_id=target.pk,
+            goal_id=goal_map[item.goal_id].pk if item.goal_id in goal_map else None,
         )
     for item in PlanningPlanSection.objects.filter(plan_revision=source):
         _clone_row(item, plan_revision_id=target.pk)
@@ -5947,6 +6017,8 @@ def _clone_plan_contents(
         cloned_scenario = _clone_row(scenario, plan_revision_id=target.pk)
         scenario_map[scenario.pk] = cloned_scenario
         for transition in scenario.transitions.all():
+            if transition.action_id not in action_map:
+                continue
             _clone_row(
                 transition, scenario_id=cloned_scenario.pk, action_id=action_map[transition.action_id].pk
             )
@@ -6189,7 +6261,9 @@ def create_plan_revision(plan, actor, **values):
     )
     revision.save()
     if source and source.origin == ICTPlanOrigin.NATIVE:
-        needs = PlanningNeed.objects.filter(campaign__foundation=revision.foundation)
+        needs = PlanningNeed.objects.filter(
+            campaign__foundation=revision.foundation, state=PlanningNeedState.ACCEPTED
+        )
         _clone_plan_contents(
             source, revision, need_by_key={(str(n.unit_id), n.code): n for n in needs}, actor=actor
         )

@@ -1131,7 +1131,9 @@ def owner_for(process_key: str, unit_id) -> int | None:
             return None
     if not unit_id:
         return None
-    owners = {unit: owner for unit, owner, keys in _linking_processes() if process_key in keys}
+    owners = {
+        unit: owner for unit, owner, keys in _linking_processes() if process_key in keys and owner is not None
+    }
     for unit in (str(unit_id), *unit_tree().ancestor_ids(unit_id)):
         if unit in owners:
             return owners[unit]
@@ -1145,10 +1147,12 @@ def owners(actor) -> dict[str, set[int]]:
     found = defaultdict(set)
     visible = bpm.processes(actor)
     for _unit, owner, keys in _linking_processes(visible):
-        for key in keys:
-            found[key].add(owner)
+        if owner is not None:
+            for key in keys:
+                found[key].add(owner)
     for pk, owner in executable_processes(visible).values_list("pk", "owner"):
-        found[f"{EXECUTABLE}{pk}"].add(owner)
+        if owner is not None:
+            found[f"{EXECUTABLE}{pk}"].add(owner)
     return found
 
 

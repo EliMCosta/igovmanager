@@ -276,6 +276,8 @@ def retry_dead_job(pk, *, actor, reason: str, request_id) -> BackgroundJob:
         raise ValidationError(gettext("Please state the justification for repeating the work."))
     with transaction.atomic():
         job = get_object_or_404(BackgroundJob.objects.select_for_update(), pk=pk, status=JobStatus.DEAD)
+        if not _can_view_job(actor, job):
+            raise PermissionDenied(gettext("You do not have permission to repeat this job."))
         from governance.services.execution_authority import require_source_execution
 
         require_source_execution(job)

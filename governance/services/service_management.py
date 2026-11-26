@@ -598,12 +598,29 @@ def ensure_change_review(change):
         and not change.release_stages.filter(state__in=["FAILED", "ROLLED_BACK"]).exists()
     ):
         return None
+    review_owner = (
+        next(
+            (
+                candidate
+                for candidate in (
+                    change.owner,
+                    change.decision_by,
+                    change.assessed_by,
+                    change.requester,
+                )
+                if candidate is not None and candidate.is_active
+            ),
+            None,
+        )
+        or reviewer_queryset(roles=[CapabilityCode.CHANGES_MANAGE], unit_id=change.unit_id).first()
+        or change.owner
+    )
     review, created = ChangeReview.objects.get_or_create(
         change=change,
         defaults={
             "title": change.title,
             "unit": change.unit,
-            "owner": change.owner,
+            "owner": review_owner,
             "due_date": change.review_due or timezone.localdate() + timedelta(days=2),
         },
     )
@@ -735,6 +752,18 @@ def _project_observation(record, actor):
             # Keep the source event for reconciliation, without changing reviewed or manual evidence.
             return
     else:
+        if (
+            IndicatorMeasurement.objects.select_for_update()
+            .filter(
+                indicator_id=period["indicator_id"],
+                period_start__lte=period["period_end"],
+                period_end__gte=period["period_start"],
+            )
+            .exclude(state="CANCELLED")
+            .exists()
+        ):
+            # Keep the source event for reconciliation instead of failing on an overlapping period.
+            return
         measurement = IndicatorMeasurement(**period, measured_by=actor)
     measurement.actual_value, measurement.source_reference, measurement.notes = (
         _observation_measurement_values([*observations, record])
@@ -874,9 +903,11 @@ def ingest_capacity(*, actor, values):
         else:
             title = None
     if title:
-        open_item = ServiceImprovement.objects.filter(
-            capacity_observation__metric=metric, effective__isnull=True
-        ).first()
+        open_item = (
+            ServiceImprovement.objects.filter(capacity_observation__metric=metric)
+            .exclude(effective=True)
+            .first()
+        )
         if not open_item:
             improvement_owner = metric.owner if metric.owner.is_active else record.owner
             open_improvement(
@@ -1070,7 +1101,11 @@ def collect_execution_evidence(collection_id, execution_id):
             {**evidence_context, "sha256": evidence_digest},
             ensure_ascii=False,
         ),
-        record_url=settings.RELEASE_CALLBACK_BASE_URL.rstrip("/")
+        record_url=(
+            settings.RELEASE_CALLBACK_BASE_URL
+            or getattr(settings, "GOVTIC_PUBLIC_URL", "")
+            or "https://igovmanager.local"
+        ).rstrip("/")
         + reverse("management:release-record", kwargs={"kind": "stages", "pk": collection.stage_id}),
     )
     CollectedExecutionEvidence.objects.create(
@@ -1088,6 +1123,17 @@ def continuity_improvement(exercise, actor):
         return None
     from core.localization import format_date, format_time
 
+    improvement_owner = (
+        next(
+            (
+                candidate
+                for candidate in (exercise.led_by, exercise.plan.owner, actor)
+                if candidate is not None and candidate.is_active
+            ),
+            None,
+        )
+        or exercise.led_by
+    )
     item, _created = open_improvement(
         source_key=f"continuity:{exercise.pk}",
         actor=actor,
@@ -1101,7 +1147,7 @@ def continuity_improvement(exercise, actor):
                 "time": format_time(exercise.updated_at),
             },
             "unit": exercise.plan.unit,
-            "owner": exercise.led_by,
+            "owner": improvement_owner,
             "service": exercise.plan.service,
             "continuity_exercise": exercise,
             "expected_result": exercise.corrective_actions

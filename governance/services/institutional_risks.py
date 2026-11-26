@@ -407,6 +407,8 @@ def treatment_payload(risk):
             )
         ),
     }
+    if risk.owner_holder_id:
+        payload["owner_holder"] = str(risk.owner_holder_id)
     # Keep the treatment identity of existing standalone actions.
     shared = list(
         risk.treatment_actions.active()
@@ -947,7 +949,7 @@ def review_treatment_action(action, actor, *, evidence=None, new_due_date=None, 
     A renegotiated deadline moves the action's task; a corrective action shared with a finding keeps the
     finding's own deadline workflow, so its extension is requested there.
     """
-    from work.models import Task
+    from work.models import TERMINAL_TASK_STATUSES, Task, TaskStatus
     from work.project_services import lock_graph
 
     if not central_manager(actor):
@@ -964,12 +966,18 @@ def review_treatment_action(action, actor, *, evidence=None, new_due_date=None, 
     action = (
         RiskTreatmentAction.objects.active()
         .select_for_update(of=("self",))
-        .select_related("risk")
+        .select_related("risk", "task", "finding_action")
         .filter(pk=action.pk)
         .first()
     )
     if action is None:
         raise ValidationError(gettext("This treatment action is no longer active."))
+    if (action.task_id and action.task.status == TaskStatus.CANCELLED) or (
+        action.finding_action_id and action.finding_action.status == "CANCELLED"
+    ):
+        raise ValidationError(gettext("A cancelled treatment action cannot be reviewed."))
+    if new_due_date and action.task_id and action.task.status in TERMINAL_TASK_STATUSES:
+        raise ValidationError({"new_due_date": gettext("Cannot extend the deadline of a closed task.")})
     review = RiskActionReview(
         action=action, reviewed_by=actor, new_due_date=new_due_date, actual_cost=actual_cost, **values
     )

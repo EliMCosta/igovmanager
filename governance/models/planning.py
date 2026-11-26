@@ -753,6 +753,8 @@ class PlanningGuidingDocument(PlanningFoundationContent):
     def clean(self) -> None:
         from governance.models import GuidingDocument
 
+        if not self.document_revision_id:
+            return
         revision = self.document_revision
         if revision.document.kind != GuidingDocumentKind.INSTITUTIONAL_PLAN:
             raise ValidationError({"document_revision": gettext("Select an organizational plan review.")})
@@ -2442,6 +2444,8 @@ class ICTObjectiveAlignment(TimeStampedUUIDModel):
                 gettext("The alignment of a strategic objective of submitted IT is unchangeable.")
             )
         foundation_id = ict_version.plan_revision.foundation_id
+        if not self.institutional_objective_version_id:
+            return
         if (
             not foundation_id
             or not PlanningGuidingDocument.objects.filter(
@@ -3438,8 +3442,10 @@ class PlanningBudgetItem(ICTPlanRevisionContent):
         self.expense_nature = normalize_expense_nature(self.expense_nature)
         if self.action_id and self.action.plan_revision_id != self.plan_revision_id:
             raise ValidationError({"action": gettext("The action must belong to the same plan revision.")})
-        if self.plan_revision_id and not (
-            self.plan_revision.start_date.year <= self.fiscal_year <= self.plan_revision.end_date.year
+        if (
+            self.plan_revision_id
+            and self.fiscal_year is not None
+            and not (self.plan_revision.start_date.year <= self.fiscal_year <= self.plan_revision.end_date.year)
         ):
             raise ValidationError(
                 {"fiscal_year": gettext("The financial year shall be in force of the plan.")}
