@@ -42,7 +42,7 @@ def navigation(actor, service="", *, current_kind=None):
         {
             "key": "overview",
             "active": current_kind is None,
-            "label": _("Overview"),
+            "label": _("Summary"),
             "url": reverse("management:service-management") + suffix,
         }
     ] + [

@@ -346,7 +346,7 @@ ITEMS = {
     "my-mcp-keys": NavigationItem("my-mcp-keys", gettext_lazy("My MCP keys"), "management:my-mcp-keys"),
     "compliance-dashboard": NavigationItem(
         "compliance-dashboard",
-        gettext_lazy("Overview"),
+        gettext_lazy("Summary"),
         "compliance:dashboard",
         "grc",
         "compliance",
@@ -422,7 +422,7 @@ ITEMS = {
         "compliance",
     ),
     "settings-overview": NavigationItem(
-        "settings-overview", gettext_lazy("Overview"), "management:settings-overview", "settings"
+        "settings-overview", gettext_lazy("Settings"), "management:settings-overview", "settings"
     ),
     "settings-modules": NavigationItem(
         "settings-modules", gettext_lazy("Modules and menus"), "management:module-settings", "settings"
@@ -1284,7 +1284,7 @@ def management_navigation_state(
     breadcrumbs: list[dict[str, str | bool]] = [
         {"label": gettext("Management area"), "url": reverse("management:index")}
     ]
-    if nav_section:
+    if nav_section and not (owner.current_label is None and str(SECTIONS[nav_section]) == str(item.label)):
         breadcrumbs.append(
             {
                 "label": SECTIONS[nav_section],

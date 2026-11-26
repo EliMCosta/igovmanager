@@ -152,7 +152,7 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
         expect((await chart.boundingBox()).y - ((await workGrid.boundingBox()).y + (await workGrid.boundingBox()).height),
           `space between work and coverage at ${width}`).toBeGreaterThanOrEqual(15);
         if (width < 768) {
-          await expect(reviewer.locator('.module-navigation-mobile summary')).toHaveText('Conformidade: Visão geral');
+          await expect(reviewer.locator('.module-navigation-mobile summary')).toHaveText('Conformidade: Resumo');
           const values = reviewer.locator('table[aria-labelledby="dashboard-rcm-dsr-heading"] tbody tr').first().locator('td[data-label]');
           expect(await values.count()).toBe(6);
           const labels = ['Avaliada','Conforme','Parcial','Não conforme','N/A'];

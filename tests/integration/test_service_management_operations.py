@@ -64,7 +64,7 @@ def test_service_navigation_selects_resource_independently_of_url(
     ).group(1)
     assert menu.count('aria-current="page"') == 1
     assert re.search(
-        r'aria-current="page">{}</a>'.format("Overview" if entry else "Continual improvement"), menu
+        r'aria-current="page">{}</a>'.format("Summary" if entry else "Continual improvement"), menu
     )
 
 

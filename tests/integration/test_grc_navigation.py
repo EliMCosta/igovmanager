@@ -48,7 +48,7 @@ def test_compliance_dashboard_is_the_first_tab_and_counts_my_decisions(client, u
     navigation = response.context["management_navigation"]
     first = navigation["local_navigation"]["primary"][0]
     assert (first["url"], first["active"]) == (reverse("compliance:dashboard"), True)
-    assert [str(crumb["label"]) for crumb in navigation["breadcrumbs"]][-2:] == ["Compliance", "Overview"]
+    assert [str(crumb["label"]) for crumb in navigation["breadcrumbs"]][-2:] == ["Compliance", "Summary"]
     # Links keep the analysis scope, which adds its own parameters.
     assert f'href="{reverse("compliance:awaiting-decision-list")}' in response.content.decode()
 
@@ -119,10 +119,11 @@ def test_palette_lists_compliance_and_risk_tabs_the_reader_may_open(client, user
 
     # The dashboard and the lists people look for by name are found under their own names.
     labels = {entry["label"]: entry["url"].split("?")[0] for entry in entries}
+    assert labels["Summary"] == reverse("compliance:dashboard")
     assert labels["Findings and actions"] == reverse("compliance:finding-list")
     assert labels["Awaiting my decision"] == reverse("compliance:awaiting-decision-list")
-    # The dashboard shares the "Overview" label with the section overviews; the section tells them apart.
-    assert reverse("compliance:dashboard") in [
+    # "Overview" is reserved for the section overviews, not module landing tabs.
+    assert reverse("compliance:dashboard") not in [
         entry["url"].split("?")[0] for entry in entries if entry["label"] == "Overview"
     ]
 

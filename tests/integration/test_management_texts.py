@@ -40,7 +40,7 @@ def test_management_pages_name_their_menu_in_the_eyebrow(client, unit, user_fact
 def test_finance_tabs_name_the_menu_in_the_eyebrow_and_the_tab_in_the_heading(client, unit, user_factory):
     client.force_login(_manager(user_factory, unit))
     for route, heading in (
-        ("finance", "Overview"),
+        ("finance", "Summary"),
         ("finance-appropriation-list", "Appropriations"),
         ("finance-entry-list", "Financial entries"),
         ("finance-accrual", "Accrual projection"),

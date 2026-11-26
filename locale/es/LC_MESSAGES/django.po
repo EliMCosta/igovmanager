@@ -28453,9 +28453,8 @@ msgid "Select the modules and submenus enabled for all users."
 msgstr "Seleccione los módulos y submenús habilitados para todos los usuarios."
 
 msgid ""
-"Settings, Overview, Help and Notifications remain available as per access "
-"permissions."
-msgstr "Configuración, Vista general, Ayuda y Notificaciones siguen disponibles según los permisos de acceso."
+"Settings, Help and Notifications remain available as per access permissions."
+msgstr "Configuración, Ayuda y Notificaciones siguen disponibles según los permisos de acceso."
 
 msgid "Enable all"
 msgstr "Habilitar todos"

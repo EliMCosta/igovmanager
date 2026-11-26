@@ -80,7 +80,7 @@ test("compliance connects first-line and second-line work lists", async ({
 
   const localNavigation = page.locator(".module-navigation-desktop");
   for (const label of [
-    "Overview",
+    "Summary",
     "Prepare",
     "Assess",
     "External audits",

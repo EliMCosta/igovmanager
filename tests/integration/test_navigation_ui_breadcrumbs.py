@@ -259,7 +259,13 @@ def test_compliance_programs_expose_the_persistent_local_navigation():
     ) in body
 
     local = body.split('aria-label="Navigation for Compliance"', 1)[1].split("</nav>", 1)[0]
-    assert f'href="{reverse("compliance:dashboard")}">Overview</a>' in local
+    assert f'href="{reverse("compliance:dashboard")}">Summary</a>' in local
+
+
+def test_settings_landing_breadcrumb_does_not_repeat_section_or_say_overview():
+    state = management_navigation_state(_request_for("management:settings-overview"))
+    assert [str(crumb["label"]) for crumb in state["breadcrumbs"]] == ["Management area", "Settings"]
+    assert state["breadcrumbs"][-1]["current"] is True
 
 
 @pytest.mark.parametrize("route", ["test-revisions", "finding-disposition"])

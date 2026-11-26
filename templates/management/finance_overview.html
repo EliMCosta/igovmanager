@@ -1,11 +1,11 @@
 {% extends "management/base.html" %}
 {% load i18n igovmanager %}
-{% block title %}{% translate "Budget and finance" %}{% endblock %}
+{% block title %}{% translate "Budget and finance" %} · {% translate "Summary" %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
     <span class="page-header-eyebrow">{% translate "Budget and finance" %}</span>
-    <h1>{% translate "Overview" %}</h1>
+    <h1>{% translate "Summary" %}</h1>
     <p class="page-header-description">{% translate "IT appropriations, their execution from commitment to payment, and the projected accrual and cash flow. Personnel costs are managed elsewhere." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% include "management/_finance_year.html" %}</div>

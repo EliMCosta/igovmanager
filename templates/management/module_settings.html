@@ -13,7 +13,7 @@
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
 <p>{% translate "Disabling an item hides its menus and blocks its screens, actions and APIs, including for administrators. Data is preserved. Submenu choices are kept when the module is re-enabled." %}</p>
-<p>{% translate "Settings, Overview, Help and Notifications remain available as per access permissions." %}</p>
+<p>{% translate "Settings, Help and Notifications remain available as per access permissions." %}</p>
 <form method="post" data-module-settings{% if not can_update %} data-module-read-only{% endif %}>
   {% csrf_token %}
   {% if form.errors %}
