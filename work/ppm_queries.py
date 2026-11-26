@@ -145,6 +145,10 @@ class ManagementData:
                 project_id__in=self.objects["project"],
             )
             .filter(
+                Q(action__plan_revision__plan__current_revision__isnull=True)
+                | Q(action__plan_revision=F("action__plan_revision__plan__current_revision"))
+            )
+            .filter(
                 ~Q(action__visibility="RESTRICTED")
                 | Q(action__plan_revision__plan__cycle_id__in=restricted_cycles)
             )

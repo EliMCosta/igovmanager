@@ -44,9 +44,9 @@ def dashboard(request, kind=None, pk=None, *, action_form=None, status=200):
     if kind is None:
         query = request.GET.copy()
         if "health" in query and "report_health" not in query:
-            report_health = query.get("health", "")
+            report_health = query.getlist("health")
             query.pop("health", None)
-            query["report_health"] = report_health
+            query.setlist("report_health", report_health)
         supported = {
             "q",
             "portfolio",

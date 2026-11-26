@@ -358,8 +358,8 @@ def _pool_member_q(source_type, user, grants):
 
     from core.models import RoleAssignment
 
-    from .models import Task
-    from .permissions import required_capability_action
+    from .models import ProjectMember, Task
+    from .permissions import _unit_match, required_capability_action
 
     role_holder = RoleAssignment.objects.filter(
         Q(unit__isnull=True) | Q(unit_id=OuterRef("unit_id")),
@@ -378,7 +378,10 @@ def _pool_member_q(source_type, user, grants):
         visible |= Q(required_role__isnull=True, required_capability_id=capability) & grants.scope_q(
             capability, required_capability_action(capability)
         )
-    return visible
+    member = Q(project__isnull=True) | _unit_match(
+        ProjectMember.objects.filter(project_id=OuterRef("project_id"), user=user)
+    )
+    return visible & member
 
 
 def _project_team_q(user, grants):
@@ -484,7 +487,10 @@ class ProcessTokenAdapter:
             CapabilityCode.PROCESSES_MANAGE, "execute", field="source_snapshot__process_unit"
         )
         visible |= Q(source_snapshot__process_owner=user.pk) | (
-            Q(source_snapshot__has_key="process_unit") & operators
+            Q(source_snapshot__has_key="process_unit")
+            & ~Q(source_snapshot__process_unit="")
+            & ~Q(source_snapshot__process_unit=None)
+            & operators
         )
         return visible | _project_team_q(user, grants) | _context_reader_q(user), Q(pk__in=[])
 

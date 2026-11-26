@@ -437,6 +437,10 @@ def suggested_group_dates(actor, group):
             if not scoped_planning_cycles(actor).filter(pk=cycle.pk).exists():
                 return None
             links = PlanningActionProjectLink.objects.filter(action__plan_revision__plan=group.planning_plan)
+            if group.planning_plan.current_revision_id:
+                from .planning import current_action_links
+
+                links = current_action_links(links)
             if links.filter(action__visibility="RESTRICTED").exists() and not can_view_cycle(
                 actor, cycle, restricted=True
             ):
