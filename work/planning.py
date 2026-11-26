@@ -59,9 +59,9 @@ def link_project(*, actor, action, project, remove=False):
     action = PlanningAction.objects.select_for_update().get(pk=action.pk)
     action = action_for_user(actor, action.pk, edit=True)
     project = Project.objects.select_for_update().get(pk=project.pk)
-    if (
-        not can_view_project_summary(actor, project)
-        or not eligible_projects(action, actor).filter(pk=project.pk).exists()
+    if not can_view_project_summary(actor, project) or not (
+        eligible_projects(action, actor).filter(pk=project.pk).exists()
+        or (remove and project_references(action, actor).filter(pk=project.pk).exists())
     ):
         raise PermissionDenied(gettext("The project is outside its access or the scope of the cycle."))
     if remove:

@@ -141,10 +141,17 @@ def link_execution(*, actor, action, target, kind, remove=False):
         if kind == "tasks":
             defaults["kind"] = task_link_kind(target)
         _link, changed = link_model.objects.get_or_create(**values, defaults=defaults)
-        if not changed and _link.scope_snapshot != defaults["scope_snapshot"]:
-            _link.scope_snapshot = defaults["scope_snapshot"]
-            _link.save(update_fields=["scope_snapshot", "updated_at"])
-            changed = True
+        if not changed:
+            dirty = []
+            if _link.scope_snapshot != defaults["scope_snapshot"]:
+                _link.scope_snapshot = defaults["scope_snapshot"]
+                dirty.append("scope_snapshot")
+            if kind == "tasks" and _link.kind != defaults["kind"]:
+                _link.kind = defaults["kind"]
+                dirty.append("kind")
+            if dirty:
+                _link.save(update_fields=[*dirty, "updated_at"])
+                changed = True
     if changed:
         metadata = {"type": kind, "target": str(target.pk)}
         record_transition(

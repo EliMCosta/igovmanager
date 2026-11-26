@@ -1436,7 +1436,8 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             unit_id=str(task.unit_id or ""),
         ),
         # A source task: only to plan the dates its source leaves to the project's manager.
-        "can_edit_task": (
+        "can_edit_task": not (task.project_id and task.project.status in TERMINAL_PROJECT_STATUSES)
+        and (
             can_plan_source_dates(request.user, task)
             if task.source_managed
             else (not task.is_terminal or task.structure_type == TaskStructure.PACKAGE)
@@ -2398,10 +2399,15 @@ def planning_action_projects(request, pk):
         "APPROVED",
     }
 
+    kind = request.POST.get("kind", "projects")
+    removing_project = request.method == "POST" and kind == "projects" and request.POST.get("operation") == "remove"
+
     class LinkForm(forms.Form):
         project = forms.ModelChoiceField(
             label=gettext("Project"),
-            queryset=eligible_projects(action, request.user),
+            queryset=project_references(action, request.user)
+            if removing_project
+            else eligible_projects(action, request.user),
             widget=forms.Select(attrs={"class": "ui-select"}),
         )
 
@@ -2420,7 +2426,6 @@ def planning_action_projects(request, pk):
     class ExecutionForm(forms.Form):
         target = forms.ModelChoiceField(queryset=None, widget=forms.Select(attrs={"class": "ui-select"}))
 
-    kind = request.POST.get("kind", "projects")
     form = LinkForm(request.POST if request.method == "POST" and kind == "projects" else None)
     if request.method == "POST" and kind == "projects" and form.is_valid():
         try:
@@ -2428,13 +2433,15 @@ def planning_action_projects(request, pk):
                 actor=request.user,
                 action=action,
                 project=form.cleaned_data["project"],
-                remove=request.POST.get("operation") == "remove",
+                remove=removing_project,
             )
         except ValidationError as exc:
             form.add_error(None, _validation_text(exc))
         else:
             messages.success(request, gettext("Execution links updated."))
             return redirect("management:planning-action-projects", pk=action.pk)
+    if removing_project:
+        form.fields["project"].queryset = eligible_projects(action, request.user)
     execution_forms = {}
     available_targets = {}
     for execution_kind, label in (("tasks", gettext("Activity")), ("routines", gettext("Routine"))):

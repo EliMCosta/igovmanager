@@ -345,7 +345,11 @@ def template_from_project(*, actor, project, name=None) -> ProjectTemplate:
     if not can_manage_templates(actor) or not can_view_project_detail(actor, project):
         raise PermissionDenied(gettext("You can't make a template of this project."))
     visible = task_queryset_for_user(actor, project.tasks.all()).exclude(status=TaskStatus.CANCELLED)
-    tasks = list(visible.filter(source_managed=False).order_by("position", "created_at", "pk"))
+    tasks = list(
+        visible.filter(source_managed=False)
+        .select_related("template", "required_role", "required_capability")
+        .order_by("position", "created_at", "pk")
+    )
     children = {}
     for task in tasks:
         children.setdefault(task.parent_id, []).append(task)
@@ -374,8 +378,10 @@ def template_from_project(*, actor, project, name=None) -> ProjectTemplate:
                     "description": task.description,
                     "acceptance_criteria": task.acceptance_criteria,
                     "estimated_hours": task.estimated_hours,
-                    "task_template": task.template,
-                    "required_role": task.required_role,
+                    "task_template": task.template if task.template_id and task.template.active else None,
+                    "required_role": task.required_role
+                    if task.required_role_id and task.required_role.active
+                    else None,
                     "required_capability": task.required_capability,
                 }
             )

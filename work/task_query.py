@@ -219,6 +219,10 @@ class _Parser:
         token_kind, raw = self.take()
         if token_kind not in {"word", "string"}:
             raise ValidationError(gettext("Expected a value near “%(found)s”.") % {"found": raw})
+        if token_kind == "word" and raw.lower() == "currentuser" and self.peek() == "(":
+            self.take()
+            self.expect(")")
+            raw = f"{raw}()"
         return self.value(name, raw, quoted=token_kind == "string")
 
     def condition(self):

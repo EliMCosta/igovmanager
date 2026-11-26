@@ -577,15 +577,26 @@ def _assignment_is_required(instance: RoleAssignment) -> bool:
     for task in pool_tasks.select_related("project"):
         if _pool_loses_last_eligible(task, exclude_assignment_id=instance.pk):
             return True
-    projects = Project.objects.exclude(status__in=TERMINAL_PROJECT_STATUSES).filter(
-        Q(manager_id=instance.user_id) | Q(memberships__user_id=instance.user_id)
+    managed_projects = Project.objects.exclude(status__in=TERMINAL_PROJECT_STATUSES).filter(
+        manager_id=instance.user_id
     )
     if instance.unit_id:
-        projects = projects.filter(Q(unit_id=instance.unit_id) | Q(memberships__unit_id=instance.unit_id))
-    for project in projects.distinct():
+        managed_projects = managed_projects.filter(unit_id=instance.unit_id)
+    for project in managed_projects:
         scope = Q(unit__isnull=True)
         if project.unit_id:
             scope |= Q(unit_id=project.unit_id)
+        if not remaining.filter(scope).exists():
+            return True
+    memberships = ProjectMember.objects.filter(user_id=instance.user_id).exclude(
+        project__status__in=TERMINAL_PROJECT_STATUSES
+    )
+    if instance.unit_id:
+        memberships = memberships.filter(unit_id=instance.unit_id)
+    for membership in memberships:
+        scope = Q(unit__isnull=True)
+        if membership.unit_id:
+            scope |= Q(unit_id=membership.unit_id)
         if not remaining.filter(scope).exists():
             return True
     return False

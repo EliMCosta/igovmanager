@@ -1065,22 +1065,25 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
 
     for item in projects:
         require_manager(actor, item)
+        if item.pk == project.pk and item.status in TERMINAL_PROJECT_STATUSES:
+            raise ValidationError(gettext("Project closed cannot be edited."))
         dates = (project_dates or {}).get(str(item.pk))
-        if (
-            dates
-            and baseline_dates_locked(item)
-            and (dates["start"], dates["end"]) != (item.planned_start, item.planned_end)
-        ):
-            raise ValidationError(
-                gettext("{code} is active: request a change to move its planned dates.").format(
-                    code=item.code
+        if dates and (dates["start"], dates["end"]) != (item.planned_start, item.planned_end):
+            if item.status in TERMINAL_PROJECT_STATUSES:
+                raise ValidationError(gettext("Project closed cannot be edited."))
+            if baseline_dates_locked(item):
+                raise ValidationError(
+                    gettext("{code} is active: request a change to move its planned dates.").format(
+                        code=item.code
+                    )
                 )
-            )
     tasks = schedule_tasks(projects)
     if not can_view_tasks(actor, tasks.values()):
         raise PermissionDenied(
             gettext("The schedule contains restricted tasks; look for a manager with access to the set.")
         )
+    if any(tasks[key].project.status in TERMINAL_PROJECT_STATUSES for key in changes if key in tasks):
+        raise ValidationError(gettext("Project closed cannot be edited."))
     from .adapters import can_plan_source_dates
 
     # A process step's dates are planned by the project manager alone, as on the Gantt and the task page.
@@ -1145,10 +1148,16 @@ def apply_schedule(*, actor, project, token):
     result = simulate_schedule(actor=actor, project=project, changes=changes, project_dates=limits)
     if result["conflicts"]:
         raise ValidationError(result["conflicts"])
+    by_key = {str(item.pk): item for item in projects}
     for key, val in limits.items():
-        Project.objects.filter(pk=key).update(
-            planned_start=val["start"], planned_end=val["end"], updated_by=actor, updated_at=timezone.now()
-        )
+        item = by_key.get(key)
+        if item is not None and (val["start"], val["end"]) != (item.planned_start, item.planned_end):
+            Project.objects.filter(pk=item.pk).update(
+                planned_start=val["start"],
+                planned_end=val["end"],
+                updated_by=actor,
+                updated_at=timezone.now(),
+            )
     from .adapters import set_planned_dates
     from .scheduling import normalize_task
 

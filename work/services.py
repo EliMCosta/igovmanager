@@ -1109,6 +1109,8 @@ def may_edit_task(actor, task: Task) -> bool:
     """Whether update_task lets ``actor`` make some edit to ``task``: its custom values as executor, a process
     step's dates as project manager, or its fields with edit permission. Asked before validating an edit, so
     a refused person learns that first rather than how to correct data they may not change."""
+    if task.project_id and task.project.status in TERMINAL_PROJECT_STATUSES:
+        return False
     if can_execute_task(actor, task):
         return True
     if task.source_managed and can_plan_source_dates(actor, task):
@@ -1128,6 +1130,8 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     if changes.get("project") is not None:
         # Approach may have changed since the form or serializer loaded its choices.
         changes["project"] = Project.objects.select_for_update().get(pk=changes["project"].pk)
+    if task.project_id and task.project.status in TERMINAL_PROJECT_STATUSES:
+        raise ValidationError(gettext("Closed project tasks are immutable."))
     if task.is_terminal and task.structure_type != TaskStructure.PACKAGE:
         raise ValidationError(gettext("Closed tasks are immutable."))
     # Custom field values belong to the task, not to its source: whoever carries it out fills them.
@@ -1252,6 +1256,10 @@ def update_task(*, actor, task: Task, **changes) -> Task:
     resolve_parent(task, actor)
     task.full_clean()
     task.save()
+    if "kind" in actual_changes:
+        from .execution import task_link_kind
+
+        task.planning_action_links.update(kind=task_link_kind(task))
     if previous_project_id and previous_project_id != task.project_id:
         rollup(Project.objects.get(pk=previous_project_id))
     persist_calculation(actor, task.project, calculation)
@@ -1737,7 +1745,11 @@ def transition_task(
             ),
         },
     )
-    if action == "reopen":
+    if (
+        previous in TERMINAL_TASK_STATUSES
+        and task.status not in TERMINAL_TASK_STATUSES
+        and task.status != TaskStatus.BLOCKED
+    ):
         outcome_notice = ("reopened", gettext_lazy("Task reopened"), NotificationSeverity.WARNING)
     else:
         outcome_notice = {
@@ -2121,6 +2133,7 @@ def remove_attachment(*, actor, attachment: TaskAttachment) -> TaskAttachment:
     task = attachment.task
     if task.is_terminal:
         raise ValidationError(gettext("Closed task attachments are immutable."))
+    _require_task_access(actor, task)
     if attachment.removed_at:
         raise ValidationError(gettext("This annex has already been removed."))
     if not has_action_capability(
