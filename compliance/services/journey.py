@@ -84,7 +84,7 @@ def control_readiness(item, *, on_date=None, busy=None, role_members_cache=None)
             ControlAssessment.objects.filter(
                 campaign__program=program,
                 campaign__status="ACTIVE",
-                program_control__control_id=item.control_id,
+                program_control__control__code=item.control.code,
             )
             .exclude(state__in=CLOSED_ASSESSMENT_STATES)
             .exists()
@@ -532,7 +532,7 @@ def program_journey(program, user, *, on_date=None):
         busy_controls = set(
             ControlAssessment.objects.filter(campaign__program=program, campaign__status="ACTIVE")
             .exclude(state__in=CLOSED_ASSESSMENT_STATES)
-            .values_list("program_control__control_id", flat=True)
+            .values_list("program_control__control__code", flat=True)
         )
         rows = []
         role_members_cache: dict = {}
@@ -540,7 +540,7 @@ def program_journey(program, user, *, on_date=None):
             check = control_readiness(
                 item,
                 on_date=on_date,
-                busy=item.control_id in busy_controls,
+                busy=item.control.code in busy_controls,
                 role_members_cache=role_members_cache,
             )
             rows.append(

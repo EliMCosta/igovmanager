@@ -221,7 +221,7 @@ def catalog_translations_initialize(request: HttpRequest) -> HttpResponse:
             **({"edition": edition} if edition else {}),
         }
     )
-    return redirect(f"{reverse('compliance:catalog-translations')}?{params}")
+    return redirect(f"{reverse('compliance:catalog-translation-list')}?{params}")
 
 
 def _build_edit_fields(entry: SCFCatalogTranslation, posted: dict | None = None):
@@ -366,7 +366,7 @@ def catalog_translation_edit(request: HttpRequest, pk) -> HttpResponse:
             "can_manage": can_manage,
             "error": error,
             "next_url": next_url,
-            "list_url": f"{reverse('compliance:catalog-translations')}?{urlencode({'language': entry.language, 'entity_kind': entry.entity_kind})}",
+            "list_url": f"{reverse('compliance:catalog-translation-list')}?{urlencode({'language': entry.language, 'entity_kind': entry.entity_kind})}",
         },
     )
 

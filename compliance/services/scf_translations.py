@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import json
 from collections.abc import Iterable
+from uuid import UUID
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -624,7 +625,11 @@ def bulk_update_translations(
     for index, item in enumerate(items):
         if not isinstance(item, dict) or not item.get("id"):
             raise ValidationError({"items": [f"[{index}] {gettext('Each item must include an id.')}"]})
-        ids.append(str(item["id"]))
+        try:
+            normalized_id = str(UUID(str(item["id"]).strip()))
+        except (TypeError, ValueError, AttributeError) as exc:
+            raise ValidationError({"items": [f"[{index}] {gettext('Invalid translation id.')}"]}) from exc
+        ids.append(normalized_id)
 
     lock_task_graph()
     entries = {
@@ -640,7 +645,7 @@ def bulk_update_translations(
     updated_ids: list[str] = []
     languages: set[str] = set()
     for index, item in enumerate(items):
-        entry = entries[str(item["id"])]
+        entry = entries[ids[index]]
         try:
             update_translation(
                 entry,

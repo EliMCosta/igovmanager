@@ -1113,9 +1113,13 @@ def create_next_baseline(
 
     warnings: list[str] = []
     if source:
+        seen_direct_ids: set = set()
         for old in source.direct_controls.select_related("control"):
             mapped, eq = resolve_target_control(old.control, release)
             if mapped:
+                if mapped.pk in seen_direct_ids:
+                    continue
+                seen_direct_ids.add(mapped.pk)
                 BaselineDirectControl.objects.create(
                     baseline=baseline, control=mapped, rationale=old.rationale
                 )

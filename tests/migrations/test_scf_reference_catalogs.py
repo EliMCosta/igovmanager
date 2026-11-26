@@ -1,9 +1,8 @@
 import hashlib
 import json
-from uuid import uuid4
 
 import pytest
-from django.db import DatabaseError, connection, transaction
+from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 
 from compliance.models import (
@@ -18,32 +17,12 @@ from core.models import Role
 from governance.models import GovernanceRisk, GovernanceRiskAssessment
 from governance.services.risks import record_risk_snapshot
 from tests.support.risk_governance import create_risk
+from tests.support.scf_upgrade import assert_identity_guard
 
 
 def fingerprint(model, ids):
     rows = list(model.objects.filter(pk__in=ids).order_by("pk").values())
     return hashlib.sha256(json.dumps(rows, sort_keys=True, default=str).encode()).hexdigest()
-
-
-def assert_identity_guard(record, operation):
-    model = type(record)
-    field = model._meta.pk
-    replacement = uuid4() if field.get_internal_type() == "UUIDField" else record.pk + 1_000_000
-    with pytest.raises(DatabaseError, match="Record identifier is immutable"), transaction.atomic():
-        if operation == "queryset":
-            model.objects.filter(pk=record.pk).update(id=replacement)
-        else:
-            quote = connection.ops.quote_name
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    f"UPDATE {quote(model._meta.db_table)} SET {quote(field.column)} = %s "
-                    f"WHERE {quote(field.column)} = %s",
-                    [
-                        field.get_db_prep_value(replacement, connection),
-                        field.get_db_prep_value(record.pk, connection),
-                    ],
-                )
-        transaction.set_rollback(True)
 
 
 @pytest.mark.parametrize("operation", ["queryset", "sql"])

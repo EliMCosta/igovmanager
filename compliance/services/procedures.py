@@ -91,7 +91,11 @@ def _canonical_origins(item, *, version: int) -> list[dict]:
             )
         else:
             normalized.append(
-                {key: value for key, value in origin.items() if key not in {"direct_id", "requirement_id"}}
+                {
+                    key: value
+                    for key, value in origin.items()
+                    if key not in {"direct_id", "requirement_id", "inherited_from"}
+                }
             )
     return sorted(normalized, key=lambda value: json.dumps(value, sort_keys=True))
 
@@ -164,6 +168,13 @@ def _has_holder_identities(test) -> bool:
 def _matching_approval_context(test, revision):
     stored = revision.approval_context
     if not isinstance(stored, dict) or not stored:
+        return None
+    test_pc = test.program_control
+    rev_pc = revision.test.program_control
+    if (
+        test_pc.control.release_id != test_pc.baseline.release_id
+        or rev_pc.control.release_id != rev_pc.baseline.release_id
+    ):
         return None
     version = stored.get("version")
     if version not in (1, 2, 3, APPROVAL_CONTEXT_VERSION):

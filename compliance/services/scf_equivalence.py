@@ -426,6 +426,13 @@ def resolve_target_control(
             queue.append((edge.target_control, chain_content_equal and bool(edge.content_equal), depth + 1))
 
     fallback = target_release.controls.filter(code=source_control.code).first()
+    if (
+        fallback is not None
+        and SCFControlEquivalence.objects.filter(target_control=fallback)
+        .exclude(source_control__code=source_control.code)
+        .exists()
+    ):
+        return None, None
     return fallback, None
 
 
@@ -473,13 +480,61 @@ def equivalent_control_ancestors(controls: list[SCFControl], *, max_hops: int = 
     return ancestors
 
 
-def previous_equivalent_objective_codes(target_control: SCFControl) -> dict[str, list[str]]:
+def previous_equivalent_objective_codes(
+    target_control: SCFControl,
+    *,
+    source_control: SCFControl | None = None,
+    max_hops: int = 5,
+) -> dict[str, list[str]]:
     """Map each AO code of ``target_control`` to equivalent historical AO codes from prior releases."""
     mapping: defaultdict[str, list[str]] = defaultdict(list)
-    rows = SCFObjectiveEquivalence.objects.filter(
-        control_equivalence__target_control=target_control
-    ).values_list("target_objective__code", "source_objective__code")
-    for tgt_code, src_code in rows:
-        if src_code not in mapping[tgt_code]:
-            mapping[tgt_code].append(src_code)
+    initial_rows = list(
+        SCFObjectiveEquivalence.objects.filter(
+            control_equivalence__target_control=target_control
+        ).values_list(
+            "target_objective_id",
+            "target_objective__code",
+            "source_objective_id",
+            "source_objective__code",
+            "source_objective__control_id",
+        )
+    )
+    if not initial_rows:
+        return {}
+    source_control_id = source_control.pk if source_control is not None else None
+    visited_by_root: defaultdict[str, set] = defaultdict(set)
+    frontier: defaultdict[object, set[str]] = defaultdict(set)
+    for tgt_ao_id, tgt_code, src_ao_id, src_code, src_ctrl_id in initial_rows:
+        visited_by_root[tgt_code].add(tgt_ao_id)
+        if src_ao_id in visited_by_root[tgt_code]:
+            continue
+        visited_by_root[tgt_code].add(src_ao_id)
+        if source_control_id is None or src_ctrl_id == source_control_id:
+            if src_code not in mapping[tgt_code]:
+                mapping[tgt_code].append(src_code)
+        if source_control_id is None or src_ctrl_id != source_control_id:
+            frontier[src_ao_id].add(tgt_code)
+    for _ in range(max_hops - 1):
+        if not frontier:
+            break
+        rows = SCFObjectiveEquivalence.objects.filter(
+            target_objective_id__in=frontier
+        ).values_list(
+            "target_objective_id",
+            "source_objective_id",
+            "source_objective__code",
+            "source_objective__control_id",
+        )
+        next_frontier: defaultdict[object, set[str]] = defaultdict(set)
+        for tgt_ao_id, src_ao_id, src_code, src_ctrl_id in rows:
+            for root_code in frontier[tgt_ao_id]:
+                if src_ao_id in visited_by_root[root_code]:
+                    continue
+                visited_by_root[root_code].add(src_ao_id)
+                if source_control_id is None or src_ctrl_id == source_control_id:
+                    if src_code not in mapping[root_code]:
+                        mapping[root_code].append(src_code)
+                if source_control_id is None or src_ctrl_id != source_control_id:
+                    next_frontier[src_ao_id].add(root_code)
+        frontier = next_frontier
     return dict(mapping)

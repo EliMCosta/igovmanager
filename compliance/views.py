@@ -4,6 +4,7 @@ from collections import Counter
 from datetime import timedelta
 from types import SimpleNamespace
 from urllib.parse import urlencode
+from uuid import UUID
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -260,6 +261,16 @@ from governance.services import export_registry
 from governance.services.institutional_risks import visible_risks
 
 from .view_helpers import _error_message, _page, compliance_access, login_required
+
+
+def _valid_uuids(values) -> list[str]:
+    valid = []
+    for value in values:
+        try:
+            valid.append(str(UUID(str(value).strip())))
+        except (TypeError, ValueError, AttributeError):
+            continue
+    return valid
 
 
 def _canonical_filter_params(params, name, aliases):
@@ -2222,8 +2233,8 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
             {"missing_release": True},
         )
     query = request.GET.get("q", "").strip()
-    domain_ids = request.GET.getlist("domains")
-    source_ids = request.GET.getlist("sources")
+    domain_ids = _valid_uuids(request.GET.getlist("domains"))
+    source_ids = _valid_uuids(request.GET.getlist("sources"))
 
     def narrow(items):
         if domain_ids:
@@ -2260,7 +2271,7 @@ def program_control_search(request: HttpRequest, program_pk) -> HttpResponse:
     if request.GET.get("add_all"):
         # Union the matches with the caller's current selection instead of the page
         # alone, so "Add all" never drops controls picked before the filter changed.
-        selected_ids = set(request.GET.getlist("controls")) | {
+        selected_ids = set(_valid_uuids(request.GET.getlist("controls"))) | {
             str(pk) for pk in controls.values_list("pk", flat=True)
         }
         items = (
@@ -2549,7 +2560,8 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
             pk__in=scoped_assessments(request.user).values("campaign_id")
         ).select_related("program")
     )
-    if campaign_id not in {"", *[str(campaign.pk) for campaign in visible_campaigns]}:
+    allowed_campaigns = {"", *[str(campaign.pk) for campaign in visible_campaigns]}
+    if campaign_id not in allowed_campaigns:
         campaign_id = ""
     if query:
         queryset = queryset.filter(
@@ -2567,7 +2579,9 @@ def assessment_list(request: HttpRequest) -> HttpResponse:
         queryset, request.GET, "state", "state", default=state, allowed={"", *AssessmentState.values}
     )
 
-    queryset = filter_field(queryset, request.GET, "campaign", "campaign_id", default=campaign_id)
+    queryset = filter_field(
+        queryset, request.GET, "campaign", "campaign_id", default=campaign_id, allowed=allowed_campaigns
+    )
 
     def _filter_focus(queryset, focus):
         if focus in {"open", "overdue"}:

@@ -146,6 +146,9 @@
 </fieldset>
 {% endmodule_link %}{% endif %}
 </div>
+<div class="form-actions-sticky">
+  <button type="submit" class="ui-button ui-button-primary" name="intent" value="submit">{% include "_action_icon.html" with name="save" label=_("Save and submit") %}</button><button type="submit" class="ui-button ui-button-secondary" name="intent" value="save">{% include "_action_icon.html" with name="save" label=_("Save draft") %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}" title="{% translate "Back to review" %}">{% include "_action_icon.html" with name="back" label=_("Back to review") %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
+</div>
 {% if return_context %}
 <dialog class="ui-dialog ui-dialog-with-form" id="assessment-resubmit" aria-labelledby="assessment-resubmit-title">
   <div class="ui-dialog-header"><h2 id="assessment-resubmit-title">{% translate "Review changes before resubmitting" %}</h2></div>
@@ -156,9 +159,6 @@
   </div>
 </dialog>
 {% endif %}
-<div class="form-actions-sticky">
-  <button type="submit" class="ui-button ui-button-primary" name="intent" value="submit">{% include "_action_icon.html" with name="save" label=_("Save and submit") %}</button><button type="submit" class="ui-button ui-button-secondary" name="intent" value="save">{% include "_action_icon.html" with name="save" label=_("Save draft") %}</button>{% module_link "compliance:assessment-detail" hide %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:assessment-detail' assessment.pk %}{% endscope_link %}" title="{% translate "Back to review" %}">{% include "_action_icon.html" with name="back" label=_("Back to review") %}</a>{% endmodule_link %}<span class="unsaved-indicator" data-unsaved-indicator hidden>{% translate "Changes not yet saved" %}</span>
-</div>
 </form>
 {% endblock %}
 

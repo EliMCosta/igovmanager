@@ -66,9 +66,9 @@ from governance.services.guiding_documents import (
     create_revision,
     submit_revision,
 )
-from tests.integration.test_scf_catalog_updates import _build_scf_workbook
 from tests.support.compliance import approve_test, evidence_file, plan_execution
 from tests.support.risk_governance import create_risk
+from tests.support.scf_workbooks import build_scf_workbook as _build_scf_workbook
 
 
 def _xlsx_upload(path, name="scf-official.xlsx") -> SimpleUploadedFile:

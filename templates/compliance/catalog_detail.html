@@ -8,7 +8,7 @@
   </div>
   {% if can_read_translations %}
   <div class="page-header-actions">
-    <a class="ui-button" href="{% scope_link %}{% url 'compliance:catalog-translations' %}?edition={{ release.version }}{% endscope_link %}">{% translate "Translations" %}</a>
+    <a class="ui-button" href="{% scope_link %}{% url 'compliance:catalog-translation-list' %}?edition={{ release.version }}{% endscope_link %}">{% translate "Translations" %}</a>
   </div>
   {% endif %}
 </header>

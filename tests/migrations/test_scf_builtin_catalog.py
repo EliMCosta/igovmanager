@@ -20,8 +20,7 @@ from compliance.services.evidence import create_evidence
 from compliance.services.workflow import approve_assessment, submit_assessment
 from core.management.commands.verify_audit import verify_chain
 from core.models import Role
-from tests.migrations.test_scf_reference_catalogs import assert_identity_guard
-from tests.support.scf_upgrade import discard_unreferenced_builtin_test_fixture
+from tests.support.scf_upgrade import assert_identity_guard, discard_unreferenced_builtin_test_fixture
 from tests.support.compliance import catalog_factory as _fixture_catalog_factory
 from tests.support.compliance_campaigns import running_campaign
 from tests.support.compliance import evidence_file

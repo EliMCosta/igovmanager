@@ -6,6 +6,7 @@ import gzip
 import hashlib
 import json
 import logging
+import zlib
 from pathlib import Path
 from uuid import uuid4
 
@@ -370,7 +371,7 @@ def run_install_xlsx_job(batch_id: str, *, confirmed_at: str | None = None) -> d
         )
         _queue_validation(batch)
         return {"status": "REVALIDATION_QUEUED", "batch_id": str(batch.pk)}
-    except (ValueError, ValidationError, KeyError, OSError, EOFError) as exc:
+    except (ValueError, ValidationError, KeyError, OSError, EOFError, zlib.error) as exc:
         message = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
         batch.status = CatalogImportStatus.FAILED
         batch.error = message

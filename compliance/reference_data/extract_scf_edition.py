@@ -322,20 +322,24 @@ def _extract_reference_catalog(
     if not headers or len(headers) < 3:
         raise ValueError("Missing SCF control identity header")
     col_overrides = sheet_overrides.get("_columns") or {}
-    code_idx = 2
-    title_idx = 1
     if col_overrides.get("code"):
         target_key = _header_key(col_overrides["code"])
         code_idx = next((i for i, h in enumerate(headers) if _header_key(h) == target_key), None)
         if code_idx is None:
             raise ValueError(f"Mapped code column not found in {scf_sheet}: {col_overrides['code']!r}")
-    elif headers[2] != "SCF #":
-        raise ValueError("Missing SCF control identity header")
+    else:
+        code_idx = next((i for i, h in enumerate(headers) if _header_key(h) == "scf #"), None)
+        if code_idx is None:
+            raise ValueError("Missing SCF control identity header")
     if col_overrides.get("title"):
         target_key = _header_key(col_overrides["title"])
         title_idx = next((i for i, h in enumerate(headers) if _header_key(h) == target_key), None)
         if title_idx is None:
             raise ValueError(f"Mapped title column not found in {scf_sheet}: {col_overrides['title']!r}")
+    else:
+        title_idx = next((i for i, h in enumerate(headers) if _header_key(h) == "scf control"), None)
+        if title_idx is None:
+            raise ValueError("Missing SCF control identity header")
 
     columns = {
         i: h.splitlines()[-1]
@@ -348,7 +352,7 @@ def _extract_reference_catalog(
     matrix = {code: {rating: [] for rating in RATINGS} for code in sorted(codes)}
     rating_count = 0
     for row in rows:
-        if len(row) <= code_idx or not row[code_idx]:
+        if len(row) <= code_idx or not str(row[code_idx] or "").strip():
             continue
         control = str(row[code_idx]).strip()
         if control in catalog["controls"]:
@@ -436,13 +440,16 @@ def _extract_controls(
     if not rows:
         raise ValueError("SCF controls worksheet is empty")
     headers, *values = rows
-    code_idx = 2
     if column_overrides and column_overrides.get("code"):
         target_key = _header_key(column_overrides["code"])
         code_idx = next((i for i, h in enumerate(headers) if _header_key(h) == target_key), None)
         if code_idx is None:
             raise ValueError(f"Mapped code column not found in {scf_sheet}: {column_overrides['code']!r}")
-    values = [row for row in values if len(row) > code_idx and row[code_idx]]
+    else:
+        code_idx = next((i for i, h in enumerate(headers) if _header_key(h) == "scf #"), None)
+        if code_idx is None:
+            raise ValueError("Missing SCF control identity header")
+    values = [row for row in values if len(row) > code_idx and str(row[code_idx] or "").strip()]
     csv_content = io.StringIO(newline="")
     writer = csv.writer(csv_content)
     writer.writerow(headers)
