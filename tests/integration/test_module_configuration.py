@@ -508,3 +508,59 @@ def test_module_labels_follow_the_active_language():
         assert str(MODULES["ppm"].label) == "Programas y portafolios"
     with translation.override("pt-br"):
         assert str(MODULES["ppm"].label) == "Programas e portfólios"
+
+
+@pytest.mark.django_db
+def test_operation_split_keeps_module_switches(client, admin_client, user_factory):
+    from importlib import import_module
+
+    from django.apps import apps
+    from django.db import connection
+
+    availability = ModuleAvailability(["section-grc"])
+    assert availability.route_enabled("management:audit-list")
+    assert not availability.route_enabled("management:risk-list")
+
+    # Standalone audit switch sits after the section panels without a redundant collapsible wrapper.
+    import re
+
+    settings_page = admin_client.get(reverse("management:module-settings"))
+    assert [node["key"] for node in settings_page.context["sections"]][-1] == "audit"
+    settings_html = settings_page.content.decode()
+    assert "<summary>Audit trail" not in settings_html
+    assert re.search(
+        r'<div class="panel">\s*<div class="ui-check">\s*<input[^>]*name="enabled_keys"[^>]*value="audit"',
+        settings_html,
+    )
+
+    # Disabling section-grc keeps audit reachable without linking breadcrumbs or landing redirects to a 403 overview.
+    ModuleConfiguration.objects.create(disabled_keys=["section-governance", "section-grc"])
+    client.force_login(user_factory(role=Role.AUDITOR, unit=None))
+    landing = client.get(reverse("management:index"))
+    assert landing.status_code == 302
+    assert landing.url.split("?", 1)[0] == reverse("management:audit-list")
+    audit_page = client.get(reverse("management:audit-list"))
+    assert audit_page.status_code == 200
+    assert reverse("management:grc-overview") not in audit_page.content.decode()
+    assert audit_page.context["management_navigation"]["breadcrumbs"] == [
+        {"label": "Management area", "url": reverse("management:index")},
+        {"label": "Risks and compliance"},
+        {"label": "Audit trail", "current": True},
+    ]
+
+    configuration = ModuleConfiguration.objects.get()
+    configuration.disabled_keys = ["section-operation"]
+    configuration.save(update_fields=["disabled_keys"])
+    migration = import_module("core.migrations.0014_split_operation_modules")
+    migration.forward(apps, SimpleNamespace(connection=connection))
+    availability = ModuleAvailability(ModuleConfiguration.objects.get().disabled_keys)
+    for route in ("management:publication-list", "management:page-list", "management:audit-list"):
+        assert not availability.route_enabled(route)
+
+    configuration = ModuleConfiguration.objects.get()
+    configuration.disabled_keys = ["operation-overview"]
+    configuration.save(update_fields=["disabled_keys"])
+    migration.forward(apps, SimpleNamespace(connection=connection))
+    availability = ModuleAvailability(ModuleConfiguration.objects.get().disabled_keys)
+    assert not availability.route_enabled("management:transparency-overview")
+    assert availability.route_enabled("management:publication-list")

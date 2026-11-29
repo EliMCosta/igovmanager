@@ -574,7 +574,7 @@ def test_readers_use_the_approved_title_for_display_search_and_ordering(client, 
     assert get_list(state="PUBLISHED").context["page"].paginator.count == 2
     for params in ({}, {"sort": "title"}):
         assert [item.pk for item in get_list(**params).context["page"]] == [other.pk, publication.pk]
-    overview = client.get(reverse("management:operation-overview"))
+    overview = client.get(reverse("management:transparency-overview"))
     assert overview.status_code == 200 and private_title not in overview.content.decode()
     assert not overview.context["priorities"]
     _key, raw = mcp_key(reader)

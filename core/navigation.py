@@ -90,7 +90,8 @@ SECTIONS = {
     "grc": gettext_lazy("Risks and compliance"),
     "management": gettext_lazy("Management"),
     "portfolio": gettext_lazy("Portfolio"),
-    "operation": gettext_lazy("Operation"),
+    "transparency": gettext_lazy("Transparency"),
+    "operation": gettext_lazy("Data"),
     "settings": gettext_lazy("Settings"),
 }
 
@@ -99,6 +100,7 @@ SECTION_ICONS = {
     "grc": "audit",
     "management": "briefcase",
     "portfolio": "chart",
+    "transparency": "publication",
     "operation": "queue",
     "settings": "settings",
 }
@@ -139,7 +141,7 @@ def help_navigation_destination(user, key):
     }
 
 
-OVERVIEW_SECTIONS = ("governance", "grc", "management", "portfolio", "operation")
+OVERVIEW_SECTIONS = ("governance", "grc", "management", "portfolio", "transparency", "operation")
 
 
 ITEMS = {
@@ -300,14 +302,14 @@ ITEMS = {
         "publications",
         gettext_lazy("Publications"),
         "management:publication-list",
-        "operation",
+        "transparency",
         icon="publication",
     ),
     "pages": NavigationItem(
         "pages",
         gettext_lazy("Organizational pages"),
         "management:page-list",
-        "operation",
+        "transparency",
         icon="pages",
     ),
     "imports": NavigationItem(
@@ -335,7 +337,7 @@ ITEMS = {
         "audit",
         gettext_lazy("Audit trail"),
         "management:audit-list",
-        "operation",
+        "grc",
         icon="audit",
     ),
     "notifications": NavigationItem(
@@ -930,7 +932,8 @@ HELP_ANCHORS = {
     "acquisition-catalogs": "#demands",
     "contracts": "#contracts",
     "contract-reviews": "#indicators",
-    "operation-overview": "#publication",
+    "transparency-overview": "#publication",
+    "operation-overview": "#files",
     "publications": "#publication",
     "pages": "#publication",
     "imports": "#files",
@@ -1284,25 +1287,27 @@ def management_navigation_state(
     if item.key == "index":
         return state
 
+    availability = getattr(request, "module_availability", None)
     breadcrumbs: list[dict[str, str | bool]] = [
         {"label": gettext("Management area"), "url": reverse("management:index")}
     ]
     if nav_section and not (owner.current_label is None and str(SECTIONS[nav_section]) == str(item.label)):
+        overview_route = f"management:{nav_section}-overview"
+        link_overview = (
+            nav_section in OVERVIEW_SECTIONS
+            and item.key != f"{nav_section}-overview"
+            and (availability is None or availability.route_enabled(overview_route))
+        )
         breadcrumbs.append(
             {
                 "label": SECTIONS[nav_section],
-                **(
-                    {"url": reverse(f"management:{nav_section}-overview")}
-                    if nav_section in OVERVIEW_SECTIONS and item.key != f"{nav_section}-overview"
-                    else {}
-                ),
+                **({"url": reverse(overview_route)} if link_overview else {}),
             }
         )
 
     if item.area:
         area_label, area_url_name = AREAS[item.area]
         # The same entry the sidebar links; a disabled module is named without a link.
-        availability = getattr(request, "module_availability", None)
         area_url = (
             availability.destination(item.area, compliance_access=compliance_access)
             if availability is not None
@@ -1319,7 +1324,6 @@ def management_navigation_state(
         if route_name == item.url_name:
             _remember_list_query(request, item.url_name)
     else:
-        availability = getattr(request, "module_availability", None)
         # A page reached from elsewhere (a task, a notification) may sit under a list its reader
         # cannot open or a disabled sibling module: name the list without linking to a refusal.
         item_enabled = availability is None or availability.route_enabled(item.url_name)

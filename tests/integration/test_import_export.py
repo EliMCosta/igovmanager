@@ -440,7 +440,7 @@ def test_governance_manager_can_read_scf_import_history(client, user_factory):
     assert response.status_code == 200
     assert b"scf-catalog/create/" not in response.content
     assert reverse("management:import-upload").encode() not in response.content
-    assert b"Operation" in response.content
+    assert b"Data" in response.content
     assert b"Imports" in response.content
     assert client.get("/manage/management/compliance/imports/").status_code == 404
 

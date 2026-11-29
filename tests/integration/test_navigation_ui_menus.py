@@ -156,7 +156,7 @@ def test_settings_gear_links_to_overview_and_marks_current_section(route_name, c
     else:
         assert "aria-current" not in gear
     assert 'name="management-sections"' not in sidebar
-    assert sidebar.count('<details class="sidebar-section') == 5
+    assert sidebar.count('<details class="sidebar-section') == 6
 
 
 def test_settings_gear_hidden_without_permission():
@@ -344,13 +344,14 @@ def test_management_sections_are_collapsible_and_keep_the_existing_order():
         '<span class="sidebar-label">Risks and compliance</span>',
         '<span class="sidebar-label">Management</span>',
         '<span class="sidebar-label">Portfolio</span>',
-        '<span class="sidebar-label">Operation</span>',
+        '<span class="sidebar-label">Transparency</span>',
+        '<span class="sidebar-label">Data</span>',
     )
 
     positions = [sidebar.index(label) for label in labels]
     assert positions == sorted(positions)
     assert 'name="management-sections"' not in sidebar
-    assert sidebar.count('<details class="sidebar-section') == 5
+    assert sidebar.count('<details class="sidebar-section') == 6
     assert len(re.findall(r'<details class="sidebar-section[^"]*" open>', sidebar)) == 0
     management = sidebar[
         sidebar.index('<span class="sidebar-label">Management</span>') : sidebar.index(

@@ -1450,6 +1450,13 @@ urlpatterns = [
         item="portfolio-overview",
     ),
     nav_path(
+        "transparency/overview/",
+        overview.group_overview,
+        {"section": "transparency"},
+        name="transparency-overview",
+        item="transparency-overview",
+    ),
+    nav_path(
         "operation/overview/",
         overview.group_overview,
         {"section": "operation"},

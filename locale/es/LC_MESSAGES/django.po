@@ -81318,3 +81318,24 @@ msgid "element"
 msgid_plural "elements"
 msgstr[0] "elemento"
 msgstr[1] "elementos"
+
+msgid "Publications by state and those awaiting review in your authorized scope."
+msgstr "Publicaciones por estado y las que esperan revisión en su ámbito autorizado."
+
+msgid "Processing queue health in your authorized scope."
+msgstr "Estado de la cola de procesamiento en su ámbito autorizado."
+
+msgid "Data → Imports"
+msgstr "Datos → Importaciones"
+
+msgid "Data → Exports → Contracts"
+msgstr "Datos → Exportaciones → Contratos"
+
+msgid "Data → Processing queue"
+msgstr "Datos → Cola de procesamiento"
+
+msgid "Risks and compliance → Audit trail"
+msgstr "Riesgos y cumplimiento → Pista de auditoría"
+
+msgid "Data · SCF catalog"
+msgstr "Datos · Catálogo SCF"

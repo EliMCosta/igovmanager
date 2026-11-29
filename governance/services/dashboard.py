@@ -2077,8 +2077,8 @@ def _overview_extra_kpis(
 def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dict:
     if section not in OVERVIEW_SECTIONS:
         raise ValueError(f"Unknown overview section: {section}")
-    if section == "operation":
-        return _operation_overview(user, raw_unit)
+    if section in {"transparency", "operation"}:
+        return _operation_overview(user, raw_unit, section)
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
     risk_policy = RiskPolicy.current()
@@ -2409,7 +2409,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     }
 
 
-def _operation_overview(user, raw_unit):
+def _operation_overview(user, raw_unit, section):
     from governance.services.publication import scoped_publications
 
     units, selected = _resolve_unit(
@@ -2419,8 +2419,10 @@ def _operation_overview(user, raw_unit):
     priorities = []
     kpis = []
     charts = {}
-    if availability.route_enabled("management:publication-list") and can_read_navigation(
-        user, "publications"
+    if (
+        section == "transparency"
+        and availability.route_enabled("management:publication-list")
+        and can_read_navigation(user, "publications")
     ):
         publications = scoped_publications(user, scope=collection_scope(selected))
         counts = dict(publications.order_by().values_list("display_state").annotate(total=Count("pk")))
@@ -2472,7 +2474,11 @@ def _operation_overview(user, raw_unit):
                     "urgency": 1,
                 }
             )
-    if availability.route_enabled("management:job-list") and can_read_navigation(user, "jobs"):
+    if (
+        section == "operation"
+        and availability.route_enabled("management:job-list")
+        and can_read_navigation(user, "jobs")
+    ):
         counts = dict(visible_jobs(user).values_list("status").annotate(total=Count("pk")))
         if counts.get(JobStatus.DEAD):
             priorities.insert(

@@ -111,12 +111,12 @@ test("compliance connects first-line and second-line work lists", async ({
 });
 
 for (const width of [1440, 390]) {
-  test(`exports stay in operation and compliance reports in compliance at ${width}px`, async ({ page }) => {
+  test(`exports stay in data and compliance reports in compliance at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await login(page, "operator.local");
     await page.goto("/manage/operation/exports/");
     const sidebar = page.locator(".sidebar");
-    await expect(sidebar.locator("details[open] > summary")).toHaveText("Operation");
+    await expect(sidebar.locator("details[open] > summary")).toHaveText("Data");
     await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Exports");
     await expect(page.getByRole("heading", { name: "Exports", exact: true })).toBeVisible();
     // Exports has a single page: no tab row.
@@ -133,7 +133,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("heading", { name: "Compliance reports", exact: true })).toBeVisible();
     const breadcrumbs = page.locator(".management-breadcrumbs");
     await expect(breadcrumbs).toContainText("Compliance");
-    await expect(breadcrumbs).not.toContainText("Operation");
+    await expect(breadcrumbs.locator('a[href*="/manage/operation/overview/"]')).toHaveCount(0);
     await expect(sidebar.locator('[aria-current="page"]')).toHaveText("Compliance");
     await expectNoDocumentOverflow(page);
 

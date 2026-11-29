@@ -16,7 +16,7 @@
 
 
 <div class="dashboard-context" aria-label="{% translate "Panel context" %}">
-  <span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg> {{ filters.scope_label }}</span>
+  {% if not management_unit_scope.exempt %}<span><svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#organization"></use></svg> {{ filters.scope_label }}</span>{% endif %}
   <span>{% translate "Updated" %} {{ generated_at|date:"SHORT_DATETIME_FORMAT" }}</span>
 </div>
 

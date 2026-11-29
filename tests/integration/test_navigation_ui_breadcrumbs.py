@@ -373,11 +373,11 @@ def test_exports_keep_operation_navigation_without_compliance_tabs(route_name, k
     assert (f'<a class="active" aria-current="page" href="{reverse("management:export-list")}">') in sidebar
     assert re.search(
         r'<details class="sidebar-section current-branch" open>\s*'
-        r'<summary>.*?<span class="sidebar-label">Operation</span></summary>',
+        r'<summary>.*?<span class="sidebar-label">Data</span></summary>',
         sidebar,
     )
     breadcrumbs = _breadcrumbs(body)
-    assert f'href="{reverse("management:operation-overview")}">Operation</a>' in breadcrumbs
+    assert f'href="{reverse("management:operation-overview")}">Data</a>' in breadcrumbs
     assert ">Exports<" in breadcrumbs
     assert 'class="module-navigation"' not in body
     assert reverse("compliance:report-list") not in body
@@ -396,7 +396,8 @@ def test_compliance_reports_stay_in_the_compliance_area(route_name, kwargs):
     breadcrumbs = _breadcrumbs(body)
     assert f'href="{reverse("compliance:dashboard")}">Compliance</a>' in breadcrumbs
     assert "Compliance reports" in breadcrumbs
-    assert "Operation" not in breadcrumbs and "Exports and reports" not in breadcrumbs
+    assert reverse("management:operation-overview") not in breadcrumbs
+    assert "Exports and reports" not in breadcrumbs
     desktop = body.index('<div class="module-navigation-desktop">')
     mobile = body.index('<details class="module-navigation-mobile">', desktop)
     for navigation in (body[desktop:mobile], body[mobile : body.index("</details>", mobile)]):
@@ -516,7 +517,7 @@ def test_sidebar_preserves_role_visibility_without_empty_sections():
     assert "Auxiliary registers" not in sidebar
     assert "Audit" not in sidebar
     assert "Publications" in sidebar
-    assert '<span class="sidebar-label">Operation</span>' in sidebar
+    assert '<span class="sidebar-label">Transparency</span>' in sidebar
 
 
 def test_breadcrumbs_use_dynamic_object_labels_and_link_to_the_parent_list():

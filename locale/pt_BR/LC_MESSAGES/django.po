@@ -81775,3 +81775,24 @@ msgid "element"
 msgid_plural "elements"
 msgstr[0] "elemento"
 msgstr[1] "elementos"
+
+msgid "Publications by state and those awaiting review in your authorized scope."
+msgstr "Publicações por estado e as que aguardam revisão no seu escopo autorizado."
+
+msgid "Processing queue health in your authorized scope."
+msgstr "Saúde da fila de processamento no seu escopo autorizado."
+
+msgid "Data → Imports"
+msgstr "Dados → Importações"
+
+msgid "Data → Exports → Contracts"
+msgstr "Dados → Exportações → Contratos"
+
+msgid "Data → Processing queue"
+msgstr "Dados → Fila de processamento"
+
+msgid "Risks and compliance → Audit trail"
+msgstr "Riscos e conformidade → Trilha de auditoria"
+
+msgid "Data · SCF catalog"
+msgstr "Dados · Catálogo SCF"

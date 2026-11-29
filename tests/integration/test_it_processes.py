@@ -491,7 +491,8 @@ def test_management_menu_and_process_crud(client, unit, user_factory):
         ">IT planning<",
         ">Risks<",
         ">Contracts<",
-        '<span class="sidebar-label">Operation</span>',
+        '<span class="sidebar-label">Transparency</span>',
+        '<span class="sidebar-label">Data</span>',
     ):
         assert hidden not in menu
     management_start = content.index('<span class="sidebar-label">Management</span>')

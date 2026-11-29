@@ -29,6 +29,7 @@ class ModuleDisabled(PermissionDenied):
 
 def _catalog():
     modules = {}
+    standalone = []
 
     def add(key, label, parent="", url_name=""):
         modules[key] = Module(key, label, parent, url_name)
@@ -40,6 +41,10 @@ def _catalog():
         add(group, label)
         for item in ITEMS.values():
             if item.section != section or not item.icon:
+                continue
+            if item.key == "audit":
+                # The audit trail is traceability, not a functional area: its own switch, not its section's.
+                standalone.append(item)
                 continue
             add(item.key, item.label, group, item.url_name)
             if item.key == "compliance":
@@ -82,6 +87,8 @@ def _catalog():
             }.get(item.key, ())
             for key, child_label, url_name in children:
                 add(key, child_label, item.key, url_name)
+    for item in standalone:
+        add(item.key, item.label, "", item.url_name)
     return modules
 
 

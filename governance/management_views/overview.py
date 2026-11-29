@@ -117,15 +117,20 @@ def index(request: HttpRequest) -> HttpResponse:
         Task.objects.filter(assignee=request.user).exclude(status__in=TERMINAL_TASK_STATUSES).exists()
     ):
         return redirect("management:task-list")
+    availability = availability_for_request(request)
     sections = sidebar_navigation(
         management_navigation_state(request),
         compliance_access=can_access_compliance(request.user),
         allows=grants.allows,
-        availability=availability_for_request(request),
+        availability=availability,
     )
     for section in sections:
         if section["key"] in OVERVIEW_SECTIONS:
-            return redirect(f"management:{section['key']}-overview")
+            overview_route = f"management:{section['key']}-overview"
+            if availability.route_enabled(overview_route):
+                return redirect(overview_route)
+            if section["items"]:
+                return redirect(section["items"][0]["url"])
     return redirect("management:task-list")
 
 
@@ -153,7 +158,8 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
             "Contracts by status and renewal, critical services and projects, "
             "and the processes and suppliers that need action."
         ),
-        "operation": gettext("Publications by state and processing queue health in your authorized scope."),
+        "transparency": gettext("Publications by state and those awaiting review in your authorized scope."),
+        "operation": gettext("Processing queue health in your authorized scope."),
     }[section]
     # A count at zero that would flag attention when raised leaves the strip for one "Nothing pending in" line;
     # a figure in a tone (indicators without a measurement), a percentage or an inventory keeps its place.
@@ -172,7 +178,8 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
         for key in {
             "governance": ("decisions", "architecture_layers"),
             "portfolio": ("contract_status", "renewals"),
-            "operation": ("publications", "jobs"),
+            "transparency": ("publications",),
+            "operation": ("jobs",),
         }.get(section, ())
         if key in context["charts"]
     ]

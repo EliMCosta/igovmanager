@@ -223,8 +223,8 @@ ITEM_JOURNEYS = {
     ),
     "processes": "processes",
     **dict.fromkeys(("service-management", "indicators", "changes", "continuity", "releases"), "operations"),
-    **dict.fromkeys(("publications", "pages"), "publication"),
-    **dict.fromkeys(("imports", "exports", "jobs", "audit", "operation-overview"), "files"),
+    **dict.fromkeys(("publications", "pages", "transparency-overview"), "publication"),
+    **dict.fromkeys(("imports", "exports", "jobs", "operation-overview"), "files"),
 }
 
 # Read destinations only: the destination itself exposes the actions the person may perform.

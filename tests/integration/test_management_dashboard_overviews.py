@@ -340,7 +340,7 @@ def test_executive_project_attention_link_includes_overdue_and_attention_only(cl
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("section", ["governance", "management", "portfolio", "operation"])
+@pytest.mark.parametrize("section", ["governance", "management", "portfolio", "transparency", "operation"])
 def test_group_overviews_preserve_scope_and_navigation(client, unit, user_factory, section):
     from urllib.parse import urlsplit
 
@@ -351,13 +351,20 @@ def test_group_overviews_preserve_scope_and_navigation(client, unit, user_factor
 
     unit.parent = OrganizationUnit.objects.create(code="ORG", name="Organization")
     unit.save(update_fields=["parent"])
-    client.force_login(user_factory(role=Role.VIEWER, unit=unit))
+    # The processing queue requires global job access and is the only content of the Data overview.
+    client.force_login(
+        user_factory(role=Role.AUDITOR, unit=None)
+        if section == "operation"
+        else user_factory(role=Role.VIEWER, unit=unit)
+    )
     url = reverse(f"management:{section}-overview")
     assert without_analysis(without_analysis(_select_unit(client, unit, next_url=url).url)) == url
     response = client.get(url)
     assert response.status_code == 200
     assert response.context["overview_section"] == section
     assert response.context["filters"]["selected_unit"] == unit
+    assert response.context["management_unit_scope"]["exempt"] is (section == "operation")
+    assert response.context["kpis"]
     body = without_analysis_html(response.content.decode())
     assert 'aria-current="page" href="' + url + '"' in body
     assert 'aria-label="Overview tabs"' not in body
@@ -512,7 +519,7 @@ def test_portfolio_overview_shows_service_process_supplier_kpis(client, unit, us
 
 
 @pytest.mark.django_db
-def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_factory):
+def test_transparency_and_operation_overviews_split_publication_and_job_kpis(client, unit, user_factory):
     owner = user_factory(role=Role.PUBLISHER, unit=None)
     RoleAssignment.objects.create(user=owner, role=Role.AUDITOR, unit=None)
     supplier = Supplier.objects.create(legal_name="Supplier")
@@ -523,17 +530,20 @@ def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_fa
     BackgroundJob.objects.create(job_type="example.failed", status=JobStatus.DEAD)
     client.force_login(owner)
 
-    response = client.get(reverse("management:operation-overview"))
-    assert response.status_code == 200
-
-    publications_kpi = _kpi(response, "Publications awaiting review")
+    transparency = client.get(reverse("management:transparency-overview"))
+    assert transparency.status_code == 200
+    publications_kpi = _kpi(transparency, "Publications awaiting review")
     assert publications_kpi["value"] == 1
     assert "state=REVIEW" in publications_kpi["value_url"]
+    assert [key for key, _ in transparency.context["donuts"]] == ["publications"]
+    assert transparency.context["charts"]["publications"]["donut"] is False
 
+    response = client.get(reverse("management:operation-overview"))
+    assert response.status_code == 200
     jobs_kpi = _kpi(response, "Jobs in error state")
     assert jobs_kpi["value"] == 1
     assert "status=DEAD" in jobs_kpi["value_url"]
-    assert [key for key, _ in response.context["donuts"]] == ["publications", "jobs"]
+    assert [key for key, _ in response.context["donuts"]] == ["jobs"]
     jobs = response.context["charts"]["jobs"]
     assert next(item for item in jobs["segments"] if item["key"] == JobStatus.DEAD)["count"] == 1
     # A distribution draws a ring from three categories in use; below that, one bar.
@@ -541,7 +551,6 @@ def test_operation_overview_shows_publication_and_job_kpis(client, unit, user_fa
     donuts = [chart["donut"] for _, chart in response.context["donuts"]]
     assert content.count('class="dashboard-donut"') == donuts.count(True)
     assert content.count('<div class="dashboard-stacked-bar" aria-hidden="true">') == donuts.count(False)
-    assert response.context["charts"]["publications"]["donut"] is False
 
 
 @pytest.mark.django_db
@@ -623,7 +632,7 @@ def test_other_groups_do_not_build_compliance_details(client, user_factory, monk
         pytest.fail("Unrelated groups must not load compliance details")
 
     monkeypatch.setattr(overview, "build_compliance_dashboard", unexpected_load)
-    for section in ["governance", "management", "portfolio", "operation"]:
+    for section in ["governance", "management", "portfolio", "transparency", "operation"]:
         assert client.get(reverse(f"management:{section}-overview")).status_code == 200
 
 

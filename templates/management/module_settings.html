@@ -22,10 +22,14 @@
   {% if can_update %}<button type="button" class="ui-button ui-button-secondary mb-4" data-enable-all-modules hidden>{% include "_action_icon.html" with name="check" label=_("Enable all") %}</button>{% endif %}
   <div class="grid gap-3">
     {% for section in sections %}
+    {% if section.children %}
     <details class="panel"{% if form.errors %} open{% endif %}>
       <summary>{{ section.label }} <span class="ui-badge ui-tone-secondary" data-module-section-count></span></summary>
       <div class="mt-3">{% include "management/_module_choice.html" with node=section %}</div>
     </details>
+    {% else %}
+    <div class="panel">{% include "management/_module_choice.html" with node=section %}</div>
+    {% endif %}
     {% endfor %}
   </div>
   {% if can_update %}
