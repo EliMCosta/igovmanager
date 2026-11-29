@@ -19,6 +19,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import gettext, gettext_lazy
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from core.audit import redact
@@ -934,7 +935,7 @@ class ProcessConnectorForm(StyledModelForm):
     secret = forms.CharField(
         label=gettext_lazy("Secret"),
         required=False,
-        widget=forms.PasswordInput(render_value=False),
+        widget=forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
         help_text=gettext_lazy("Signs each call (HMAC-SHA256); at least 32 characters."),
     )
 
@@ -1013,6 +1014,7 @@ def connector_list(request: HttpRequest) -> HttpResponse:
 
 
 @manage_connectors
+@never_cache
 def connector_edit(request: HttpRequest, pk=None) -> HttpResponse:
     connector = get_object_or_404(ProcessConnector, pk=pk) if pk else None
     stored = connector.secret if connector else None  # read before validation, which overwrites it

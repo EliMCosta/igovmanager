@@ -670,14 +670,11 @@ def test_csv_report_uses_snapshot_and_evidence_manifest(
         )
         rendered = {}
 
-        class CapturingHTML:
-            def __init__(self, *, string):
-                rendered["html"] = string
+        def capture_pdf(html):
+            rendered["html"] = html
+            return b"%PDF-test"
 
-            def write_pdf(self, **options):
-                return b"%PDF-test"
-
-        monkeypatch.setattr(report_service, "HTML", CapturingHTML)
+        monkeypatch.setattr(report_service, "render_pdf_from_html", capture_pdf)
         pdf = generate_report(pdf)
         assert pdf.file.read().startswith(b"%PDF")
         assert "<td>Control assessment</td>" in rendered["html"]
@@ -751,14 +748,11 @@ def test_report_names_people_and_labels_the_execution_and_risk_columns_alike(
 
     rendered = {}
 
-    class CapturingHTML:
-        def __init__(self, *, string):
-            rendered["html"] = string
+    def capture_pdf(html):
+        rendered["html"] = html
+        return b"%PDF-test"
 
-        def write_pdf(self, **options):
-            return b"%PDF-test"
-
-    monkeypatch.setattr(report_service, "HTML", CapturingHTML)
+    monkeypatch.setattr(report_service, "render_pdf_from_html", capture_pdf)
     build(ReportFormat.PDF)
     assert "<td>Local control</td>" in " ".join(rendered["html"].split()).replace("<td> ", "<td>").replace(
         " </td>", "</td>"

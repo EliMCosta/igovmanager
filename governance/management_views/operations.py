@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import io
-import re
 from datetime import date
 from types import SimpleNamespace
 from urllib.parse import urlencode
@@ -24,6 +23,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
+from django.utils.http import content_disposition_header
 from django.utils.translation import gettext, gettext_lazy, ngettext
 from django.views.decorators.http import require_POST
 
@@ -194,12 +194,9 @@ def _sanitize_job_error(
     *,
     connections_by_id: dict[UUID, GLPIConnection] | None = None,
 ) -> str:
-    value = job.last_error or ""
-    value = re.sub(
-        r"(?i)\b(bearer|user_token|session-token)\s+[A-Za-z0-9._~+/=-]+",
-        r"\1 [protected]",
-        value,
-    )
+    from core.audit import redact_secret_text
+
+    value = redact_secret_text(job.last_error or "", marker="[protected]")
     if connection_id := _job_connection_id(job):
         connection = (
             connections_by_id.get(connection_id)
@@ -547,8 +544,16 @@ def export_download(request: HttpRequest, pk, *, recovery_page=True) -> HttpResp
         raise PermissionDenied
     export.downloaded_at = timezone.now()
     export.save(update_fields=["downloaded_at", "updated_at"])
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type=export._meta.label_lower,
+        object_id=str(export.pk),
+        actor=request.user,
+        request_id=getattr(request, "request_id", None),
+        metadata={"resource": export.resource, "format": export.format, "filename": export.filename},
+    )
     response = HttpResponse(bytes(export.content), content_type=export.content_type)
-    response["Content-Disposition"] = f'attachment; filename="{export.filename}"'
+    response["Content-Disposition"] = content_disposition_header(True, export.filename)
     response["Cache-Control"] = "private, no-store"
     # An HTML report runs its script once saved; never on this origin if a browser renders it inline.
     response["Content-Security-Policy"] = "sandbox; default-src 'none'"

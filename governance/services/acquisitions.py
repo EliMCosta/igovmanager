@@ -230,8 +230,43 @@ def save_catalog(actor, catalog, values):
     return catalog
 
 
+BINARY_SIGNATURES = (
+    b"%PDF-",
+    b"PK\x03\x04",
+    b"\x89PNG\r\n\x1a\n",
+    b"\xff\xd8\xff",
+    b"GIF8",
+    b"\x7fELF",
+    b"\xd0\xcf\x11\xe0",
+)
+
+
+def _looks_like_pe_binary(head: bytes) -> bool:
+    """Detect DOS/PE executables starting with MZ without rejecting plain CSV text beginning with 'MZ'."""
+    if not head.startswith(b"MZ"):
+        return False
+    return head.startswith(b"MZ\x90\x00") or any(byte < 9 or (13 < byte < 32) for byte in head[:64])
+
+
+def validate_csv_upload(uploaded) -> None:
+    """Validate that an uploaded catalog file is a CSV text file, not a binary or executable."""
+    name = (getattr(uploaded, "name", "") or "").lower()
+    if name and not name.endswith(".csv"):
+        raise ValidationError(_("Send a file in CSV format."))
+    head = uploaded.read(1024)
+    if hasattr(uploaded, "seek"):
+        uploaded.seek(0)
+    if (
+        any(head.startswith(sig) for sig in BINARY_SIGNATURES)
+        or _looks_like_pe_binary(head)
+        or (b"\x00" in head and not head.startswith((b"\xff\xfe", b"\xfe\xff")))
+    ):
+        raise ValidationError(_("The uploaded file does not appear to be a CSV text file."))
+
+
 def upload(actor, catalog, uploaded, profile):
     require(actor, "import", shared=True)
+    validate_csv_upload(uploaded)
     mapping = validate_profile(profile.mapping)
     digest = hashlib.sha256()
     size = 0
@@ -866,7 +901,9 @@ def parent_for(actor, kind, pk, *, write=False):
         if write:
             planning_value.require(actor, parent)
             procurement = PlanningProcurement.objects.select_for_update().get(pk=parent.procurement_id)
-            parent = ProcurementLot.objects.select_for_update().select_related("procurement").get(pk=parent.pk)
+            parent = (
+                ProcurementLot.objects.select_for_update().select_related("procurement").get(pk=parent.pk)
+            )
             if parent.state != "OPEN" or procurement.state not in ("PLANNED", "PREPARATION"):
                 raise ValidationError(_("Organize lot items before supplier selection."))
         return parent
@@ -903,13 +940,7 @@ def save_item(actor, item, values):
     else:
         original = item.original_item
         kind = (
-            "contract"
-            if item.contract_id
-            else "need"
-            if item.need_id
-            else "lot"
-            if item.lot_id
-            else "action"
+            "contract" if item.contract_id else "need" if item.need_id else "lot" if item.lot_id else "action"
         )
         parent = getattr(item, kind)
     if values.get("expense_nature") and (new or values["expense_nature"] != item.expense_nature):
@@ -978,12 +1009,16 @@ def save_item(actor, item, values):
         values.pop("maximum_quantity", None)
         if not new and sources is not None and item.sources.exclude(source__in=scoped_items(actor)).exists():
             raise ValidationError(
-                _("This lot item consolidates planned items outside your access and its sources cannot be replaced.")
+                _(
+                    "This lot item consolidates planned items outside your access and its sources cannot be replaced."
+                )
             )
     if kind == "lot" and not new and sources is None and values.get("unit", item.unit) != item.unit:
         if item.sources.exclude(source__in=scoped_items(actor)).exists():
             raise ValidationError(
-                _("This lot item consolidates planned items outside your access and its unit cannot be changed.")
+                _(
+                    "This lot item consolidates planned items outside your access and its unit cannot be changed."
+                )
             )
         # A new unit must still match every consolidated planned item.
         sources = [(row.source, row.quantity) for row in item.sources.select_related("source")]

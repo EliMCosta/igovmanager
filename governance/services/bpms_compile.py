@@ -1092,6 +1092,7 @@ def _path(path):
         or "#" in path
         or path.count("?") > 1
         or any(char.isspace() or ord(char) < 32 for char in path)
+        or any(encoded in parts.path.lower() for encoded in ("%2e", "%2f", "%5c", "%25"))
         or ".." in unquote(parts.path).split("/")
     ):
         return _("Enter a path relative to the connector, such as /cases?status=open.")

@@ -4964,27 +4964,41 @@ def report_request(request: HttpRequest, program_pk) -> HttpResponse:
         initial["campaign"] = campaign.pk
     form = ReportRequestForm(request.POST or None, program=program, user=request.user, initial=initial)
     if request.method == "POST" and form.is_valid():
+        from compliance.services.reports import report_quota_exceeded
+        from core.models import lock_user
+
         formats = (
             ReportFormat.values if form.cleaned_data["format"] == "BOTH" else [form.cleaned_data["format"]]
         )
         with transaction.atomic():
-            for report_format in formats:
-                report = ComplianceReport.objects.create(
-                    program=program,
-                    campaign=form.cleaned_data["campaign"],
-                    format=report_format,
-                    requested_by=request.user,
-                )
-                BackgroundJob.enqueue(
-                    "compliance.report.generate",
-                    {"report_id": str(report.pk)},
-                    unique_key=f"compliance-report:{report.pk}",
-                    priority=60,
-                )
-        messages.success(
-            request, gettext("Export sent for processing. The list will be updated automatically.")
-        )
-        return redirect("compliance:report-list")
+            lock_user(request.user.pk)
+            quota_exceeded = report_quota_exceeded(request.user, requested=len(formats))
+            if not quota_exceeded:
+                for report_format in formats:
+                    report = ComplianceReport.objects.create(
+                        program=program,
+                        campaign=form.cleaned_data["campaign"],
+                        format=report_format,
+                        requested_by=request.user,
+                    )
+                    BackgroundJob.enqueue(
+                        "compliance.report.generate",
+                        {"report_id": str(report.pk)},
+                        unique_key=f"compliance-report:{report.pk}",
+                        priority=60,
+                    )
+        if quota_exceeded:
+            form.add_error(
+                None,
+                gettext(
+                    "Too many compliance reports are already queued or recently requested. Try again shortly."
+                ),
+            )
+        else:
+            messages.success(
+                request, gettext("Export sent for processing. The list will be updated automatically.")
+            )
+            return redirect("compliance:report-list")
     return render(
         request,
         "compliance/form.html",

@@ -36,6 +36,11 @@ urlpatterns = [
         name="favicon",
     ),
     path("organization-logo/", organization_logo, name="organization-logo"),
+    path(
+        "admin/password_change/",
+        RedirectView.as_view(pattern_name="password-change", permanent=False),
+        name="admin-password-change-redirect",
+    ),
     path("admin/", admin.site.urls),
     path("", include("governance.public_urls")),
     path("manage/management/compliance/", include("compliance.urls")),

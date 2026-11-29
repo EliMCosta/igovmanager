@@ -14,9 +14,11 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
+from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
+from core.mfa import is_totp_verified, requires_totp
 from core.models import (
     AccessToken,
     AccessTokenKind,
@@ -25,6 +27,7 @@ from core.models import (
     GovernanceSettings,
     ServiceAccount,
     active_token_filter,
+    lock_user,
 )
 from core.permissions import has_action_capability
 from governance.forms import AccessTokenForm, ServiceAccountForm
@@ -45,10 +48,13 @@ def _require(request, action: str) -> None:
         raise PermissionDenied
 
 
-def _already_issued(request, form, back_url: str) -> HttpResponse | None:
+def _already_issued(request, form, back_url: str, *, user=None) -> HttpResponse | None:
     """A reloaded or resubmitted form names a key that exists; its secret was shown once already."""
     key_id = form.cleaned_data["key_id"]
-    if key_id and AccessToken.objects.filter(key_id=key_id).exists():
+    qs = AccessToken.objects.filter(key_id=key_id)
+    if user is not None:
+        qs = qs.filter(user=user)
+    if key_id and qs.exists():
         messages.info(
             request,
             gettext(
@@ -212,11 +218,18 @@ def service_account_token_issue(request: HttpRequest, pk) -> HttpResponse:
     if not form.is_valid():
         return _account_detail(request, account, form, status=400)
     back_url = reverse("management:service-account-detail", args=[account.pk])
-    if response := _already_issued(request, form, back_url):
+    if response := _already_issued(request, form, back_url, user=account.user):
         return response
-    token, raw = AccessToken.issue(
-        user=account.user, kind=AccessTokenKind.SERVICE, created_by=request.user, **form.cleaned_data
-    )
+    cleaned = dict(form.cleaned_data)
+    with transaction.atomic():
+        AuditEvent.lock_trail()
+        if response := _already_issued(request, form, back_url, user=account.user):
+            return response
+        if cleaned.get("key_id") and AccessToken.objects.filter(key_id=cleaned["key_id"]).exists():
+            cleaned["key_id"] = ""
+        token, raw = AccessToken.issue(
+            user=account.user, kind=AccessTokenKind.SERVICE, created_by=request.user, **cleaned
+        )
     return _issued(request, token, raw, back_url)
 
 
@@ -269,6 +282,16 @@ def _personal_keys_allowed(user) -> bool:
     return not user.is_superuser and not ServiceAccount.objects.filter(user=user).exists()
 
 
+def require_current_personal_key_session(request, user) -> None:
+    if (
+        not user.is_active
+        or not _personal_keys_allowed(user)
+        or not constant_time_compare(request.user.get_session_auth_hash(), user.get_session_auth_hash())
+        or (requires_totp(user) and not is_totp_verified(request, user))
+    ):
+        raise PermissionDenied
+
+
 @login_required
 def my_mcp_keys(request: HttpRequest) -> HttpResponse:
     if not _personal_keys_allowed(request.user):
@@ -281,15 +304,21 @@ def my_mcp_keys(request: HttpRequest) -> HttpResponse:
     if enabled and not at_limit:
         form = AccessTokenForm(request.POST or None, days=MCP_KEY_DAYS, title=gettext_lazy("New key"))
         if request.method == "POST" and form.is_valid():
-            if response := _already_issued(request, form, back_url):
+            if response := _already_issued(request, form, back_url, user=request.user):
                 return response
+            cleaned = dict(form.cleaned_data)
             with transaction.atomic():
-                # The audit lock serializes issuing, so two submissions cannot both pass the limit.
-                AuditEvent.lock_trail()
+                user = lock_user(request.user.pk)
+                require_current_personal_key_session(request, user)
                 if keys.active().count() >= MAX_MCP_KEYS:
                     raise PermissionDenied
+                if response := _already_issued(request, form, back_url, user=request.user):
+                    return response
+                if cleaned.get("key_id") and AccessToken.objects.filter(key_id=cleaned["key_id"]).exists():
+                    # Another account owns this key_id; issue a fresh random id without leaking existence.
+                    cleaned["key_id"] = ""
                 token, raw = AccessToken.issue(
-                    user=request.user, kind=AccessTokenKind.MCP, created_by=request.user, **form.cleaned_data
+                    user=user, kind=AccessTokenKind.MCP, created_by=user, **cleaned
                 )
             return _issued(request, token, raw, back_url)
     elif request.method == "POST":

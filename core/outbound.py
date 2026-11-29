@@ -96,8 +96,30 @@ def resolve_destination(url, *, allowed, private):
     return resolve_https_destination(url, allowed=allowed, private=private, require_allowlist=True)
 
 
-def resolve_smtp_host(host: str, port: int, *, allow_loopback: bool = False) -> str:
-    """Resolve an SMTP relay host and block link-local, multicast, unspecified and unauthorized loopback IPs."""
+def resolve_smtp_host(
+    host: str,
+    port: int,
+    *,
+    allow_loopback: bool = False,
+    allowed_hosts: set[str] | frozenset[str] | None = None,
+    allowed_private_cidrs: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...] | list | None = None,
+) -> str:
+    """Resolve an SMTP relay host and block link-local, multicast, unspecified and unauthorized IPs."""
+    from django.conf import settings
+
+    effective_hosts = (
+        getattr(settings, "SMTP_ALLOWED_HOSTS", set()) if allowed_hosts is None else allowed_hosts
+    )
+    effective_cidrs = (
+        getattr(settings, "SMTP_ALLOWED_PRIVATE_CIDRS", [])
+        if allowed_private_cidrs is None
+        else allowed_private_cidrs
+    )
+    normalized_host = host.strip().lower()
+    if effective_hosts:
+        approved_hosts = {item.strip().lower() for item in effective_hosts if item and item.strip()}
+        if approved_hosts and normalized_host not in approved_hosts:
+            raise ValidationError("SMTP host is not approved for this deployment.")
     try:
         answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
         addresses = list(dict.fromkeys(ipaddress.ip_address(answer[4][0]) for answer in answers))
@@ -105,12 +127,24 @@ def resolve_smtp_host(host: str, port: int, *, allow_loopback: bool = False) -> 
         raise ValidationError("Cannot resolve SMTP host.") from exc
     if not addresses:
         raise ValidationError("SMTP host resolved to no address.")
+    try:
+        networks = tuple(
+            item
+            if isinstance(item, (ipaddress.IPv4Network, ipaddress.IPv6Network))
+            else ipaddress.ip_network(item, strict=False)
+            for item in (effective_cidrs or ())
+        )
+    except ValueError as exc:
+        raise ValidationError("Invalid SMTP private CIDR configuration.") from exc
     for address in addresses:
         effective = getattr(address, "ipv4_mapped", None) or address
         if _is_forbidden_address(address):
             raise ValidationError("SMTP host resolved to an unauthorized network.")
         if (address.is_loopback or effective.is_loopback) and not allow_loopback:
             raise ValidationError("SMTP host resolved to a loopback address.")
+        if networks and effective.is_private and not effective.is_loopback:
+            if not any(effective in network for network in networks):
+                raise ValidationError("SMTP host resolved to an unauthorized network.")
     return str(addresses[0])
 
 

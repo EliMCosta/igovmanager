@@ -255,6 +255,7 @@ def _describe(collection: str, path: str = "", *, allow_write: bool = False) -> 
         key: kept
         for key, operations in schema["paths"].items()
         if key.startswith(prefix)
+        and not key.startswith(MCP_DENIED_API_PREFIXES)
         and (not path or key == path)
         and (kept := {method: operation for method, operation in operations.items() if method in methods})
     }
@@ -347,6 +348,53 @@ def _error(message_id, code: int, message: str, status: int = 200) -> JsonRespon
     return JsonResponse(payload, status=status)
 
 
+def _origin_allowed(request, origin: str) -> bool:
+    parsed = urlsplit(origin)
+    if (
+        parsed.scheme not in {"http", "https"}
+        or not parsed.netloc
+        or parsed.username is not None
+        or parsed.password is not None
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+    ):
+        return False
+    try:
+        origin_port = parsed.port
+    except ValueError:
+        return False
+    if origin_port is not None and not 1 <= origin_port <= 65535:
+        return False
+    host = parsed.hostname or ""
+    if not host:
+        return False
+    default_port = 443 if parsed.scheme == "https" else 80
+    effective_origin_port = default_port if origin_port is None else origin_port
+    canonical_host = f"[{host}]" if ":" in host else host
+    normalized_origin = f"{parsed.scheme}://{canonical_host}" + (
+        f":{origin_port}" if origin_port is not None and origin_port != default_port else ""
+    )
+    raw_netloc_origin = f"{parsed.scheme}://{parsed.netloc.lower()}"
+
+    request_parsed = urlsplit(request.build_absolute_uri("/"))
+    request_default_port = 443 if request_parsed.scheme == "https" else 80
+    request_port = request_parsed.port or request_default_port
+    request_origin = f"{request_parsed.scheme}://{request_parsed.netloc.lower()}".rstrip("/")
+
+    trusted_origins = {
+        request_origin,
+        *(o.strip().rstrip("/").lower() for o in settings.CSRF_TRUSTED_ORIGINS if o.strip()),
+    }
+    if normalized_origin in trusted_origins or raw_netloc_origin in trusted_origins:
+        return True
+    return (
+        parsed.scheme == request.scheme
+        and effective_origin_port == request_port
+        and validate_host(host, settings.ALLOWED_HOSTS)
+    )
+
+
 @csrf_exempt
 @require_POST
 def mcp_endpoint(request):
@@ -356,13 +404,15 @@ def mcp_endpoint(request):
         response["WWW-Authenticate"] = mcp_challenge(request)
         return response
     origin = request.headers.get("Origin")
-    if origin and not validate_host(urlsplit(origin).hostname or "", settings.ALLOWED_HOSTS):
+    if origin and not _origin_allowed(request, origin):
         return JsonResponse({"detail": gettext("Origin not allowed.")}, status=403)
     version = request.headers.get("MCP-Protocol-Version")
     if version and version not in PROTOCOL_VERSIONS:
         return _error(None, -32600, "Unsupported protocol version", status=400)
+    from core.parsers import load_bounded_json
+
     try:
-        message = json.loads(request.body)
+        message = load_bounded_json(request.body)
     except ValueError:
         return _error(None, -32700, "Parse error", status=400)
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":

@@ -157,6 +157,44 @@ def apply_external(mapping: ExternalMapping, external: dict, raw: dict | None = 
         return _apply_observed_external(mapping, external, raw)
 
 
+ALLOWED_CI_METADATA_KEYS = frozenset(
+    {
+        "id",
+        "name",
+        "serial",
+        "otherserial",
+        "uuid",
+        "states_id",
+        "locations_id",
+        "manufacturers_id",
+        "groups_id",
+        "entities_id",
+        "is_dynamic",
+        "is_deleted",
+        "date_mod",
+        "date_creation",
+        "itemtype",
+    }
+)
+MAX_CI_METADATA_VALUE_LENGTH = 500
+
+
+def _sanitize_ci_metadata(raw: dict | None) -> dict:
+    """Persist only an allowlisted, size-bounded subset of GLPI CI attributes (API10 defense)."""
+    if not isinstance(raw, dict):
+        return {}
+    cleaned: dict = {}
+    for key in ALLOWED_CI_METADATA_KEYS:
+        if key not in raw:
+            continue
+        value = raw[key]
+        if value is None or isinstance(value, (bool, int, float)):
+            cleaned[key] = value
+        elif isinstance(value, str):
+            cleaned[key] = value[:MAX_CI_METADATA_VALUE_LENGTH]
+    return cleaned
+
+
 def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict | None = None):
     item = _mapping_local(mapping)
     if mapping.entity_type == ExternalEntityType.CI:
@@ -165,7 +203,7 @@ def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict
             "kind": NodeKind.CI,
             "label": external["label"],
             "active": external["active"],
-            "metadata": raw or {},
+            "metadata": _sanitize_ci_metadata(raw),
         }
         source = f"GLPI:{mapping.connection_id}"
         if item is None or item.external_source == source:

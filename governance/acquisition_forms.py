@@ -20,6 +20,7 @@ from governance.acquisition_models import (
 from governance.forms import FieldlessErrorsMixin, StyledModelForm
 from governance.services import acquisition_execution as execution
 from governance.services import acquisitions as service
+from governance.services.acquisitions import BINARY_SIGNATURES, validate_csv_upload  # noqa: F401
 
 
 class AcquisitionModelForm(StyledModelForm):
@@ -117,17 +118,6 @@ class CatalogCommandForm(FieldlessErrorsMixin, forms.Form):
             )
 
 
-BINARY_SIGNATURES = (
-    b"%PDF-",
-    b"PK\x03\x04",
-    b"\x89PNG\r\n\x1a\n",
-    b"\xff\xd8\xff",
-    b"GIF8",
-    b"\x7fELF",
-    b"\xd0\xcf\x11\xe0",
-)
-
-
 class UploadForm(CatalogCommandForm):
     profile = forms.ModelChoiceField(
         AcquisitionImportProfile.objects.order_by("name"), label=_("Import profile")
@@ -139,15 +129,7 @@ class UploadForm(CatalogCommandForm):
 
     def clean_file(self):
         uploaded = self.cleaned_data["file"]
-        name = (getattr(uploaded, "name", "") or "").lower()
-        if name and not name.endswith(".csv"):
-            raise forms.ValidationError(_("Send a file in CSV format."))
-        head = uploaded.read(1024)
-        uploaded.seek(0)
-        if any(head.startswith(sig) for sig in BINARY_SIGNATURES) or (
-            b"\x00" in head and not head.startswith((b"\xff\xfe", b"\xfe\xff"))
-        ):
-            raise forms.ValidationError(_("The uploaded file does not appear to be a CSV text file."))
+        validate_csv_upload(uploaded)
         return uploaded
 
 

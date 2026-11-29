@@ -14,6 +14,7 @@ Do not run administrative work against an unintended project. The production run
 | `check` / `check --deploy` | Django system/deployment configuration checks; not complete production validation. |
 | `makemigrations --check --dry-run` | Detect missing model migrations without writing migrations. |
 | `bootstrap_admin [--reset-mfa]` | Set the emergency administrator password and authorize initial or explicit replacement enrollment. |
+| `authorize_mfa_enrollment USERNAME` | Authorize initial TOTP enrollment for an existing active local user. The authorization lasts 24 hours. |
 | `runworker [--once]` | Run durable scheduling/processing; `--once` processes at most one job and still runs scheduling. |
 | `verify_audit [--expected-id ID --expected-hash HASH]` | Verify the audit chain, optionally against a recovery checkpoint. |
 | `rotate_credential_keys` | Re-encrypt stored credentials and pending enrollment sessions with the first key; resumable bounded transactions. |
@@ -40,6 +41,12 @@ unset LOCAL_ADMIN_PASSWORD
 With Docker, use `docker compose`. To select a nondefault username, also pass `-e LOCAL_ADMIN_USERNAME=NAME`. For local Nginx TLS, add `-f compose.tls.yml` before `exec`; include other deployed overlays in their original order. Direct Compose commands need explicit files: `--env-file` alone does not select `COMPOSE_FILE` early enough with the installed provider. `deploy.operations` resolves this itself.
 
 First login requires enrollment and confirmation of a TOTP code. Rerunning bootstrap preserves an existing MFA credential unless `--reset-mfa` is explicitly supplied. If the authenticator is lost, set a replacement password and add `--reset-mfa`; the next login enrolls again. Password changes invalidate sessions. Do not persist `LOCAL_ADMIN_PASSWORD` in permanent configuration; `LOCAL_ADMIN_TOTP_SECRET` is obsolete and ignored by current enrollment.
+
+## MFA rollout for local administrators
+
+Run `python manage.py authorize_mfa_enrollment USERNAME` in the deployed web container for each eligible user. Ask each user to sign out, sign in and confirm their authenticator within 24 hours. Their existing personal MCP keys stop working as soon as enrollment is authorized, and completing enrollment revokes them. They can issue replacement keys after signing in with MFA.
+
+After the affected local administrators enroll, set `DJANGO_MFA_REQUIRED_FOR_LOCAL_ADMINS=true` in the deployment environment. Enabling it also suspends personal MCP keys of covered administrators who have not enrolled. `production_check` warns while it is `false`. Authorize enrollment before assigning one of the covered capabilities to another local user. Reissue an expired authorization with the same management command.
 
 ## Credential key rotation
 

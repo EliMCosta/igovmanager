@@ -248,13 +248,20 @@ def person_starts(deployment):
 
 
 def can_start_manually(user, process) -> bool:
-    """The process owner, or whoever operates processes in its unit; also who may cancel and settle incidents."""
-    return bool(user and user.is_active) and (
-        user.pk == process.owner_id
-        or has_action_capability(
-            user, CapabilityCode.PROCESSES_MANAGE, "execute", unit_id=str(process.unit_id)
-        )
-    )
+    """The process owner, or whoever operates processes in its unit and can view the process."""
+    if not (user and user.is_active):
+        return False
+    if user.pk == process.owner_id:
+        return True
+    if not has_action_capability(
+        user, CapabilityCode.PROCESSES_MANAGE, "execute", unit_id=str(process.unit_id)
+    ):
+        return False
+    return authorized_queryset(
+        m.ITProcess.objects.filter(pk=process.pk),
+        user,
+        roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read"),
+    ).exists()
 
 
 def require_operator(user, process):

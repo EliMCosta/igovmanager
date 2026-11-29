@@ -81796,3 +81796,54 @@ msgstr "Riscos e conformidade → Trilha de auditoria"
 
 msgid "Data · SCF catalog"
 msgstr "Dados · Catálogo SCF"
+
+msgid "Generic e-mail API endpoints require EMAIL_API_ALLOWED_ORIGINS or EMAIL_API_ALLOWED_PRIVATE_ORIGINS in production."
+msgstr "Em produção, os endpoints da API genérica de e-mail exigem EMAIL_API_ALLOWED_ORIGINS ou EMAIL_API_ALLOWED_PRIVATE_ORIGINS."
+
+#, python-format
+msgid "Invalid custom field “%(field)s”."
+msgstr "Campo personalizado inválido: “%(field)s”."
+
+msgid "JSON nesting depth limit exceeded."
+msgstr "O limite de profundidade do JSON foi excedido."
+
+msgid "Provide a new secret when changing the executor endpoint."
+msgstr "Informe um novo segredo ao alterar o endpoint do executor."
+
+msgid "SMTP host is not approved for this deployment."
+msgstr "O servidor SMTP não é autorizado nesta instalação."
+
+msgid "SMTP port must be a standard mail port (25, 465, 587, or 2525)."
+msgstr "A porta SMTP deve ser uma porta padrão de e-mail (25, 465, 587 ou 2525)."
+
+msgid "Select a valid SMTP security mode."
+msgstr "Selecione um modo de segurança SMTP válido."
+
+#, python-brace-format
+msgid "The CSV file exceeds the maximum allowed size ({limit} MB)."
+msgstr "O arquivo CSV excede o tamanho máximo permitido ({limit} MB)."
+
+msgid "The XML file exceeds the 5 MB limit."
+msgstr "O arquivo XML excede o limite de 5 MB."
+
+#, python-brace-format
+msgid "The catalog exceeds the maximum allowed size ({limit} MB)."
+msgstr "O catálogo excede o tamanho máximo permitido ({limit} MB)."
+
+msgid "The query nesting is too deep."
+msgstr "A consulta tem níveis demais de aninhamento."
+
+msgid "The replaced evidence is outside your scope."
+msgstr "A evidência substituída está fora do seu escopo."
+
+msgid "The selected evidence is outside your scope."
+msgstr "A evidência selecionada está fora do seu escopo."
+
+msgid "The workbook worksheet dimensions exceed the safety limits."
+msgstr "As dimensões da planilha excedem os limites de segurança."
+
+msgid "Too many compliance reports are already queued or recently requested. Try again shortly."
+msgstr "Há relatórios de conformidade demais na fila ou solicitados recentemente. Tente novamente em instantes."
+
+msgid "Unencrypted SMTP cannot be used in production."
+msgstr "SMTP sem criptografia não pode ser usado em produção."

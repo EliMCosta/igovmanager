@@ -1784,12 +1784,23 @@ class ReportViewSet(
             raise ValidationError({"campaign": gettext("The campaign must belong to the program.")})
         if not campaign and not program.current_baseline_id:
             raise ValidationError(gettext("The program needs to have an active baseline to generate report."))
-        report = serializer.save(requested_by=self.request.user)
-        BackgroundJob.enqueue(
-            "compliance.report.generate",
-            {"report_id": str(report.pk)},
-            unique_key=f"compliance-report:{report.pk}",
-        )
+        from compliance.services.reports import report_quota_exceeded
+        from core.models import lock_user
+
+        with transaction.atomic():
+            lock_user(self.request.user.pk)
+            if report_quota_exceeded(self.request.user):
+                raise ValidationError(
+                    gettext(
+                        "Too many compliance reports are already queued or recently requested. Try again shortly."
+                    )
+                )
+            report = serializer.save(requested_by=self.request.user)
+            BackgroundJob.enqueue(
+                "compliance.report.generate",
+                {"report_id": str(report.pk)},
+                unique_key=f"compliance-report:{report.pk}",
+            )
 
     @action(detail=True, methods=["get"])
     def download(self, request, pk=None):

@@ -202,7 +202,9 @@ def test_rest_api_ssrf_and_allowlist_protection(monkeypatch):
         "socket.getaddrinfo",
         lambda host, port, type=None: [(None, None, None, None, ("93.184.216.34", port))],
     )
-    assert resolve_https_destination("https://api.resend.com/emails", require_allowlist=False) == "93.184.216.34"
+    assert (
+        resolve_https_destination("https://api.resend.com/emails", require_allowlist=False) == "93.184.216.34"
+    )
     with pytest.raises(ValidationError, match="not approved"):
         resolve_https_destination(
             "https://api.resend.com/emails",
@@ -326,6 +328,14 @@ def test_deliver_rest_api_handles_success_permanent_and_transient_errors(monkeyp
     assert trans_exc.value.permanent is False
     assert "503" in str(trans_exc.value)
 
+    padded_detail = f"{'x' * 287} {config.api_secret}"
+    body = json.dumps({"error": {"detail": padded_detail}}).encode()
+    monkeypatch.setattr(httpx, "Client", _mock_client(422, body))
+    with pytest.raises(EmailDeliveryError) as redacted:
+        deliver_email(_sample_email(), config=config)
+    assert "[REDACTED]" in str(redacted.value)
+    assert config.api_secret[:8] not in str(redacted.value)
+
     # Oversized response is rejected.
     monkeypatch.setattr(httpx, "Client", _mock_client(200, b"x" * (65 * 1024)))
     with pytest.raises(EmailDeliveryError, match="maximum allowed size"):
@@ -379,6 +389,7 @@ def test_configured_smtp_uses_pinned_address_and_only_its_own_credentials(monkey
     from core.email_transport import _smtp_backend
 
     settings.EMAIL_HOST_USER, settings.EMAIL_HOST_PASSWORD = "environment-user", "environment-password"
+    settings.EMAIL_ALLOW_INSECURE_SMTP = security == EmailSmtpSecurity.NONE
     cfg = EmailServiceConfiguration(smtp_host="relay.example.org", smtp_security=security)
     resolve = Mock(return_value="192.0.2.10")
     monkeypatch.setattr("core.email_transport.resolve_smtp_host", resolve)
@@ -404,6 +415,26 @@ def test_configured_smtp_uses_pinned_address_and_only_its_own_credentials(monkey
     cfg.smtp_username, cfg.smtp_password = "configured", "configured-password"
     assert _smtp_backend(cfg).username == "configured"
     assert _smtp_backend(cfg).password == "configured-password"
+
+
+@pytest.mark.parametrize(
+    ("port", "security", "message"),
+    [
+        (587, EmailSmtpSecurity.NONE, "Unencrypted SMTP cannot be used"),
+        (2526, EmailSmtpSecurity.STARTTLS, "SMTP port must be a standard mail port"),
+    ],
+)
+def test_saved_smtp_configuration_is_checked_before_delivery(monkeypatch, settings, port, security, message):
+    settings.DEBUG = False
+    monkeypatch.setattr(
+        "core.email_transport.resolve_smtp_host",
+        lambda *args, **kwargs: pytest.fail("Rejected SMTP configurations must not connect"),
+    )
+    config = EmailServiceConfiguration(
+        transport=EmailTransport.SMTP, smtp_host="relay.example.org", smtp_port=port, smtp_security=security
+    )
+    with pytest.raises(EmailDeliveryError, match=message):
+        deliver_email(_sample_email(), config=config)
 
 
 @pytest.mark.parametrize("transport", [EmailTransport.ENVIRONMENT, EmailTransport.SMTP])

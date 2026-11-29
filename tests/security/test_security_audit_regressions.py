@@ -980,3 +980,802 @@ def test_csp_swagger_cache_and_import_detail_query_hardening(client, user_factor
     assert resp.status_code == 200
     body = resp.content.decode()
     assert "scope_unit=evil" not in body
+
+
+# --- Round 2 Security Audit Regression Tests (F-001 through F-023) ---
+
+
+def test_restricted_process_instances_and_incidents_blocked_in_rest_api_and_engine(
+    client, user_factory, unit
+):
+    from governance.bpms_models import ProcessDeployment, ProcessIncident, ProcessInstance
+    from governance.services import bpms_engine
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="proc-owner")
+    outsider = user_factory(role=Role.AUDITOR, unit=unit, username="proc-outsider")
+    # Grant outsider read + execute without update/manage on processes in the same unit.
+    exec_role = AccessRole.objects.create(code="proc_exec_only", name="Process Exec Only")
+    exec_role.capabilities.set(
+        Capability.objects.filter(code__in=["portfolio.processes.read", "portfolio.processes.execute"])
+    )
+    from core.models import RoleAssignment
+
+    RoleAssignment.objects.filter(user=outsider).delete()
+    RoleAssignment.objects.create(user=outsider, role=exec_role, unit=unit)
+
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.PROCESS_CATEGORY,
+        code="CORE",
+        defaults={"label": "Core"},
+    )
+    restricted = ITProcess.objects.create(
+        code="PROC-INST-SEC",
+        name="Secret Internal Investigation Process",
+        description="Classified process description",
+        purpose="Investigation",
+        category=category,
+        inputs="Alert",
+        outputs="Report",
+        unit=unit,
+        owner=owner,
+        next_review=timezone.localdate() + timedelta(days=90),
+        visibility=Visibility.TEAM,
+    )
+    from governance.bpm_models import ProcessCycle, ProcessModelRevision
+
+    cycle = ProcessCycle.objects.create(
+        process=restricted,
+        unit=unit,
+        owner=owner,
+        created_by=owner,
+        title="Cycle 1",
+        problem="Problem",
+        expected_outcome="Outcome",
+        due_date=timezone.localdate() + timedelta(days=30),
+    )
+    revision = ProcessModelRevision.objects.create(
+        cycle=cycle,
+        version_process=restricted,
+        purpose="AS_IS",
+        title="Model v1",
+        xml="<definitions/>",
+        digest="a" * 64,
+        created_by=owner,
+        edited_by=owner,
+    )
+    deployment = ProcessDeployment.objects.create(
+        revision=revision,
+        process=restricted,
+        graph={"starts": ["start_1"], "nodes": {"start_1": {"kind": "startEvent", "event": None}}},
+        digest="a" * 64,
+    )
+    instance = ProcessInstance.objects.create(
+        process=restricted,
+        unit=unit,
+        deployment=deployment,
+        state=ProcessInstance.State.RUNNING,
+        started_by=owner,
+        variables={"confidential_case": "CASE-999"},
+    )
+    incident = ProcessIncident.objects.create(
+        instance=instance,
+        element_id="task_1",
+        kind=ProcessIncident.Kind.HTTP,
+        message="Sensitive connector failure",
+    )
+
+    assert not bpms_engine.can_start_manually(outsider, restricted)
+    assert not bpms_engine.can_read_data(outsider, instance)
+    assert bpms_engine.can_start_manually(owner, restricted)
+
+    client.force_login(outsider)
+    inst_list = client.get("/api/v1/portfolio/processes/instances/")
+    assert inst_list.status_code == 200
+    assert str(instance.pk) not in {row["id"] for row in inst_list.json()["results"]}
+    assert client.get(f"/api/v1/portfolio/processes/instances/{instance.pk}/").status_code == 404
+
+    inc_list = client.get("/api/v1/portfolio/processes/incidents/")
+    assert inc_list.status_code == 200
+    assert str(incident.pk) not in {row["id"] for row in inc_list.json()["results"]}
+    assert client.get(f"/api/v1/portfolio/processes/incidents/{incident.pk}/").status_code == 404
+
+
+def test_restricted_process_hidden_from_topology_nodes_edges_and_architecture(client, user_factory, unit):
+    from governance.models import NodeKind, TopologyNode
+    from governance.services.topology import scoped_topology_nodes
+
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit, username="topo-owner")
+    outsider = user_factory(role=Role.AUDITOR, unit=unit, username="topo-outsider")
+    topo_role = AccessRole.objects.create(code="topo_reader_only", name="Topology Reader Only")
+    topo_role.capabilities.set(Capability.objects.filter(code__in=["portfolio.topology.read"]))
+    from core.models import RoleAssignment
+
+    RoleAssignment.objects.filter(user=outsider).delete()
+    RoleAssignment.objects.create(user=outsider, role=topo_role, unit=unit)
+    RoleAssignment.objects.create(user=owner, role=topo_role, unit=unit)
+
+    category, _ = ReferenceValue.objects.get_or_create(
+        kind=ReferenceValueKind.PROCESS_CATEGORY,
+        code="CORE",
+        defaults={"label": "Core"},
+    )
+    restricted = ITProcess.objects.create(
+        code="PROC-TOPO-SEC",
+        name="Confidential Continuity Drill Process",
+        description="Classified process description",
+        purpose="Continuity",
+        category=category,
+        inputs="Trigger",
+        outputs="Recovery",
+        unit=unit,
+        owner=owner,
+        next_review=timezone.localdate() + timedelta(days=90),
+        visibility=Visibility.TEAM,
+    )
+    node = TopologyNode.objects.filter(process=restricted).first()
+    if node is None:
+        node = TopologyNode.objects.create(
+            kind=NodeKind.PROCESS,
+            label=restricted.name,
+            unit=unit,
+            process=restricted,
+        )
+
+    from core.models import CapabilityCode
+    from core.permissions import action_capability_candidates
+
+    read_roles = action_capability_candidates(CapabilityCode.TOPOLOGY_MANAGE, "read")
+    assert not scoped_topology_nodes(outsider, roles=read_roles).filter(pk=node.pk).exists()
+    assert scoped_topology_nodes(owner, roles=read_roles).filter(pk=node.pk).exists()
+
+    client.force_login(outsider)
+    inv = client.get("/api/v1/management/topology/inventory/")
+    assert inv.status_code == 200
+    assert str(node.pk) not in {row["id"] for row in inv.json()["results"]}
+    assert client.get(f"/api/v1/management/topology/inventory/{node.pk}/").status_code == 404
+
+
+def test_local_admin_mfa_policy_and_totp_enrollment_rotates_session(client, user_factory, settings):
+    import pyotp
+    from django.core.management import call_command
+
+    from core.encryption import decrypt
+    from core.mfa import MFA_ENROLLMENT_SECRET_SESSION_KEY, requires_totp
+    from core.models import TotpCredential
+    from tests.support.access_tokens import mcp_key, rpc
+
+    admin = user_factory(role=Role.ADMIN, username="local-admin-mfa")
+    credentials = {"username": admin.username, "password": "correct-horse-battery-staple"}
+    assert not requires_totp(admin)
+    assert client.post(reverse("login"), credentials).status_code == 302
+    client.logout()
+    old_key, _ = mcp_key(admin)
+
+    call_command("authorize_mfa_enrollment", admin.username, stdout=io.StringIO())
+    admin.refresh_from_db()
+    assert not admin.is_superuser and not admin.is_staff
+    assert requires_totp(admin)
+    settings.MFA_REQUIRED_FOR_LOCAL_ADMINS = True
+    login = client.post(reverse("login"), credentials)
+    assert login["Location"] == reverse("totp-setup")
+    resp = client.get("/account/mfa/setup/")
+    assert resp.status_code == 200
+    before_key = client.session.session_key
+
+    secret = decrypt(client.session[MFA_ENROLLMENT_SECRET_SESSION_KEY]["secret"])
+    done = client.post("/account/mfa/setup/", {"totp": pyotp.TOTP(secret).now()})
+    assert done.status_code == 302
+    assert TotpCredential.objects.filter(user=admin).exists()
+    assert client.session.session_key != before_key
+    old_key.refresh_from_db()
+    assert old_key.revoked_at is not None
+
+    issued = client.post(reverse("management:my-mcp-keys"), {"name": "Enrolled admin", "days": 7})
+    assert issued.status_code == 200
+    client.logout()
+    assert rpc(client, issued.context["raw"], "ping").status_code == 200
+
+
+def test_smtp_ssrf_controls_and_generic_email_api_fail_closed_in_production(monkeypatch, settings):
+    from core.models import EmailSmtpSecurity
+    from core.outbound import resolve_smtp_host
+
+    settings.DEBUG = False
+    settings.EMAIL_API_ALLOWED_ORIGINS = set()
+    settings.EMAIL_API_ALLOWED_PRIVATE_ORIGINS = set()
+    settings.EMAIL_ALLOW_INSECURE_SMTP = False
+
+    # Cleartext SMTP rejected in production even without a password.
+    cleartext_cfg = EmailServiceConfiguration(
+        singleton=1,
+        transport=EmailTransport.SMTP,
+        from_email="noreply@example.gov",
+        smtp_host="relay.example.gov",
+        smtp_port=587,
+        smtp_security=EmailSmtpSecurity.NONE,
+        smtp_password="",
+    )
+    with pytest.raises(ValidationError) as exc_info:
+        cleartext_cfg.clean()
+    assert "smtp_security" in exc_info.value.message_dict
+
+    # Non-standard SMTP ports blocked by default.
+    bad_port_cfg = EmailServiceConfiguration(
+        singleton=1,
+        transport=EmailTransport.SMTP,
+        from_email="noreply@example.gov",
+        smtp_host="relay.example.gov",
+        smtp_port=6379,
+        smtp_security=EmailSmtpSecurity.STARTTLS,
+    )
+    with pytest.raises(ValidationError) as port_exc:
+        bad_port_cfg.clean()
+    assert "smtp_port" in port_exc.value.message_dict
+
+    # SMTP host and private CIDR allowlists enforced.
+    monkeypatch.setattr(
+        "socket.getaddrinfo",
+        lambda host, port, type=None: [(None, None, None, None, ("10.99.0.5", port))],
+    )
+    with pytest.raises(ValidationError, match="not approved"):
+        resolve_smtp_host("other.internal", 587, allowed_hosts={"relay.internal"})
+    with pytest.raises(ValidationError, match="unauthorized network"):
+        resolve_smtp_host("relay.internal", 587, allowed_private_cidrs=["10.1.0.0/16"])
+    assert resolve_smtp_host("relay.internal", 587, allowed_private_cidrs=["10.99.0.0/16"]) == "10.99.0.5"
+
+    # Generic REST API fails closed in production when allowlists are empty.
+    generic_cfg = EmailServiceConfiguration(
+        singleton=1,
+        transport=EmailTransport.REST_API,
+        from_email="noreply@example.gov",
+        api_provider=EmailApiProvider.GENERIC,
+        api_endpoint="https://external.example.com/send",
+        api_auth_type=EmailApiAuthType.BEARER,
+        api_secret="secret-token-value",
+    )
+    with pytest.raises(ValidationError) as api_exc:
+        generic_cfg.clean()
+    assert "api_endpoint" in api_exc.value.message_dict
+
+    from core.email_transport import TransactionalEmail
+
+    with pytest.raises(EmailDeliveryError):
+        _deliver_rest_api(
+            generic_cfg,
+            TransactionalEmail(to_email="user@example.gov", subject="Test", text_body="Body"),
+        )
+
+
+def test_acquisition_api_upload_rejects_non_csv_and_pe_binaries(client, user_factory):
+    from governance.acquisition_models import (
+        AcquisitionCatalog,
+        AcquisitionImportProfile,
+        AcquisitionNature,
+    )
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, username="acq-api-sec")
+    catalog = AcquisitionCatalog.objects.create(
+        name="Security Test Catalog",
+        identifier="SEC-CAT-01",
+        nature=AcquisitionNature.GOODS,
+    )
+    profile = AcquisitionImportProfile.objects.create(
+        name="Default CSV",
+        mapping={"code": "code", "description": "description"},
+    )
+    client.force_login(user)
+
+    pe_file = SimpleUploadedFile("payload.csv", b"MZ\x90\x00\x03\x00\x00\x00", content_type="text/csv")
+    resp_pe = client.post(
+        f"/api/v1/portfolio/acquisition-catalogs/{catalog.pk}/upload/",
+        {"file": pe_file, "profile": str(profile.pk)},
+    )
+    assert resp_pe.status_code == 400
+
+    html_file = SimpleUploadedFile("page.html", b"<html><body>x</body></html>", content_type="text/html")
+    resp_html = client.post(
+        f"/api/v1/portfolio/acquisition-catalogs/{catalog.pk}/upload/",
+        {"file": html_file, "profile": str(profile.pk)},
+    )
+    assert resp_html.status_code == 400
+
+
+def test_deeply_nested_json_returns_400_on_oauth_register_mcp_and_drf(client, user_factory):
+    nested = ('{"a":' * 200) + "{}" + ("}" * 200)
+    reg = client.post("/oauth/register", data=nested, content_type="application/json")
+    assert reg.status_code == 400
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, username="nested-json-user")
+    client.force_login(user)
+    api_resp = client.post("/api/v1/portfolio/processes/", data=nested, content_type="application/json")
+    assert api_resp.status_code == 400
+
+    from core.models import GovernanceSettings
+
+    gs = GovernanceSettings.load()
+    gs.mcp_enabled = True
+    gs.save()
+    _key, raw = AccessToken.issue(
+        user=user, kind=AccessTokenKind.MCP, name="nested", days=7, allow_write=False, created_by=user
+    )
+    mcp_resp = client.post(
+        "/mcp",
+        data=nested,
+        content_type="application/json",
+        HTTP_AUTHORIZATION=f"Bearer {raw}",
+    )
+    assert mcp_resp.status_code == 400
+
+
+def test_oauth_consent_displays_full_custom_scheme_sets_no_store_and_invalidates_code_on_password_change(
+    client, user_factory
+):
+    import base64
+    import hashlib
+    from urllib.parse import parse_qs, urlsplit
+
+    from core.models import GovernanceSettings
+
+    gs = GovernanceSettings.load()
+    gs.mcp_enabled = True
+    gs.save()
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, username="oauth-sec-user")
+    user.set_password(PASSWORD)
+    user.save()
+
+    reg = client.post(
+        "/oauth/register",
+        data=json.dumps(
+            {
+                "client_name": "Custom App",
+                "redirect_uris": ["com.attacker.app://igovmanager.gov.br/callback"],
+            }
+        ),
+        content_type="application/json",
+    )
+    assert reg.status_code == 201
+    client_id = reg.json()["client_id"]
+
+    verifier = "a" * 64
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    auth_url = (
+        f"{reverse('management:mcp-oauth-authorize')}?client_id={client_id}"
+        f"&redirect_uri=com.attacker.app://igovmanager.gov.br/callback"
+        f"&response_type=code&code_challenge={challenge}&code_challenge_method=S256"
+    )
+
+    client.force_login(user)
+    consent = client.get(auth_url)
+    assert consent.status_code == 200
+    assert "no-store" in consent.get("Cache-Control", "")
+    # Full custom scheme must be visible, not just the spoofed netloc.
+    assert "com.attacker.app://igovmanager.gov.br" in consent.content.decode()
+
+    initial_key_id = consent.context["form"].fields["key_id"].initial
+    approved = client.post(auth_url, {"name": "Custom App", "days": "7", "key_id": initial_key_id})
+    assert approved.status_code == 302
+    assert "no-store" in approved.get("Cache-Control", "")
+    code = parse_qs(urlsplit(approved["Location"]).query)["code"][0]
+
+    # Password change must invalidate the in-flight authorization code.
+    user.set_password("another-very-strong-passphrase-2026")
+    user.save()
+    exchanged = client.post(
+        "/oauth/token",
+        {
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": client_id,
+            "redirect_uri": "com.attacker.app://igovmanager.gov.br/callback",
+            "code_verifier": verifier,
+        },
+    )
+    assert exchanged.status_code == 400
+    assert exchanged.json()["error"] == "invalid_grant"
+
+
+def test_admin_password_change_redirects_to_hardened_account_password_change(client, user_factory):
+    import pyotp
+
+    from core.mfa import MFA_VERIFIED_USER_SESSION_KEY
+    from core.models import TotpCredential
+
+    admin = user_factory(superuser=True, username="admin-pw-redirect")
+    TotpCredential.objects.create(user=admin, secret=pyotp.random_base32(), confirmed_at=timezone.now())
+    client.force_login(admin)
+    session = client.session
+    session[MFA_VERIFIED_USER_SESSION_KEY] = str(admin.pk)
+    session.save()
+
+    resp = client.get("/admin/password_change/")
+    assert resp.status_code == 302
+    assert resp["Location"] == reverse("password-change")
+
+
+def test_authenticated_responses_and_middleware_headers_and_request_id(client, user_factory, caplog):
+    # Early-returned invalid bearer token still carries CSP, X-Frame-Options, and X-Request-ID.
+    with caplog.at_level("WARNING", logger="govtic.security"):
+        bad = client.get("/api/v1/", HTTP_AUTHORIZATION="Bearer invalid-token-value")
+    assert bad.status_code == 401
+    assert "X-Request-ID" in bad
+    assert "Content-Security-Policy" in bad
+    assert bad.get("X-Frame-Options") == "DENY"
+    assert "no-store" in bad.get("Cache-Control", "")
+    assert any(
+        getattr(rec, "security_event", "") == "ACCESS_TOKEN_REJECTED"
+        and getattr(rec, "path", "") == "/api/v1/"
+        for rec in caplog.records
+    )
+
+    # Health endpoint carries nosniff + X-Frame-Options + no-store.
+    live = client.get("/account/live/")
+    assert live.status_code == 200
+    assert live.get("X-Content-Type-Options") == "nosniff"
+    assert live.get("X-Frame-Options") == "DENY"
+    assert live.get("Cache-Control") == "no-store"
+
+    # Authenticated management HTML sets private, no-store and omits ETag.
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, username="cache-hdr-user")
+    client.force_login(user)
+    page = client.get(reverse("management:index"), follow=True)
+    assert page.status_code == 200
+    assert "no-store" in page.get("Cache-Control", "")
+    assert "ETag" not in page
+
+
+def test_background_job_fail_and_admin_sanitize_secrets():
+    from django.contrib.admin.sites import AdminSite
+
+    from core.admin import BackgroundJobAdmin
+    from core.models import BackgroundJob
+
+    job, _created = BackgroundJob.enqueue(
+        "email.send", {"api_secret": "top-secret-123", "recipient": "a@b.gov"}
+    )
+    claimed = BackgroundJob.claim("worker-test")
+    assert claimed is not None and claimed.pk == job.pk
+    claimed.fail(
+        RuntimeError(
+            "Upstream failed: Authorization Bearer eyJhbGciOi.secret.token password=hunter2 "
+            'secret="quoted-secret-val" {"api_key": "json-key-999", "ok": true}'
+        )
+    )
+    claimed.refresh_from_db()
+    assert "eyJhbGciOi" not in claimed.last_error
+    assert "hunter2" not in claimed.last_error
+    assert "quoted-secret-val" not in claimed.last_error
+    assert "json-key-999" not in claimed.last_error
+    assert "[protected]" in claimed.last_error
+
+    admin_view = BackgroundJobAdmin(BackgroundJob, AdminSite())
+    assert "last_error" not in admin_view.search_fields
+    assert "last_error" in admin_view.exclude
+    assert "top-secret-123" not in str(admin_view.sanitized_payload(claimed))
+
+
+def test_glpi_ci_sync_allowlists_topology_node_metadata():
+    from integrations.models import ExternalEntityType, ExternalMapping, GLPIConnection
+    from integrations.sync import _apply_observed_external
+
+    conn = GLPIConnection.objects.create(
+        name="GLPI Test",
+        base_url="https://glpi.example",
+        api_version="v1",
+        app_token="app-tok",
+        user_token="usr-tok",
+    )
+    mapping = ExternalMapping.objects.create(
+        connection=conn,
+        entity_type=ExternalEntityType.CI,
+        external_type="Computer",
+        external_id="42",
+    )
+    node = _apply_observed_external(
+        mapping,
+        {"label": "App Server 01", "active": True},
+        raw={
+            "id": 42,
+            "name": "App Server 01",
+            "serial": "SN-123",
+            "unexpected_secret_plugin": "SHOULD_NOT_BE_STORED",
+            "nested_blob": {"huge": ["x"] * 50},
+        },
+    )
+    assert node.metadata["serial"] == "SN-123"
+    assert "unexpected_secret_plugin" not in node.metadata
+    assert "nested_blob" not in node.metadata
+
+
+def test_office_xlm_dde_bpms_double_encoding_and_nginx_tls_hardening():
+    from pathlib import Path
+
+    from governance.services.bpms_compile import _path
+
+    # Excel 4.0 XLM macro sheet rejected.
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("[Content_Types].xml", "<Types/>")
+        zf.writestr("xl/workbook.xml", "<workbook/>")
+        zf.writestr("xl/macrosheets/sheet1.xml", "<macrosheet/>")
+    with pytest.raises(ValidationError):
+        inspect_evidence_file(SimpleUploadedFile("xlm.xlsx", buf.getvalue()))
+
+    # Word DDEAUTO field rejected.
+    doc_buf = io.BytesIO()
+    with zipfile.ZipFile(doc_buf, "w") as zf:
+        zf.writestr("[Content_Types].xml", "<Types/>")
+        zf.writestr(
+            "word/document.xml",
+            "<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'>"
+            "<w:instrText>DDEAUTO c:\\windows\\system32\\cmd.exe</w:instrText></w:document>",
+        )
+    with pytest.raises(ValidationError):
+        inspect_evidence_file(SimpleUploadedFile("dde.docx", doc_buf.getvalue()))
+
+    # Excel DDE formulas rejected; pipes inside string literals or quoted sheet names stay accepted.
+    def make_xlsx(formula: str) -> SimpleUploadedFile:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("[Content_Types].xml", "<Types/>")
+            zf.writestr("xl/workbook.xml", "<workbook/>")
+            zf.writestr("xl/worksheets/sheet1.xml", f"<worksheet><c><f>{formula}</f></c></worksheet>")
+        return SimpleUploadedFile("sheet.xlsx", buf.getvalue())
+
+    for formula in ("cmd|' /C calc'!A0", "SUM(1)+MSEXCEL|'\\..\\cmd.exe'!''"):
+        with pytest.raises(ValidationError):
+            inspect_evidence_file(make_xlsx(formula))
+    inspect_evidence_file(make_xlsx("CONCAT(A1,\"|\",'a|b'!B1)"))
+
+    # BPMS connector path rejects double-encoded traversal.
+    assert _path("/cases/%252e%252e/admin") is not None
+    assert _path("/cases?status=open") is None
+
+    # Nginx TLS 1.2 cipher suites and scoped upload limits present.
+    root = Path(__file__).resolve().parents[2]
+    tls_conf = (root / "nginx/tls.conf").read_text()
+    proxy_inc = (root / "nginx/proxy_locations.inc").read_text()
+    assert "ssl_ciphers " in tls_conf and "ECDHE-RSA-AES256-GCM-SHA384" in tls_conf
+    assert "admin/password_change" in proxy_inc
+    assert "location ~ ^/oauth/(register|token)$" in proxy_inc
+    assert "limit_req zone=oauth_limit burst=15" in proxy_inc
+    assert "zone=oauth_limit:10m" in tls_conf
+    assert "zone=oauth_limit:10m" in (root / "nginx/default.conf").read_text()
+    assert "location ~ ^/account/(live|ready|health)/$" in proxy_inc
+
+
+def test_compliance_report_quota_counts_processing_reports_in_api_and_view(
+    client, user_factory, catalog_factory
+):
+    from compliance.models import ComplianceReport, ReportFormat, ReportStatus
+    from core.models import BackgroundJob, JobStatus
+    from tests.support.planning_helpers import plan_execution
+
+    release, control, _ = catalog_factory()
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, username="report-quota-user")
+    program = ComplianceProgram.objects.create(code="QUOTA-PROG", name="Quota Program")
+    baseline, _ = configured_baseline(program, release, control, user)
+    plan_execution(baseline=baseline)
+    activate_baseline(baseline, user)
+
+    # Four in-flight PROCESSING reports must trigger the active-report cap in both API and HTML view.
+    reports = [
+        ComplianceReport.objects.create(
+            program=program,
+            format=ReportFormat.CSV,
+            status=ReportStatus.PROCESSING,
+            requested_by=user,
+        )
+        for _ in range(4)
+    ]
+
+    client.force_login(user)
+    api_resp = client.post(
+        reverse("compliance-report-list"),
+        data=json.dumps({"program": str(program.pk), "format": ReportFormat.CSV}),
+        content_type="application/json",
+    )
+    assert api_resp.status_code == 400
+    assert ComplianceReport.objects.filter(requested_by=user).count() == 4
+
+    view_resp = client.post(
+        reverse("compliance:report-request", args=[program.pk]),
+        {"format": ReportFormat.CSV},
+    )
+    assert view_resp.status_code == 200
+    assert ComplianceReport.objects.filter(requested_by=user).count() == 4
+
+    for report in reports[:2]:
+        BackgroundJob.objects.create(
+            job_type="compliance.report.generate",
+            payload={"report_id": str(report.pk)},
+            unique_key=f"compliance-report:{report.pk}",
+            status=JobStatus.DEAD,
+        )
+    api_resp = client.post(
+        reverse("compliance-report-list"),
+        data=json.dumps({"program": str(program.pk), "format": ReportFormat.CSV}),
+        content_type="application/json",
+    )
+    assert api_resp.status_code == 201
+    view_resp = client.post(
+        reverse("compliance:report-request", args=[program.pk]),
+        {"format": ReportFormat.CSV},
+    )
+    assert view_resp.status_code == 302
+    assert ComplianceReport.objects.filter(requested_by=user).count() == 6
+
+
+def test_my_mcp_keys_cross_user_key_id_does_not_500_or_leak_existence(client, user_factory):
+    from core.models import GovernanceSettings
+
+    gs = GovernanceSettings.load()
+    gs.mcp_enabled = True
+    gs.save()
+
+    alice = user_factory(role=Role.GOVERNANCE_MANAGER, username="mcp-key-alice")
+    bob = user_factory(role=Role.GOVERNANCE_MANAGER, username="mcp-key-bob")
+    alice_token, _ = AccessToken.issue(
+        user=alice,
+        kind=AccessTokenKind.MCP,
+        name="Alice key",
+        days=7,
+        allow_write=False,
+        created_by=alice,
+    )
+
+    client.force_login(bob)
+    resp = client.post(
+        reverse("management:my-mcp-keys"),
+        {"name": "Bob key", "days": "7", "key_id": alice_token.key_id},
+    )
+    assert resp.status_code == 200
+    bob_token = AccessToken.objects.filter(user=bob, kind=AccessTokenKind.MCP).get()
+    assert bob_token.key_id != alice_token.key_id
+
+
+def test_csv_upload_accepts_plain_text_starting_with_mz():
+    from governance.services.acquisitions import validate_csv_upload
+
+    legitimate = SimpleUploadedFile(
+        "mz_catalog.csv",
+        b"MZ_CODE,DESCRIPTION\nMZ01,Office chair\n",
+        content_type="text/csv",
+    )
+    validate_csv_upload(legitimate)
+
+    pe_binary = SimpleUploadedFile(
+        "mz_payload.csv",
+        b"MZ\x90\x00\x03\x00\x00\x00",
+        content_type="text/csv",
+    )
+    with pytest.raises(ValidationError):
+        validate_csv_upload(pe_binary)
+
+
+def test_docx_dde_detection_catches_standard_split_and_fldsimple_without_false_positive():
+    def make_docx(document_xml: str) -> SimpleUploadedFile:
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf:
+            zf.writestr("[Content_Types].xml", "<Types/>")
+            zf.writestr("word/document.xml", document_xml)
+        return SimpleUploadedFile("sample.docx", buf.getvalue())
+
+    ns = "xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'"
+
+    # Standard <w:instrText>DDE ... (no leading space).
+    with pytest.raises(ValidationError):
+        inspect_evidence_file(
+            make_docx(
+                f"<w:document {ns}><w:instrText>DDE c:\\windows\\system32\\cmd.exe</w:instrText></w:document>"
+            )
+        )
+
+    # Split across adjacent <w:instrText> runs.
+    with pytest.raises(ValidationError):
+        inspect_evidence_file(
+            make_docx(
+                f"<w:document {ns}><w:instrText>DD</w:instrText>"
+                f"<w:instrText>E c:\\windows\\system32\\cmd.exe</w:instrText></w:document>"
+            )
+        )
+
+    # <w:fldSimple w:instr="DDE ..."> attribute.
+    with pytest.raises(ValidationError):
+        inspect_evidence_file(
+            make_docx(f"<w:document {ns}><w:fldSimple w:instr='DDE c:\\windows\\cmd.exe'/></w:document>")
+        )
+
+    # Normal body prose mentioning either field name stays accepted.
+    inspect_evidence_file(
+        make_docx(
+            f"<w:document {ns}><w:body><w:p><w:r><w:t>Notes on DDE and DDEAUTO.</w:t></w:r></w:p></w:body></w:document>"
+        )
+    )
+
+
+def test_mcp_origin_validation_enforces_port_and_rejects_userinfo_or_path(client, user_factory):
+    from core.models import GovernanceSettings
+
+    gs = GovernanceSettings.load()
+    gs.mcp_enabled = True
+    gs.save()
+    user = user_factory(role=Role.GOVERNANCE_MANAGER, username="mcp-origin-user")
+    _key, raw = AccessToken.issue(
+        user=user, kind=AccessTokenKind.MCP, name="origin-test", days=7, allow_write=False, created_by=user
+    )
+    payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    headers = {"HTTP_AUTHORIZATION": f"Bearer {raw}"}
+
+    # Same origin succeeds.
+    ok = client.post(
+        "/mcp", data=payload, content_type="application/json", HTTP_ORIGIN="http://testserver", **headers
+    )
+    assert ok.status_code == 200
+
+    # Different port or port 0 on an ALLOWED_HOSTS host is rejected.
+    for bad_origin in ("http://testserver:9999", "http://testserver:0"):
+        bad_port = client.post(
+            "/mcp",
+            data=payload,
+            content_type="application/json",
+            HTTP_ORIGIN=bad_origin,
+            **headers,
+        )
+        assert bad_port.status_code == 403
+
+    # Userinfo or path in Origin header is rejected.
+    bad_userinfo = client.post(
+        "/mcp", data=payload, content_type="application/json", HTTP_ORIGIN="http://evil@testserver", **headers
+    )
+    assert bad_userinfo.status_code == 403
+
+    bad_path = client.post(
+        "/mcp", data=payload, content_type="application/json", HTTP_ORIGIN="http://testserver/foo", **headers
+    )
+    assert bad_path.status_code == 403
+
+
+def test_smtp_clean_enforces_allowed_hosts_invalid_cidr_and_error_redaction(monkeypatch, settings):
+    from core.email_transport import _sanitize_email_error
+    from core.models import EmailSmtpSecurity
+    from core.outbound import resolve_smtp_host
+
+    settings.SMTP_ALLOWED_HOSTS = {"relay.approved.gov"}
+    unapproved = EmailServiceConfiguration(
+        singleton=1,
+        transport=EmailTransport.SMTP,
+        from_email="noreply@example.gov",
+        smtp_host="other.example.gov",
+        smtp_port=587,
+        smtp_security=EmailSmtpSecurity.STARTTLS,
+    )
+    with pytest.raises(ValidationError) as exc_info:
+        unapproved.clean()
+    assert "smtp_host" in exc_info.value.message_dict
+
+    monkeypatch.setattr(
+        "socket.getaddrinfo",
+        lambda host, port, type=None: [(None, None, None, None, ("10.99.0.5", port))],
+    )
+    with pytest.raises(ValidationError, match="Invalid SMTP private CIDR"):
+        resolve_smtp_host("relay.approved.gov", 587, allowed_private_cidrs=["not-a-cidr"])
+
+    # Host bits in CIDR accepted cleanly via strict=False.
+    assert resolve_smtp_host("relay.approved.gov", 587, allowed_private_cidrs=["10.99.0.1/16"]) == "10.99.0.5"
+
+    settings.EMAIL_HOST_PASSWORD = "env-smtp-secret-value"
+    cfg = EmailServiceConfiguration(
+        singleton=1,
+        transport=EmailTransport.REST_API,
+        api_secret="api-secret-value",
+        api_extra_headers={"X-Custom-Api-Key": "custom-header-secret", "X-Env": "production"},
+    )
+    redacted = _sanitize_email_error(
+        cfg,
+        'Error with env-smtp-secret-value, custom-header-secret, and {"api_key": "unconfigured-json-key"} '
+        "in production",
+    )
+    assert "env-smtp-secret-value" not in redacted
+    assert "custom-header-secret" not in redacted
+    assert "unconfigured-json-key" not in redacted
+    assert "production" in redacted

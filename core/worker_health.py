@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 import time
 from pathlib import Path
 
@@ -13,18 +14,25 @@ def process_started(pid):
 def write_heartbeat(*, active=False):
     # private worker-container tmpfs.
     path = Path(os.getenv("WORKER_HEARTBEAT_FILE", "/tmp/govtic-worker.json"))  # nosec B108
-    temporary = path.with_suffix(".tmp")
-    temporary.write_text(
-        json.dumps(
-            {
-                "pid": os.getpid(),
-                "started": process_started(os.getpid()),
-                "timestamp": time.time(),
-                "active": active,
-            }
-        )
+    payload = json.dumps(
+        {
+            "pid": os.getpid(),
+            "started": process_started(os.getpid()),
+            "timestamp": time.time(),
+            "active": active,
+        }
     )
-    temporary.replace(path)
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent), prefix=".govtic-worker-", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(payload)
+        os.replace(tmp_name, path)
+    except Exception:
+        try:
+            os.unlink(tmp_name)
+        except OSError:
+            pass
+        raise
 
 
 def check_heartbeat():

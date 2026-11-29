@@ -20,7 +20,13 @@ from django.utils.translation.trans_real import parse_accept_lang_header
 
 from .audit import audit_access_key, audit_actor_id, audit_request_id, audit_source
 from .local_accounts import PASSWORD_CHANGE_NEXT_SESSION_KEY, requires_password_change
-from .mfa import MFA_ENROLLMENT_NEXT_SESSION_KEY, enrollment_authorizations, is_totp_verified, requires_totp
+from .mfa import (
+    MFA_ENROLLMENT_NEXT_SESSION_KEY,
+    bearer_satisfies_totp,
+    enrollment_authorizations,
+    is_totp_verified,
+    requires_totp,
+)
 from .models import MCP_PATH, TotpCredential
 from .unit_scope import analysis_request, bind_management_unit_scope, scope_url
 
@@ -126,6 +132,8 @@ class AccessTokenMiddleware:
             return "service_account_mcp", 401
         elif not GovernanceSettings.load().mcp_enabled:
             return "mcp_disabled", 403
+        elif not bearer_satisfies_totp(token):
+            return "mfa_required", 403
         if not token.permits(request.method, request.path):
             return "outside_token_scope", 403
         return None
@@ -178,13 +186,13 @@ class AccessTokenMiddleware:
         QuerySet.update(queryset, last_used_at=now, last_used_ip=last_used_ip)
 
 
-class RequestContextMiddleware:
+class RequestIdMiddleware:
+    """Assign a request_id early so rejected bearer tokens and early responses carry X-Request-ID."""
+
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
-        started = perf_counter()
-        response = None
         try:
             request_id = uuid.UUID(request.headers.get("X-Request-ID", ""))
         except (ValueError, TypeError):
@@ -193,6 +201,32 @@ class RequestContextMiddleware:
         from opentelemetry import trace
 
         trace.get_current_span().set_attribute("request.id", str(request_id))
+        request_token = audit_request_id.set(request_id)
+        try:
+            response = self.get_response(request)
+            response.setdefault("X-Request-ID", str(request_id))
+            return response
+        finally:
+            audit_request_id.reset(request_token)
+
+
+class RequestContextMiddleware:
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        started = perf_counter()
+        response = None
+        request_id = getattr(request, "request_id", None)
+        if request_id is None:
+            try:
+                request_id = uuid.UUID(request.headers.get("X-Request-ID", ""))
+            except (ValueError, TypeError):
+                request_id = uuid.uuid4()
+            request.request_id = request_id
+            from opentelemetry import trace
+
+            trace.get_current_span().set_attribute("request.id", str(request_id))
         actor_token = audit_actor_id.set(request.user.pk if request.user.is_authenticated else None)
         request_token = audit_request_id.set(request_id)
         access_token = getattr(request, "access_token", None)
@@ -260,6 +294,9 @@ class TotpEnforcementMiddleware:
         self.get_response = get_response
 
     def __call__(self, request: HttpRequest) -> HttpResponse:
+        if getattr(request, "access_token", None) is not None:
+            # AccessTokenMiddleware already checked personal keys against the current enrollment.
+            return self.get_response(request)
         if requires_totp(request.user):
             if self._allowed_path(request):
                 return self.get_response(request)
@@ -431,6 +468,9 @@ CONTENT_SECURITY_POLICY = (
 )
 
 
+PRIVATE_NO_STORE_PREFIXES = ("/manage/", "/api/", "/mcp", "/admin/", "/account/", "/oauth/")
+
+
 class SecurityHeadersMiddleware:
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
@@ -440,6 +480,12 @@ class SecurityHeadersMiddleware:
         response.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        user = getattr(request, "user", None)
+        is_private_path = request.path.startswith(PRIVATE_NO_STORE_PREFIXES)
+        if is_private_path or (user is not None and getattr(user, "is_authenticated", False)):
+            response.setdefault("Cache-Control", "private, no-store")
+            if "no-store" in response.get("Cache-Control", "").lower() and response.has_header("ETag"):
+                del response["ETag"]
         return response
 
 
@@ -466,6 +512,9 @@ class ValidationErrorMiddleware:
             and request.path.startswith("/manage/")
         ):
             # A management refusal that explains itself keeps the user on the page they submitted from.
+            from .security_events import security_event
+
+            security_event("AUTHORIZATION_DENIED", request=request, reason="forbidden", status=403)
             reason = str(exception)
         else:
             return None
@@ -564,7 +613,17 @@ class OrganizationLocaleMiddleware:
                     yield from content
 
             response.streaming_content = localized_stream()
-        if not response.streaming and response.get("Content-Type", "").startswith("text/html"):
+        cache_control = response.get("Cache-Control", "").lower()
+        is_private_response = (
+            "no-store" in cache_control
+            or request.user.is_authenticated
+            or request.path.startswith(PRIVATE_NO_STORE_PREFIXES)
+        )
+        if (
+            not response.streaming
+            and not is_private_response
+            and response.get("Content-Type", "").startswith("text/html")
+        ):
             import hashlib
             import re
 

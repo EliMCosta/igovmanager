@@ -3,23 +3,48 @@ from __future__ import annotations
 from typing import Any
 
 import pyotp
+from django.conf import settings
 from django.db import transaction
 from django.http import HttpRequest
 from django.utils import timezone
 
-from .models import TotpCredential, TotpEnrollmentAuthorization
+from .models import CapabilityCode, TotpCredential, TotpEnrollmentAuthorization
 
 MFA_ENROLLMENT_NEXT_SESSION_KEY = "_govtic_mfa_enrollment_next"
 MFA_ENROLLMENT_SECRET_SESSION_KEY = "_govtic_mfa_enrollment_secret"
 MFA_VERIFIED_USER_SESSION_KEY = "_govtic_mfa_verified_user_id"
 MFA_VERIFIED_USER_REQUEST_ATTR = "_govtic_deferred_mfa_verified_user_id"
 TOTP_ISSUER = "iGovManager"
+PRIVILEGED_LOCAL_MFA_CAPABILITIES = (
+    CapabilityCode.SETTINGS_USERS_MANAGE,
+    CapabilityCode.SETTINGS_ACCESS_ROLES_MANAGE,
+    CapabilityCode.SETTINGS_INTEGRATIONS_MANAGE,
+)
+
+
+def _is_privileged_local_admin(user: Any) -> bool:
+    from .permissions import has_capability
+
+    return any(has_capability(user, code) for code in PRIVILEGED_LOCAL_MFA_CAPABILITIES)
 
 
 def requires_totp(user: Any) -> bool:
     if not user or not user.is_authenticated or not user.has_usable_password():
         return False
-    return bool(user.is_superuser)
+    if user.is_superuser:
+        return True
+    if TotpCredential.objects.filter(user=user).exists() or enrollment_authorizations(user).exists():
+        return True
+    if settings.MFA_REQUIRED_FOR_LOCAL_ADMINS and _is_privileged_local_admin(user):
+        return True
+    return False
+
+
+def bearer_satisfies_totp(token) -> bool:
+    """Accept personal keys issued after the owner's current TOTP enrollment."""
+    if TotpCredential.objects.filter(user=token.user, confirmed_at__lte=token.created_at).exists():
+        return True
+    return not requires_totp(token.user)
 
 
 def matching_totp_counter(secret: str, value: str, *, valid_window: int = 1) -> int | None:

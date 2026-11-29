@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import lzma
 import mimetypes
+import re
 import stat
 import zipfile
 import zlib
@@ -199,6 +200,18 @@ def _read_office_member(
     return actual, b"".join(chunks) if collect else b""
 
 
+XLSX_FORMULA_TAGS = {"f", "definedname", "formula", "formula1", "formula2"}
+XLSX_FORMULA_LITERAL = re.compile(r'"(?:[^"]|"")*"|\'(?:[^\']|\'\')*\'')
+
+
+def _is_xlsx_dde(elem) -> bool:
+    """DDE links, or formulas using Excel's app|topic!item DDE syntax outside quoted literals."""
+    local = elem.tag.rsplit("}", 1)[-1].casefold()
+    if local == "ddelink":
+        return True
+    return local in XLSX_FORMULA_TAGS and "|" in XLSX_FORMULA_LITERAL.sub("", elem.text or "")
+
+
 def _validate_passive_office(content: bytes, extension: str) -> None:
     try:
         with zipfile.ZipFile(BytesIO(content)) as archive:
@@ -217,6 +230,9 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                 or "/activex/" in name
                 or "/externallinks/" in name
                 or "/customui/" in name
+                or "/macrosheets/" in name
+                or "/dialogsheets/" in name
+                or name.startswith(("xl/macrosheets/", "xl/dialogsheets/"))
                 or name.endswith(".bin")
                 for name in names
             )
@@ -248,6 +264,31 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                     root = safe_fromstring(xml, forbid_dtd=True)
                 except (ElementTree.ParseError, DefusedXmlException) as exc:
                     raise ValidationError(gettext("The Office document contains invalid XML.")) from exc
+                if extension == ".xlsx" and any(_is_xlsx_dde(elem) for elem in root.iter()):
+                    raise ValidationError(gettext("The document contains active, embedded or macro content."))
+                if extension == ".docx" and name.endswith(".xml"):
+                    instr_texts: list[str] = []
+                    for elem in root.iter():
+                        local = elem.tag.rsplit("}", 1)[-1].casefold()
+                        if local == "instrtext" and elem.text:
+                            instr_texts.append(elem.text)
+                        elif local == "fldsimple":
+                            for attr_key, attr_val in elem.attrib.items():
+                                if (
+                                    attr_key.rsplit("}", 1)[-1].casefold() == "instr"
+                                    and attr_val
+                                    and re.search(r"\bdde(?:auto)?\b", attr_val, re.IGNORECASE)
+                                ):
+                                    raise ValidationError(
+                                        gettext("The document contains active, embedded or macro content.")
+                                    )
+                    if instr_texts and (
+                        re.search(r"\bdde(?:auto)?\b", "".join(instr_texts), re.IGNORECASE)
+                        or re.search(r"\bdde(?:auto)?\b", " ".join(instr_texts), re.IGNORECASE)
+                    ):
+                        raise ValidationError(
+                            gettext("The document contains active, embedded or macro content.")
+                        )
                 if name == "[content_types].xml":
                     if b"macroenabled" in normalized or b"vba" in normalized:
                         raise ValidationError(gettext("The Office document declares macro content."))

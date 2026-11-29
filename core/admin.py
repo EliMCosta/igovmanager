@@ -243,8 +243,36 @@ class BackgroundJobAdmin(CapabilityAdminMixin, admin.ModelAdmin):
     configuration_capability = CapabilityCode.JOBS_VIEW
     list_display = ["id", "job_type", "status", "priority", "attempts", "run_at", "locked_by"]
     list_filter = ["status", "job_type"]
-    search_fields = ["id", "unique_key", "last_error"]
-    readonly_fields = [field.name for field in BackgroundJob._meta.fields]
+    search_fields = ["id", "unique_key"]
+    exclude = ["payload", "result", "last_error"]
+    readonly_fields = [
+        *[
+            field.name
+            for field in BackgroundJob._meta.fields
+            if field.name not in {"payload", "result", "last_error"}
+        ],
+        "sanitized_payload",
+        "sanitized_result",
+        "sanitized_last_error",
+    ]
+
+    @admin.display(description="Payload")
+    def sanitized_payload(self, obj):
+        from .audit import redact
+
+        return redact(obj.payload)
+
+    @admin.display(description="Result")
+    def sanitized_result(self, obj):
+        from .audit import redact
+
+        return redact(obj.result)
+
+    @admin.display(description="Last error")
+    def sanitized_last_error(self, obj):
+        from governance.management_views.operations import _sanitize_job_error
+
+        return _sanitize_job_error(obj)
 
     def has_add_permission(self, request):
         return False
@@ -259,7 +287,16 @@ class BackgroundJobAdmin(CapabilityAdminMixin, admin.ModelAdmin):
 @admin.register(Notification)
 class NotificationAdmin(CapabilityAdminMixin, admin.ModelAdmin):
     configuration_capability = CapabilityCode.AUDIT_VIEW
-    list_display = ["recipient", "title", "category", "event_type", "severity", "email_state", "created_at", "read_at"]
+    list_display = [
+        "recipient",
+        "title",
+        "category",
+        "event_type",
+        "severity",
+        "email_state",
+        "created_at",
+        "read_at",
+    ]
     list_filter = ["severity", "category", "event_type", "email_state"]
     search_fields = ["recipient__username", "title", "dedup_key"]
 

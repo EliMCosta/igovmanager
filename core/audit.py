@@ -5,6 +5,7 @@ import datetime
 import decimal
 import json
 import logging
+import re
 import uuid
 from collections.abc import Callable
 from typing import Any
@@ -140,3 +141,16 @@ def redact(value):
     if isinstance(value, (list, tuple)):
         return [redact(item) for item in value]
     return json_value(value)
+
+
+_BEARER_SECRET_RE = re.compile(r"(?i)\b(bearer|basic|user_token|session-token)\s+[A-Za-z0-9._~+/=-]{6,}")
+_KV_SECRET_RE = re.compile(
+    r"""(?i)(api[_-]?key|token|secret|password)(["']?\s*[:=]\s*)"""
+    r"""(?:"(?:[^"\\\n]|\\.)+"|'(?:[^'\\\n]|\\.)+'|[^\s,;\"'\}]+)"""
+)
+
+
+def redact_secret_text(text: str, *, marker: str = "[protected]") -> str:
+    """Scrub bearer/basic auth tokens and quoted or unquoted key-value secrets from free text."""
+    cleaned = _BEARER_SECRET_RE.sub(rf"\1 {marker}", str(text or ""))
+    return _KV_SECRET_RE.sub(rf"\1\2{marker}", cleaned)

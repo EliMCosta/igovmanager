@@ -1,4 +1,4 @@
-client_max_body_size 257m;
+client_max_body_size 26m;
 server_tokens off;
 
 gzip on;
@@ -74,8 +74,9 @@ location = / {
     add_header Strict-Transport-Security $govtic_hsts always;
 }
 
-location ~ ^/(account/login|account/password/change|admin/login)/$ {
+location ~ ^/(account/login|account/password/change|admin/login|admin/password_change)/$ {
     limit_req zone=auth_limit burst=10 nodelay;
+    client_max_body_size 1m;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;
     proxy_set_header Host $http_host;
@@ -83,6 +84,42 @@ location ~ ^/(account/login|account/password/change|admin/login)/$ {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
     proxy_read_timeout 30s;
+}
+
+location ~ ^/oauth/(register|token)$ {
+    limit_req zone=oauth_limit burst=15 nodelay;
+    client_max_body_size 1m;
+    proxy_pass http://govtic_web;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
+    proxy_read_timeout 30s;
+}
+
+location ~ ^/account/(live|ready|health)/$ {
+    limit_req zone=public_limit burst=10 nodelay;
+    client_max_body_size 1k;
+    proxy_pass http://govtic_web;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
+    proxy_read_timeout 10s;
+}
+
+location ~ ^/(api/v1|manage)/portfolio/acquisition-catalogs/[^/]+/upload/$ {
+    limit_req zone=api_limit burst=20 nodelay;
+    client_max_body_size 257m;
+    proxy_pass http://govtic_web;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $govtic_forwarded_proto;
+    proxy_read_timeout 120s;
 }
 
 location ~ ^/(api/|mcp$|oauth/) {

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import io
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
@@ -26,6 +26,7 @@ from compliance.models import (
 from compliance.services.assessment_objectives import objective_review_rows
 from core.forms import person_label
 from core.holders import holder_label
+from core.models import BackgroundJob, JobStatus
 from core.pdf import render_pdf_from_html
 from core.spreadsheets import safe_csv_writer
 
@@ -483,6 +484,22 @@ def _pdf_content(snapshot: dict) -> bytes:
     return render_pdf_from_html(html)
 
 
+def report_quota_exceeded(user, *, requested=1) -> bool:
+    """Count outstanding report work and recent requests under the caller's user lock."""
+    reports = ComplianceReport.objects.filter(requested_by=user)
+    active_keys = [
+        f"compliance-report:{pk}"
+        for pk in reports.filter(status__in=[ReportStatus.PENDING, ReportStatus.PROCESSING]).values_list(
+            "pk", flat=True
+        )
+    ]
+    # Reports whose job died stay unfinished but no longer occupy a worker slot.
+    dead = BackgroundJob.objects.filter(unique_key__in=active_keys, status=JobStatus.DEAD).count()
+    active = len(active_keys) - dead
+    recent = reports.filter(created_at__gte=timezone.now() - timedelta(minutes=10)).count()
+    return active + requested > 4 or recent + requested > 10
+
+
 def generate_report(report: ComplianceReport) -> ComplianceReport:
     with transaction.atomic():
         report = (
@@ -534,7 +551,6 @@ def generate_report(report: ComplianceReport) -> ComplianceReport:
 @transaction.atomic
 def create_rta(a, actor):
     from compliance.permissions import can_export_program
-    from core.models import BackgroundJob
 
     if a.state != AssessmentState.APPROVED:
         raise ValidationError(gettext("The RTA requires approved evaluation."))

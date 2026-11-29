@@ -40,11 +40,14 @@ These values are consumed by web, worker, and application management commands.
 | `POSTGRES_PASSWORD` | Required except debug fallback `govtic` | **Secret:** direct database password; production Compose owner password. Generate a strong local value too. |
 | `POSTGRES_RUNTIME_USER` | Compose `govtic_app` | Restricted role provisioned for production web/worker; not a Django setting itself. |
 | `POSTGRES_RUNTIME_PASSWORD` | Required by production Compose/provisioning | **Secret:** distinct restricted-role password, passed to web/worker as `POSTGRES_PASSWORD`. |
+| `POSTGRES_SSLMODE` | Empty (required for remote hosts in production) | PostgreSQL TLS mode (`require`, `verify-ca`, or `verify-full` for remote hosts; ignored for local sockets/hosts). |
+| `POSTGRES_SSLROOTCERT` | Empty (system CAs) | Path to a PEM CA certificate bundle used when verifying a remote PostgreSQL server certificate. |
 | `DB_CONN_MAX_AGE` | `60` seconds | Persistent database connection lifetime; direct/custom-container setting. |
 | `DB_CONNECT_TIMEOUT` | `5` seconds | PostgreSQL connect timeout; direct/custom-container setting. |
 | `PGOPTIONS` | `-c jit=off` | PostgreSQL session options for Django connections. Set `-c jit=on` to enable compilation for analytical workloads. |
 | `DJANGO_TEST_SQLITE` | `false` | Explicit local demonstration database `.test.sqlite3`; never production. |
 | `DJANGO_SETTINGS_MODULE` | `config.settings` from manage.py | Alternate settings entry point; pytest defaults to `tests.settings.sqlite`. |
+| `DJANGO_MFA_REQUIRED_FOR_LOCAL_ADMINS` | `false` until rollout | Enforce TOTP for local accounts that manage users, access roles, or integrations. Enroll the affected accounts before enabling. Enrolled local users and the emergency administrator already require MFA. See [enrollment](commands.md#mfa-rollout-for-local-administrators). |
 
 Production checks require PostgreSQL 15+, nonadministrative runtime privileges, applied migrations, writable storage, strong secrets, secure hosts/origins, an HTTPS `GOVTIC_PUBLIC_URL`, a non-loopback SMTP relay, and valid telemetry. See [production_check](../../core/management/commands/production_check.py). Changing a PostgreSQL environment password does not update an already initialized role.
 
@@ -76,6 +79,9 @@ Web/authentication consumes these settings; workers may also initialize the same
 | `SMTP_HOST`, `SMTP_PORT` | `localhost`, `587` | Application SMTP destination. `production_check` rejects a loopback host with the SMTP backend. |
 | `SMTP_USER`, `SMTP_PASSWORD` | Empty | SMTP authentication; password is **secret**. |
 | `SMTP_USE_TLS` | `true` | SMTP StartTLS. |
+| `EMAIL_ALLOW_INSECURE_SMTP` | `false` | Explicitly permit SMTP without TLS in production. |
+| `SMTP_ALLOW_ARBITRARY_PORTS` | `false` | Permit admin-configured SMTP ports outside 25, 465, 587, and 2525. |
+| `SMTP_ALLOWED_HOSTS`, `SMTP_ALLOWED_PRIVATE_CIDRS` | Empty | Optional comma-separated destination constraints for admin-configured SMTP. |
 | `SMTP_TIMEOUT` | `10` seconds | Bounded delivery; production permits 1–60 seconds. |
 | `DEFAULT_FROM_EMAIL` | `govtic@localhost` | Sender address (used by server-environment transport or when no admin sender override is set). |
 | `EMAIL_API_ALLOWED_ORIGINS` | Empty | Optional comma-separated HTTPS origin allowlist for admin-configured transactional e-mail REST APIs. When empty, verified public HTTPS destinations are permitted (private/loopback IPs remain blocked). |

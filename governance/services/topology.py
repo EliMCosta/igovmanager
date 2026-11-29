@@ -224,11 +224,15 @@ def rebuild_closure() -> None:
 
 
 def scoped_topology_nodes(user, queryset: QuerySet | None = None, roles: tuple[str, ...] | None = None):
+    from core.visibility import hidden_records
+    from governance.models import ITProcess
+
     queryset = queryset if queryset is not None else TopologyNode.objects.all()
     if roles is None:
         roles = (CapabilityCode.TOPOLOGY_MANAGE,)
     unit_ids = None if globally_scoped(user, roles) else permitted_unit_ids(user, roles)
-    return topology_nodes_for_units(queryset, unit_ids, active_unit_scope(user))
+    nodes = topology_nodes_for_units(queryset, unit_ids, active_unit_scope(user))
+    return nodes.exclude(process__in=hidden_records(ITProcess, user))
 
 
 def topology_nodes_for_units(queryset, unit_ids, scope):

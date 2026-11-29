@@ -2293,7 +2293,9 @@ class BackgroundJob(ImmutableIdentityModel):
     def fail(self, error: Exception) -> None:
         if not self._owns_locked_attempt():
             return
-        self.last_error = str(error)[:8000]
+        from .audit import redact_secret_text
+
+        self.last_error = redact_secret_text(str(error), marker="[protected]")[:8000]
         self.locked_at = None
         self.locked_by = ""
         if self.attempts >= self.max_attempts:
@@ -2712,6 +2714,19 @@ class EmailServiceConfiguration(ImmutableIdentityModel):
             return f"{self.get_transport_display()} · {self.get_api_provider_display()}"
         return str(self.get_transport_display())
 
+    def smtp_policy_errors(self) -> dict[str, str]:
+        errors = {}
+        if not self.smtp_port or not 1 <= int(self.smtp_port) <= 65535:
+            errors["smtp_port"] = gettext("SMTP port must be between 1 and 65535.")
+        elif not settings.SMTP_ALLOW_ARBITRARY_PORTS and int(self.smtp_port) not in {25, 465, 587, 2525}:
+            errors["smtp_port"] = gettext("SMTP port must be a standard mail port (25, 465, 587, or 2525).")
+        if self.smtp_security not in EmailSmtpSecurity.values:
+            errors["smtp_security"] = gettext("Select a valid SMTP security mode.")
+        elif not settings.DEBUG and self.smtp_security == EmailSmtpSecurity.NONE:
+            if not settings.EMAIL_ALLOW_INSECURE_SMTP:
+                errors["smtp_security"] = gettext("Unencrypted SMTP cannot be used in production.")
+        return errors
+
     def clean(self) -> None:
         from core.outbound import normalized_origin
 
@@ -2755,12 +2770,15 @@ class EmailServiceConfiguration(ImmutableIdentityModel):
                 errors["smtp_host"] = gettext(
                     "SMTP host must point to an external mail relay, not localhost, in production."
                 )
-            if not self.smtp_port or not 1 <= int(self.smtp_port) <= 65535:
-                errors["smtp_port"] = gettext("SMTP port must be between 1 and 65535.")
-            if not settings.DEBUG and self.smtp_security == EmailSmtpSecurity.NONE and self.smtp_password:
-                errors["smtp_security"] = gettext(
-                    "Unencrypted SMTP cannot be used with a password in production."
-                )
+            else:
+                smtp_allowed_hosts = {
+                    host.strip().lower()
+                    for host in getattr(settings, "SMTP_ALLOWED_HOSTS", set())
+                    if host and host.strip()
+                }
+                if smtp_allowed_hosts and self.smtp_host.lower() not in smtp_allowed_hosts:
+                    errors["smtp_host"] = gettext("SMTP host is not approved for this deployment.")
+            errors.update(self.smtp_policy_errors())
 
         elif self.transport == EmailTransport.REST_API:
             if not self.from_email:
@@ -2790,7 +2808,13 @@ class EmailServiceConfiguration(ImmutableIdentityModel):
                     else:
                         allowed_cfg = getattr(settings, "EMAIL_API_ALLOWED_ORIGINS", set())
                         private_cfg = getattr(settings, "EMAIL_API_ALLOWED_PRIVATE_ORIGINS", set())
-                        if allowed_cfg or private_cfg:
+                        if self.api_provider == EmailApiProvider.GENERIC and not (allowed_cfg or private_cfg):
+                            if not settings.DEBUG:
+                                errors["api_endpoint"] = gettext(
+                                    "Generic e-mail API endpoints require EMAIL_API_ALLOWED_ORIGINS "
+                                    "or EMAIL_API_ALLOWED_PRIVATE_ORIGINS in production."
+                                )
+                        elif allowed_cfg or private_cfg:
                             approved = {normalized_origin(v) for v in allowed_cfg | private_cfg}
                             if origin not in approved:
                                 errors["api_endpoint"] = gettext(

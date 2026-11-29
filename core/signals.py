@@ -134,10 +134,21 @@ def _request_metadata(request) -> dict[str, str]:
 
 @receiver(user_logged_in)
 def audit_login(sender, request, user, **kwargs) -> None:
+    import logging
+
+    from .security_events import security_event
     from .sessions import start_session
 
     start_session(request)
     apply_deferred_totp_verification(request, user)
+    security_event(
+        "AUTH_LOGIN",
+        request=request,
+        reason="login_succeeded",
+        status=200,
+        actor=user,
+        level=logging.INFO,
+    )
     AuditEvent.append(
         action="AUTH_LOGIN",
         object_type="auth.user",
@@ -151,7 +162,19 @@ def audit_login(sender, request, user, **kwargs) -> None:
 
 @receiver(user_logged_out)
 def audit_logout(sender, request, user, **kwargs) -> None:
+    import logging
+
+    from .security_events import security_event
+
     authenticated_user = user if user and getattr(user, "is_authenticated", False) else None
+    security_event(
+        "AUTH_LOGOUT",
+        request=request,
+        reason="logout",
+        status=200,
+        actor=authenticated_user,
+        level=logging.INFO,
+    )
     AuditEvent.append(
         action="AUTH_LOGOUT",
         object_type="auth.user",
@@ -165,7 +188,10 @@ def audit_logout(sender, request, user, **kwargs) -> None:
 
 @receiver(user_login_failed)
 def audit_login_failure(sender, credentials, request, **kwargs) -> None:
+    from .security_events import security_event
+
     username = str(credentials.get("username") or credentials.get("email") or "")[:150]
+    security_event("AUTH_LOGIN_FAILED", request=request, reason="invalid_credentials", status=401)
     AuditEvent.append(
         action="AUTH_LOGIN_FAILED",
         object_type="auth.user",

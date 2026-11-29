@@ -1043,11 +1043,19 @@ class IdempotencyKeyReused(APIException):
     default_code = "idempotency_key_reused"
 
 
+def _readable_process_ids(user):
+    """Primary keys of ITProcess records visible to ``user``, enforcing object visibility."""
+    return authorized_queryset(
+        ITProcess.objects.all(),
+        user,
+        roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read"),
+    ).values("pk")
+
+
 def _readable_processes(queryset, user, field):
     """Rows of the processes the user reads, the scope ``ITProcessViewSet`` lists."""
-    return authorized_queryset(
-        queryset, user, field, roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read")
-    )
+    process_filter = f"{field[: -len('__unit_id')]}_id__in" if field.endswith("__unit_id") else "pk__in"
+    return queryset.filter(**{process_filter: _readable_process_ids(user)})
 
 
 class ProcessInstanceViewSet(viewsets.ReadOnlyModelViewSet):

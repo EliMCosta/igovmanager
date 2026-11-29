@@ -3,10 +3,12 @@ import hashlib
 import json
 from urllib.parse import parse_qs, urlsplit
 
+import pyotp
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
-from core.models import AccessToken, GovernanceSettings, Role
+from core.models import AccessToken, GovernanceSettings, Role, TotpCredential
 from tests.support.access_tokens import mcp_key, rpc
 
 pytestmark = pytest.mark.django_db
@@ -37,7 +39,8 @@ def exchange(client, client_id, code, verifier=VERIFIER):
     )
 
 
-def test_oauth_flow_issues_a_personal_mcp_key(client, user_factory):
+@pytest.mark.parametrize("mfa_enrolled", [False, True])
+def test_oauth_flow_issues_a_personal_mcp_key(client, user_factory, mfa_enrolled):
     GovernanceSettings.objects.update_or_create(singleton=1, defaults={"mcp_enabled": True})
     challenge = client.post(reverse("mcp"), "{}", content_type="application/json")["WWW-Authenticate"]
     assert 'resource_metadata="http://testserver/.well-known/oauth-protected-resource"' in challenge
@@ -73,7 +76,12 @@ def test_oauth_flow_issues_a_personal_mcp_key(client, user_factory):
     )
     assert client.get(authorize).status_code == 302  # Sign in first.
     user = user_factory(role=Role.CONTRACT_MANAGER)
-    client.force_login(user)
+    credentials = {"username": user.username, "password": "correct-horse-battery-staple"}
+    if mfa_enrolled:
+        secret = pyotp.random_base32()
+        TotpCredential.objects.create(user=user, secret=secret, confirmed_at=timezone.now())
+        credentials["totp"] = pyotp.TOTP(secret).now()
+    assert client.post(reverse("login"), credentials).status_code == 302
     page = client.get(authorize)
     assert page.status_code == 200
     assert page["Content-Security-Policy"].endswith("form-action 'self' http://127.0.0.1:43123")

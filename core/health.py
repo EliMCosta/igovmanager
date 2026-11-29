@@ -25,8 +25,12 @@ class HealthMiddleware:
     def __call__(self, request):
         if request.path in {"/account/live/", "/account/ready/", "/account/health/"}:
             if request.method not in {"GET", "HEAD"}:
-                return JsonResponse({"status": "method_not_allowed"}, status=405)
-            response = live(request) if request.path == "/account/live/" else ready(request)
+                response = JsonResponse({"status": "method_not_allowed"}, status=405)
+            else:
+                response = live(request) if request.path == "/account/live/" else ready(request)
             response["Cache-Control"] = "no-store"
+            response["X-Content-Type-Options"] = "nosniff"
+            response["X-Frame-Options"] = "DENY"
+            response["Referrer-Policy"] = "same-origin"
             return response
         return self.get_response(request)

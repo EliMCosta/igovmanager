@@ -954,7 +954,7 @@ def test_c11_nginx_tls_and_proxy_locations_hsts_cache_key_and_redirect_hardening
     # Every location in proxy_locations.inc that sets add_header must also set gated HSTS once,
     # and any proxied location with add_header must also hide upstream Strict-Transport-Security.
     location_blocks = re.findall(r"location\s+[^{]+\{([^}]*)\}", locations_conf, flags=re.S)
-    assert len(location_blocks) == 8
+    assert len(location_blocks) == 11
     for block in location_blocks:
         if "add_header " in block:
             assert block.count("Strict-Transport-Security") == (2 if "proxy_pass " in block else 1)

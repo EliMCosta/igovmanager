@@ -276,7 +276,9 @@ def catalog_translation_edit(request: HttpRequest, pk) -> HttpResponse:
     entry = get_object_or_404(SCFCatalogTranslation.objects.select_related("updated_by"), pk=pk)
     can_manage = can_manage_catalog_translations(request.user)
     next_url = (request.GET.get("next") or request.POST.get("next") or "").strip()
-    if next_url and not url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+    if next_url and not url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
         next_url = ""
 
     error = ""
@@ -385,6 +387,8 @@ def catalog_translation_jump(request: HttpRequest, kind: str, object_pk) -> Http
     entry = ensure_translation_entry_for_object(obj, language)
     next_url = (request.GET.get("next") or "").strip()
     target = reverse("compliance:catalog-translation-edit", args=[entry.pk])
-    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}):
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    ):
         target = f"{target}?{urlencode({'next': next_url})}"
     return redirect(target)

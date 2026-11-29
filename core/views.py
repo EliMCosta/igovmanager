@@ -270,6 +270,11 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
             )
             if created:
                 TotpEnrollmentAuthorization.objects.filter(user=user).delete()
+                revoked_keys = (
+                    AccessToken.objects.active()
+                    .filter(user=user, kind=AccessTokenKind.MCP)
+                    .update(revoked_at=timezone.now())
+                )
                 AuditEvent.append(
                     action="MFA_TOTP_ENROLLED",
                     object_type="auth.user",
@@ -277,7 +282,7 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
                     actor=user,
                     source="WEB",
                     request_id=getattr(request, "request_id", None),
-                    metadata={"username": user.get_username()},
+                    metadata={"username": user.get_username(), "revoked_mcp_keys": revoked_keys},
                 )
         if not created:
             request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)
@@ -285,6 +290,7 @@ def totp_setup(request: HttpRequest) -> HttpResponse:
             messages.error(request, gettext("MFA was configured in another session. Sign in again."))
             return redirect("login")
 
+        request.session.cycle_key()
         mark_totp_verified(request, request.user)
         clear_authentication_throttle(request, request.user.get_username())
         request.session.pop(MFA_ENROLLMENT_SECRET_SESSION_KEY, None)

@@ -63,9 +63,11 @@ def glpi_webhook(request: HttpRequest, connection_id, subscription_id=None) -> H
     ).hexdigest()
     if not supplied.isascii() or not hmac.compare_digest(supplied.lower(), expected):
         return rejected(gettext("Invalid signature."), "invalid_signature", 401)
+    from core.parsers import load_bounded_json
+
     try:
-        payload = json.loads(request.body or b"{}")
-    except (json.JSONDecodeError, UnicodeDecodeError):
+        payload = load_bounded_json(request.body or b"{}")
+    except (json.JSONDecodeError, UnicodeDecodeError, ValueError):
         return JsonResponse({"error": gettext("Invalid JSON.")}, status=400)
     if not isinstance(payload, dict):
         return JsonResponse({"error": gettext("The payload must be a JSON object.")}, status=400)

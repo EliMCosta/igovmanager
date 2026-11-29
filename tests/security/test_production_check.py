@@ -26,3 +26,26 @@ def test_production_check_rejects_unusable_email_configuration(settings, overrid
     with pytest.raises(CommandError) as error:
         call_command("production_check", "--offline")
     assert expected not in str(error.value)
+
+
+def test_production_check_requires_sslmode_for_remote_postgres_but_not_unix_sockets(monkeypatch, settings):
+    settings.GOVTIC_PUBLIC_URL = "https://gov.example"
+    settings.EMAIL_HOST = "smtp.gov.example"
+
+    monkeypatch.setitem(
+        settings.DATABASES,
+        "default",
+        {**settings.DATABASES["default"], "HOST": "db.internal.gov", "OPTIONS": {}},
+    )
+    with pytest.raises(CommandError) as remote_error:
+        call_command("production_check", "--offline")
+    assert "POSTGRES_SSLMODE" in str(remote_error.value)
+
+    monkeypatch.setitem(
+        settings.DATABASES,
+        "default",
+        {**settings.DATABASES["default"], "HOST": "/var/run/postgresql", "OPTIONS": {}},
+    )
+    with pytest.raises(CommandError) as socket_error:
+        call_command("production_check", "--offline")
+    assert "POSTGRES_SSLMODE" not in str(socket_error.value)

@@ -335,7 +335,7 @@ def edit_form(model, serializer, actor, data=None, files=None, instance=None, in
                 "releases in the unit."
             )
         if name == "secret":
-            field.widget = forms.PasswordInput(render_value=False)
+            field.widget = forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"})
             if instance:
                 field.required = False
                 field.help_text = gettext("Leave it empty to keep the current secret.")

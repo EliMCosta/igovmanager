@@ -4679,11 +4679,11 @@ class GLPIConnectionForm(StyledModelForm):
             "last_error",
         ]
         widgets = {
-            "app_token": forms.PasswordInput(render_value=False),
-            "user_token": forms.PasswordInput(render_value=False),
-            "client_secret": forms.PasswordInput(render_value=False),
-            "oauth_password": forms.PasswordInput(render_value=False),
-            "webhook_secret": forms.PasswordInput(render_value=False),
+            "app_token": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
+            "user_token": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
+            "client_secret": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
+            "oauth_password": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
+            "webhook_secret": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
         }
 
 
@@ -4725,8 +4725,8 @@ class EmailServiceConfigurationForm(StyledModelForm):
             "api_extra_headers",
         ]
         widgets = {
-            "smtp_password": forms.PasswordInput(render_value=False),
-            "api_secret": forms.PasswordInput(render_value=False),
+            "smtp_password": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
+            "api_secret": forms.PasswordInput(render_value=False, attrs={"autocomplete": "new-password"}),
             "api_endpoint": forms.URLInput(attrs={"placeholder": "https://api.resend.com/emails"}),
         }
 

@@ -62,12 +62,29 @@ class Command(BaseCommand):
                 errors.append("Replace weak or placeholder production secrets")
         if not settings.GOVTIC_PUBLIC_URL.startswith("https://"):
             errors.append("GOVTIC_PUBLIC_URL must be the public HTTPS origin used in e-mail links")
-        if settings.EMAIL_BACKEND.endswith("smtp.EmailBackend") and settings.EMAIL_HOST in {
-            "localhost",
-            "127.0.0.1",
-            "::1",
-        }:
-            errors.append("SMTP_HOST must point to the institutional mail relay, not the container itself")
+        if settings.EMAIL_BACKEND.endswith("smtp.EmailBackend"):
+            if settings.EMAIL_HOST in {"localhost", "127.0.0.1", "::1"}:
+                errors.append(
+                    "SMTP_HOST must point to the institutional mail relay, not the container itself"
+                )
+            if (
+                not getattr(settings, "EMAIL_USE_TLS", False)
+                and not getattr(settings, "EMAIL_USE_SSL", False)
+                and not getattr(settings, "EMAIL_ALLOW_INSECURE_SMTP", False)
+            ):
+                errors.append("SMTP_USE_TLS must be enabled when using the SMTP e-mail backend in production")
+        db_cfg = settings.DATABASES["default"]
+        db_host = str(db_cfg.get("HOST") or "").strip().lower()
+        if (
+            db_host
+            and not db_host.startswith("/")
+            and db_host not in {"localhost", "127.0.0.1", "::1", "postgres", "db"}
+        ):
+            sslmode = str(db_cfg.get("OPTIONS", {}).get("sslmode") or "").strip().lower()
+            if sslmode not in {"require", "verify-ca", "verify-full"}:
+                errors.append(
+                    "POSTGRES_SSLMODE must be require, verify-ca, or verify-full for remote PostgreSQL hosts"
+                )
         if not settings.EMAIL_TIMEOUT or not 1 <= settings.EMAIL_TIMEOUT <= 60:
             errors.append("SMTP timeout must be between 1 and 60 seconds")
         for setting_name in (
@@ -161,4 +178,10 @@ class Command(BaseCommand):
                 )
         if errors:
             raise CommandError("\n".join(errors))
+        if not settings.MFA_REQUIRED_FOR_LOCAL_ADMINS:
+            # Not fatal: the rollout enrolls administrators before enforcement is enabled.
+            self.stderr.write(
+                "Warning: DJANGO_MFA_REQUIRED_FOR_LOCAL_ADMINS=false; unenrolled local administrators "
+                "can sign in without MFA."
+            )
         self.stdout.write(json.dumps({"status": "ok", "database_checked": not options["offline"]}))

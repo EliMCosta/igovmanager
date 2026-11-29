@@ -90,6 +90,9 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "core.health.HealthMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "core.middleware.SecurityHeadersMiddleware",
+    "core.middleware.RequestIdMiddleware",
     "core.middleware.NulQueryMiddleware",
     "core.sessions.BrowserSessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -105,8 +108,6 @@ MIDDLEWARE = [
     "core.middleware.PasswordChangeEnforcementMiddleware",
     "core.middleware.ModuleAvailabilityMiddleware",
     "governance.middleware.GRCJourneyMiddleware",
-    "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "core.middleware.SecurityHeadersMiddleware",
     "core.middleware.ValidationErrorMiddleware",
     "core.middleware.HtmxLoginRedirectMiddleware",
 ]
@@ -150,6 +151,16 @@ else:
                 "connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "5")),
                 # Compiling the permission predicates dominates short, paginated reads.
                 "options": os.getenv("PGOPTIONS", "-c jit=off"),
+                **(
+                    {"sslmode": _pg_sslmode}
+                    if (_pg_sslmode := os.getenv("POSTGRES_SSLMODE", "").strip())
+                    else {}
+                ),
+                **(
+                    {"sslrootcert": _pg_sslrootcert}
+                    if (_pg_sslrootcert := os.getenv("POSTGRES_SSLROOTCERT", "").strip())
+                    else {}
+                ),
             },
         }
     }
@@ -227,6 +238,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "management:index"
 LOGOUT_REDIRECT_URL = "public:home"
+MFA_REQUIRED_FOR_LOCAL_ADMINS = env_bool("DJANGO_MFA_REQUIRED_FOR_LOCAL_ADMINS")
 # Browser sessions expire on the server; background polling must not renew them.
 SESSION_IDLE_TIMEOUT = 30 * 60
 SESSION_ABSOLUTE_TIMEOUT = 8 * 60 * 60
@@ -254,6 +266,14 @@ EMAIL_PORT = int(os.getenv("SMTP_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("SMTP_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 EMAIL_USE_TLS = env_bool("SMTP_USE_TLS", True)
+EMAIL_ALLOW_INSECURE_SMTP = env_bool("EMAIL_ALLOW_INSECURE_SMTP", False)
+SMTP_ALLOWED_HOSTS = {
+    host.strip().lower() for host in os.getenv("SMTP_ALLOWED_HOSTS", "").split(",") if host.strip()
+}
+SMTP_ALLOWED_PRIVATE_CIDRS = [
+    cidr.strip() for cidr in os.getenv("SMTP_ALLOWED_PRIVATE_CIDRS", "").split(",") if cidr.strip()
+]
+SMTP_ALLOW_ARBITRARY_PORTS = env_bool("SMTP_ALLOW_ARBITRARY_PORTS", False)
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "govtic@localhost")
 # Optional origin allowlist and custom CA bundle for admin-configured REST API e-mail delivery.
 EMAIL_API_ALLOWED_ORIGINS = {

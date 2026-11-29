@@ -80,24 +80,24 @@ def _extract_provider_error(body_bytes: bytes) -> str:
     try:
         parsed = json.loads(text)
     except ValueError:
-        return " ".join(text.split())[:300]
+        return text
     if isinstance(parsed, dict):
         for key in ("message", "Message", "error", "detail", "title"):
             val = parsed.get(key)
             if isinstance(val, str) and val.strip():
-                return " ".join(val.split())[:300]
+                return val
             if isinstance(val, dict):
                 nested = val.get("message") or val.get("detail")
                 if isinstance(nested, str) and nested.strip():
-                    return " ".join(nested.split())[:300]
+                    return nested
         errors = parsed.get("errors")
         if isinstance(errors, list) and errors:
             first = errors[0]
             if isinstance(first, dict) and isinstance(first.get("message"), str):
-                return " ".join(first["message"].split())[:300]
+                return first["message"]
             if isinstance(first, str):
-                return " ".join(first.split())[:300]
-    return " ".join(text.split())[:300]
+                return first
+    return text
 
 
 def _extract_provider_message_id(body_bytes: bytes) -> str:
@@ -286,7 +286,34 @@ class _PinnedEmailBackend(SmtpEmailBackend):
         return partial(_PinnedSMTPSSL if self.use_ssl else _PinnedSMTP, address=self.address)
 
 
+_SENSITIVE_HEADER_TOKENS = ("auth", "key", "token", "secret", "pass", "cred", "sig")
+
+
+def _sanitize_email_error(config: EmailServiceConfiguration, text: str) -> str:
+    """Scrub configured credentials and auth tokens from SMTP/HTTP error text."""
+    cleaned = str(text or "")
+    secrets_to_scrub: list[str] = [
+        config.smtp_password,
+        config.api_secret,
+        getattr(settings, "EMAIL_HOST_PASSWORD", ""),
+    ]
+    if isinstance(config.api_extra_headers, dict):
+        for header_name, header_value in config.api_extra_headers.items():
+            if isinstance(header_value, str) and any(
+                marker in str(header_name).lower() for marker in _SENSITIVE_HEADER_TOKENS
+            ):
+                secrets_to_scrub.append(header_value)
+    for secret in secrets_to_scrub:
+        if secret and len(secret) >= 4:
+            cleaned = cleaned.replace(secret, "[REDACTED]")
+    from .audit import redact_secret_text
+
+    return redact_secret_text(cleaned, marker="[REDACTED]")
+
+
 def _smtp_backend(config: EmailServiceConfiguration) -> SmtpEmailBackend:
+    if errors := config.smtp_policy_errors():
+        raise EmailDeliveryError("; ".join(errors.values()))
     try:
         address = resolve_smtp_host(
             config.smtp_host,
@@ -331,12 +358,12 @@ def _deliver_django(config, email, *, connection=None) -> DeliveryResult:
         sent = message.send(fail_silently=False)
     except SMTPRecipientsRefused as exc:
         permanent = bool(exc.recipients) and all(500 <= code < 600 for code, _ in exc.recipients.values())
-        raise EmailDeliveryError(str(exc), permanent=permanent) from exc
+        raise EmailDeliveryError(_sanitize_email_error(config, str(exc)), permanent=permanent) from exc
     except SMTPResponseException as exc:
         permanent = 500 <= exc.smtp_code < 600 and exc.smtp_code not in {535, 530, 534}
-        raise EmailDeliveryError(str(exc), permanent=permanent) from exc
+        raise EmailDeliveryError(_sanitize_email_error(config, str(exc)), permanent=permanent) from exc
     except (SMTPException, OSError, ssl.SSLError) as exc:
-        raise EmailDeliveryError(str(exc), permanent=False) from exc
+        raise EmailDeliveryError(_sanitize_email_error(config, str(exc)), permanent=False) from exc
 
     if sent != 1:
         raise EmailDeliveryError(gettext("The e-mail server did not confirm sending the message."))
@@ -347,12 +374,15 @@ def _deliver_rest_api(config: EmailServiceConfiguration, email: TransactionalEma
     endpoint, headers, body, content_type = build_rest_api_request(config, email)
     allowed = getattr(settings, "EMAIL_API_ALLOWED_ORIGINS", set())
     private = getattr(settings, "EMAIL_API_ALLOWED_PRIVATE_ORIGINS", set())
+    require_allowlist = bool(allowed or private) or (
+        config.api_provider == EmailApiProvider.GENERIC and not settings.DEBUG
+    )
     try:
         address = resolve_https_destination(
             endpoint,
             allowed=allowed,
             private=private,
-            require_allowlist=bool(allowed or private),
+            require_allowlist=require_allowlist,
         )
     except ValidationError as exc:
         raise EmailDeliveryError("; ".join(exc.messages), permanent=False) from exc
@@ -408,14 +438,16 @@ def _deliver_rest_api(config: EmailServiceConfiguration, email: TransactionalEma
         raise
     except httpx.HTTPError as exc:
         raise EmailDeliveryError(
-            gettext("Could not reach the e-mail API: %(error)s") % {"error": str(exc)[:300]},
+            gettext("Could not reach the e-mail API: %(error)s")
+            % {"error": _sanitize_email_error(config, str(exc))[:300]},
             permanent=False,
         ) from exc
 
     if 200 <= status_code < 300:
         return DeliveryResult(sent=1, provider_message_id=_extract_provider_message_id(raw_body))
 
-    detail = _extract_provider_error(raw_body)
+    sanitized = _sanitize_email_error(config, _extract_provider_error(raw_body))
+    detail = " ".join(sanitized.split())[:300]
     message = (
         gettext("The e-mail API returned HTTP %(status)s: %(detail)s")
         % {"status": status_code, "detail": detail}
@@ -473,7 +505,7 @@ def send_test_email(
     try:
         result = deliver_email(message, config=active_config)
     except Exception as exc:
-        error_text = str(exc)[:2000]
+        error_text = _sanitize_email_error(active_config, str(exc))[:2000]
         _record_test_outcome(
             active_config=active_config,
             tested_at=now,
