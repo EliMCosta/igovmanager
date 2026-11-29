@@ -2,13 +2,14 @@
 
 from functools import cache
 
+from django.core.exceptions import PermissionDenied
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import decorators, mixins, permissions, response, serializers, viewsets
 
 from core.unit_scope import authorization_only
 from governance import models as m
-from governance.architecture_views import check_read, graph_data, matrices_data
+from governance.architecture_views import action_units, check_read, graph_data, matrices_data
 from governance.planning_value_api import run
 from governance.scoped_serializers import redact_relations, scope_relation_fields
 from governance.services import architecture as arch
@@ -17,6 +18,17 @@ from governance.services import planning_assurance as assurance
 
 class ArchitectureVerificationCommand(serializers.Serializer):
     evidence = serializers.CharField()
+
+
+class ArchitectureBulkVerifyCommand(serializers.Serializer):
+    pks = serializers.ListField(child=serializers.UUIDField(), allow_empty=False)
+    evidence = serializers.CharField()
+
+
+class ArchitectureCatalogSyncCommand(serializers.Serializer):
+    unit = serializers.UUIDField()
+    keys = serializers.ListField(child=serializers.CharField(), allow_empty=False)
+    next_review = serializers.DateField(required=False)
 
 
 class ArchitectureImportCommand(serializers.Serializer):
@@ -138,7 +150,12 @@ def record_serializer(model):
     )
 
 
-class VerifiableViewSet(RecordViewSet):
+class ArchitectureRecordViewSet(mixins.DestroyModelMixin, RecordViewSet):
+    def perform_destroy(self, instance):
+        run(arch.delete_draft, self.request.user, instance)
+
+
+class VerifiableViewSet(ArchitectureRecordViewSet):
     @extend_schema(request=ArchitectureVerificationCommand)
     @decorators.action(detail=True, methods=["post"])
     def verify(self, request, pk=None):
@@ -150,6 +167,21 @@ class VerifiableViewSet(RecordViewSet):
         item = run(arch.verify, request.user, self.get_object(), **form.validated_data)
         return response.Response(self.get_serializer(item).data)
 
+    @extend_schema(request=ArchitectureBulkVerifyCommand, responses={200: OpenApiTypes.OBJECT})
+    @decorators.action(detail=False, methods=["post"], url_path="bulk-verify")
+    def bulk_verify(self, request):
+        arch.require_module()
+        command = ArchitectureBulkVerifyCommand(data=request.data)
+        command.is_valid(raise_exception=True)
+        verified = run(
+            arch.bulk_verify,
+            request.user,
+            self.model,
+            command.validated_data["pks"],
+            command.validated_data["evidence"],
+        )
+        return response.Response({"verified": [str(item.pk) for item in verified]})
+
 
 class ArchitectureElementViewSet(VerifiableViewSet):
     model = m.ArchitectureElement
@@ -157,6 +189,81 @@ class ArchitectureElementViewSet(VerifiableViewSet):
     @decorators.action(detail=True, methods=["get"])
     def impact(self, request, pk=None):
         return response.Response(arch.impact(request.user, self.get_object()))
+
+    @extend_schema(request=ArchitectureVerificationCommand)
+    @decorators.action(detail=True, methods=["post"])
+    def retire(self, request, pk=None):
+        command = ArchitectureVerificationCommand(data=request.data)
+        command.is_valid(raise_exception=True)
+        item = run(arch.retire_element, request.user, self.get_object(), **command.validated_data)
+        return response.Response(self.get_serializer(item).data)
+
+    @extend_schema(responses={200: OpenApiTypes.OBJECT})
+    @decorators.action(detail=False, methods=["get"])
+    def health(self, request):
+        check_read(request.user)
+        data = arch.architecture_health(request.user)
+        return response.Response(
+            {
+                **data,
+                "unmapped_capabilities": [element_ref(e) for e in data["unmapped_capabilities"]],
+                "unmapped_processes": [element_ref(e) for e in data["unmapped_processes"]],
+                "unaddressed_gaps": [element_ref(e) for e in data["unaddressed_gaps"]],
+            }
+        )
+
+    @extend_schema(
+        request=ArchitectureCatalogSyncCommand,
+        responses={200: OpenApiTypes.OBJECT, 201: OpenApiTypes.OBJECT},
+    )
+    @decorators.action(detail=False, methods=["get", "post"], url_path="catalog-sync")
+    def catalog_sync(self, request):
+        arch.require_module()
+        if request.method == "GET":
+            check_read(request.user)
+            unit_id = serializers.UUIDField(allow_null=True).run_validation(
+                request.query_params.get("unit") or None
+            )
+            units = action_units(request.user, "create")
+            if not units.exists():
+                raise PermissionDenied
+            unit = units.filter(pk=unit_id).first() if unit_id else units.first()
+            if unit_id and not unit:
+                raise PermissionDenied
+            rows = run(arch.catalog_sync_candidates, request.user, unit)
+            return response.Response(
+                {
+                    "unit": str(unit.pk),
+                    "candidates": [
+                        {
+                            "key": row["key"],
+                            "kind": row["kind"],
+                            "kind_label": str(row["kind_label"]),
+                            "layer": row["layer"],
+                            "layer_label": str(row["layer_label"]),
+                            "code": row["code"],
+                            "title": row["title"],
+                        }
+                        for row in rows
+                    ],
+                }
+            )
+
+        class SyncInput(serializers.Serializer):
+            unit = serializers.PrimaryKeyRelatedField(queryset=arch.related(request.user, m.OrganizationUnit))
+            keys = serializers.ListField(child=serializers.CharField(), allow_empty=False)
+            next_review = serializers.DateField(required=False)
+
+        command = SyncInput(data=request.data)
+        command.is_valid(raise_exception=True)
+        created = run(
+            arch.sync_from_catalog,
+            request.user,
+            command.validated_data["unit"],
+            command.validated_data["keys"],
+            next_review=command.validated_data.get("next_review"),
+        )
+        return response.Response({"created": [str(item.pk) for item in created]}, status=201)
 
     @extend_schema(request=ArchitectureImportCommand, responses={200: OpenApiTypes.OBJECT})
     @decorators.action(detail=False, methods=["post"], url_path="import-preview")
@@ -219,11 +326,11 @@ class ArchitectureSnapshotViewSet(mixins.ListModelMixin, mixins.RetrieveModelMix
         return response.Response(self.get_serializer(item).data, status=201)
 
 
-class ArchitectureScenarioViewSet(RecordViewSet):
+class ArchitectureScenarioViewSet(ArchitectureRecordViewSet):
     model = m.ArchitectureScenario
 
 
-class ArchitectureTransitionViewSet(RecordViewSet):
+class ArchitectureTransitionViewSet(ArchitectureRecordViewSet):
     model = m.ArchitectureTransition
 
     @extend_schema(request=ArchitectureRealizationCommand)
@@ -341,10 +448,27 @@ class ArchitectureMatricesViewSet(viewsets.ViewSet):
         return response.Response(
             {
                 "pending": data["repository"]["pending"],
+                "health": {
+                    "total_active": data["health"]["total_active"],
+                    "verified_current": data["health"]["verified_current"],
+                    "pending_total": data["health"]["pending_total"],
+                    "overdue_reviews": data["health"]["overdue_reviews"],
+                    "due_soon_reviews": data["health"]["due_soon_reviews"],
+                    "stale_principles": data["health"]["stale_principles"],
+                    "approved_pending_transitions": data["health"]["approved_pending_transitions"],
+                    "layers": [{**row, "label": str(row["label"])} for row in data["health"]["layers"]],
+                },
+                "unmapped_capabilities": [
+                    element_ref(item) for item in data["health"]["unmapped_capabilities"]
+                ],
+                "unmapped_processes": [element_ref(item) for item in data["health"]["unmapped_processes"]],
+                "unaddressed_gaps": [element_ref(item) for item in data["health"]["unaddressed_gaps"]],
                 "elements": [
                     {
                         **element_ref(element),
                         "kind_label": element.get_kind_display(),
+                        "layer": element.togaf_layer,
+                        "layer_label": str(element.get_togaf_layer_display()),
                         "parent": (
                             element_ref(element.visible_parent)
                             if isinstance(element.visible_parent, m.ArchitectureElement)
@@ -358,6 +482,26 @@ class ArchitectureMatricesViewSet(viewsets.ViewSet):
                 ],
                 **coverage,
                 "data_flows": [relation_row(row) for row in data["data_flows"]],
+                "integrations": [relation_row(row) for row in data["integrations"]],
+                "governance_traceability": [
+                    {
+                        **relation_row(row),
+                        "rationale": row.rationale,
+                    }
+                    for row in data["governance_traceability"]
+                ],
+                "roadmap": [
+                    {
+                        "id": str(row["scenario"].pk),
+                        "title": row["scenario"].title,
+                        "plan_revision": str(row["scenario"].plan_revision),
+                        "realized_count": row["realized_count"],
+                        "total_count": row["total_count"],
+                        "progress_percent": row["progress_percent"],
+                        "addressed_gaps": [element_ref(gap) for gap in row["addressed_gaps"]],
+                    }
+                    for row in data["roadmap"]
+                ],
                 "duplicates": [
                     {
                         "process": element_ref(row["process"]),

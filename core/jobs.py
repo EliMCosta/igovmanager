@@ -39,6 +39,7 @@ JOB_TYPE_LABELS = {
     "acquisition.compatibility": gettext_lazy("Acquisition catalog compatibility check"),
     "acquisition.import": gettext_lazy("Acquisition catalog import"),
     "acquisition.item_compatibility": gettext_lazy("Acquisition item compatibility check"),
+    "architecture.schedule_reviews": gettext_lazy("Architecture review scheduling"),
     "bpms.date_starts": gettext_lazy("Process date starts"),
     "bpms.http": gettext_lazy("Process HTTPS call"),
     "bpms.purge": gettext_lazy("Process data purge"),

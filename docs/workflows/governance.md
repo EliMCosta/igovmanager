@@ -369,3 +369,22 @@ flowchart TB
   GwFor -->|"Return"| TaskFor5 -->|"RETURNED"| TaskFor1
   GwFor -->|"Approve"| TaskFor6 --> EndFor
 ```
+
+
+## 7. Enterprise architecture (Lean TOGAF)
+
+Enterprise architecture organizes institutional elements across the five **TOGAF ADM** layers without duplicating canonical catalogs:
+
+- **Motivation and governance (Preliminary / Phase A)**: principles (`PRINCIPLE`, linked to an approved guiding document revision), requirements (`REQUIREMENT`), decisions (`DECISION`, linked to `GovernanceDecision`), and architecture gaps (`GAP`).
+- **Business (Phase B)**: value streams (`VALUE_STREAM`), organizational capabilities (`CAPABILITY`), public services (`PUBLIC_SERVICE`, with Service Charter URL), and business processes (`PROCESS`).
+- **Data (Phase C — Data)**: data entities and datasets (`DATA`), requiring information classification and an authoritative source.
+- **Application (Phase C — Application)**: application interfaces (`INTERFACE`) and catalog resources (`RESOURCE`) backed by `APPLICATION`, `PRODUCT`, or `BUSINESS_SERVICE` topology nodes.
+- **Technology (Phase D)**: catalog resources (`RESOURCE`) backed by `TECHNICAL_SERVICE`, `CI`, `IT_PROCESS`, `CONTRACT`, or `SUPPLIER` topology nodes, bridged to the operational topology for transitive impact analysis.
+
+To support small IT governance teams, records can be bootstrapped in bulk from existing institutional catalogs (**Import from catalogs**), verified individually or in bulk with shared evidence (**Bulk verify**, still producing one immutable `ArchitectureSnapshot` and audit entry per record), or imported via CSV with two-step digest confirmation. Adaptive forms show only the canonical link and domain attributes required by the chosen element kind.
+
+Verified baselines (`ArchitectureSnapshot`) are immutable and refuse capture while active elements or relationships remain pending verification or reconciliation (including overdue `next_review` dates, edited canonical catalog records, or principles whose guiding document revision was superseded, expired, or revoked). Target scenarios (`ArchitectureScenario`) belong to an editable `ICTPlanRevision` and plan element transitions (`ArchitectureTransition`) that may link to `GAP` elements via `addressed_gaps` (complementing `AFFECTS` relationships from gaps to affected elements). Approved proposals never alter the confirmed current architecture until realized with acceptance evidence (and, for resources and interfaces, an accepted release stage or implemented change). Unverified drafts without references can be deleted by holders of `governance.architecture.delete`; obsolete elements without active relationships or pending approved transitions can be retired directly with evidence.
+
+Planning evidence records a digest of the gap links for each transition. Successor plan revisions carry the links forward.
+
+The **TOGAF views and matrices** workspace combines the BDAT interactive graph (with layer filters, zoom/fit controls, and shape/color legend), business coverage with unmapped capability/process highlights, application interaction and overlap analysis, data production/consumption with classification and authoritative source, principles/governance traceability, and the transition roadmap. Pending verifications, overdue reviews, and unrealized approved transitions surface on the **Governance overview**, and a daily job (`architecture.schedule_reviews`) sends deduplicated alerts before and after review deadlines or when a principle's guiding document leaves force.

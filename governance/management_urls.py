@@ -491,11 +491,23 @@ urlpatterns = [
         item="architecture",
     ),
     nav_path(
+        "governance/architecture/sync/",
+        architecture_views.sync_catalog,
+        name="architecture-sync",
+        item="architecture",
+    ),
+    nav_path(
         "governance/architecture/<str:kind>/",
         architecture_views.workspace,
         name="architecture-list",
         item="architecture",
         list_destination=True,
+    ),
+    nav_path(
+        "governance/architecture/<str:kind>/bulk-verify/",
+        architecture_views.bulk_verify_view,
+        name="architecture-bulk-verify",
+        item="architecture",
     ),
     nav_path(
         "governance/architecture/<str:kind>/create/",
@@ -513,6 +525,12 @@ urlpatterns = [
         "governance/architecture/<str:kind>/<uuid:pk>/edit/",
         architecture_views.edit,
         name="architecture-edit",
+        item="architecture",
+    ),
+    nav_path(
+        "governance/architecture/<str:kind>/<uuid:pk>/delete/",
+        architecture_views.delete_record,
+        name="architecture-delete",
         item="architecture",
     ),
     nav_path(

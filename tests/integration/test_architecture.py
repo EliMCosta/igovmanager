@@ -18,6 +18,56 @@ architect = _fixture_architect
 pytestmark = pytest.mark.django_db
 
 
+@pytest.fixture
+def architecture_reader(unit, user_factory):
+    from core.models import AccessRole, Capability
+
+    reader = user_factory(role=None)
+    role = AccessRole.objects.create(code="ARCHITECTURE-READ-TEST", name="Architecture reader")
+    role.capabilities.add(Capability.objects.get(code="governance.architecture.read"))
+    RoleAssignment.objects.create(user=reader, role=role, unit=unit)
+    return reader
+
+
+def test_architecture_admin_applies_repository_visibility(architect, architecture_reader, unit, rf):
+    from django.contrib import admin
+
+    parent = element(architect, unit, "RESTRICTED", visibility="RESTRICTED")
+    child = element(architect, unit, "VISIBLE", parent=parent)
+    model_admin = admin.site.get_model_admin(m.ArchitectureElement)
+    request = rf.get("/")
+    request.user = architecture_reader
+    assert model_admin.has_view_permission(request)
+    assert list(model_admin.get_queryset(request)) == [child]
+    assert model_admin.has_view_permission(request, child)
+    assert not model_admin.has_view_permission(request, parent)
+    assert "parent" not in model_admin.get_fields(request, child)
+
+    request.user = architect
+    assert set(model_admin.get_queryset(request)) == {parent, child}
+    assert model_admin.has_view_permission(request, parent)
+    assert "parent" in model_admin.get_fields(request, child)
+
+
+def test_review_notices_use_current_repository_visibility(architect, architecture_reader, unit):
+    from core.models import Notification
+
+    due = timezone.localdate() + timedelta(days=2)
+    visible = element(architect, unit, "PUBLIC-REVIEW", owner=architecture_reader, next_review=due)
+    restricted = element(
+        architect,
+        unit,
+        "RESTRICTED-REVIEW",
+        owner=architecture_reader,
+        visibility="RESTRICTED",
+        next_review=due,
+    )
+    assert arch.schedule_architecture_alerts()["created"] == 2
+    notices = Notification.objects.filter(dedup_key__startswith="architecture-review:")
+    assert notices.get(link__endswith=f"/{visible.pk}/").recipient_id == architecture_reader.pk
+    assert notices.get(link__endswith=f"/{restricted.pk}/").recipient_id == architect.pk
+
+
 def test_verified_baseline_does_not_follow_draft_changes(architect, unit):
     item = element(architect, unit)
     item = arch.verify(architect, item, "Verified with the responsible unit")
@@ -175,13 +225,18 @@ def test_repository_definition_queries_do_not_grow_per_element(architect, unit, 
     with CaptureQueriesContext(connection) as queries:
         first = arch.repository(architect)
     count = len(queries)
+    with CaptureQueriesContext(connection) as health_queries:
+        arch.architecture_health(architect)
     for index in range(5):
         item = element(architect, unit, f"BULK-{index}")
         arch.verify(architect, item, "Verified")
     with django_assert_num_queries(count):
         result = arch.repository(architect)
+    with django_assert_num_queries(len(health_queries)):
+        health = arch.architecture_health(architect)
     assert len(result["elements"]) == len(first["elements"]) + 5
     assert result["pending"] == 0
+    assert health["verified_current"] == len(result["elements"])
 
 
 def test_bulk_definitions_preserve_canonical_content_and_detect_source_changes(
@@ -306,7 +361,8 @@ def test_value_stream_is_enabled_by_capability_and_inherits_its_impact(architect
     assert [row["title"] for row in arch.impact(architect, capability)["paths"]] == ["C1", "V1"]
 
 
-def test_revoked_source_document_makes_principle_stale(architect, unit, user_factory):
+def test_revoked_source_document_makes_principle_stale(architect, unit, user_factory, monkeypatch):
+    from core.models import Notification
     from governance.models import GuidingDocument, GuidingDocumentVisibility
     from governance.services.guiding_documents import approve_revision, revoke_revision, submit_revision
     from tests.support.grc_governance import _catalog, _draft_revision
@@ -328,6 +384,18 @@ def test_revoked_source_document_makes_principle_stale(architect, unit, user_fac
     assert not arch.is_current(principle)
     with pytest.raises(ValidationError, match="Verify the scoped"):
         arch.capture(architect, unit, "Baseline on a revoked policy")
+    assert arch.schedule_architecture_alerts()["created"] == 1
+    tomorrow = timezone.localdate() + timedelta(days=1)
+    monkeypatch.setattr(arch.timezone, "localdate", lambda *args, **kwargs: tomorrow)
+    assert arch.schedule_architecture_alerts()["created"] == 0
+    assert (
+        Notification.objects.filter(
+            dedup_key__startswith=f"architecture-stale-source:{principle.pk}:"
+        ).count()
+        == 1
+    )
+    # Retiring is how a stale principle is resolved, so the revoked source must not block it.
+    assert arch.retire_element(architect, principle, "Policy withdrawn").state == "RETIRED"
 
 
 def test_architecture_pages_name_the_owner(architect, unit, client):
@@ -505,3 +573,703 @@ def test_architecture_edit_and_command_enforce_capabilities_and_valid_pairs_on_g
         ).status_code
         == 404
     )
+
+
+def test_togaf_layer_classification_and_list_filtering(architect, unit, client, user_factory):
+    admin = user_factory(superuser=True)
+    app = m.Application.objects.create(
+        name="Portal App", description="Main web portal", unit=unit, owner=admin
+    )
+    ci = m.ConfigurationItem.objects.create(
+        name="DB Cluster", description="Primary database cluster", unit=unit, owner=admin
+    )
+    proc = element(architect, unit, "B-PROC", kind="PROCESS")
+    data = element(
+        architect,
+        unit,
+        "D-DATA",
+        kind="DATA",
+        classification="Internal",
+        authoritative_source="https://example.org/data-catalog/citizens",
+    )
+    app_el = element(architect, unit, "A-APP", kind="RESOURCE", resource=app.topology_node)
+    tech_el = element(architect, unit, "T-CI", kind="RESOURCE", resource=ci.topology_node)
+    gap = element(architect, unit, "M-GAP", kind="GAP")
+
+    assert proc.togaf_layer == m.ArchitectureLayer.BUSINESS
+    assert data.togaf_layer == m.ArchitectureLayer.DATA
+    assert app_el.togaf_layer == m.ArchitectureLayer.APPLICATION
+    assert tech_el.togaf_layer == m.ArchitectureLayer.TECHNOLOGY
+    assert gap.togaf_layer == m.ArchitectureLayer.MOTIVATION
+
+    client.force_login(architect)
+    resp = client.get(
+        reverse("management:architecture-list", args=["elements"]),
+        {"layer": m.ArchitectureLayer.APPLICATION},
+    )
+    assert resp.status_code == 200
+    assert list(resp.context["page_obj"].object_list) == [app_el]
+    resp_code = client.get(
+        reverse("management:architecture-list", args=["elements"]),
+        {"q": "T-CI"},
+    )
+    assert list(resp_code.context["page_obj"].object_list) == [tech_el]
+
+
+def test_gap_affects_relation_and_transition_addressed_gaps(unit, client, user_factory):
+    from governance.services import planning, planning_assurance
+    from tests.support.planning import _approve_plan, _decision
+    from tests.support.planning_workspace import _build_planning_case
+
+    manager, approver, _cycle, _foundation, _need, revision, action = _build_planning_case(
+        unit, lambda: user_factory(superuser=True)
+    )
+    RoleAssignment.objects.create(user=manager, role_id=Role.SERVICE_ARCHITECT, unit=unit)
+    proc = arch.verify(manager, element(manager, unit, "P-GAP"), "Confirmed process")
+    gap = arch.verify(manager, element(manager, unit, "G-1", kind="GAP"), "Confirmed gap")
+    affects = arch.save_record(
+        manager,
+        m.ArchitectureRelation(),
+        {
+            "unit": unit,
+            "owner": manager,
+            "title": "Legacy bottleneck",
+            "source": gap,
+            "target": proc,
+            "kind": "AFFECTS",
+            "rationale": "Manual intake causes delays",
+        },
+    )
+    arch.verify(manager, affects, "Gap impact confirmed")
+    baseline = arch.capture(manager, unit, "Baseline before gap resolution")
+    scenario = arch.save_record(
+        manager,
+        m.ArchitectureScenario(),
+        {
+            "unit": unit,
+            "owner": manager,
+            "title": "Target modernization",
+            "baseline": baseline,
+            "plan_revision": revision,
+            "target_description": "Automate intake",
+            "gaps": "Manual steps",
+            "transition_strategy": "Phased rollout",
+        },
+    )
+    with pytest.raises(ValidationError, match="gap"):
+        arch.save_record(
+            manager,
+            m.ArchitectureTransition(),
+            {
+                "unit": unit,
+                "owner": manager,
+                "title": "Invalid gap link",
+                "scenario": scenario,
+                "element": proc,
+                "action": action,
+                "kind": "CHANGE",
+                "target_definition": "Automate",
+                "addressed_gaps": [proc],
+            },
+        )
+    transition = arch.save_record(
+        manager,
+        m.ArchitectureTransition(),
+        {
+            "unit": unit,
+            "owner": manager,
+            "title": "Automate intake process",
+            "scenario": scenario,
+            "element": proc,
+            "action": action,
+            "kind": "CHANGE",
+            "target_definition": "Digital form",
+            "addressed_gaps": [gap],
+        },
+    )
+    assert list(transition.addressed_gaps.all()) == [gap]
+    health = arch.architecture_health(manager)
+    assert gap not in health["unaddressed_gaps"]
+
+    client.force_login(manager)
+    gap_detail = client.get(reverse("management:architecture-detail", args=["elements", gap.pk]))
+    assert gap_detail.status_code == 200
+    assert gap_detail.context["gap_context"]["affected"][0].target_id == proc.pk
+    assert gap_detail.context["gap_context"]["transitions"] == [transition]
+    sc_detail = client.get(reverse("management:architecture-detail", args=["scenarios", scenario.pk]))
+    assert sc_detail.context["scenario_progress"]["total"] == 1
+    assert sc_detail.context["comparison"][0]["addressed_gaps"] == [gap]
+
+    definition = planning_assurance.scenario_definition(scenario)
+    assert definition["transitions"][0]["addressed_gaps_digest"] == arch.digest([str(gap.pk)])
+    arch.save_record(manager, transition, {"addressed_gaps": []})
+    legacy_shape = planning_assurance.scenario_definition(scenario)
+    assert "addressed_gaps_digest" not in legacy_shape["transitions"][0]
+    assert definition != legacy_shape
+    arch.save_record(manager, transition, {"addressed_gaps": [gap]})
+    assert planning_assurance.scenario_definition(scenario) == definition
+
+    planning.submit_plan_revision(revision, manager, approver)
+    _approve_plan(revision, approver, **_decision("ATA-ARCHITECTURE-GAPS"))
+    revision.refresh_from_db()
+    assert revision.snapshot["restricted"]["assurance"]["scenarios"] == [definition]
+    successor = planning.create_plan_revision(revision.plan, manager)
+    copied = successor.architecture_scenarios.get().transitions.get()
+    assert list(copied.addressed_gaps.all()) == [gap]
+    overview = client.get(reverse("management:governance-overview")).context
+    card = next(row for row in overview["kpis"] if row["label"] == "Approved architecture transitions")
+    assert card["value"] == 1
+    assert list(client.get(card["value_url"]).context["page_obj"]) == [transition]
+
+
+def test_draft_deletion_and_direct_element_retirement(architect, unit, client, user_factory):
+    from core.models import AccessRole, Capability
+
+    draft = element(architect, unit, "DRAFT-DEL")
+    deleter = user_factory(role=None)
+    role = AccessRole.objects.create(code="ARCH-FULL-DEL", name="Arch deleter")
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                "governance.architecture.read",
+                "governance.architecture.create",
+                "governance.architecture.update",
+                "governance.architecture.delete",
+                "governance.architecture.review",
+            ]
+        )
+    )
+    RoleAssignment.objects.create(user=deleter, role=role, unit=unit)
+
+    api = APIClient()
+    api.force_authenticate(deleter)
+    assert api.delete(reverse("architecture-elements-detail", args=[draft.pk])).status_code == 204
+    assert not m.ArchitectureElement.objects.filter(pk=draft.pk).exists()
+
+    # Verified records cannot be deleted, but can be retired directly when free of active relations.
+    verified = arch.verify(deleter, element(deleter, unit, "VER-RET"), "Checked")
+    assert api.delete(reverse("architecture-elements-detail", args=[verified.pk])).status_code == 400
+    partner = arch.verify(deleter, element(deleter, unit, "VER-PARTNER", kind="GAP"), "Checked gap")
+    rel = arch.verify(
+        deleter,
+        arch.save_record(
+            deleter,
+            m.ArchitectureRelation(),
+            {
+                "unit": unit,
+                "owner": deleter,
+                "title": "Gap link",
+                "source": partner,
+                "target": verified,
+                "kind": "AFFECTS",
+                "rationale": "Active link",
+            },
+        ),
+        "Link verified",
+    )
+    with pytest.raises(ValidationError, match="Retire active relationships"):
+        arch.retire_element(deleter, verified, "Trying to retire with active link")
+
+    arch.retire_relation(deleter, rel, "Link retired first")
+    retire_resp = api.post(
+        reverse("architecture-elements-retire", args=[verified.pk]),
+        {"evidence": "Process decommissioned"},
+    )
+    assert retire_resp.status_code == 200
+    verified.refresh_from_db()
+    assert verified.state == "RETIRED"
+    assert arch.is_current(verified)
+
+
+def test_retirement_respects_supplier_catalog_state(architect, unit):
+    RoleAssignment.objects.create(user=architect, role_id=Role.SERVICE_ARCHITECT, unit=None)
+    supplier = m.Supplier.objects.create(legal_name="Catalog supplier")
+    wrapper = element(architect, unit, "SUPPLIER", kind="RESOURCE", resource=supplier.topology_node)
+    with pytest.raises(ValidationError, match="canonical catalog"):
+        arch.retire_element(architect, wrapper, "Check catalog state")
+    supplier.status = "INACTIVE"
+    supplier.save()
+    retired = arch.retire_element(architect, wrapper, "Supplier deactivated")
+    assert retired.state == "RETIRED"
+    assert arch.is_current(retired)
+
+
+def test_catalog_sync_and_bulk_verify_for_small_team(architect, unit, client, user_factory):
+    admin = user_factory(superuser=True)
+    app = m.Application.objects.create(
+        name="Institutional ERP", description="Core institutional ERP", unit=unit, owner=admin
+    )
+    cap = m.ReferenceValue.objects.create(
+        kind="BUSINESS_CAPABILITY", code="CAP-SYNC", label="Budget execution"
+    )
+    stream = m.ValueStream.objects.create(
+        unit=unit,
+        owner=architect,
+        title="Budget disbursement",
+        beneficiaries="Citizens",
+        expected_outcome="Timely payments",
+        description="End-to-end disbursement",
+    )
+    owner = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    RoleAssignment.objects.create(user=architect, role_id=Role.GOVERNANCE_MANAGER, unit=unit)
+    body = m.GovernanceBody.objects.create(
+        unit=unit, code="COMMITTEE", name="Governance committee", mandate="Direct governance", chair=owner
+    )
+    decision = m.GovernanceDecision.objects.create(
+        unit=unit,
+        title="Replace manual intake",
+        reference="DEC-SYNC",
+        decision_body=body,
+        decided_on=timezone.localdate(),
+        decision="Adopt a digital intake service",
+        rationale="Need for tracking",
+        owner=owner,
+    )
+
+    candidates = arch.catalog_sync_candidates(architect, unit)
+    keys = {row["key"] for row in candidates}
+    assert f"RESOURCE:{app.topology_node.pk}" in keys
+    assert f"CAPABILITY:{cap.pk}" in keys
+    assert f"VALUE_STREAM:{stream.pk}" in keys
+    assert f"DECISION:{decision.pk}" in keys
+
+    client.force_login(architect)
+    sync_url = reverse("management:architecture-sync")
+    assert client.get(sync_url).status_code == 200
+    assert client.get(sync_url, {"unit": "not-a-uuid"}).status_code == 400
+    past = client.post(
+        sync_url,
+        {
+            "unit": str(unit.pk),
+            "confirm": "1",
+            "next_review": (timezone.localdate() - timedelta(days=1)).isoformat(),
+            "items": [f"CAPABILITY:{cap.pk}"],
+        },
+    )
+    assert past.status_code == 200 and "Schedule a future architecture review." in past.context["errors"]
+    resp = client.post(
+        sync_url,
+        {
+            "unit": str(unit.pk),
+            "confirm": "1",
+            "next_review": (timezone.localdate() + timedelta(days=180)).isoformat(),
+            "items": [f"RESOURCE:{app.topology_node.pk}", f"CAPABILITY:{cap.pk}", f"DECISION:{decision.pk}"],
+        },
+    )
+    assert resp.status_code == 302
+    created = list(m.ArchitectureElement.objects.filter(unit=unit).order_by("code"))
+    assert len(created) == 3
+    assert all(row.state == "DRAFT" for row in created)
+    assert next(row for row in created if row.decision_id == decision.pk).description == decision.decision
+    # Already-imported items disappear from sync candidates.
+    remaining = {row["key"] for row in arch.catalog_sync_candidates(architect, unit)}
+    assert f"RESOURCE:{app.topology_node.pk}" not in remaining
+
+    # Bulk verify creates individual snapshots for every selected draft.
+    bulk_url = reverse("management:architecture-bulk-verify", args=["elements"])
+    resp_bulk = client.post(
+        bulk_url,
+        {
+            "confirm": "1",
+            "ids": [str(row.pk) for row in created],
+            "evidence": "Confirmed against production catalog",
+        },
+    )
+    assert resp_bulk.status_code == 302
+    for row in created:
+        row.refresh_from_db()
+        assert row.state == "VERIFIED" and arch.is_current(row)
+    assert m.ArchitectureSnapshot.objects.filter(unit=unit).count() == 3
+
+
+def test_bulk_verification_rejects_a_selection_changed_since_preview(architect, unit, client):
+    remaining = element(architect, unit, "KEEP")
+    removed = element(architect, unit, "REMOVE")
+    selection = [str(remaining.pk), str(removed.pk)]
+    client.force_login(architect)
+    bulk_url = reverse("management:architecture-bulk-verify", args=["elements"])
+    assert client.post(bulk_url, {"ids": selection}).status_code == 200
+    removed.delete()
+    response = client.post(
+        bulk_url, {"ids": selection, "confirm": "1", "evidence": "Catalog verified"}, follow=True
+    )
+    assert response.status_code == 200
+    assert b"Some selected records are unavailable." in response.content
+    remaining.refresh_from_db()
+    assert remaining.state == "DRAFT"
+    assert not m.ArchitectureSnapshot.objects.filter(unit=unit).exists()
+
+
+def test_adaptive_element_form_prunes_irrelevant_fields(architect, unit, client):
+    client.force_login(architect)
+    data_form = client.get(
+        reverse("management:architecture-create", args=["elements"]), {"kind": "DATA"}
+    ).context["form"]
+    assert "classification" in data_form.fields and data_form.fields["classification"].required
+    assert "authoritative_source" in data_form.fields and data_form.fields["authoritative_source"].required
+    assert "resource" not in data_form.fields and "capability" not in data_form.fields
+
+    principle_form = client.get(
+        reverse("management:architecture-create", args=["elements"]), {"kind": "PRINCIPLE"}
+    ).context["form"]
+    assert "guiding_revision" in principle_form.fields and principle_form.fields["guiding_revision"].required
+    assert "classification" not in principle_form.fields and "parent" not in principle_form.fields
+
+
+def test_architecture_alerts_and_governance_overview(architect, unit, client):
+    from core.models import ModuleConfiguration, Notification
+    from governance.jobs import architecture_reviews
+
+    overdue = element(architect, unit, "OVERDUE-EL", next_review=timezone.localdate() - timedelta(days=5))
+    result = architecture_reviews({})
+    assert result["created"] == 1
+    assert Notification.objects.filter(recipient=architect, link__contains=str(overdue.pk)).count() == 1
+    # Deduplicated on second run.
+    assert architecture_reviews({})["created"] == 0
+
+    gap = element(architect, unit, "MISSING-IT", kind="GAP")
+    relation = arch.save_record(
+        architect,
+        m.ArchitectureRelation(),
+        {
+            "unit": unit,
+            "owner": architect,
+            "title": "Gap affects overdue process",
+            "source": gap,
+            "target": overdue,
+            "kind": "AFFECTS",
+            "rationale": "Manual steps",
+        },
+    )
+    client.force_login(architect)
+    overview = client.get(reverse("management:governance-overview"))
+    assert overview.status_code == 200
+    cards = {row["label"]: row for row in overview.context["kpis"]}
+    pending = cards["Architecture elements pending verification"]
+    assert pending["value"] == 2
+    assert set(client.get(pending["value_url"]).context["page_obj"]) == {gap, overdue}
+    assert list(client.get(pending["detail_url"]).context["page_obj"]) == [relation]
+    overdue_card = cards["Overdue architecture reviews"]
+    assert overdue_card["value"] == 1
+    assert list(client.get(overdue_card["value_url"]).context["page_obj"]) == [overdue]
+    assert "architecture_layers" in overview.context["charts"]
+
+    # Urgency, not title order, decides which items survive the priority limit.
+    from governance.services.dashboard import SCOPE_PRIORITY_LIMIT, _architecture_overview
+
+    today = timezone.localdate()
+    for index in range(SCOPE_PRIORITY_LIMIT):
+        element(architect, unit, f"A-DUE-{index:02}", next_review=today + timedelta(days=5))
+    _kpis, priorities, _chart = _architecture_overview(
+        horizon=today + timedelta(days=30), selected_scope=None, today=today, user=architect
+    )
+    assert priorities[0]["title"].startswith("OVERDUE-EL")
+
+    # Disabled module hides architecture from overview and skips scheduled job.
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["architecture"]})
+    assert architecture_reviews({}) == {"skipped": "architecture disabled"}
+    overview_disabled = client.get(reverse("management:governance-overview"))
+    assert "architecture_layers" not in overview_disabled.context["charts"]
+
+
+def test_review_fixes_layer_multiselect_api_gates_sync_unit_and_team_delete(
+    architect, architecture_reader, unit, other_unit, client, user_factory, rf
+):
+    from django.contrib import admin
+
+    from core.models import AccessRole, Capability, ModuleConfiguration
+    from tests.support.planning_workspace import _build_planning_case
+
+    # 1. Multi-select TOGAF layer filter returns union of selected layers.
+    app = m.Application.objects.create(
+        name="Multi Layer App", description="App", unit=unit, owner=user_factory(superuser=True)
+    )
+    app_el = element(architect, unit, "ML-APP", kind="RESOURCE", resource=app.topology_node)
+    data_el = element(
+        architect,
+        unit,
+        "ML-DATA",
+        kind="DATA",
+        classification="Internal",
+        authoritative_source="https://example.org/data",
+    )
+    proc_el = element(architect, unit, "ML-PROC", kind="PROCESS")
+    client.force_login(architect)
+    resp = client.get(
+        reverse("management:architecture-list", args=["elements"]),
+        {"layer": [m.ArchitectureLayer.APPLICATION, m.ArchitectureLayer.DATA]},
+    )
+    assert resp.status_code == 200
+    assert set(resp.context["page_obj"].object_list) == {app_el, data_el}
+    assert proc_el not in resp.context["page_obj"].object_list
+
+    # 2. Unauthorized unit UUID on sync_catalog (UI + API) returns 403.
+    sync_url = reverse("management:architecture-sync")
+    assert client.get(sync_url, {"unit": str(other_unit.pk)}).status_code == 403
+    assert (
+        client.post(
+            sync_url,
+            {"unit": str(other_unit.pk), "confirm": "1", "items": ["CAPABILITY:missing"]},
+        ).status_code
+        == 403
+    )
+
+    api = APIClient()
+    stranger = user_factory(role=None)
+    api.force_authenticate(stranger)
+    assert api.get(reverse("architecture-elements-health")).status_code == 403
+    assert api.get(reverse("architecture-elements-catalog-sync")).status_code == 403
+
+    api.force_authenticate(architecture_reader)
+    assert api.get(reverse("architecture-elements-health")).status_code == 200
+    assert api.get(reverse("architecture-elements-catalog-sync")).status_code == 403
+
+    api.force_authenticate(architect)
+    assert (
+        api.get(reverse("architecture-elements-catalog-sync"), {"unit": str(other_unit.pk)}).status_code
+        == 403
+    )
+
+    # 3. can_delete_draft enforces planning team membership on scenarios/transitions,
+    #    and superseded revisions do not count as addressing gaps.
+    manager, _approver, _cycle, _foundation, _need, revision, action = _build_planning_case(
+        unit, lambda: user_factory(superuser=True)
+    )
+    RoleAssignment.objects.create(user=manager, role_id=Role.SERVICE_ARCHITECT, unit=unit)
+    gap = arch.verify(manager, element(manager, unit, "ML-GAP", kind="GAP"), "Confirmed")
+    for item in (app_el, data_el, proc_el):
+        arch.verify(manager, item, "Confirmed")
+    baseline = arch.capture(manager, unit, "Baseline")
+    scenario = arch.save_record(
+        manager,
+        m.ArchitectureScenario(),
+        {
+            "unit": unit,
+            "owner": manager,
+            "title": "Team-guarded scenario",
+            "baseline": baseline,
+            "plan_revision": revision,
+            "target_description": "Target",
+            "gaps": "Gap",
+            "transition_strategy": "Strategy",
+        },
+    )
+    transition = arch.save_record(
+        manager,
+        m.ArchitectureTransition(),
+        {
+            "unit": unit,
+            "owner": manager,
+            "title": "Team-guarded transition",
+            "scenario": scenario,
+            "element": proc_el,
+            "action": action,
+            "kind": "CHANGE",
+            "target_definition": "Update process",
+            "addressed_gaps": [gap],
+        },
+    )
+    outsider = user_factory(role=None)
+    del_role = AccessRole.objects.create(code="ARCH-DEL-OUTSIDER", name="Arch deleter outsider")
+    del_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=["governance.architecture.read", "governance.architecture.delete"]
+        )
+    )
+    RoleAssignment.objects.create(user=outsider, role=del_role, unit=None)
+    RoleAssignment.objects.create(user=outsider, role_id=Role.SERVICE_ARCHITECT, unit=None)
+    RoleAssignment.objects.create(user=outsider, role_id=Role.GOVERNANCE_MANAGER, unit=None)
+    assert arch.visible(outsider, m.ArchitectureTransition).filter(pk=transition.pk).exists()
+    assert not arch.can_delete_draft(outsider, transition)
+    assert not arch.can_delete_draft(outsider, scenario)
+
+    assert gap not in arch.architecture_health(manager)["unaddressed_gaps"]
+    m.ICTPlanRevision.objects.filter(pk=revision.pk).update(state="SUPERSEDED")
+    assert gap in arch.architecture_health(manager)["unaddressed_gaps"]
+
+    # 4. Reviewer-only user can inspect ArchitectureElement in Django admin.
+    reviewer_only = user_factory(role=None)
+    rev_role = AccessRole.objects.create(code="ARCH-REV-ONLY", name="Arch reviewer only")
+    rev_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=["governance.architecture.read", "governance.architecture.review"]
+        )
+    )
+    RoleAssignment.objects.create(user=reviewer_only, role=rev_role, unit=unit)
+    req = rf.get("/")
+    req.user = reviewer_only
+    model_admin = admin.site.get_model_admin(m.ArchitectureElement)
+    assert model_admin.has_view_permission(req)
+    assert model_admin.has_view_permission(req, proc_el)
+
+    # 5. Disabled architecture module blocks health, catalog-sync, and bulk-verify API endpoints.
+    ModuleConfiguration.objects.update_or_create(pk=1, defaults={"disabled_keys": ["architecture"]})
+    assert api.get(reverse("architecture-elements-health")).status_code == 403
+    assert api.get(reverse("architecture-elements-catalog-sync")).status_code == 403
+    assert (
+        api.post(
+            reverse("architecture-elements-bulk-verify"),
+            {"pks": [str(proc_el.pk)], "evidence": "Check"},
+            format="json",
+        ).status_code
+        == 403
+    )
+
+
+def test_review_fixes_bpm_delete_hidden_gaps_bulk_scope_and_badges(
+    architect, unit, other_unit, client, user_factory
+):
+    from core.models import AccessRole, Capability
+    from governance.bpm_models import ProcessCycle, ProcessDelivery
+    from governance.models import GuidingDocument, GuidingDocumentVisibility
+    from governance.services.guiding_documents import approve_revision, revoke_revision, submit_revision
+    from tests.support.grc_governance import _catalog, _draft_revision
+    from tests.support.it_processes import make_process
+    from tests.support.planning_workspace import _build_planning_case
+
+    # 1. Draft transition referenced by a BPM ProcessDelivery cannot be deleted (ValidationError, not ProtectedError).
+    manager, _approver, _cycle, _foundation, _need, revision, action = _build_planning_case(
+        unit, lambda: user_factory(superuser=True)
+    )
+    del_role = AccessRole.objects.create(code="ARCH-ALL-UNIT", name="Arch full unit")
+    del_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                "governance.architecture.read",
+                "governance.architecture.create",
+                "governance.architecture.update",
+                "governance.architecture.delete",
+                "governance.architecture.review",
+            ]
+        )
+    )
+    RoleAssignment.objects.create(user=manager, role=del_role, unit=unit)
+    other_unit_grant = RoleAssignment.objects.create(user=manager, role=del_role, unit=other_unit)
+    proc_el = arch.verify(manager, element(manager, unit, "BPM-PROC"), "Confirmed")
+    visible_gap = arch.verify(manager, element(manager, unit, "BPM-GAP-1", kind="GAP"), "Confirmed")
+    hidden_gap = arch.verify(manager, element(manager, other_unit, "BPM-GAP-2", kind="GAP"), "Confirmed")
+    baseline = arch.capture(manager, unit, "Baseline for BPM check")
+    scenario = arch.save_record(
+        manager,
+        m.ArchitectureScenario(),
+        {
+            "unit": unit,
+            "owner": manager,
+            "title": "BPM-linked scenario",
+            "baseline": baseline,
+            "plan_revision": revision,
+            "target_description": "Target",
+            "gaps": "Gaps",
+            "transition_strategy": "Strategy",
+        },
+    )
+    transition = arch.save_record(
+        manager,
+        m.ArchitectureTransition(),
+        {
+            "unit": unit,
+            "owner": manager,
+            "title": "BPM-linked transition",
+            "scenario": scenario,
+            "element": proc_el,
+            "action": action,
+            "kind": "CHANGE",
+            "target_definition": "Update",
+            "addressed_gaps": [visible_gap, hidden_gap],
+        },
+    )
+    it_process = make_process(unit, manager)
+    bpm_cycle = ProcessCycle.objects.create(
+        process=it_process,
+        unit=unit,
+        owner=manager,
+        created_by=manager,
+        title="Intake cycle",
+        problem="Manual steps",
+        expected_outcome="Automated",
+        due_date=timezone.localdate() + timedelta(days=30),
+    )
+    ProcessDelivery.objects.create(
+        cycle=bpm_cycle,
+        kind="transition",
+        key="tr-1",
+        reason="Deliver architecture change",
+        created_by=manager,
+        transition=transition,
+    )
+    assert not arch.can_delete_draft(manager, transition)
+    with pytest.raises(ValidationError, match="without linked history or references"):
+        arch.delete_draft(manager, transition)
+
+    # 2. Editing a transition without visibility to a linked gap preserves that gap.
+    other_unit_grant.delete()
+    assert not arch.visible(manager, m.ArchitectureElement).filter(pk=hidden_gap.pk).exists()
+    arch.save_record(
+        manager,
+        transition,
+        {"title": "Updated title", "addressed_gaps": [visible_gap]},
+    )
+    assert set(transition.addressed_gaps.values_list("pk", flat=True)) == {visible_gap.pk, hidden_gap.pk}
+    RoleAssignment.objects.create(user=manager, role=del_role, unit=other_unit)
+
+    # 3. Mixed review/read unit reviewer only gets bulk-verify checkboxes for reviewable units and 403 on read-only unit preview.
+    mixed = user_factory(role=None)
+    rev_role = AccessRole.objects.create(code="ARCH-REV-MIX", name="Arch reviewer mixed")
+    rev_role.capabilities.set(
+        Capability.objects.filter(code__in=["governance.architecture.read", "governance.architecture.review"])
+    )
+    read_role = AccessRole.objects.create(code="ARCH-READ-MIX", name="Arch reader mixed")
+    read_role.capabilities.set(Capability.objects.filter(code__in=["governance.architecture.read"]))
+    RoleAssignment.objects.create(user=mixed, role=rev_role, unit=unit)
+    RoleAssignment.objects.create(user=mixed, role=read_role, unit=other_unit)
+    other_el = element(manager, other_unit, "OTHER-EL")
+
+    assert not arch.can_retire_element(mixed, m.ArchitectureElement(unit=unit))
+    assert not arch.can_retire_element(mixed, other_el)
+    assert arch.can_retire_element(mixed, proc_el)
+
+    client.force_login(mixed)
+    list_resp = client.get(reverse("management:architecture-list", args=["elements"]))
+    assert list_resp.status_code == 200
+    rows_by_pk = {row.pk: row for row in list_resp.context["page_obj"].object_list}
+    assert rows_by_pk[proc_el.pk].can_bulk_verify is True
+    assert rows_by_pk[other_el.pk].can_bulk_verify is False
+    assert (
+        client.post(
+            reverse("management:architecture-bulk-verify", args=["elements"]),
+            {"ids": [str(other_el.pk)]},
+        ).status_code
+        == 403
+    )
+
+    # 4. Warning badges use ui-tone-warning and layer badges include pending=active.
+    overdue = element(manager, unit, "BADGE-OVERDUE", next_review=timezone.localdate() - timedelta(days=2))
+    author = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    doc_approver = user_factory(role=Role.GOVERNANCE_MANAGER, unit=unit)
+    doc = GuidingDocument.objects.create(
+        code="DOC-BADGE",
+        kind="POLICY",
+        unit=unit,
+        owner=author,
+        visibility=GuidingDocumentVisibility.INTERNAL,
+    )
+    doc_rev = _draft_revision(doc, *_catalog(author), author)
+    submit_revision(doc_rev, author, doc_approver)
+    doc_rev = approve_revision(doc_rev, doc_approver)
+    principle = arch.verify(
+        manager,
+        element(manager, unit, "BADGE-PRINCIPLE", kind="PRINCIPLE", guiding_revision=doc_rev),
+        "Verified",
+    )
+    revoke_revision(doc_rev, author, reason="Revoked")
+
+    client.force_login(manager)
+    list_html = client.get(reverse("management:architecture-list", args=["elements"])).content.decode()
+    assert "ui-badge-warning" not in list_html
+    assert "ui-tone-warning" in list_html
+    assert f"layer={overdue.togaf_layer}&amp;pending=active" in list_html
+
+    matrices_html = client.get(reverse("management:architecture-matrices")).content.decode()
+    assert "ui-badge-warning" not in matrices_html
+    assert "ui-tone-warning" in matrices_html
+    assert f"layer={principle.togaf_layer}&amp;pending=active" in matrices_html

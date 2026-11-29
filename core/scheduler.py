@@ -118,6 +118,13 @@ def _schedule_periodic_jobs() -> int:
     created += int(was_created)
 
     _, was_created = BackgroundJob.enqueue(
+        "architecture.schedule_reviews",
+        unique_key=f"architecture-reviews:{today}",
+        priority=43,
+    )
+    created += int(was_created)
+
+    _, was_created = BackgroundJob.enqueue(
         "compliance.schedule",
         unique_key=f"compliance-schedule:{today}",
         priority=45,

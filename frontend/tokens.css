@@ -256,6 +256,12 @@
   --topology-service: var(--gov-warning-500);
   --topology-contract: var(--gov-neutral-500);
   --topology-supplier: var(--gov-info-500);
+  /* TOGAF enterprise architecture layers (BDAT + Motivation): paired with distinct node shapes in topology.js. */
+  --arch-motivation: var(--gov-violet-500);
+  --arch-business: var(--gov-success-500);
+  --arch-data: var(--gov-info-500);
+  --arch-application: var(--gov-primary-500);
+  --arch-technology: var(--gov-warning-500);
 }
 
 /* Compact density: tighter controls and rows */

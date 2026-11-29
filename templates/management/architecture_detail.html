@@ -5,16 +5,17 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
-    <p class="page-header-eyebrow">{% translate "Enterprise architecture" %}</p>
+    <p class="page-header-eyebrow">{% translate "Enterprise architecture" %}{% if kind == "elements" %} · {{ item.get_togaf_layer_display }}{% endif %}</p>
     <h1>{{ title }}</h1>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">{% audit_history_link item %}
     <a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'management:architecture-list' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Back") %}</a>{% if can_edit %}<a class="ui-button ui-button-secondary"
         href="{% scope_link %}{% url 'management:architecture-edit' kind item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="edit" label=_("Edit") %}</a>{% endif %}{% if can_verify %}<a class="ui-button {% if next_action.action_url %}ui-button-secondary{% else %}ui-button-primary{% endif %}"
-        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'verify' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Verify realized architecture") %}</a>{% endif %}{% if can_verify and kind == 'relations' %}<a class="ui-button ui-button-destructive"
+        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'verify' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Verify realized architecture") %}</a>{% endif %}{% if can_verify and kind == 'relations' or can_retire_element %}<a class="ui-button ui-button-destructive"
         href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'retire' %}{% endscope_link %}">{% include "_action_icon.html" with name="archive" label=_("Retire") %}</a>{% endif %}{% if can_realize %}<a class="ui-button {% if next_action.action_url %}ui-button-secondary{% else %}ui-button-primary{% endif %}"
-        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'realize' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Confirm transition acceptance") %}</a>{% endif %}
+        href="{% scope_link %}{% url 'management:architecture-command' kind item.pk 'realize' %}{% endscope_link %}">{% include "_action_icon.html" with name="check" label=_("Confirm transition acceptance") %}</a>{% endif %}{% if can_delete %}<a class="ui-button ui-button-destructive"
+        href="{% scope_link %}{% url 'management:architecture-delete' kind item.pk %}{% endscope_link %}">{% include "_action_icon.html" with name="delete" label=_("Delete draft") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
@@ -52,9 +53,45 @@
   </details>
 </section>
 {% endif %}
-{% if comparison %}
+{% if gap_context %}
 <section class="panel mb-4">
-  <h2>{% translate "Current and target architecture" %}</h2>
+  <h2>{% translate "Gap traceability" %}</h2>
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <div>
+      <h3>{% translate "Affected elements" %}</h3>
+      <ul>
+        {% for rel in gap_context.affected %}
+        <li><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' rel.target_id %}{% endscope_link %}">{{ rel.target }}</a> · {{ rel.rationale }}</li>
+        {% empty %}
+        <li class="text-muted">{% translate "No affected elements linked." %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3>{% translate "Addressing transitions" %}</h3>
+      <ul>
+        {% for tr in gap_context.transitions %}
+        <li><a href="{% scope_link %}{% url 'management:architecture-detail' 'transitions' tr.pk %}{% endscope_link %}">{{ tr }}</a> ({{ tr.scenario }}) — {% if tr.realized_at %}{% translate "Realized" %}{% else %}{% translate "Pending realization" %}{% endif %}</li>
+        {% empty %}
+        <li class="text-muted">{% translate "No transition addresses this gap yet." %}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% if scenario_progress %}
+<section class="panel mb-4">
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Transition roadmap and gap resolution" %}</h2>
+      <p class="text-sm text-muted mb-0">{{ scenario_progress.realized }}/{{ scenario_progress.total }} {% translate "transitions realized" %} ({{ scenario_progress.percent }}%)</p>
+    </div>
+    {% if scenario_progress.can_add_transition %}
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:architecture-create' 'transitions' %}?scenario={{ item.pk }}&amp;unit={{ item.unit_id }}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New transition") %}</a>
+    {% endif %}
+  </div>
+  {% if comparison %}
   <div class="ui-table-scroll operational-table" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Architecture comparison' %}">
     <table class="ui-table">
       <thead>
@@ -62,21 +99,26 @@
           <th scope="col">{% translate "Element" %}</th>
           <th scope="col">{% translate "Frozen baseline" %}</th>
           <th scope="col">{% translate "Approved or proposed transition" %}</th>
+          <th scope="col">{% translate "Addressed gaps" %}</th>
           <th scope="col">{% translate "Realization evidence" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for row in comparison %}
         <tr>
-          <td data-label="{% translate 'Element' %}">{{ row.transition.element }}</td>
+          <td data-label="{% translate 'Element' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'transitions' row.transition.pk %}{% endscope_link %}">{{ row.transition.element }}</a></td>
           <td class="detail-prose" data-label="{% translate 'Frozen baseline' %}">{{ row.current.description|default:'—' }}</td>
           <td class="detail-prose" data-label="{% translate 'Approved or proposed transition' %}">{{ row.transition.get_kind_display }}: {{ row.transition.target_definition }}</td>
+          <td data-label="{% translate 'Addressed gaps' %}">{% for gap in row.addressed_gaps %}<p class="mb-0"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' gap.pk %}{% endscope_link %}">{{ gap }}</a></p>{% empty %}—{% endfor %}</td>
           <td class="detail-prose" data-label="{% translate 'Realization evidence' %}">{{ row.transition.realization_evidence|default:'—' }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% else %}
+  <p class="text-muted mb-0">{% translate "No transitions planned for this scenario yet." %}</p>
+  {% endif %}
 </section>
 {% endif %}
 {% if impact %}

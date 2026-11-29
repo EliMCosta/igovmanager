@@ -1146,7 +1146,7 @@ def _architecture_navigation(request, match, breadcrumbs):
     links.append(
         {
             "key": "architecture-matrices",
-            "label": gettext("Coverage and dependencies"),
+            "label": gettext("TOGAF views and matrices"),
             "url": reverse("management:architecture-matrices"),
             "active": current == "matrices",
             "mobile_current": current == "matrices",
@@ -1157,7 +1157,7 @@ def _architecture_navigation(request, match, breadcrumbs):
         {"label": ITEMS["architecture"].label, "url": reverse("management:architecture")}
     ]
     if route == "architecture-matrices":
-        return crumbs + [{"label": gettext("Coverage and dependencies"), "current": True}], navigation
+        return crumbs + [{"label": gettext("TOGAF views and matrices"), "current": True}], navigation
     resource_crumb = {"label": resource[1]}
     if route in {"architecture", "architecture-list"}:
         resource_crumb["current"] = True
@@ -1174,7 +1174,10 @@ def _architecture_navigation(request, match, breadcrumbs):
     labels = {
         "architecture-create": gettext("New record"),
         "architecture-edit": gettext("Edit"),
+        "architecture-delete": gettext("Delete draft"),
         "architecture-import": gettext("Import architecture"),
+        "architecture-sync": gettext("Import from catalogs"),
+        "architecture-bulk-verify": gettext("Bulk verify"),
         "architecture-capture": gettext("Capture verified baseline"),
     }
     operations = {

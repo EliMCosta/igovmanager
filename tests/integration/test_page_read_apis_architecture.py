@@ -75,6 +75,7 @@ def test_architecture_graph_answers_the_page_json(client, architect, repository,
     status, data = get(client, architect, "governance/architecture/graph")
     assert status == "HTTP 200" and data == page
     assert {node["data"]["label"] for node in data["nodes"]} == {"S1", "P1"}
+    assert {node["data"]["layer"] for node in data["nodes"]} == {"BUSINESS"}
     assert [edge["data"]["id"] for edge in data["edges"]] == [str(repository["relation"].pk)]
 
     stranger = user_factory(role=None)
@@ -104,6 +105,9 @@ def test_architecture_matrices_answer_the_page_tables(client, architect, reposit
         }
     ]
     assert data["coverage"] == data["duplicates"] == data["data_flows"] == []
+    assert data["integrations"] == data["governance_traceability"] == data["roadmap"] == []
+    assert data["health"]["total_active"] == 2
+    assert [row["title"] for row in data["unmapped_processes"]] == ["P1"]
     # Out-of-scope records stay out: the restricted parent is only "restricted", the other unit absent.
     process = next(row for row in data["elements"] if row["title"] == "P1")
     assert process["parent"] is None and process["parent_restricted"]

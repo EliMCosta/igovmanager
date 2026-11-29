@@ -9,42 +9,136 @@
     <p class="page-header-description">{% translate "Verified current architecture, proposed changes and the evidence connecting them." %}</p>
   </div>
   <div class="page-header-actions" data-action-overflow data-action-limit="3">
-    {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:architecture-create' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New record") %}</a>{% endif %}
+    {% if can_create %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'management:architecture-create' kind %}{% endscope_link %}">{% include "_action_icon.html" with name="add" label=_("New record") %}</a>{% endif %}{% if can_sync %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:architecture-sync' %}{% endscope_link %}">{% include "_action_icon.html" with name="upload" label=_("Import from catalogs") %}</a>{% endif %}
   </div>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
+{% if health %}
+<section class="panel mb-4" aria-label="{% translate 'TOGAF architecture summary' %}">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="flex flex-wrap gap-3 text-sm">
+      {% for layer in health.layers %}
+      <a class="ui-badge" href="{% scope_link %}{% url 'management:architecture-list' 'elements' %}?layer={{ layer.key }}&amp;pending=active{% endscope_link %}">{{ layer.label }}: <strong>{{ layer.count }}</strong></a>
+      {% endfor %}
+    </div>
+    <div class="flex flex-wrap gap-3 text-sm text-muted">
+      <span>{% translate "Pending verification" %}: <strong>{{ health.pending_total }}</strong></span>
+      <span>{% translate "Overdue reviews" %}: <strong>{{ health.overdue_reviews }}</strong></span>
+      <span>{% translate "Open transitions" %}: <strong>{{ health.approved_pending_transitions }}</strong></span>
+    </div>
+  </div>
+</section>
+{% endif %}
+
 {% include "management/_list_filters.html" %}
+
+{% if can_verify_bulk and page_obj %}
+<form method="post" action="{% scope_link %}{% url 'management:architecture-bulk-verify' kind %}{% endscope_link %}">
+  {% csrf_token %}
+{% endif %}
 <div class="panel ui-table-scroll operational-table" tabindex="0" data-scroll-region role="region" aria-label="{{ title }}">
   <table class="ui-table" aria-labelledby="management-architecture-list-heading">
     <thead>
       <tr>
+        {% if can_verify_bulk %}<th scope="col"><span class="sr-only">{% translate "Select" %}</span></th>{% endif %}
+        {% if kind == "elements" %}
         <th scope="col">{% translate "Record" %}</th>
+        <th scope="col">{% translate "TOGAF layer" %}</th>
         <th scope="col">{% translate "Responsibility" %}</th>
         <th scope="col">{% translate "Status" %}</th>
         <th scope="col">{% translate "Next review" %}</th>
+        {% elif kind == "relations" %}
+        <th scope="col">{% translate "Relationship" %}</th>
+        <th scope="col">{% translate "Origin" %}</th>
+        <th scope="col">{% translate "Destination" %}</th>
+        <th scope="col">{% translate "Responsibility" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        {% elif kind == "snapshots" %}
+        <th scope="col">{% translate "Architecture baseline" %}</th>
+        <th scope="col">{% translate "Scope" %}</th>
+        <th scope="col">{% translate "Responsibility" %}</th>
+        <th scope="col">{% translate "Captured" %}</th>
+        {% elif kind == "scenarios" %}
+        <th scope="col">{% translate "Target scenario" %}</th>
+        <th scope="col">{% translate "Plan revision" %}</th>
+        <th scope="col">{% translate "Progress" %}</th>
+        <th scope="col">{% translate "Responsibility" %}</th>
+        {% else %}
+        <th scope="col">{% translate "Transition" %}</th>
+        <th scope="col">{% translate "Target scenario" %}</th>
+        <th scope="col">{% translate "Status" %}</th>
+        <th scope="col">{% translate "Responsibility" %}</th>
+        {% endif %}
       </tr>
     </thead>
     <tbody>
       {% for item in page_obj %}
       <tr>
+        {% if can_verify_bulk %}
+        <td data-label="{% translate 'Select' %}">
+          {% if item.can_bulk_verify %}
+          <input class="ui-choice" type="checkbox" name="ids" value="{{ item.pk }}" aria-label="{{ item.title }}">
+          {% endif %}
+        </td>
+        {% endif %}
+        {% if kind == "elements" %}
         <td data-label="{% translate 'Record' %}">
           <a class="record-link" href="{% scope_link %}{% url 'management:architecture-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
-          <p>{{ item.get_kind_display }}</p>
+          <p class="text-sm text-muted mb-0"><span class="record-code">{{ item.code }}</span> · {{ item.get_kind_display }}</p>
         </td>
+        <td class="ui-cell-labelled" data-label="{% translate 'TOGAF layer' %}">{{ item.get_togaf_layer_display }}</td>
         <td class="ui-cell-labelled" data-label="{% translate 'Responsibility' %}">{{ item.unit }} · {{ item.owner|person_label }}</td>
-        <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.get_state_display|default:'—' }}{% if item.realized_at %} · {% translate "Realized" %}{% endif %}
+        <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.get_state_display }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Next review' %}">{{ item.next_review|date:"SHORT_DATE_FORMAT"|default:'—' }}{% if item.review_overdue %} · <span class="ui-badge ui-tone-warning">{% translate "Overdue" %}</span>{% endif %}</td>
+        {% elif kind == "relations" %}
+        <td data-label="{% translate 'Relationship' %}">
+          <a class="record-link" href="{% scope_link %}{% url 'management:architecture-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
+          <p class="text-sm text-muted mb-0">{{ item.get_kind_display }}</p>
         </td>
-        <td class="ui-cell-labelled" data-label="{% translate 'Next review' %}">{{ item.next_review|date:"SHORT_DATE_FORMAT"|default:'—' }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Origin' %}">{{ item.source }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Destination' %}">{{ item.target }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Responsibility' %}">{{ item.unit }} · {{ item.owner|person_label }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{{ item.get_state_display }}</td>
+        {% elif kind == "snapshots" %}
+        <td data-label="{% translate 'Architecture baseline' %}">
+          <a class="record-link" href="{% scope_link %}{% url 'management:architecture-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
+          <p class="text-sm text-muted mb-0"><span class="record-code">{{ item.digest|slice:":12" }}</span></p>
+        </td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Scope' %}">{% if item.is_baseline %}{{ item.element_count }} {% translate "elements" %} · {{ item.relation_count }} {% translate "relationships" %}{% else %}{% translate "Record verification snapshot" %}{% endif %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Responsibility' %}">{{ item.unit }} · {{ item.captured_by|person_label }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Captured' %}">{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>
+        {% elif kind == "scenarios" %}
+        <td data-label="{% translate 'Target scenario' %}">
+          <a class="record-link" href="{% scope_link %}{% url 'management:architecture-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
+        </td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Plan revision' %}">{{ item.plan_revision }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Progress' %}">{{ item.realized_transitions }}/{{ item.total_transitions }} {% translate "realized" %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Responsibility' %}">{{ item.unit }} · {{ item.owner|person_label }}</td>
+        {% else %}
+        <td data-label="{% translate 'Transition' %}">
+          <a class="record-link" href="{% scope_link %}{% url 'management:architecture-detail' kind item.pk %}{% endscope_link %}">{{ item.title }}</a>
+          <p class="text-sm text-muted mb-0">{{ item.get_kind_display }} · {{ item.element }}</p>
+        </td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Target scenario' %}">{{ item.scenario }}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Status' %}">{% if item.realized_at %}{% translate "Realized" %} · {{ item.realized_at|date:"SHORT_DATE_FORMAT" }}{% else %}{% translate "Pending realization" %}{% endif %}</td>
+        <td class="ui-cell-labelled" data-label="{% translate 'Responsibility' %}">{{ item.unit }} · {{ item.owner|person_label }}</td>
+        {% endif %}
       </tr>
       {% empty %}
       <tr>
-        <td colspan="4">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records match this scope and filter.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No records match this scope and filter.") variant="compact" %}{% endif %}</td>
+        <td colspan="6">{% if active_filter %}{% include "management/_empty_state.html" with icon="filter" title=_("No records match this scope and filter.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No records match this scope and filter.") variant="compact" %}{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
 </div>
+{% if can_verify_bulk and page_obj %}
+  <div class="mt-3">
+    <button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="check" label=_("Verify selected") %}</button>
+  </div>
+</form>
+{% endif %}
 {% include "management/_pagination.html" with page=page_obj %}
 <div class="flex flex-wrap gap-3 mt-4">
   {% module_link "management:topology" hide %}<a href="{% scope_link %}{% url 'management:topology' %}{% endscope_link %}">{% translate "Topology and impact" %}</a>{% endmodule_link %}{% if can_capture %}<a href="{% scope_link %}{% url 'management:architecture-capture' %}{% endscope_link %}">{% translate "Capture verified baseline" %}</a>{% endif %}{% if can_import %}<a href="{% scope_link %}{% url 'management:architecture-import' %}{% endscope_link %}">{% translate "Preview CSV import" %}</a>{% endif %}{% if can_export %}<a href="{% scope_link %}{% url 'management:architecture-export' %}?format=csv{% endscope_link %}">{% translate "Export CSV" %}</a>{% endif %}{% if can_export %}<a href="{% scope_link %}{% url 'management:architecture-export' %}{% endscope_link %}">{% translate "Export JSON" %}</a>{% endif %}

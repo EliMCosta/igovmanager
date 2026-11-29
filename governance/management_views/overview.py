@@ -140,8 +140,8 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     context["overview_label"] = SECTIONS[section]
     context["overview_description"] = {
         "governance": gettext(
-            "How governance decisions are progressing, which guiding documents need review "
-            "and what to address first."
+            "How governance decisions are progressing, which guiding documents and enterprise architecture "
+            "records need review and what to address first."
         ),
         "grc": gettext(
             "Residual risk exposure, compliance posture and the risk and compliance decisions waiting for you."
@@ -170,7 +170,7 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
     context["donuts"] = [
         (key, context["charts"][key])
         for key in {
-            "governance": ("decisions",),
+            "governance": ("decisions", "architecture_layers"),
             "portfolio": ("contract_status", "renewals"),
             "operation": ("publications", "jobs"),
         }.get(section, ())
@@ -435,9 +435,9 @@ def notification_settings(request: HttpRequest) -> HttpResponse:
                 if not MIN_TASK_DUE_SOON_DAYS <= parsed_days <= MAX_TASK_DUE_SOON_DAYS:
                     raise ValueError
             except ValueError:
-                due_soon_error = gettext(
-                    "Choose between {min} and {max} days before the due date."
-                ).format(min=MIN_TASK_DUE_SOON_DAYS, max=MAX_TASK_DUE_SOON_DAYS)
+                due_soon_error = gettext("Choose between {min} and {max} days before the due date.").format(
+                    min=MIN_TASK_DUE_SOON_DAYS, max=MAX_TASK_DUE_SOON_DAYS
+                )
             else:
                 due_soon_days = parsed_days
         categories = {key: request.POST[key] for key in NotificationCategory.values if key in request.POST}

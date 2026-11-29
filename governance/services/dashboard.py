@@ -72,6 +72,10 @@ from governance.models import (
     CONTRACT_EFFECTIVE_STATUSES,
     CONTRACT_EXPIRED_STATUS,
     DEFAULT_LEVEL_MATRIX,
+    ArchitectureElement,
+    ArchitectureLayer,
+    ArchitectureRelation,
+    ArchitectureTransition,
     ChangeAssessment,
     ChangeStatus,
     ContinuityPlan,
@@ -675,6 +679,167 @@ def _supplier_overview(*, access, selected_unit):
     supplier_count = supplier_metrics["total"]
     blocked_supplier_count = supplier_metrics["blocked"]
     return blocked_supplier_count, selected_scope, supplier_count, supplier_queryset
+
+
+def _architecture_overview(*, horizon, selected_scope, today, user):
+    """Enterprise architecture pending verification, overdue reviews, open transitions and TOGAF layer distribution."""
+    if not current_availability().enabled("architecture") or not (
+        has_action_capability(user, CapabilityCode.ARCHITECTURE_MANAGE, "read")
+        or has_action_capability(user, CapabilityCode.ARCHITECTURE_REVIEW, "read")
+    ):
+        return [], [], None
+    from governance.services import architecture as arch
+
+    elements_qs = apply_analysis_scope(
+        arch.with_definitions(arch.visible(user, ArchitectureElement))
+        .select_related("unit")
+        .exclude(state="RETIRED"),
+        selected_scope,
+        "unit_id",
+    )
+    relations_qs = apply_analysis_scope(
+        arch.with_definitions(arch.visible(user, ArchitectureRelation)).exclude(state="RETIRED"),
+        selected_scope,
+        "unit_id",
+    )
+    transitions_qs = apply_analysis_scope(
+        arch.visible(user, ArchitectureTransition)
+        .filter(scenario__plan_revision__state="APPROVED", realized_at__isnull=True)
+        .select_related("unit", "owner", "element", "scenario__plan_revision"),
+        selected_scope,
+        "unit_id",
+    )
+    elements = list(elements_qs)
+    relations = list(relations_qs)
+    open_transitions = list(transitions_qs)
+
+    layer_counts = Counter()
+    pending_elements_by_unit = Counter()
+    pending_relations = 0
+    overdue_by_unit = Counter()
+    transitions_by_unit = Counter()
+    priorities = []
+
+    for el in elements:
+        layer_counts[el.togaf_layer] += 1
+        if not arch.is_current(el):
+            pending_elements_by_unit[_unit_key(el.unit_id)] += 1
+        overdue = el.next_review < today
+        stale_source = bool(el.guiding_revision_id and not arch.source_in_force(el.guiding_revision))
+        if overdue:
+            overdue_by_unit[_unit_key(el.unit_id)] += 1
+        if overdue or el.next_review <= horizon or stale_source:
+            priorities.append(
+                _priority_item(
+                    identity=el.pk,
+                    domain="arquitetura-empresarial",
+                    title=f"{el.code} · {el.title}",
+                    unit=el.unit,
+                    state=gettext("Source not in force")
+                    if stale_source
+                    else gettext("Review overdue")
+                    if overdue
+                    else gettext("Review due soon"),
+                    url=reverse("management:architecture-detail", args=["elements", el.pk]),
+                    urgency=0 if overdue or stale_source else 1,
+                    due_date=el.next_review,
+                    assignees=[el.owner_id],
+                )
+            )
+    for rel in relations:
+        if not arch.is_current(rel):
+            pending_relations += 1
+    for tr in open_transitions:
+        transitions_by_unit[_unit_key(tr.unit_id)] += 1
+        priorities.append(
+            _priority_item(
+                identity=tr.pk,
+                domain="arquitetura-empresarial",
+                title=f"{tr.element.code} · {tr.title}",
+                unit=tr.unit,
+                state=gettext("Pending realization"),
+                url=reverse("management:architecture-detail", args=["transitions", tr.pk]),
+                urgency=1,
+                due_date=tr.scenario.plan_revision.end_date,
+                assignees=[tr.owner_id],
+            )
+        )
+
+    elements_url = reverse("management:architecture-list", args=["elements"])
+    relations_url = reverse("management:architecture-list", args=["relations"])
+    transitions_url = reverse("management:architecture-list", args=["transitions"])
+    pending_elements = sum(pending_elements_by_unit.values())
+    overdue_total = sum(overdue_by_unit.values())
+    open_transitions_total = len(open_transitions)
+    active_count = len(elements)
+
+    arch_kpis = [
+        {
+            "label": gettext("Architecture elements pending verification"),
+            "value": pending_elements,
+            "detail": ngettext(
+                "{value0} pending relationship", "{value0} pending relationships", pending_relations
+            ).format(value0=pending_relations),
+            "icon": "layers",
+            "tone": "attention" if pending_elements or pending_relations else "default",
+            "url": f"{elements_url}?pending=1",
+            "value_url": f"{elements_url}?pending=1",
+            "detail_url": f"{relations_url}?pending=1",
+            "format": "number",
+            "by_unit": pending_elements_by_unit,
+        },
+        {
+            "label": gettext("Overdue architecture reviews"),
+            "value": overdue_total,
+            "detail": ngettext(
+                "of {value0} active element", "of {value0} active elements", active_count
+            ).format(value0=f"{active_count}"),
+            "icon": "layers",
+            "tone": "attention" if overdue_total else "default",
+            "url": f"{elements_url}?pending=overdue",
+            "value_url": f"{elements_url}?pending=overdue",
+            "detail_url": f"{elements_url}?pending=active",
+            "format": "number",
+            "by_unit": overdue_by_unit,
+        },
+        {
+            "label": gettext("Approved architecture transitions"),
+            "value": open_transitions_total,
+            "detail": gettext("awaiting realization"),
+            "icon": "layers",
+            "tone": "attention" if open_transitions_total else "default",
+            "url": f"{transitions_url}?realized=approved",
+            "value_url": f"{transitions_url}?realized=approved",
+            "detail_url": f"{transitions_url}?realized=approved",
+            "format": "number",
+            "by_unit": transitions_by_unit,
+        },
+    ]
+
+    layer_tones = {
+        ArchitectureLayer.MOTIVATION: "neutral",
+        ArchitectureLayer.BUSINESS: "success",
+        ArchitectureLayer.DATA: "info",
+        ArchitectureLayer.APPLICATION: "warning",
+        ArchitectureLayer.TECHNOLOGY: "danger",
+    }
+    segments = _segments(
+        [
+            (value, str(label), layer_counts.get(value, 0), layer_tones[value])
+            for value, label in ArchitectureLayer.choices
+        ]
+    )
+    for segment in segments:
+        segment["url"] = f"{elements_url}?layer={segment['key']}&pending=active"
+    chart = _donut_chart(
+        segments,
+        url=f"{elements_url}?pending=active",
+        title=gettext("Architecture by TOGAF layer"),
+        eyebrow=gettext("Enterprise architecture"),
+        center=lambda total: npgettext("chart total", "element", "elements", total),
+        empty=gettext("No active architecture element in this scope."),
+    )
+    return arch_kpis, sorted(priorities, key=_priority_sort)[:SCOPE_PRIORITY_LIMIT], chart
 
 
 def _guiding_document_overview(*, access, selected_unit, today, user):
@@ -1995,6 +2160,11 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     guiding_document_total, guiding_documents, guiding_documents_attention, guiding_documents_by_unit = (
         _guiding_document_overview(access=access, selected_unit=selected_unit, today=today, user=user)
     )
+    arch_kpis, arch_priorities, arch_chart = (
+        _architecture_overview(horizon=horizon, selected_scope=selected_scope, today=today, user=user)
+        if section == "governance"
+        else ([], [], None)
+    )
 
     average_supplier_score, evaluations, supplier_actions_overdue = _supplier_evaluation_overview(
         horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
@@ -2053,6 +2223,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     )
     if section == "management":
         priorities += _overdue_period_priorities(visible_cycles, today=today)
+    priorities += arch_priorities
     priorities += _grc_decision_priorities(user, today=today, risk_policy=risk_policy)
 
     kpis = _dashboard_kpis(
@@ -2089,6 +2260,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         supplier_queryset=supplier_queryset,
     )
 
+    kpis += arch_kpis
     kpis += _overview_extra_kpis(
         average_supplier_score=average_supplier_score,
         changes_waiting=changes_waiting,
@@ -2214,7 +2386,8 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
                             eyebrow=gettext("Governance decisions"),
                             center=lambda total: npgettext("chart total", "decision", "decisions", total),
                             empty=gettext("No decision in this scope."),
-                        )
+                        ),
+                        **({"architecture_layers": arch_chart} if arch_chart else {}),
                     }
                     if section == "governance"
                     else {}

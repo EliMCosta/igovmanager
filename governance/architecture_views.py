@@ -1,22 +1,27 @@
 """Accessible table and form workspace for the institutional architecture repository."""
 
 import io
+from datetime import timedelta
 
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
-from django.http import Http404, HttpResponse, JsonResponse
+from django.db.models import Q
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from core.forms import person_label
 from core.list_filters import (
     PAGE_SIZE,
     choice_filter,
+    filter_options,
     filter_values,
     list_filter_context,
     search_filter,
@@ -48,17 +53,21 @@ def url(kind="elements", pk=None):
 
 def check_read(actor):
     service.require_module()
-    if not has_action_capability(actor, service.CAP, "read"):
+    if not (
+        has_action_capability(actor, service.CAP, "read")
+        or has_action_capability(actor, service.REVIEW, "read")
+    ):
         raise PermissionDenied
 
 
 def action_units(actor, action):
+    cap = service.REVIEW if action == "review" else service.CAP
     units = service.related(actor, OrganizationUnit)
     return units.filter(
         pk__in=[
             unit.pk
             for unit in units
-            if has_action_capability(actor, service.CAP, action, unit_id=str(unit.pk))
+            if has_action_capability(actor, cap, action, unit_id=str(unit.pk))
         ]
     )
 
@@ -94,14 +103,45 @@ def field_label(field):
         "plan_revision": _("Plan revision"),
         "element": _("Architecture element"),
         "action": _("Planning action"),
+        "addressed_gaps": _("Addressed gaps"),
         "release_stage": _("Accepted release stage"),
         "change": _("Implemented change"),
     }
     return labels.get(field.name, _(field.verbose_name))
 
 
-def record_form(model, actor, *args, **kwargs):
+CANONICAL_LINK_BY_KIND = {
+    "CAPABILITY": "capability",
+    "RESOURCE": "resource",
+    "VALUE_STREAM": "value_stream",
+    "PRINCIPLE": "guiding_revision",
+    "DECISION": "decision",
+}
+ALL_CANONICAL_LINK_FIELDS = ("capability", "resource", "value_stream", "guiding_revision", "decision")
+CONTEXT_IO_KINDS = {"CAPABILITY", "PROCESS", "PUBLIC_SERVICE", "VALUE_STREAM", "DATA", "INTERFACE"}
+
+
+def record_form(model, actor, *args, element_kind=None, **kwargs):
     model_fields = service.editable_fields(model)
+    instance = kwargs.get("instance")
+    active_kind = None
+    if model is m.ArchitectureElement:
+        if instance is not None and not instance._state.adding:
+            active_kind = instance.kind
+        elif element_kind in m.ArchitectureElement.Kind.values:
+            active_kind = element_kind
+        if active_kind:
+            keep_link = CANONICAL_LINK_BY_KIND.get(active_kind)
+            drop = {f for f in ALL_CANONICAL_LINK_FIELDS if f != keep_link}
+            if active_kind not in {"CAPABILITY", "PROCESS"}:
+                drop.add("parent")
+            if active_kind != "DATA":
+                drop.add("classification")
+            if active_kind not in {"DATA", "PUBLIC_SERVICE"}:
+                drop.add("authoritative_source")
+            if active_kind not in CONTEXT_IO_KINDS:
+                drop.update({"beneficiaries", "inputs", "outputs"})
+            model_fields = [name for name in model_fields if name not in drop]
     if model is m.ArchitectureTransition:
         model_fields = [name for name in model_fields if name != "target_attributes"]
     form_class = forms.modelform_factory(model, form=StyledModelForm, fields=model_fields)
@@ -116,42 +156,84 @@ def record_form(model, actor, *args, **kwargs):
         )
     if "description" in form.fields:
         form.fields["description"].label = _("Purpose and scope")
+    if model is m.ArchitectureTransition and "addressed_gaps" in form.fields:
+        form.fields["addressed_gaps"].queryset = service.visible(actor, m.ArchitectureElement).filter(
+            kind=m.ArchitectureElement.Kind.GAP
+        )
     for name in ("kind", "parent", "visibility"):
         if name in form.fields:
             form.fields[name].help_text = ""
             form.fields[name].description = ""
     if model is m.ArchitectureElement:
-        form.layout_sections = [
-            {
-                "title": _("Identity and evidence"),
-                "fields": [
-                    "unit",
-                    "owner",
-                    "title",
-                    "visibility",
-                    "kind",
-                    "code",
-                    "description",
-                    "source_evidence",
-                    "next_review",
-                ],
-            },
-            {
-                "title": _("Business context"),
-                "fields": ["beneficiaries", "inputs", "outputs", "parent", "objectives"],
-                "secondary": True,
-            },
-            {
-                "title": _("Data governance"),
-                "fields": ["classification", "authoritative_source"],
-                "secondary": True,
-            },
-            {
-                "title": _("Canonical links"),
-                "fields": ["capability", "resource", "value_stream", "guiding_revision", "decision"],
-                "secondary": True,
-            },
-        ]
+        if active_kind:
+            form.fields["kind"].initial = active_kind
+            if form.instance._state.adding:
+                form.fields["kind"].widget = forms.HiddenInput()
+            else:
+                form.fields["kind"].disabled = True
+            keep_link = CANONICAL_LINK_BY_KIND.get(active_kind)
+            if keep_link and keep_link in form.fields:
+                form.fields[keep_link].required = True
+            if active_kind == "DATA":
+                form.fields["classification"].required = True
+                form.fields["authoritative_source"].required = True
+            if active_kind == "PUBLIC_SERVICE":
+                form.fields["authoritative_source"].required = True
+                form.fields["authoritative_source"].label = _("Service Charter URL")
+            primary_fields = ["unit", "owner", "title", "visibility", "kind"]
+            if keep_link and keep_link in form.fields:
+                primary_fields.append(keep_link)
+            primary_fields.extend(["code", "description"])
+            if "classification" in form.fields:
+                primary_fields.append("classification")
+            if "authoritative_source" in form.fields:
+                primary_fields.append("authoritative_source")
+            primary_fields.extend(["source_evidence", "next_review"])
+            context_fields = [
+                name
+                for name in ("beneficiaries", "inputs", "outputs", "parent", "objectives")
+                if name in form.fields
+            ]
+            form.layout_sections = [
+                {"title": _("Identity and evidence"), "fields": primary_fields},
+                *(
+                    [{"title": _("Business context"), "fields": context_fields, "secondary": True}]
+                    if context_fields
+                    else []
+                ),
+            ]
+        else:
+            form.layout_sections = [
+                {
+                    "title": _("Identity and evidence"),
+                    "fields": [
+                        "unit",
+                        "owner",
+                        "title",
+                        "visibility",
+                        "kind",
+                        "code",
+                        "description",
+                        "source_evidence",
+                        "next_review",
+                    ],
+                },
+                {
+                    "title": _("Business context"),
+                    "fields": ["beneficiaries", "inputs", "outputs", "parent", "objectives"],
+                    "secondary": True,
+                },
+                {
+                    "title": _("Data governance"),
+                    "fields": ["classification", "authoritative_source"],
+                    "secondary": True,
+                },
+                {
+                    "title": _("Canonical links"),
+                    "fields": ["capability", "resource", "value_stream", "guiding_revision", "decision"],
+                    "secondary": True,
+                },
+            ]
     if model is m.ArchitectureTransition:
         target_fields = []
         for name in (
@@ -189,21 +271,93 @@ def workspace(request, kind="elements"):
     service.require_module()
     model, title = resource(kind)
     rows = service.visible(request.user, model)
+    if kind == "elements":
+        rows = rows.select_related("unit", "owner", "resource")
+    elif kind == "relations":
+        rows = rows.select_related("unit", "owner", "source", "target")
+    elif kind == "snapshots":
+        rows = rows.select_related("unit", "owner", "captured_by")
+    elif kind == "scenarios":
+        rows = rows.select_related("unit", "owner", "plan_revision__plan__cycle", "baseline")
+    elif kind == "transitions":
+        rows = rows.select_related("unit", "owner", "scenario__plan_revision", "element", "action")
     query = request.GET.get("q", "").strip()
     if query:
-        rows = rows.filter(title__icontains=query)
-    domain = request.GET.get("domain", "") if kind == "elements" else ""
+        if kind == "elements":
+            rows = rows.filter(Q(title__icontains=query) | Q(code__icontains=query))
+        else:
+            rows = rows.filter(title__icontains=query)
+    layer_values = (
+        filter_values(request.GET, "layer", allowed=m.ArchitectureLayer.values) if kind == "elements" else []
+    )
+    domain_values = (
+        filter_values(request.GET, "domain", allowed=m.ArchitectureElement.Kind.values)
+        if kind == "elements"
+        else []
+    )
     pending = request.GET.get("pending", "") if kind in {"elements", "relations"} else ""
-    if domain:
-        rows = rows.filter(
-            kind__in=filter_values(request.GET, "domain", allowed=m.ArchitectureElement.Kind.values)
+    realized = request.GET.get("realized", "") if kind == "transitions" else ""
+    today = timezone.localdate()
+    if layer_values:
+        rows = filter_options(
+            rows, request.GET, "layer", "", service.filter_by_layer, allowed=m.ArchitectureLayer.values
         )
-    if pending:
-        rows = rows.filter(
-            pk__in=[row.pk for row in service.with_definitions(rows) if not service.is_current(row)]
-        )
-    domains = m.ArchitectureElement.Kind.choices
+    if domain_values:
+        rows = rows.filter(kind__in=domain_values)
     pending_choices = [("1", _("Pending verification or reconciliation"))]
+    if kind == "elements":
+        pending_choices += [("active", _("Active elements")), ("overdue", _("Review overdue"))]
+    if pending == "1":
+        active_rows = service.with_definitions(rows.exclude(state="RETIRED"))
+        rows = rows.filter(pk__in=[row.pk for row in active_rows if not service.is_current(row)])
+    elif kind == "elements" and pending == "active":
+        rows = rows.exclude(state="RETIRED")
+    elif kind == "elements" and pending == "overdue":
+        rows = rows.exclude(state="RETIRED").filter(next_review__lt=today)
+    else:
+        pending = ""
+    if realized == "1":
+        rows = rows.filter(realized_at__isnull=False)
+    elif realized == "0":
+        rows = rows.filter(realized_at__isnull=True)
+    elif realized == "approved":
+        rows = rows.filter(scenario__plan_revision__state="APPROVED", realized_at__isnull=True)
+    else:
+        realized = ""
+    layers = m.ArchitectureLayer.choices
+    domains = m.ArchitectureElement.Kind.choices
+    realized_choices = [
+        ("0", _("Pending realization")),
+        ("1", _("Realized")),
+        ("approved", _("Approved and pending realization")),
+    ]
+    page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
+    if kind == "elements":
+        for row in page.object_list:
+            row.review_overdue = row.state != "RETIRED" and row.next_review < today
+    elif kind == "snapshots":
+        for row in page.object_list:
+            content = row.content or {}
+            row.element_count = len(content.get("elements", [])) if "elements" in content else 1
+            row.relation_count = len(content.get("relations", []))
+            row.is_baseline = "elements" in content
+    elif kind == "scenarios":
+        visible_transitions = list(
+            service.visible(request.user, m.ArchitectureTransition).filter(
+                scenario_id__in=[row.pk for row in page.object_list]
+            )
+        )
+        for row in page.object_list:
+            sc_transitions = [t for t in visible_transitions if t.scenario_id == row.pk]
+            row.total_transitions = len(sc_transitions)
+            row.realized_transitions = sum(1 for t in sc_transitions if t.realized_at)
+    review_units = action_units(request.user, "review")
+    can_review = review_units.exists()
+    review_unit_ids = set(review_units.values_list("pk", flat=True)) if can_review else set()
+    if kind in {"elements", "relations"}:
+        for row in page.object_list:
+            row.can_bulk_verify = row.state != "RETIRED" and row.unit_id in review_unit_ids
+    can_create_unit = action_units(request.user, "create").exists()
     return render(
         request,
         "management/architecture_list.html",
@@ -212,29 +366,53 @@ def workspace(request, kind="elements"):
             "kind": kind,
             "query": query,
             "resources": service.RESOURCES,
-            "page_obj": (page := Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))),
+            "page_obj": page,
+            "health": service.architecture_health(request.user) if kind == "elements" else None,
             **list_filter_context(
                 clear_url=reverse("management:architecture-list", args=[kind]),
                 total=page.paginator.count,
                 filter_id="architecture-filters",
                 controls=[
                     search_filter("q", _("Search"), query),
-                    *([choice_filter("domain", _("Domain"), domain, domains)] if kind == "elements" else []),
                     *(
-                        [choice_filter("pending", _("Status"), pending, pending_choices)]
+                        [choice_filter("layer", _("TOGAF layer"), layer_values, layers)]
+                        if kind == "elements"
+                        else []
+                    ),
+                    *(
+                        [choice_filter("domain", _("Domain"), domain_values, domains)]
+                        if kind == "elements"
+                        else []
+                    ),
+                    *(
+                        [choice_filter("pending", _("Status"), pending, pending_choices, multiple=False)]
                         if kind in {"elements", "relations"}
+                        else []
+                    ),
+                    *(
+                        [
+                            choice_filter(
+                                "realized", _("Realization"), realized, realized_choices, multiple=False
+                            )
+                        ]
+                        if kind == "transitions"
                         else []
                     ),
                 ],
                 active_labels=[
                     _("search: “{value0}”").format(value0=query) if query else None,
-                    dict(domains).get(domain),
+                    *(dict(layers).get(value) for value in layer_values),
+                    *(dict(domains).get(value) for value in domain_values),
                     dict(pending_choices).get(pending),
+                    dict(realized_choices).get(realized),
                 ],
             ),
-            "can_create": kind != "snapshots" and action_units(request.user, "create").exists(),
-            "can_read": has_action_capability(request.user, service.CAP, "read"),
-            "can_capture": action_units(request.user, "review").exists(),
+            "can_create": kind != "snapshots" and can_create_unit,
+            "can_sync": kind == "elements" and can_create_unit,
+            "can_verify_bulk": kind in {"elements", "relations"} and can_review,
+            "can_read": has_action_capability(request.user, service.CAP, "read")
+            or has_action_capability(request.user, service.REVIEW, "read"),
+            "can_capture": can_review,
             "can_import": action_units(request.user, "import").exists(),
             "can_export": service.can_export(request.user),
         },
@@ -254,18 +432,25 @@ def edit(request, kind, pk=None):
         if not action_units(request.user, "create").exists():
             raise PermissionDenied
         item = model(owner=request.user)
-    form = record_form(model, request.user, request.POST or None, instance=item)
+    selected_kind = None
+    if model is m.ArchitectureElement and not pk:
+        candidate = (request.POST.get("kind") or request.GET.get("kind") or "").strip()
+        if candidate in m.ArchitectureElement.Kind.values:
+            selected_kind = candidate
+    form = record_form(model, request.user, request.POST or None, instance=item, element_kind=selected_kind)
     # A solution assessment links here to create its target scenario and expects to come back.
     back = request.GET.get("next", "")
     if not url_has_allowed_host_and_scheme(back, {request.get_host()}, require_https=request.is_secure()):
         back = ""
     if not pk:
-        for name in ("plan_revision", "unit"):
+        for name in ("plan_revision", "unit", "scenario", "element"):
             if name in form.fields and request.GET.get(name):
                 form.initial[name] = request.GET[name]
     if request.method == "POST" and form.is_valid():
         try:
             values = form.cleaned_data.copy()
+            if model is m.ArchitectureElement and pk:
+                values.pop("kind", None)
             if model is m.ArchitectureTransition:
                 values["target_attributes"] = {}
                 for name in list(values):
@@ -284,11 +469,28 @@ def edit(request, kind, pk=None):
                 # The assessment that asked for it comes back with it chosen (R3-PLAN-10).
                 if back:
                     back += ("&" if "?" in back else "?") + f"scenario={item.pk}"
+            else:
+                messages.success(request, _("Architecture record saved."))
             return redirect(back or url(kind, item.pk))
+    heading_choice = None
+    if model is m.ArchitectureElement and not pk:
+        heading_choice = {
+            "name": "kind",
+            "label": _("Domain"),
+            "value": selected_kind or "",
+            "choices": m.ArchitectureElement.Kind.choices,
+        }
     return render(
         request,
         "management/form.html",
-        {"title": title, "form": form, "item": item, "kind": kind, "cancel_url": back or url(kind, pk)},
+        {
+            "title": title,
+            "form": form,
+            "item": item,
+            "kind": kind,
+            "heading_choice": heading_choice,
+            "cancel_url": back or url(kind, pk),
+        },
     )
 
 
@@ -390,11 +592,13 @@ def detail(request, kind, pk):
     can_edit = kind != "snapshots" and has_action_capability(
         request.user, service.CAP, "update", unit_id=str(item.unit_id)
     )
+    can_delete = service.can_delete_draft(request.user, item)
     can_verify = (
         kind in {"elements", "relations"}
         and item.state != "RETIRED"
         and has_action_capability(request.user, service.REVIEW, "review", unit_id=str(item.unit_id))
     )
+    can_retire_element = kind == "elements" and service.can_retire_element(request.user, item)
     can_realize = (
         kind == "transitions"
         and not item.realized_at
@@ -403,6 +607,61 @@ def detail(request, kind, pk):
     next_action, workflow_steps = _architecture_next_action(
         kind, item, current=current, can_verify=can_verify, can_realize=can_realize
     )
+    scenario_transitions = (
+        list(
+            service.visible(request.user, m.ArchitectureTransition)
+            .filter(scenario=item)
+            .select_related("element", "action")
+            .prefetch_related("addressed_gaps")
+        )
+        if kind == "scenarios"
+        else []
+    )
+    visible_element_ids = (
+        set(service.visible(request.user, m.ArchitectureElement).values_list("pk", flat=True))
+        if kind == "scenarios"
+        else set()
+    )
+    comparison = [
+        {
+            "transition": row,
+            "addressed_gaps": [gap for gap in row.addressed_gaps.all() if gap.pk in visible_element_ids],
+            "current": next(
+                (
+                    e.get("definition", {})
+                    for e in item.baseline.content.get("elements", [])
+                    if e["id"] == str(row.element_id)
+                ),
+                {},
+            ),
+        }
+        for row in scenario_transitions
+    ]
+    scenario_progress = None
+    if kind == "scenarios":
+        total = len(scenario_transitions)
+        realized_count = sum(1 for row in scenario_transitions if row.realized_at)
+        scenario_progress = {
+            "total": total,
+            "realized": realized_count,
+            "percent": round((realized_count / total) * 100) if total else 0,
+            "can_add_transition": item.plan_revision.state in {"DRAFT", "RETURNED"}
+            and has_action_capability(request.user, service.CAP, "create", unit_id=str(item.unit_id)),
+        }
+    gap_context = None
+    if kind == "elements" and item.kind == m.ArchitectureElement.Kind.GAP:
+        gap_context = {
+            "affected": list(
+                service.visible(request.user, m.ArchitectureRelation)
+                .filter(source=item, kind="AFFECTS")
+                .select_related("target")
+            ),
+            "transitions": list(
+                service.visible(request.user, m.ArchitectureTransition)
+                .filter(addressed_gaps=item)
+                .select_related("scenario", "element")
+            ),
+        }
     return render(
         request,
         "management/architecture_detail.html",
@@ -414,27 +673,177 @@ def detail(request, kind, pk):
             "current": current,
             "impact": service.impact(request.user, item) if kind == "elements" else None,
             "snapshot": item.content if kind == "snapshots" else None,
-            "comparison": [
-                {
-                    "transition": row,
-                    "current": next(
-                        (
-                            e.get("definition", {})
-                            for e in item.baseline.content.get("elements", [])
-                            if e["id"] == str(row.element_id)
-                        ),
-                        {},
-                    ),
-                }
-                for row in service.visible(request.user, m.ArchitectureTransition).filter(scenario=item)
-            ]
-            if kind == "scenarios"
-            else [],
+            "comparison": comparison,
+            "scenario_progress": scenario_progress,
+            "gap_context": gap_context,
             "can_edit": can_edit,
+            "can_delete": can_delete,
             "can_verify": can_verify,
+            "can_retire_element": can_retire_element,
             "can_realize": can_realize,
             "next_action": next_action,
             "workflow_steps": workflow_steps,
+        },
+    )
+
+
+@login_required
+def delete_record(request, kind, pk):
+    check_read(request.user)
+    model, _title = resource(kind)
+    if kind == "snapshots":
+        raise Http404
+    item = get_object_or_404(service.visible(request.user, model), pk=pk)
+    if not service.can_delete_draft(request.user, item):
+        raise PermissionDenied
+    if request.method == "POST":
+        try:
+            service.delete_draft(request.user, item, request.POST.get("reason", ""))
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+            return redirect(url(kind, item.pk))
+        messages.success(request, _("Draft architecture record deleted."))
+        return redirect(url(kind))
+    return render(
+        request,
+        "management/confirm_action.html",
+        {
+            "title": _("Delete draft"),
+            "description": str(item),
+            "warning": _(
+                "This permanently removes this unverified draft record. Verified or referenced records cannot be deleted."
+            ),
+            "submit_label": _("Delete draft"),
+            "cancel_url": url(kind, item.pk),
+            "item": item,
+        },
+    )
+
+
+@login_required
+def bulk_verify_view(request, kind):
+    check_read(request.user)
+    if kind not in {"elements", "relations"}:
+        raise Http404
+    model, _title = resource(kind)
+    review_units = action_units(request.user, "review")
+    if not review_units.exists():
+        raise PermissionDenied
+    selected_ids = request.POST.getlist("ids") if request.method == "POST" else request.GET.getlist("ids")
+    if not selected_ids:
+        messages.warning(request, _("Select at least one record to verify."))
+        return redirect(url(kind))
+    uuid_field = forms.UUIDField()
+    try:
+        selection = list(dict.fromkeys(uuid_field.clean(pk) for pk in selected_ids))
+    except ValidationError as exc:
+        return HttpResponseBadRequest(" ".join(exc.messages), content_type="text/plain")
+    selected_records = list(
+        service.visible(request.user, model).filter(pk__in=selection).order_by("title", "pk")
+    )
+    if len(selected_records) != len(selection):
+        messages.warning(request, _("Some selected records are unavailable. Select the records again."))
+        return redirect(url(kind))
+    review_unit_ids = set(review_units.values_list("pk", flat=True))
+    if any(record.unit_id not in review_unit_ids for record in selected_records):
+        raise PermissionDenied
+
+    class BulkVerifyForm(CommandForm):
+        evidence = forms.CharField(
+            label=_("Shared verification evidence"), widget=forms.Textarea(attrs={"rows": 3})
+        )
+
+    form = BulkVerifyForm(request.POST if request.POST.get("confirm") else None)
+    if request.method == "POST" and request.POST.get("confirm") and form.is_valid():
+        try:
+            verified = service.bulk_verify(
+                request.user,
+                model,
+                selection,
+                form.cleaned_data["evidence"],
+            )
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            count = len(verified)
+            messages.success(
+                request,
+                ngettext(
+                    "%(count)d architecture record verified.",
+                    "%(count)d architecture records verified.",
+                    count,
+                )
+                % {"count": count},
+            )
+            return redirect(url(kind))
+    return render(
+        request,
+        "management/architecture_bulk_verify.html",
+        {
+            "title": _("Bulk verify"),
+            "kind": kind,
+            "form": form,
+            "records": selected_records,
+            "cancel_url": url(kind),
+        },
+    )
+
+
+@login_required
+def sync_catalog(request):
+    check_read(request.user)
+    units = action_units(request.user, "create")
+    if not units.exists():
+        raise PermissionDenied
+    try:
+        unit_id = forms.UUIDField(required=False).clean(request.POST.get("unit") or request.GET.get("unit"))
+    except ValidationError as exc:
+        return HttpResponseBadRequest(" ".join(exc.messages), content_type="text/plain")
+    selected_unit = units.filter(pk=unit_id).first() if unit_id else units.first()
+    if unit_id and selected_unit is None:
+        raise PermissionDenied
+    candidates = service.catalog_sync_candidates(request.user, selected_unit) if selected_unit else []
+    default_review = (timezone.localdate() + timedelta(days=180)).isoformat()
+    next_review_raw = request.POST.get("next_review") or default_review
+    errors = []
+    if request.method == "POST" and request.POST.get("confirm"):
+        selected_keys = request.POST.getlist("items")
+        try:
+            parsed_review = forms.DateField().clean(next_review_raw)
+            created = service.sync_from_catalog(
+                request.user, selected_unit, selected_keys, next_review=parsed_review
+            )
+        except ValidationError as exc:
+            errors = exc.messages
+        else:
+            count = len(created)
+            messages.success(
+                request,
+                ngettext(
+                    "%(count)d element imported from the institutional catalogs as draft.",
+                    "%(count)d elements imported from the institutional catalogs as drafts.",
+                    count,
+                )
+                % {"count": count},
+            )
+            return redirect(url("elements"))
+    grouped = []
+    for layer in m.ArchitectureLayer.values:
+        items = [row for row in candidates if row["layer"] == layer]
+        if items:
+            grouped.append({"layer": layer, "label": m.ArchitectureLayer(layer).label, "items": items})
+    return render(
+        request,
+        "management/architecture_sync.html",
+        {
+            "title": _("Import from catalogs"),
+            "units": units,
+            "selected_unit": selected_unit,
+            "grouped_candidates": grouped,
+            "candidate_total": len(candidates),
+            "next_review": next_review_raw,
+            "errors": errors,
+            "cancel_url": url("elements"),
         },
     )
 
@@ -446,6 +855,7 @@ def command(request, operation, kind="elements", pk=None):
     supported = {
         ("verify", "elements"),
         ("verify", "relations"),
+        ("retire", "elements"),
         ("retire", "relations"),
         ("realize", "transitions"),
     }
@@ -489,6 +899,8 @@ def command(request, operation, kind="elements", pk=None):
                 return redirect(url("snapshots", result.pk))
             if operation == "verify" and kind in {"elements", "relations"}:
                 service.verify(request.user, item, **form.cleaned_data)
+            elif operation == "retire" and kind == "elements":
+                service.retire_element(request.user, item, **form.cleaned_data)
             elif operation == "retire" and kind == "relations":
                 service.retire_relation(request.user, item, **form.cleaned_data)
             elif operation == "realize" and kind == "transitions":
@@ -584,14 +996,25 @@ def import_records(request):
 
 def matrices_data(actor):
     """What the matrices page renders, in the actor's scope; the page and its API share it."""
-    repository = service.repository(actor)
-    relations = [
-        row
-        for row in service.with_definitions(
-            service.visible(actor, m.ArchitectureRelation).filter(state="VERIFIED")
-        )
-        if service.is_current(row)
-    ]
+    elements = list(
+        service.with_definitions(service.visible(actor, m.ArchitectureElement)).select_related("parent")
+    )
+    all_relations = list(service.with_definitions(service.visible(actor, m.ArchitectureRelation)))
+    scenarios = list(
+        service.visible(actor, m.ArchitectureScenario)
+        .select_related("plan_revision__plan__cycle", "baseline")
+        .order_by("title", "pk")
+    )
+    transitions = list(
+        service.visible(actor, m.ArchitectureTransition)
+        .select_related("scenario__plan_revision", "element", "action")
+        .prefetch_related("addressed_gaps")
+    )
+    health = service.architecture_health(
+        actor, elements=elements, relations=all_relations, transitions=transitions
+    )
+    repository = {"pending": health["pending_total"]}
+    relations = [row for row in all_relations if row.state == "VERIFIED" and service.is_current(row)]
     supported = {}
     for relation in relations:
         if relation.kind == "SUPPORTED_BY":
@@ -612,7 +1035,6 @@ def matrices_data(actor):
         if row.kind == "SUPPORTED_BY" and len(supported[row.source_id]) > 1
     ]
     duplicates = list({row["process"].pk: row for row in duplicates}.values())
-    elements = list(service.visible(actor, m.ArchitectureElement).select_related("parent"))
     visible_ids = {element.pk for element in elements}
     for element in elements:
         element.visible_parent = (
@@ -620,13 +1042,58 @@ def matrices_data(actor):
             if element.parent_id in visible_ids
             else (_("Restricted") if element.parent_id else "")
         )
+    principles = [
+        {
+            "element": el,
+            "source_in_force": service.source_in_force(el.guiding_revision)
+            if el.guiding_revision_id
+            else False,
+            "governed_count": sum(1 for r in relations if r.kind == "GOVERNED_BY" and r.target_id == el.pk),
+        }
+        for el in elements
+        if el.kind == m.ArchitectureElement.Kind.PRINCIPLE and el.state != "RETIRED"
+    ]
+    roadmap = []
+    for scenario in scenarios:
+        sc_transitions = [t for t in transitions if t.scenario_id == scenario.pk]
+        total = len(sc_transitions)
+        realized = sum(1 for t in sc_transitions if t.realized_at)
+        gaps = list(
+            {
+                gap.pk: gap for t in sc_transitions for gap in t.addressed_gaps.all() if gap.pk in visible_ids
+            }.values()
+        )
+        roadmap.append(
+            {
+                "scenario": scenario,
+                "realized_count": realized,
+                "total_count": total,
+                "progress_percent": round((realized / total) * 100) if total else 0,
+                "addressed_gaps": gaps,
+            }
+        )
+    togaf_legend = [
+        (m.ArchitectureLayer.MOTIVATION, _("Diamond"), m.ArchitectureLayer.MOTIVATION.label),
+        (m.ArchitectureLayer.BUSINESS, _("Hexagon"), m.ArchitectureLayer.BUSINESS.label),
+        (m.ArchitectureLayer.DATA, _("Cylinder"), m.ArchitectureLayer.DATA.label),
+        (m.ArchitectureLayer.APPLICATION, _("Rounded rectangle"), m.ArchitectureLayer.APPLICATION.label),
+        (m.ArchitectureLayer.TECHNOLOGY, _("Octagon"), m.ArchitectureLayer.TECHNOLOGY.label),
+    ]
     return {
         "repository": repository,
+        "health": health,
         "coverage": coverage,
         "public_services": public_services,
         "duplicates": duplicates,
         "data_flows": [row for row in relations if row.kind in {"USES", "PRODUCES"}],
-        "relations": service.visible(actor, m.ArchitectureRelation).select_related("source", "target"),
+        "integrations": [row for row in relations if row.kind == "INTEGRATES"],
+        "governance_traceability": [
+            row for row in relations if row.kind in {"GOVERNED_BY", "SATISFIES", "DECIDED_BY", "AFFECTS"}
+        ],
+        "principles": principles,
+        "roadmap": roadmap,
+        "togaf_legend": togaf_legend,
+        "relations": all_relations,
         "elements": elements,
     }
 
@@ -637,7 +1104,7 @@ def matrices(request):
     return render(
         request,
         "management/architecture_matrices.html",
-        {"title": _("Architecture coverage and dependencies"), **matrices_data(request.user)},
+        {"title": _("TOGAF views and matrices"), **matrices_data(request.user)},
     )
 
 
@@ -654,7 +1121,20 @@ def graph_data(actor):
         )
     )
     return {
-        "nodes": [{"data": {"id": str(row.pk), "label": row.title, "kind": row.kind}} for row in elements],
+        "nodes": [
+            {
+                "data": {
+                    "id": str(row.pk),
+                    "label": row.title,
+                    "kind": row.kind,
+                    "kind_label": str(row.get_kind_display()),
+                    "layer": row.togaf_layer,
+                    "layer_label": str(row.get_togaf_layer_display()),
+                    "url": reverse("management:architecture-detail", args=["elements", row.pk]),
+                }
+            }
+            for row in elements
+        ],
         "edges": [
             {
                 "data": {

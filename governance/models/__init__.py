@@ -43,6 +43,7 @@ from governance.acquisition_models import (  # noqa: F401
 )
 from governance.architecture_models import (  # noqa: F401
     ArchitectureElement,
+    ArchitectureLayer,
     ArchitectureRelation,
     ArchitectureScenario,
     ArchitectureSnapshot,

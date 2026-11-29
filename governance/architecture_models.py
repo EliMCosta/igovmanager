@@ -15,6 +15,21 @@ from governance.release_models import ValidatedRecord
 from governance.topology_models import NodeKind
 
 
+class ArchitectureLayer(models.TextChoices):
+    MOTIVATION = "MOTIVATION", _("Motivation and governance")
+    BUSINESS = "BUSINESS", _("Business")
+    DATA = "DATA", _("Data")
+    APPLICATION = "APPLICATION", _("Application")
+    TECHNOLOGY = "TECHNOLOGY", _("Technology")
+
+
+APPLICATION_RESOURCE_NODE_KINDS = frozenset(
+    {NodeKind.APPLICATION, NodeKind.PRODUCT, NodeKind.BUSINESS_SERVICE}
+)
+MOTIVATION_ELEMENT_KINDS = frozenset({"PRINCIPLE", "REQUIREMENT", "DECISION", "GAP"})
+BUSINESS_ELEMENT_KINDS = frozenset({"VALUE_STREAM", "CAPABILITY", "PUBLIC_SERVICE", "PROCESS"})
+
+
 class ArchitectureRecord(ValidatedRecord):
     unit = models.ForeignKey("core.OrganizationUnit", on_delete=models.PROTECT)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
@@ -103,6 +118,25 @@ class ArchitectureElement(ArchitectureRecord):
     class Meta(ArchitectureRecord.Meta):
         constraints = [models.UniqueConstraint(fields=["unit", "code"], name="architecture_element_code")]
 
+    @property
+    def togaf_layer(self) -> str:
+        if self.kind in MOTIVATION_ELEMENT_KINDS:
+            return ArchitectureLayer.MOTIVATION
+        if self.kind in BUSINESS_ELEMENT_KINDS:
+            return ArchitectureLayer.BUSINESS
+        if self.kind == self.Kind.DATA:
+            return ArchitectureLayer.DATA
+        if self.kind == self.Kind.INTERFACE:
+            return ArchitectureLayer.APPLICATION
+        if self.kind == self.Kind.RESOURCE:
+            if self.resource_id and self.resource.kind in APPLICATION_RESOURCE_NODE_KINDS:
+                return ArchitectureLayer.APPLICATION
+            return ArchitectureLayer.TECHNOLOGY
+        return ArchitectureLayer.MOTIVATION
+
+    def get_togaf_layer_display(self):
+        return ArchitectureLayer(self.togaf_layer).label
+
     def clean(self):
         super().clean()
         expected = {
@@ -130,7 +164,12 @@ class ArchitectureElement(ArchitectureRecord):
             )
         if self.kind == "PRINCIPLE" and not self.guiding_revision_id:
             raise ValidationError(_("Link the guiding document for this principle."))
-        if self.guiding_revision_id and self.guiding_revision.state not in {"APPROVED", "SUPERSEDED"}:
+        # A retired principle may keep a revoked source: retiring it is how the stale link is resolved.
+        if (
+            self.guiding_revision_id
+            and self.state != "RETIRED"
+            and self.guiding_revision.state not in {"APPROVED", "SUPERSEDED"}
+        ):
             raise ValidationError(_("Select an approved guiding document revision."))
         if self.parent_id:
             if self.kind not in {"CAPABILITY", "PROCESS"} or self.parent.kind != self.kind:
@@ -174,6 +213,7 @@ class ArchitectureRelation(ArchitectureRecord):
             ("SATISFIES", _("Satisfies requirement")),
             ("DECIDED_BY", _("Governed by decision")),
             ("ALIGNED_WITH", _("Aligned with IT process")),
+            ("AFFECTS", _("Gap affects element")),
         ],
     )
     rationale = models.TextField(_("Meaning and evidence"))
@@ -212,6 +252,7 @@ class ArchitectureRelation(ArchitectureRecord):
             "SATISFIES": ({"PROCESS", "RESOURCE", "INTERFACE"}, {"REQUIREMENT"}),
             "DECIDED_BY": (set(ArchitectureElement.Kind.values), {"DECISION"}),
             "ALIGNED_WITH": ({"PROCESS"}, {"RESOURCE"}),
+            "AFFECTS": ({"GAP"}, set(ArchitectureElement.Kind.values) - {"GAP"}),
         }
         pair = allowed.get(self.kind)
         if (
@@ -316,6 +357,12 @@ class ArchitectureTransition(ArchitectureRecord):
         ],
     )
     target_definition = models.TextField(_("Expected change and acceptance criteria"))
+    addressed_gaps = models.ManyToManyField(
+        ArchitectureElement,
+        blank=True,
+        related_name="addressing_transitions",
+        verbose_name=_("Addressed gaps"),
+    )
     target_attributes = models.JSONField(
         _("Target metadata"),
         default=dict,

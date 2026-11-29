@@ -4,195 +4,395 @@
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
+    <p class="page-header-eyebrow">{% translate "Enterprise architecture" %} · TOGAF ADM</p>
     <h1>{{ title }}</h1>
     <p class="page-header-description">{% translate "Only records visible in your scope are included. Unverified relationships do not establish confirmed coverage." %}</p>
   </div>
   <a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:architecture' %}{% endscope_link %}">{% translate "Architecture repository" %}</a>
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
-<p>{% translate "Pending verification or reconciliation" %}: {{ repository.pending }}</p>
+
+<section class="panel mb-4" aria-label="{% translate 'Architecture health scorecard' %}">
+  <h2>{% translate "TOGAF architecture health" %}</h2>
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
+    <div class="border rounded p-3">
+      <div class="text-sm text-muted">{% translate "Verified / active elements" %}</div>
+      <div class="text-xl font-semibold">{{ health.verified_current }} / {{ health.total_active }}</div>
+    </div>
+    <div class="border rounded p-3">
+      <div class="text-sm text-muted">{% translate "Pending verification or reconciliation" %}</div>
+      <div class="text-xl font-semibold">{{ repository.pending }}</div>
+    </div>
+    <div class="border rounded p-3">
+      <div class="text-sm text-muted">{% translate "Overdue reviews" %}</div>
+      <div class="text-xl font-semibold">{{ health.overdue_reviews }}</div>
+    </div>
+    <div class="border rounded p-3">
+      <div class="text-sm text-muted">{% translate "Unaddressed gaps" %}</div>
+      <div class="text-xl font-semibold">{{ health.unaddressed_gaps|length }}</div>
+    </div>
+  </div>
+  <div class="flex flex-wrap gap-2 text-sm">
+    {% for layer in health.layers %}
+    <a class="ui-badge" href="{% scope_link %}{% url 'management:architecture-list' 'elements' %}?layer={{ layer.key }}&amp;pending=active{% endscope_link %}">{{ layer.label }}: {{ layer.count }}</a>
+    {% endfor %}
+  </div>
+</section>
+
 <section class="panel mb-4">
-  <h2>{% translate "Verified enterprise relationships" %}</h2>
-  <p>{% translate "The graph is limited to 500 visible verified elements. The tables below provide keyboard access to the records." %}</p>
+  <div class="panel-heading">
+    <div>
+      <h2>{% translate "Verified enterprise landscape (BDAT)" %}</h2>
+      <p class="text-sm text-muted mb-0">{% translate "The graph is limited to 500 visible verified elements. Filter by TOGAF layer or use the matrices below for keyboard access." %}</p>
+    </div>
+    <span class="graph-loading inline-flex items-center gap-2" data-graph-loading role="status"><span class="ui-spinner" aria-hidden="true"></span> {% translate "Loading" %}</span>
+  </div>
+  <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+    <fieldset class="flex flex-wrap gap-3 border-0 p-0 m-0">
+      <legend class="sr-only">{% translate "Filter by TOGAF layer" %}</legend>
+      {% for key, shape, label in togaf_legend %}
+      <label class="inline-flex items-center gap-1 text-sm">
+        <input class="ui-choice" type="checkbox" value="{{ key }}" data-graph-layer-filter checked>
+        <span>{{ label }}</span>
+      </label>
+      {% endfor %}
+    </fieldset>
+    <div class="flex flex-wrap gap-2" data-graph-controls hidden>
+      <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-zoom="1.25">{% translate "Zoom in" %}</button>
+      <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-zoom="0.8">{% translate "Zoom out" %}</button>
+      <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-fit>{% translate "Fit graph" %}</button>
+    </div>
+  </div>
   <div id="topology-graph" class="topology-graph architecture-graph" data-fit-on-resize="true" data-graph-url="{% url 'management:architecture-graph' %}" role="img" aria-label="{% translate 'Verified enterprise relationships' %}" aria-busy="true">
   </div>
-  <p id="graph-status" role="status">
-  </p>
+  <p id="graph-status" class="text-sm text-muted mt-2" role="status"></p>
+  <details class="mt-3">
+    <summary>{% translate "Graph legend" %}</summary>
+    <ul class="ui-list mt-2 mb-0">
+      {% for key, shape, label in togaf_legend %}
+      <li class="ui-list-item">{{ shape }}: {{ label }}</li>
+      {% endfor %}
+    </ul>
+  </details>
 </section>
+
 <section class="panel mb-4">
-  <h2>{% translate "Capability and process hierarchy" %}</h2>
-  <div class="ui-table-scroll operational-table" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Hierarchy' %}">
-    <table class="ui-table">
-      <thead>
-        <tr>
-          <th scope="col">{% translate "Element" %}</th>
-          <th scope="col">{% translate "Domain" %}</th>
-          <th scope="col">{% translate "Parent" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for element in elements %}
-        <tr>
-          <td data-label="{% translate 'Element' %}">
-            <a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' element.pk %}{% endscope_link %}">{{ element }}</a>
-          </td>
-          <td data-label="{% translate 'Domain' %}">{{ element.get_kind_display }}</td>
-          <td data-label="{% translate 'Parent' %}">{{ element.visible_parent|default:'—' }}</td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="3">{% translate "No visible architecture elements." %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <h2>{% translate "Phase B · Business architecture (Capabilities, services and processes)" %}</h2>
+  {% if health.unmapped_capabilities or health.unmapped_processes %}
+  <div class="ui-alert ui-alert-warning mb-3">
+    {% if health.unmapped_capabilities %}
+    <p class="mb-1"><strong>{% translate "Capabilities or public services without verified realizing process" %} ({{ health.unmapped_capabilities|length }}):</strong> {% for el in health.unmapped_capabilities %}<a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' el.pk %}{% endscope_link %}">{{ el }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+    {% if health.unmapped_processes %}
+    <p class="mb-0"><strong>{% translate "Business processes without verified supporting resource" %} ({{ health.unmapped_processes|length }}):</strong> {% for el in health.unmapped_processes %}<a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' el.pk %}{% endscope_link %}">{{ el }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
   </div>
-</section>
-<section class="panel mb-4">
-  <h2>{% translate "Capability–process–application coverage" %}</h2>
+  {% endif %}
   <details class="mt-2"{% if coverage %} open{% endif %}>
-    <summary>{% translate "Show matrix" %} ({{ coverage|length }})</summary>
-  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Coverage matrix' %}">
-    <table class="ui-table">
-      <thead>
-        <tr>
-          <th scope="col">{% translate "Capability" %}</th>
-          <th scope="col">{% translate "Process" %}</th>
-          <th scope="col">{% translate "Supporting resources" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in coverage %}
-        <tr>
-          <td data-label="{% translate 'Capability' %}">{{ row.capability }}</td>
-          <td data-label="{% translate 'Process' %}">{{ row.process }}</td>
-          <td data-label="{% translate 'Supporting resources' %}">
-            {% for resource in row.resources %}
-            <p>{{ resource }}</p>
-            {% empty %}{% translate "No verified coverage in the visible scope." %}{% endfor %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="3">{% translate "No verified coverage in the visible scope." %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+    <summary>{% translate "Capability–process–application coverage" %} ({{ coverage|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Coverage matrix' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Capability" %}</th>
+            <th scope="col">{% translate "Process" %}</th>
+            <th scope="col">{% translate "Supporting resources" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in coverage %}
+          <tr>
+            <td data-label="{% translate 'Capability' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' row.capability.pk %}{% endscope_link %}">{{ row.capability }}</a></td>
+            <td data-label="{% translate 'Process' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' row.process.pk %}{% endscope_link %}">{{ row.process }}</a></td>
+            <td data-label="{% translate 'Supporting resources' %}">
+              {% for resource in row.resources %}
+              <p class="mb-0"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' resource.pk %}{% endscope_link %}">{{ resource }}</a></p>
+              {% empty %}{% translate "No verified coverage in the visible scope." %}{% endfor %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="3">{% translate "No verified coverage in the visible scope." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  <details class="mt-3"{% if public_services %} open{% endif %}>
+    <summary>{% translate "Public service–process–application coverage" %} ({{ public_services|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Public service coverage matrix' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Public service" %}</th>
+            <th scope="col">{% translate "Process" %}</th>
+            <th scope="col">{% translate "Supporting resources" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in public_services %}
+          <tr>
+            <td data-label="{% translate 'Public service' %}">
+              {% if row.capability.authoritative_source %}<a href="{% scope_link %}{{ row.capability.authoritative_source }}{% endscope_link %}" rel="noopener">{{ row.capability }}</a>{% else %}{{ row.capability }}{% endif %}
+            </td>
+            <td data-label="{% translate 'Process' %}">{{ row.process }}</td>
+            <td data-label="{% translate 'Supporting resources' %}">
+              {% for resource in row.resources %}
+              <p class="mb-0">{{ resource }}</p>
+              {% empty %}{% translate "No verified coverage in the visible scope." %}{% endfor %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="3">{% translate "No verified coverage in the visible scope." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  <details class="mt-3">
+    <summary>{% translate "Capability and process hierarchy" %} ({{ elements|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Hierarchy' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Element" %}</th>
+            <th scope="col">{% translate "TOGAF layer" %}</th>
+            <th scope="col">{% translate "Domain" %}</th>
+            <th scope="col">{% translate "Parent" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for element in elements %}
+          <tr>
+            <td data-label="{% translate 'Element' %}">
+              <a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' element.pk %}{% endscope_link %}">{{ element }}</a>
+            </td>
+            <td data-label="{% translate 'TOGAF layer' %}">{{ element.get_togaf_layer_display }}</td>
+            <td data-label="{% translate 'Domain' %}">{{ element.get_kind_display }}</td>
+            <td data-label="{% translate 'Parent' %}">{{ element.visible_parent|default:'—' }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4">{% translate "No visible architecture elements." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </details>
 </section>
+
 <section class="panel mb-4">
-  <h2>{% translate "Public service–process–application coverage" %}</h2>
-  <details class="mt-2">
-    <summary>{% translate "Show matrix" %} ({{ public_services|length }})</summary>
-  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Public service coverage matrix' %}">
-    <table class="ui-table">
-      <thead>
-        <tr>
-          <th scope="col">{% translate "Public service" %}</th>
-          <th scope="col">{% translate "Process" %}</th>
-          <th scope="col">{% translate "Supporting resources" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in public_services %}
-        <tr>
-          <td data-label="{% translate 'Public service' %}">
-            {% if row.capability.authoritative_source %}<a href="{% scope_link %}{{ row.capability.authoritative_source }}{% endscope_link %}" rel="noopener">{{ row.capability }}</a>{% else %}{{ row.capability }}{% endif %}
-          </td>
-          <td data-label="{% translate 'Process' %}">{{ row.process }}</td>
-          <td data-label="{% translate 'Supporting resources' %}">
-            {% for resource in row.resources %}
-            <p>{{ resource }}</p>
-            {% empty %}{% translate "No verified coverage in the visible scope." %}{% endfor %}
-          </td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="3">{% translate "No verified coverage in the visible scope." %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <h2>{% translate "Phase C · Application architecture (Interactions and overlaps)" %}</h2>
+  <details class="mt-2"{% if integrations %} open{% endif %}>
+    <summary>{% translate "Application and interface interaction matrix" %} ({{ integrations|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Integration matrix' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Origin" %}</th>
+            <th scope="col">{% translate "Destination" %}</th>
+            <th scope="col">{% translate "Meaning and evidence" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for relation in integrations %}
+          <tr>
+            <td data-label="{% translate 'Origin' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' relation.source_id %}{% endscope_link %}">{{ relation.source }}</a></td>
+            <td data-label="{% translate 'Destination' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' relation.target_id %}{% endscope_link %}">{{ relation.target }}</a></td>
+            <td class="detail-prose" data-label="{% translate 'Meaning and evidence' %}">{{ relation.rationale }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="3">{% translate "No verified application integrations." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  <div class="mt-3">
+    <h3>{% translate "Potential overlapping solutions" %}</h3>
+    <p class="text-sm text-muted">{% translate "Shared process coverage suggests a review; it does not establish duplication or authorize consolidation." %}</p>
+    {% for row in duplicates %}
+    <p class="mb-1">
+      <strong>{{ row.process }}</strong>: {% for resource in row.resources %}{{ resource }}{% if not forloop.last %}, {% endif %}{% endfor %}
+    </p>
+    {% empty %}
+    <p class="text-muted mb-0">{% translate "No candidates in the verified visible scope." %}</p>
+    {% endfor %}
   </div>
+</section>
+
+<section class="panel mb-4">
+  <h2>{% translate "Phase C · Data architecture (Applications and data)" %}</h2>
+  <details class="mt-2"{% if data_flows %} open{% endif %}>
+    <summary>{% translate "Data production and consumption matrix" %} ({{ data_flows|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Data matrix' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Source" %}</th>
+            <th scope="col">{% translate "Relationship" %}</th>
+            <th scope="col">{% translate "Data" %}</th>
+            <th scope="col">{% translate "Information classification" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for relation in data_flows %}
+          <tr>
+            <td data-label="{% translate 'Source' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' relation.source_id %}{% endscope_link %}">{{ relation.source }}</a></td>
+            <td data-label="{% translate 'Relationship' %}">{{ relation.get_kind_display }}</td>
+            <td data-label="{% translate 'Data' %}">
+              <a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' relation.target_id %}{% endscope_link %}">{{ relation.target }}</a>
+              {% if relation.target.authoritative_source %} · <a href="{{ relation.target.authoritative_source }}" rel="noopener">{% translate "Authoritative source" %}</a>{% endif %}
+            </td>
+            <td data-label="{% translate 'Information classification' %}">{{ relation.target.classification|default:'—' }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4">{% translate "No verified data flows." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </details>
 </section>
+
 <section class="panel mb-4">
-  <h2>{% translate "Applications and data" %}</h2>
-  <details class="mt-2">
-    <summary>{% translate "Show matrix" %} ({{ data_flows|length }})</summary>
-  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Data matrix' %}">
-    <table class="ui-table">
-      <thead>
-        <tr>
-          <th scope="col">{% translate "Source" %}</th>
-          <th scope="col">{% translate "Relationship" %}</th>
-          <th scope="col">{% translate "Data" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for relation in data_flows %}
-        <tr>
-          <td data-label="{% translate 'Source' %}">{{ relation.source }}</td>
-          <td data-label="{% translate 'Relationship' %}">{{ relation.get_kind_display }}</td>
-          <td data-label="{% translate 'Data' %}">{{ relation.target }}</td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="3">{% translate "No verified data flows." %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+  <h2>{% translate "Preliminary & Phases A / G · Principles, requirements, decisions and gaps" %}</h2>
+  {% if health.unaddressed_gaps %}
+  <p class="ui-alert ui-alert-warning">{% translate "Active gaps without a linked transition" %} ({{ health.unaddressed_gaps|length }}): {% for gap in health.unaddressed_gaps %}<a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' gap.pk %}{% endscope_link %}">{{ gap }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+  <details class="mt-2"{% if principles %} open{% endif %}>
+    <summary>{% translate "Architecture principles catalog" %} ({{ principles|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Principles catalog' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Principle" %}</th>
+            <th scope="col">{% translate "Guiding document revision" %}</th>
+            <th scope="col">{% translate "Governed elements" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in principles %}
+          <tr>
+            <td data-label="{% translate 'Principle' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' row.element.pk %}{% endscope_link %}">{{ row.element }}</a></td>
+            <td data-label="{% translate 'Guiding document revision' %}">{{ row.element.guiding_revision|default:'—' }}{% if not row.source_in_force %} · <span class="ui-badge ui-tone-warning">{% translate "Source not in force" %}</span>{% endif %}</td>
+            <td data-label="{% translate 'Governed elements' %}">{{ row.governed_count }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="3">{% translate "No active architecture principles." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+  <details class="mt-3">
+    <summary>{% translate "Governance traceability matrix" %} ({{ governance_traceability|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Governance traceability' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Source" %}</th>
+            <th scope="col">{% translate "Relationship" %}</th>
+            <th scope="col">{% translate "Destination" %}</th>
+            <th scope="col">{% translate "Evidence" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for relation in governance_traceability %}
+          <tr>
+            <td data-label="{% translate 'Source' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' relation.source_id %}{% endscope_link %}">{{ relation.source }}</a></td>
+            <td data-label="{% translate 'Relationship' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'relations' relation.pk %}{% endscope_link %}">{{ relation.get_kind_display }}</a></td>
+            <td data-label="{% translate 'Destination' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' relation.target_id %}{% endscope_link %}">{{ relation.target }}</a></td>
+            <td class="detail-prose" data-label="{% translate 'Evidence' %}">{{ relation.rationale }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4">{% translate "No verified governance traceability links." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </details>
 </section>
+
 <section class="panel mb-4">
-  <h2>{% translate "Potential overlapping solutions" %}</h2>
-  <p>{% translate "Shared process coverage suggests a review; it does not establish duplication or authorize consolidation." %}</p>
-  {% for row in duplicates %}
-  <p>
-    <strong>{{ row.process }}</strong>: {% for resource in row.resources %}{{ resource }}{% if not forloop.last %}, {% endif %}{% endfor %}
-  </p>
-  {% empty %}
-  <p>{% translate "No candidates in the verified visible scope." %}</p>
-  {% endfor %}
+  <h2>{% translate "Phases E & F · Transition roadmap" %}</h2>
+  <details class="mt-2"{% if roadmap %} open{% endif %}>
+    <summary>{% translate "Target scenarios and realization progress" %} ({{ roadmap|length }})</summary>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Transition roadmap' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Target scenario" %}</th>
+            <th scope="col">{% translate "Plan revision" %}</th>
+            <th scope="col">{% translate "Progress" %}</th>
+            <th scope="col">{% translate "Addressed gaps" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in roadmap %}
+          <tr>
+            <td data-label="{% translate 'Target scenario' %}"><a href="{% scope_link %}{% url 'management:architecture-detail' 'scenarios' row.scenario.pk %}{% endscope_link %}">{{ row.scenario }}</a></td>
+            <td data-label="{% translate 'Plan revision' %}">{{ row.scenario.plan_revision }}</td>
+            <td data-label="{% translate 'Progress' %}">{{ row.realized_count }}/{{ row.total_count }} ({{ row.progress_percent }}%)</td>
+            <td data-label="{% translate 'Addressed gaps' %}">{% for gap in row.addressed_gaps %}<a href="{% scope_link %}{% url 'management:architecture-detail' 'elements' gap.pk %}{% endscope_link %}">{{ gap }}</a>{% if not forloop.last %}, {% endif %}{% empty %}—{% endfor %}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4">{% translate "No target scenarios in your scope." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
 </section>
+
 <section class="panel">
-  <h2>{% translate "Capabilities, processes, applications and data" %}</h2>
+  <h2>{% translate "All enterprise relationships" %}</h2>
   <details class="mt-2">
     <summary>{% translate "Show matrix" %} ({{ relations|length }})</summary>
-  <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Relationships' %}">
-    <table class="ui-table">
-      <thead>
-        <tr>
-          <th scope="col">{% translate "Source" %}</th>
-          <th scope="col">{% translate "Relationship" %}</th>
-          <th scope="col">{% translate "Destination" %}</th>
-          <th scope="col">{% translate "Evidence" %}</th>
-          <th scope="col">{% translate "Status" %}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for relation in relations %}
-        <tr>
-          <td data-label="{% translate 'Source' %}">{{ relation.source }}</td>
-          <td data-label="{% translate 'Relationship' %}">
-            <a href="{% scope_link %}{% url 'management:architecture-detail' 'relations' relation.pk %}{% endscope_link %}">{{ relation.get_kind_display }}</a>
-          </td>
-          <td data-label="{% translate 'Destination' %}">{{ relation.target }}</td>
-          <td class="detail-prose" data-label="{% translate 'Evidence' %}">{{ relation.rationale }}</td>
-          <td data-label="{% translate 'Status' %}">{{ relation.get_state_display }}</td>
-        </tr>
-        {% empty %}
-        <tr>
-          <td colspan="5">{% translate "No visible relationships." %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+    <div class="ui-table-scroll operational-table mt-2" tabindex="0" data-scroll-region role="region" aria-label="{% translate 'Relationships' %}">
+      <table class="ui-table">
+        <thead>
+          <tr>
+            <th scope="col">{% translate "Source" %}</th>
+            <th scope="col">{% translate "Relationship" %}</th>
+            <th scope="col">{% translate "Destination" %}</th>
+            <th scope="col">{% translate "Evidence" %}</th>
+            <th scope="col">{% translate "Status" %}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for relation in relations %}
+          <tr>
+            <td data-label="{% translate 'Source' %}">{{ relation.source }}</td>
+            <td data-label="{% translate 'Relationship' %}">
+              <a href="{% scope_link %}{% url 'management:architecture-detail' 'relations' relation.pk %}{% endscope_link %}">{{ relation.get_kind_display }}</a>
+            </td>
+            <td data-label="{% translate 'Destination' %}">{{ relation.target }}</td>
+            <td class="detail-prose" data-label="{% translate 'Evidence' %}">{{ relation.rationale }}</td>
+            <td data-label="{% translate 'Status' %}">{{ relation.get_state_display }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="5">{% translate "No visible relationships." %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </details>
 </section>
 {% endblock %}

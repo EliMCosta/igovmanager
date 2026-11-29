@@ -5881,9 +5881,7 @@ def _clone_plan_contents(
             continue
         goal = _clone_row(item, plan_revision_id=target.pk, **mapped_parents)
         goal.indicator_commitments.set(
-            indicator_map[value.pk]
-            for value in item.indicator_commitments.all()
-            if value.pk in indicator_map
+            indicator_map[value.pk] for value in item.indicator_commitments.all() if value.pk in indicator_map
         )
         goal_map[item.pk] = goal
 
@@ -6012,12 +6010,13 @@ def _clone_plan_contents(
     for scenario in source.architecture_scenarios.all():
         cloned_scenario = _clone_row(scenario, plan_revision_id=target.pk)
         scenario_map[scenario.pk] = cloned_scenario
-        for transition in scenario.transitions.all():
+        for transition in scenario.transitions.prefetch_related("addressed_gaps"):
             if transition.action_id not in action_map:
                 continue
-            _clone_row(
+            cloned_transition = _clone_row(
                 transition, scenario_id=cloned_scenario.pk, action_id=action_map[transition.action_id].pk
             )
+            cloned_transition.addressed_gaps.set(transition.addressed_gaps.all())
     for assessment in source.solution_assessments.select_related("solution"):
         cloned_assessment = _clone_row(
             assessment,

@@ -86,6 +86,7 @@ PERSONAL_TASK_DOMAIN_LABELS = {
     "importacoes": gettext_lazy("Imports"),
     "pdca": "PDCA",
     "finance": gettext_lazy("Budget and finance"),
+    "arquitetura-empresarial": gettext_lazy("Enterprise architecture"),
 }
 
 

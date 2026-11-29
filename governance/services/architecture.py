@@ -4,22 +4,34 @@ import csv
 import hashlib
 import io
 import json
+import re
 from collections import deque
 from copy import deepcopy
+from datetime import timedelta
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from core.models import CapabilityCode, ModuleConfiguration, OrganizationUnit
+from core.localization import localized_date
+from core.models import (
+    CapabilityCode,
+    ModuleConfiguration,
+    Notification,
+    NotificationEventType,
+    NotificationSeverity,
+    OrganizationUnit,
+)
 from core.module_access import ModuleAvailability
 from core.permissions import has_action_capability, scope_queryset
-from core.review import record_transition
+from core.review import notify, record_transition, reviewer_queryset
 from governance import architecture_models as m
 from governance.models import GuidingDocumentRevisionState
 from governance.services.scoped_records import apply_scoped_values, scoped_governance_records
@@ -58,10 +70,11 @@ def require_module(key="architecture"):
         raise PermissionDenied(_("A required module is disabled; the analysis cannot be waived."))
 
 
-def visible(actor, model):
+def visible(actor, model, *, queryset=None):
+    queryset = model.objects.all() if queryset is None else queryset
     if not actor or not actor.is_authenticated:
-        return model.objects.none()
-    rows = scope_queryset(model.objects.all(), actor, roles=(CAP, REVIEW))
+        return queryset.none()
+    rows = scope_queryset(queryset, actor, roles=(CAP, REVIEW))
     # Restricted repository content needs explicit maintenance or review scope.
     restricted_units = scope_queryset(
         OrganizationUnit.objects.all(),
@@ -91,11 +104,12 @@ def visible(actor, model):
         # A frozen snapshot can contain references whose scope has since changed.
         elements = set(str(pk) for pk in visible(actor, m.ArchitectureElement).values_list("pk", flat=True))
         relations = set(str(pk) for pk in visible(actor, m.ArchitectureRelation).values_list("pk", flat=True))
+        allowed_references = {}
         rows = rows.filter(
             pk__in=[
                 r.pk
                 for r in rows
-                if snapshot_accessible(actor, r.content)
+                if snapshot_accessible(actor, r.content, allowed_references=allowed_references)
                 and (
                     ({r.content["record"]} <= elements | relations)
                     if "record" in r.content
@@ -122,12 +136,16 @@ def visible(actor, model):
                 restricted=item.visibility == "RESTRICTED",
             )
         ]
+        if not allowed:
+            return rows.none()
         rows = rows.filter(pk__in=allowed)
         if model is m.ArchitectureScenario:
-            rows = rows.filter(baseline__in=visible(actor, m.ArchitectureSnapshot))
+            baselines = m.ArchitectureSnapshot.objects.filter(pk__in=rows.order_by().values("baseline_id"))
+            rows = rows.filter(baseline__in=visible(actor, m.ArchitectureSnapshot, queryset=baselines))
         else:
+            scenarios = m.ArchitectureScenario.objects.filter(pk__in=rows.order_by().values("scenario_id"))
             rows = rows.filter(
-                scenario__in=visible(actor, m.ArchitectureScenario),
+                scenario__in=visible(actor, m.ArchitectureScenario, queryset=scenarios),
                 element__in=visible(actor, m.ArchitectureElement),
             )
     return rows
@@ -172,12 +190,14 @@ def safe_definition(actor, model, content, *, allowed_references=None):
     return result
 
 
-def snapshot_accessible(actor, content):
+def snapshot_accessible(actor, content, *, allowed_references=None):
     rows = [content] if "record" in content else content.get("elements", []) + content.get("relations", [])
     for row in rows:
         definition = row.get("definition", {})
         model = m.ArchitectureRelation if "source" in definition else m.ArchitectureElement
-        if safe_definition(actor, model, definition).get("references_omitted"):
+        if safe_definition(actor, model, definition, allowed_references=allowed_references).get(
+            "references_omitted"
+        ):
             return False
     return True
 
@@ -301,6 +321,14 @@ def save_record(actor, instance, values, *, _action: str | None = None):
         team(actor, revision)
         if revision.state not in {"DRAFT", "RETURNED"}:
             raise ValidationError(_("Revise the plan before changing its architecture proposal."))
+    if isinstance(instance, m.ArchitectureTransition) and "addressed_gaps" in many:
+        if any(gap.kind != m.ArchitectureElement.Kind.GAP for gap in many["addressed_gaps"]):
+            raise ValidationError({"addressed_gaps": _("Select only architecture gap elements.")})
+        if not adding:
+            preserved = list(instance.addressed_gaps.exclude(pk__in=visible(actor, m.ArchitectureElement)))
+            if preserved:
+                seen = {gap.pk for gap in many["addressed_gaps"]}
+                many["addressed_gaps"].extend(gap for gap in preserved if gap.pk not in seen)
     if hasattr(instance, "state"):
         instance.state = "DRAFT"
     instance.save()
@@ -512,6 +540,541 @@ def retire_relation(actor, record, evidence):
     )
     record_transition(record, actor, "ARCHITECTURE_RELATION_RETIRE", metadata={"evidence": evidence})
     return record
+
+
+def filter_by_layer(queryset, layer: str):
+    """Filter ArchitectureElement queryset by TOGAF ADM layer (BDAT + Motivation)."""
+    if not layer or layer not in m.ArchitectureLayer.values:
+        return queryset
+    if layer == m.ArchitectureLayer.MOTIVATION:
+        return queryset.filter(kind__in=m.MOTIVATION_ELEMENT_KINDS)
+    if layer == m.ArchitectureLayer.BUSINESS:
+        return queryset.filter(kind__in=m.BUSINESS_ELEMENT_KINDS)
+    if layer == m.ArchitectureLayer.DATA:
+        return queryset.filter(kind=m.ArchitectureElement.Kind.DATA)
+    if layer == m.ArchitectureLayer.APPLICATION:
+        return queryset.filter(
+            Q(kind=m.ArchitectureElement.Kind.INTERFACE)
+            | Q(
+                kind=m.ArchitectureElement.Kind.RESOURCE, resource__kind__in=m.APPLICATION_RESOURCE_NODE_KINDS
+            )
+        )
+    return queryset.filter(kind=m.ArchitectureElement.Kind.RESOURCE).exclude(
+        resource__kind__in=m.APPLICATION_RESOURCE_NODE_KINDS
+    )
+
+
+def can_delete_draft(actor, record) -> bool:
+    if isinstance(record, m.ArchitectureSnapshot) or record._state.adding:
+        return False
+    if not actor or not actor.is_active:
+        return False
+    if not has_action_capability(actor, CAP, "delete", unit_id=str(record.unit_id)):
+        return False
+    if not visible(actor, type(record)).filter(pk=record.pk).exists():
+        return False
+    if isinstance(record, m.ArchitectureElement):
+        return (
+            record.state == "DRAFT"
+            and not record.current_snapshot
+            and not record.children.exists()
+            and not record.outgoing_relations.exists()
+            and not record.incoming_relations.exists()
+            and not record.architecturetransition_set.exists()
+            and not record.addressing_transitions.exists()
+            and not record.planningsolutionassessment_set.exists()
+        )
+    if isinstance(record, m.ArchitectureRelation):
+        return record.state == "DRAFT" and not record.current_snapshot
+    if isinstance(record, m.ArchitectureScenario):
+        if (
+            record.plan_revision.state not in {"DRAFT", "RETURNED"}
+            or record.transitions.exists()
+            or record.planningsolutionassessment_set.exists()
+        ):
+            return False
+        from governance.services.planning_assurance import team
+
+        try:
+            team(actor, record.plan_revision)
+        except PermissionDenied:
+            return False
+        return True
+    if isinstance(record, m.ArchitectureTransition):
+        if (
+            record.realized_at
+            or record.scenario.plan_revision.state not in {"DRAFT", "RETURNED"}
+            or record.bpm_deliveries.exists()
+        ):
+            return False
+        from governance.services.planning_assurance import team
+
+        try:
+            team(actor, record.scenario.plan_revision)
+        except PermissionDenied:
+            return False
+        return True
+    return False
+
+
+@transaction.atomic
+def delete_draft(actor, record, reason=""):
+    lock()
+    if isinstance(record, m.ArchitectureSnapshot):
+        raise ValidationError(_("Preserve the architecture snapshot history."))
+    record = type(record).objects.select_for_update().get(pk=record.pk)
+    require(actor, record, "delete")
+    if isinstance(record, (m.ArchitectureScenario, m.ArchitectureTransition)):
+        from governance.services.planning_assurance import team
+
+        revision = (
+            record.plan_revision
+            if isinstance(record, m.ArchitectureScenario)
+            else record.scenario.plan_revision
+        )
+        team(actor, revision)
+    if not can_delete_draft(actor, record):
+        raise ValidationError(
+            _("Only unverified draft records without linked history or references can be deleted.")
+        )
+    record_transition(
+        record, actor, "ARCHITECTURE_DELETE", metadata={"title": record.title, "reason": reason.strip()}
+    )
+    record.delete()
+
+
+def can_retire_element(actor, record) -> bool:
+    if not isinstance(record, m.ArchitectureElement) or record._state.adding or record.state == "RETIRED":
+        return False
+    return bool(
+        actor
+        and actor.is_active
+        and has_action_capability(actor, REVIEW, "review", unit_id=str(record.unit_id))
+        and visible(actor, m.ArchitectureElement).filter(pk=record.pk).exists()
+    )
+
+
+@transaction.atomic
+def retire_element(actor, record, evidence):
+    lock()
+    record = m.ArchitectureElement.objects.select_for_update().get(pk=record.pk)
+    require(actor, record, "review")
+    if record.state == "RETIRED":
+        raise ValidationError(_("This architecture element is already retired."))
+    if not evidence.strip():
+        raise ValidationError(_("Record the evidence used to verify the realized architecture."))
+    if m.ArchitectureTransition.objects.filter(
+        element=record, scenario__plan_revision__state="APPROVED", realized_at__isnull=True
+    ).exists():
+        raise ValidationError(
+            _("Confirm the approved transition with its execution evidence before retiring this element.")
+        )
+    if (
+        m.ArchitectureRelation.objects.filter(Q(source=record) | Q(target=record))
+        .exclude(state="RETIRED")
+        .exists()
+    ):
+        raise ValidationError(_("Retire active relationships connected to this element before retiring it."))
+    if record.resource_id and record.resource.active:
+        raise ValidationError(_("Confirm retirement in the canonical catalog before retiring this element."))
+    record.state = "RETIRED"
+    record.current_snapshot = {
+        "definition": definition(record),
+        "evidence": evidence,
+        "verified_at": timezone.now().isoformat(),
+        "verified_by": actor.pk,
+        "retired": True,
+    }
+    record.save()
+    m.ArchitectureSnapshot.objects.create(
+        unit=record.unit,
+        owner=record.owner,
+        title=record.title,
+        visibility=record.visibility,
+        captured_by=actor,
+        content={"record": str(record.pk), **record.current_snapshot},
+        digest=digest(record.current_snapshot),
+    )
+    record_transition(record, actor, "ARCHITECTURE_ELEMENT_RETIRE", metadata={"evidence": evidence})
+    return record
+
+
+@transaction.atomic
+def bulk_verify(actor, model, pks, evidence):
+    """Verify multiple scoped elements or relations with shared evidence, creating individual snapshots."""
+    lock()
+    require_module()
+    if model not in {m.ArchitectureElement, m.ArchitectureRelation}:
+        raise ValidationError(_("Bulk verification applies only to architecture elements and relationships."))
+    if not evidence or not evidence.strip():
+        raise ValidationError(_("Record the evidence used to verify the realized architecture."))
+    unique_pks = list(dict.fromkeys(str(pk) for pk in pks if pk))
+    if not unique_pks:
+        raise ValidationError(_("Select at least one record to verify."))
+    records = list(visible(actor, model).filter(pk__in=unique_pks).order_by("title", "pk"))
+    if len(records) != len(unique_pks):
+        raise PermissionDenied(_("You cannot perform this architecture action in this unit."))
+    verified = []
+    for item in records:
+        verified.append(verify(actor, item, evidence))
+    return verified
+
+
+def _slug_code(prefix: str, raw: str, fallback: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9_-]+", "-", (raw or "").strip()).strip("-").upper()
+    body = cleaned or fallback.upper()
+    return f"{prefix}-{body}"[:80]
+
+
+def _unique_code(unit, candidate: str, used: set[str]) -> str:
+    code = candidate[:80]
+    if code not in used:
+        used.add(code)
+        return code
+    suffix = 2
+    while True:
+        trimmed = candidate[: 80 - len(str(suffix)) - 1]
+        proposal = f"{trimmed}-{suffix}"
+        if proposal not in used:
+            used.add(proposal)
+            return proposal
+        suffix += 1
+
+
+def catalog_sync_candidates(actor, unit) -> list[dict]:
+    """Canonical catalog records in this unit that do not yet have an ArchitectureElement."""
+    from governance.models import GovernanceDecision, ReferenceValue, TopologyNode, ValueStream
+
+    require(actor, m.ArchitectureElement(unit=unit), "create")
+    existing_codes = set(m.ArchitectureElement.objects.filter(unit=unit).values_list("code", flat=True))
+    used_codes = set(existing_codes)
+    mapped_resources = set(
+        m.ArchitectureElement.objects.filter(resource__isnull=False).values_list("resource_id", flat=True)
+    )
+    mapped_capabilities = set(
+        m.ArchitectureElement.objects.filter(capability__isnull=False).values_list("capability_id", flat=True)
+    )
+    mapped_streams = set(
+        m.ArchitectureElement.objects.filter(value_stream__isnull=False).values_list(
+            "value_stream_id", flat=True
+        )
+    )
+    mapped_decisions = set(
+        m.ArchitectureElement.objects.filter(decision__isnull=False).values_list("decision_id", flat=True)
+    )
+    candidates = []
+
+    node_prefixes = {
+        "APPLICATION": "APP",
+        "PRODUCT": "PRD",
+        "BUSINESS_SERVICE": "SVC",
+        "TECHNICAL_SERVICE": "TSVC",
+        "CI": "CI",
+        "IT_PROCESS": "ITP",
+    }
+    for node in (
+        related(actor, TopologyNode)
+        .filter(unit=unit, active=True, kind__in=list(node_prefixes))
+        .exclude(pk__in=mapped_resources)
+        .select_related("service", "product", "application", "configuration_item", "process")
+        .order_by("kind", "label", "pk")
+    ):
+        canonical = next(
+            (
+                getattr(node, field)
+                for field in ("service", "product", "application", "configuration_item", "process")
+                if getattr(node, f"{field}_id")
+            ),
+            None,
+        )
+        if canonical and getattr(canonical, "lifecycle", None) == "RETIRED":
+            continue
+        raw_code = getattr(canonical, "code", "") or str(node.pk)[:8]
+        layer = (
+            m.ArchitectureLayer.APPLICATION
+            if node.kind in m.APPLICATION_RESOURCE_NODE_KINDS
+            else m.ArchitectureLayer.TECHNOLOGY
+        )
+        candidates.append(
+            {
+                "key": f"RESOURCE:{node.pk}",
+                "kind": m.ArchitectureElement.Kind.RESOURCE,
+                "kind_label": node.get_kind_display(),
+                "layer": layer,
+                "layer_label": m.ArchitectureLayer(layer).label,
+                "code": _unique_code(
+                    unit, _slug_code(node_prefixes[node.kind], raw_code, str(node.pk)[:8]), used_codes
+                ),
+                "title": (node.label or str(canonical or node))[:240],
+                "description": (getattr(canonical, "description", "") or node.label or str(node)).strip(),
+                "field": "resource",
+                "object": node,
+            }
+        )
+
+    for cap in (
+        related(actor, ReferenceValue).exclude(pk__in=mapped_capabilities).order_by("code", "label", "pk")
+    ):
+        candidates.append(
+            {
+                "key": f"CAPABILITY:{cap.pk}",
+                "kind": m.ArchitectureElement.Kind.CAPABILITY,
+                "kind_label": m.ArchitectureElement.Kind.CAPABILITY.label,
+                "layer": m.ArchitectureLayer.BUSINESS,
+                "layer_label": m.ArchitectureLayer.BUSINESS.label,
+                "code": _unique_code(unit, _slug_code("CAP", cap.code, str(cap.pk)[:8]), used_codes),
+                "title": cap.label[:240],
+                "description": (cap.description or cap.label).strip(),
+                "field": "capability",
+                "object": cap,
+            }
+        )
+
+    for stream in (
+        related(actor, ValueStream).filter(unit=unit).exclude(pk__in=mapped_streams).order_by("title", "pk")
+    ):
+        candidates.append(
+            {
+                "key": f"VALUE_STREAM:{stream.pk}",
+                "kind": m.ArchitectureElement.Kind.VALUE_STREAM,
+                "kind_label": m.ArchitectureElement.Kind.VALUE_STREAM.label,
+                "layer": m.ArchitectureLayer.BUSINESS,
+                "layer_label": m.ArchitectureLayer.BUSINESS.label,
+                "code": _unique_code(
+                    unit, _slug_code("VS", stream.title[:32], str(stream.pk)[:8]), used_codes
+                ),
+                "title": stream.title[:240],
+                "description": (stream.description or stream.expected_outcome or stream.title).strip(),
+                "beneficiaries": (stream.beneficiaries or "").strip(),
+                "field": "value_stream",
+                "object": stream,
+            }
+        )
+
+    for dec in (
+        related(actor, GovernanceDecision)
+        .filter(unit=unit)
+        .exclude(pk__in=mapped_decisions)
+        .order_by("reference", "title", "pk")
+    ):
+        candidates.append(
+            {
+                "key": f"DECISION:{dec.pk}",
+                "kind": m.ArchitectureElement.Kind.DECISION,
+                "kind_label": m.ArchitectureElement.Kind.DECISION.label,
+                "layer": m.ArchitectureLayer.MOTIVATION,
+                "layer_label": m.ArchitectureLayer.MOTIVATION.label,
+                "code": _unique_code(
+                    unit, _slug_code("DEC", dec.reference or str(dec.pk)[:8], str(dec.pk)[:8]), used_codes
+                ),
+                "title": dec.title[:240],
+                "description": (dec.decision or dec.rationale or dec.title).strip(),
+                "field": "decision",
+                "object": dec,
+            }
+        )
+
+    return candidates
+
+
+@transaction.atomic
+def sync_from_catalog(actor, unit, keys, *, next_review=None):
+    """Create ArchitectureElement drafts from selected canonical catalog candidates."""
+    lock()
+    require(actor, m.ArchitectureElement(unit=unit), "create")
+    selected = set(keys or ())
+    if not selected:
+        raise ValidationError(_("Select at least one catalog item to import."))
+    review_date = next_review or (timezone.localdate() + timedelta(days=180))
+    if review_date < timezone.localdate():
+        raise ValidationError(_("Schedule a future architecture review."))
+    candidates = {row["key"]: row for row in catalog_sync_candidates(actor, unit)}
+    unknown = selected - set(candidates)
+    if unknown:
+        raise ValidationError(_("One or more selected catalog items are no longer available in this unit."))
+    created = []
+    for key in [row["key"] for row in candidates.values() if row["key"] in selected]:
+        row = candidates[key]
+        values = {
+            "unit": unit,
+            "owner": actor,
+            "title": row["title"],
+            "visibility": "INTERNAL",
+            "kind": row["kind"],
+            "code": row["code"],
+            "description": row["description"] or row["title"],
+            "beneficiaries": row.get("beneficiaries", ""),
+            "source_evidence": _("Imported from canonical institutional catalog."),
+            "next_review": review_date,
+            row["field"]: row["object"],
+        }
+        created.append(save_record(actor, m.ArchitectureElement(), values))
+    return created
+
+
+def architecture_health(actor, unit=None, *, elements=None, relations=None, transitions=None) -> dict:
+    """TOGAF BDAT health summary for lean governance-by-exception."""
+    today = timezone.localdate()
+    horizon = today + timedelta(days=30)
+    if elements is None:
+        elements = list(with_definitions(visible(actor, m.ArchitectureElement)))
+    if relations is None:
+        relations = list(with_definitions(visible(actor, m.ArchitectureRelation)))
+    if transitions is None:
+        transitions = list(
+            visible(actor, m.ArchitectureTransition).select_related("scenario__plan_revision", "element")
+        )
+    if unit:
+        elements = [e for e in elements if e.unit_id == unit.pk]
+        relations = [r for r in relations if r.unit_id == unit.pk]
+        transitions = [t for t in transitions if t.unit_id == unit.pk]
+
+    active_elements = [e for e in elements if e.state != "RETIRED"]
+    active_relations = [r for r in relations if r.state != "RETIRED"]
+    layer_counts = {layer: 0 for layer in m.ArchitectureLayer.values}
+    for el in active_elements:
+        layer_counts[el.togaf_layer] += 1
+
+    verified_elements = [e for e in active_elements if is_current(e)]
+    verified_relations = [r for r in active_relations if is_current(r)]
+    pending_elements = len(active_elements) - len(verified_elements)
+    pending_relations = len(active_relations) - len(verified_relations)
+    overdue_reviews = [e for e in active_elements if e.next_review < today]
+    due_soon_reviews = [e for e in active_elements if today <= e.next_review <= horizon]
+    stale_principles = [
+        e
+        for e in active_elements
+        if e.kind == m.ArchitectureElement.Kind.PRINCIPLE
+        and e.guiding_revision_id
+        and not source_in_force(e.guiding_revision)
+    ]
+
+    realized_capabilities = {r.source_id for r in verified_relations if r.kind == "REALIZED_BY"}
+    supported_processes = {r.source_id for r in verified_relations if r.kind == "SUPPORTED_BY"}
+    unmapped_capabilities = [
+        e
+        for e in verified_elements
+        if e.kind in {m.ArchitectureElement.Kind.CAPABILITY, m.ArchitectureElement.Kind.PUBLIC_SERVICE}
+        and e.pk not in realized_capabilities
+    ]
+    unmapped_processes = [
+        e
+        for e in verified_elements
+        if e.kind == m.ArchitectureElement.Kind.PROCESS and e.pk not in supported_processes
+    ]
+
+    active_transition_ids = [
+        t.pk for t in transitions if t.scenario.plan_revision.state not in {"SUPERSEDED", "DISCARDED"}
+    ]
+    addressed_gap_ids = (
+        set(
+            m.ArchitectureTransition.objects.filter(
+                pk__in=active_transition_ids, addressed_gaps__isnull=False
+            ).values_list("addressed_gaps__pk", flat=True)
+        )
+        if active_transition_ids
+        else set()
+    )
+    unaddressed_gaps = [
+        e
+        for e in active_elements
+        if e.kind == m.ArchitectureElement.Kind.GAP and e.pk not in addressed_gap_ids
+    ]
+    approved_pending_transitions = [
+        t for t in transitions if t.scenario.plan_revision.state == "APPROVED" and not t.realized_at
+    ]
+
+    return {
+        "total_active": len(active_elements),
+        "verified_current": len(verified_elements),
+        "pending_elements": pending_elements,
+        "pending_relations": pending_relations,
+        "pending_total": pending_elements + pending_relations,
+        "overdue_reviews": len(overdue_reviews),
+        "due_soon_reviews": len(due_soon_reviews),
+        "stale_principles": len(stale_principles),
+        "unmapped_capabilities": unmapped_capabilities,
+        "unmapped_processes": unmapped_processes,
+        "unaddressed_gaps": unaddressed_gaps,
+        "approved_pending_transitions": len(approved_pending_transitions),
+        "layers": [
+            {"key": layer, "label": m.ArchitectureLayer(layer).label, "count": layer_counts[layer]}
+            for layer in m.ArchitectureLayer.values
+        ],
+    }
+
+
+def _architecture_alert_recipients(element):
+    owner = element.owner
+    if (
+        owner
+        and owner.is_active
+        and has_action_capability(owner, CAP, "read", unit_id=str(element.unit_id))
+        and visible(owner, m.ArchitectureElement).filter(pk=element.pk).exists()
+    ):
+        return [owner]
+    return [
+        reviewer
+        for reviewer in reviewer_queryset(roles=(REVIEW,), unit_id=element.unit_id, action="review")
+        if visible(reviewer, m.ArchitectureElement).filter(pk=element.pk).exists()
+    ]
+
+
+def schedule_architecture_alerts() -> dict[str, int]:
+    """Send deduplicated review and stale-principle alerts for active architecture elements."""
+    today = timezone.localdate()
+    horizon = today + timedelta(days=30)
+    created = 0
+    elements = (
+        m.ArchitectureElement.objects.exclude(state="RETIRED")
+        .select_related("owner", "unit", "guiding_revision__document")
+        .filter(Q(next_review__lte=horizon) | Q(guiding_revision__isnull=False))
+    )
+    for element in elements:
+        events = []
+        if element.next_review <= horizon:
+            overdue = element.next_review < today
+            events.append(
+                (
+                    "overdue" if overdue else "review",
+                    element.next_review.isoformat(),
+                    gettext_lazy("Overdue architecture review")
+                    if overdue
+                    else gettext_lazy("Upcoming architecture review"),
+                    NotificationSeverity.ACTION if overdue else NotificationSeverity.WARNING,
+                )
+            )
+        if element.guiding_revision_id and not source_in_force(element.guiding_revision):
+            events.append(
+                (
+                    "stale-source",
+                    str(element.guiding_revision_id),
+                    gettext_lazy("Architecture principle with superseded or expired source"),
+                    NotificationSeverity.WARNING,
+                )
+            )
+        if not events:
+            continue
+        recipients = _architecture_alert_recipients(element)
+        for event, event_key, title, severity in events:
+            for recipient in recipients:
+                dedup_key = f"architecture-{event}:{element.pk}:{event_key}:{recipient.pk}"
+                existed = Notification.objects.filter(dedup_key=dedup_key).exists()
+                notification = notify(
+                    recipient,
+                    key=dedup_key,
+                    title=format_lazy("{}: {}", title, element.code),
+                    message=format_lazy(
+                        gettext_lazy("{value0} · scheduled review: {value1}."),
+                        value0=element.title,
+                        value1=localized_date(element.next_review),
+                    ),
+                    link=reverse("management:architecture-detail", args=["elements", element.pk]),
+                    severity=severity,
+                    event_type=NotificationEventType.GOVERNANCE_REVIEW,
+                )
+                created += int(notification is not None and not existed)
+    return {"created": created}
 
 
 def repository(actor, unit=None):

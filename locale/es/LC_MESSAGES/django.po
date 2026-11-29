@@ -80980,3 +80980,341 @@ msgstr "No se puede prorrogar el plazo de una tarea cerrada."
 
 msgid "Closed project tasks are immutable."
 msgstr "Las tareas de proyectos cerrados son inmutables."
+
+msgid "Active gaps without a linked transition"
+msgstr "Brechas activas sin transición vinculada"
+
+msgid "Addressed gaps"
+msgstr "Brechas abordadas"
+
+msgid "Addressing transitions"
+msgstr "Transiciones que la abordan"
+
+msgid "Affected elements"
+msgstr "Elementos afectados"
+
+msgid "All enterprise relationships"
+msgstr "Todas las relaciones empresariales"
+
+msgid "All visible catalog items in this unit are already registered in Enterprise architecture."
+msgstr "Todos los elementos visibles de los catálogos de esta unidad ya están registrados en Arquitectura empresarial."
+
+msgid "Application and interface interaction matrix"
+msgstr "Matriz de interacción de aplicaciones e interfaces"
+
+msgid "Approved architecture transitions"
+msgstr "Transiciones arquitectónicas aprobadas"
+
+msgid "Architecture by TOGAF layer"
+msgstr "Arquitectura por capa TOGAF"
+
+msgid "Architecture health scorecard"
+msgstr "Panel de salud de la arquitectura"
+
+msgid "Architecture elements pending verification"
+msgstr "Elementos de arquitectura pendientes de verificación"
+
+msgid "Architecture review scheduling"
+msgstr "Programación de revisiones de arquitectura"
+
+msgid "Active elements"
+msgstr "Elementos activos"
+
+msgid "Some selected records are unavailable. Select the records again."
+msgstr "Algunos registros seleccionados no están disponibles. Selecciónelos de nuevo."
+
+msgid "Approved and pending realization"
+msgstr "Aprobadas y pendientes de ejecución"
+
+msgid "{value0} pending relationship"
+msgid_plural "{value0} pending relationships"
+msgstr[0] "{value0} relación pendiente"
+msgstr[1] "{value0} relaciones pendientes"
+
+msgid "Architecture principle with superseded or expired source"
+msgstr "Principio de arquitectura con norma reemplazada o vencida"
+
+msgid "Architecture principles catalog"
+msgstr "Catálogo de principios de arquitectura"
+
+msgid "Architecture record saved."
+msgstr "Registro de arquitectura guardado."
+
+msgid "Bulk verification applies only to architecture elements and relationships."
+msgstr "La verificación masiva solo aplica a elementos y relaciones de arquitectura."
+
+msgid "Bulk verify"
+msgstr "Verificación masiva"
+
+msgid "Business"
+msgstr "Negocio"
+
+msgid "Business processes without verified supporting resource"
+msgstr "Procesos de negocio sin recurso de soporte verificado"
+
+msgid "Capabilities or public services without verified realizing process"
+msgstr "Capacidades o servicios públicos sin proceso realizador verificado"
+
+msgid "Captured"
+msgstr "Capturada"
+
+msgid "Confirm retirement in the canonical catalog before retiring this element."
+msgstr "Confirme el retiro en el catálogo canónico antes de retirar este elemento."
+
+msgid "Confirm the approved transition with its execution evidence before retiring this element."
+msgstr "Confirme la transición aprobada con su evidencia de ejecución antes de retirar este elemento."
+
+msgid "Create draft architecture elements directly from existing institutional catalogs without retyping them."
+msgstr "Cree elementos arquitectónicos en borrador directamente desde los catálogos institucionales existentes sin volver a escribirlos."
+
+msgid "Cylinder"
+msgstr "Cilindro"
+
+msgid "Data production and consumption matrix"
+msgstr "Matriz de producción y consumo de datos"
+
+msgid "Default next review date"
+msgstr "Fecha predeterminada de próxima revisión"
+
+msgid "Delete draft"
+msgstr "Eliminar borrador"
+
+msgid "Draft architecture record deleted."
+msgstr "Borrador de arquitectura eliminado."
+
+msgid "Each selected record receives its own immutable verification snapshot and audit entry."
+msgstr "Cada registro seleccionado recibe su propia instantánea inmutable de verificación y registro de auditoría."
+
+msgid "Filter by TOGAF layer"
+msgstr "Filtrar por capa TOGAF"
+
+msgid "Gap affects element"
+msgstr "Brecha afecta elemento"
+
+msgid "Gap traceability"
+msgstr "Trazabilidad de la brecha"
+
+msgid "Governance traceability"
+msgstr "Trazabilidad de gobernanza"
+
+msgid "Governance traceability matrix"
+msgstr "Matriz de trazabilidad de gobernanza"
+
+msgid "Governed elements"
+msgstr "Elementos gobernados"
+
+msgid "How governance decisions are progressing, which guiding documents and enterprise architecture records need review and what to address first."
+msgstr "Cómo avanzan las decisiones de gobernanza, qué documentos directores y registros de arquitectura empresarial requieren revisión y qué atender primero."
+
+msgid "Import from catalogs"
+msgstr "Importar desde catálogos"
+
+msgid "Import selected as drafts"
+msgstr "Importar seleccionados como borradores"
+
+msgid "Imported from canonical institutional catalog."
+msgstr "Importado del catálogo institucional canónico."
+
+msgid "Integration matrix"
+msgstr "Matriz de integraciones"
+
+msgid "Load catalog items"
+msgstr "Cargar elementos de los catálogos"
+
+msgid "Motivation and governance"
+msgstr "Motivación y gobernanza"
+
+msgid "New transition"
+msgstr "Nueva transición"
+
+msgid "No active architecture element in this scope."
+msgstr "No hay elementos de arquitectura activos en este alcance."
+
+msgid "No active architecture principles."
+msgstr "No hay principios de arquitectura activos."
+
+msgid "No affected elements linked."
+msgstr "No hay elementos afectados vinculados."
+
+msgid "No target scenarios in your scope."
+msgstr "No hay escenarios objetivo en su alcance."
+
+msgid "No transition addresses this gap yet."
+msgstr "Ninguna transición aborda esta brecha todavía."
+
+msgid "No transitions planned for this scenario yet."
+msgstr "Aún no hay transiciones planificadas para este escenario."
+
+msgid "No verified application integrations."
+msgstr "No hay integraciones de aplicaciones verificadas."
+
+msgid "No verified governance traceability links."
+msgstr "No hay vínculos de trazabilidad de gobernanza verificados."
+
+msgid "Octagon"
+msgstr "Octágono"
+
+msgid "One or more selected catalog items are no longer available in this unit."
+msgstr "Uno o más elementos seleccionados del catálogo ya no están disponibles en esta unidad."
+
+msgid "Only unverified draft records without linked history or references can be deleted."
+msgstr "Solo se pueden eliminar borradores no verificados sin historial ni referencias vinculadas."
+
+msgid "Open transitions"
+msgstr "Transiciones abiertas"
+
+msgid "Overdue architecture review"
+msgstr "Revisión de arquitectura vencida"
+
+msgid "Overdue architecture reviews"
+msgstr "Revisiones de arquitectura vencidas"
+
+msgid "Overdue reviews"
+msgstr "Revisiones vencidas"
+
+msgid "Pending realization"
+msgstr "Pendiente de realización"
+
+msgid "Phase B · Business architecture (Capabilities, services and processes)"
+msgstr "Fase B · Arquitectura de negocio (Capacidades, servicios y procesos)"
+
+msgid "Phase C · Application architecture (Interactions and overlaps)"
+msgstr "Fase C · Arquitectura de aplicaciones (Interacciones y solapamientos)"
+
+msgid "Phase C · Data architecture (Applications and data)"
+msgstr "Fase C · Arquitectura de datos (Aplicaciones y datos)"
+
+msgid "Phases E & F · Transition roadmap"
+msgstr "Fases E y F · Hoja de ruta de transición"
+
+msgid "Preliminary & Phases A / G · Principles, requirements, decisions and gaps"
+msgstr "Preliminar y Fases A / G · Principios, requisitos, decisiones y brechas"
+
+msgid "Principle"
+msgstr "Principio"
+
+msgid "Principles catalog"
+msgstr "Catálogo de principios"
+
+msgid "Realization"
+msgstr "Realización"
+
+msgid "Record verification snapshot"
+msgstr "Instantánea de verificación individual"
+
+msgid "Retire active relationships connected to this element before retiring it."
+msgstr "Retire las relaciones activas conectadas a este elemento antes de retirarlo."
+
+msgid "Review due soon"
+msgstr "Revisión próxima"
+
+msgid "Select an architecture baseline snapshot."
+msgstr "Seleccione una línea base de arquitectura."
+
+msgid "Select at least one catalog item to import."
+msgstr "Seleccione al menos un elemento del catálogo para importar."
+
+msgid "Select at least one record to verify."
+msgstr "Seleccione al menos un registro para verificar."
+
+msgid "Select only architecture gap elements."
+msgstr "Seleccione únicamente elementos de tipo brecha arquitectónica."
+
+msgid "Selected records"
+msgstr "Registros seleccionados"
+
+msgid "Service Charter URL"
+msgstr "URL de la Carta de Servicios"
+
+msgid "Shared verification evidence"
+msgstr "Evidencia compartida de verificación"
+
+msgid "Source not in force"
+msgstr "Norma fuera de vigor"
+
+msgid "TOGAF architecture health"
+msgstr "Salud de la arquitectura (TOGAF)"
+
+msgid "TOGAF architecture summary"
+msgstr "Resumen de la arquitectura TOGAF"
+
+msgid "TOGAF layer"
+msgstr "Capa TOGAF"
+
+msgid "TOGAF views and matrices"
+msgstr "Vistas y matrices TOGAF"
+
+msgid "Target scenarios and realization progress"
+msgstr "Escenarios objetivo y avance de realización"
+
+msgid "The graph is limited to 500 visible verified elements. Filter by TOGAF layer or use the matrices below for keyboard access."
+msgstr "El grafo está limitado a 500 elementos verificados visibles. Filtre por capa TOGAF o use las matrices inferiores para acceso con teclado."
+
+msgid "This architecture element is already retired."
+msgstr "Este elemento arquitectónico ya está retirado."
+
+msgid "This permanently removes this unverified draft record. Verified or referenced records cannot be deleted."
+msgstr "Esta acción elimina permanentemente este borrador no verificado. Los registros verificados o referenciados no pueden eliminarse."
+
+msgid "Transition"
+msgstr "Transición"
+
+msgid "Transition roadmap"
+msgstr "Hoja de ruta de transición"
+
+msgid "Transition roadmap and gap resolution"
+msgstr "Hoja de ruta de transición y resolución de brechas"
+
+msgid "Unaddressed gaps"
+msgstr "Brechas sin transición"
+
+msgid "Upcoming architecture review"
+msgstr "Próxima revisión de arquitectura"
+
+msgid "Verified / active elements"
+msgstr "Elementos verificados / activos"
+
+msgid "Verified enterprise landscape (BDAT)"
+msgstr "Panorama empresarial verificado (BDAT)"
+
+msgid "Verify selected"
+msgstr "Verificar seleccionados"
+
+msgid "awaiting realization"
+msgstr "en espera de realización"
+
+msgid "elements"
+msgstr "elementos"
+
+msgid "realized"
+msgstr "realizadas"
+
+msgid "relationships"
+msgstr "relaciones"
+
+msgid "transitions realized"
+msgstr "transiciones realizadas"
+
+msgid "{value0} · scheduled review: {value1}."
+msgstr "{value0} · revisión prevista: {value1}."
+
+msgid "%(count)d architecture record verified."
+msgid_plural "%(count)d architecture records verified."
+msgstr[0] "%(count)d registro de arquitectura verificado."
+msgstr[1] "%(count)d registros de arquitectura verificados."
+
+msgid "%(count)d element imported from the institutional catalogs as draft."
+msgid_plural "%(count)d elements imported from the institutional catalogs as drafts."
+msgstr[0] "%(count)d elemento importado de los catálogos institucionales como borrador."
+msgstr[1] "%(count)d elementos importados de los catálogos institucionales como borradores."
+
+msgid "of {value0} active element"
+msgid_plural "of {value0} active elements"
+msgstr[0] "de {value0} elemento activo"
+msgstr[1] "de {value0} elementos activos"
+
+msgctxt "chart total"
+msgid "element"
+msgid_plural "elements"
+msgstr[0] "elemento"
+msgstr[1] "elementos"

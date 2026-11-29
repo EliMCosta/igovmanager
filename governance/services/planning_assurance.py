@@ -405,24 +405,31 @@ def assessment_definition(item):
 
 
 def scenario_definition(scenario):
+    transitions = []
+    for transition in (
+        scenario.transitions.select_related("action")
+        .prefetch_related("addressed_gaps")
+        .order_by("element_id", "action__code", "kind")
+    ):
+        row = {
+            "element": str(transition.element_id),
+            "action": transition.action.code,
+            "kind": transition.kind,
+            "target": transition.target_definition,
+            "attributes": transition.target_attributes,
+        }
+        gap_ids = sorted(str(gap.pk) for gap in transition.addressed_gaps.all())
+        if gap_ids:
+            # Preserve earlier evidence for empty sets and keep restricted identifiers out of plan artifacts.
+            row["addressed_gaps_digest"] = arch.digest(gap_ids)
+        transitions.append(row)
     return {
         "title": scenario.title,
         "baseline": scenario.baseline.digest,
         "target": scenario.target_description,
         "gaps": scenario.gaps,
         "transition_strategy": scenario.transition_strategy,
-        "transitions": [
-            {
-                "element": str(t.element_id),
-                "action": t.action.code,
-                "kind": t.kind,
-                "target": t.target_definition,
-                "attributes": t.target_attributes,
-            }
-            for t in scenario.transitions.select_related("action").order_by(
-                "element_id", "action__code", "kind"
-            )
-        ],
+        "transitions": transitions,
     }
 
 

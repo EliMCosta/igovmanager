@@ -1,0 +1,33 @@
+{% extends "management/base.html" %}
+{% load i18n igovmanager %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<header class="page-header">
+  <div class="page-header-main">
+    <p class="page-header-eyebrow">{% translate "Enterprise architecture" %}</p>
+    <h1>{{ title }}</h1>
+    <p class="page-header-description">{% translate "Each selected record receives its own immutable verification snapshot and audit entry." %}</p>
+  </div>
+</header>
+{% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
+
+<form method="post" class="panel form-panel">
+  {% csrf_token %}
+  <input type="hidden" name="confirm" value="1">
+  {% for record in records %}
+  <input type="hidden" name="ids" value="{{ record.pk }}">
+  {% endfor %}
+  <h2>{% translate "Selected records" %} ({{ records|length }})</h2>
+  <ul class="ui-list mb-4">
+    {% for record in records %}
+    <li class="ui-list-item">{{ record.title }} · {{ record.unit }} ({{ record.get_state_display }})</li>
+    {% endfor %}
+  </ul>
+  {% include "management/_form_fields.html" %}
+  <div class="form-actions-sticky">
+    <button type="submit" class="ui-button ui-button-primary">{% include "_action_icon.html" with name="check" label=_("Verify selected") %}</button>
+    <a class="ui-button ui-button-secondary" href="{% scope_link %}{{ cancel_url }}{% endscope_link %}">{% include "_action_icon.html" with name="back" label=_("Cancel") %}</a>
+  </div>
+</form>
+{% endblock %}
+{% block local_navigation %}{% endblock %}

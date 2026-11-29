@@ -83,6 +83,15 @@ def guiding_document_alerts(payload: dict) -> dict:
     return schedule_guiding_document_alerts()
 
 
+@job_handler("architecture.schedule_reviews")
+def architecture_reviews(payload: dict) -> dict:
+    if not current_availability().enabled("architecture"):
+        return {"skipped": "architecture disabled"}
+    from governance.services.architecture import schedule_architecture_alerts
+
+    return schedule_architecture_alerts()
+
+
 @job_handler("planning.schedule_alerts")
 def planning_alerts(payload: dict) -> dict:
     return schedule_planning_alerts()

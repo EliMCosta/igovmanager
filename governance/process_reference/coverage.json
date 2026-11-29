@@ -499,6 +499,7 @@
     "process_monitoring.alerts": "execution-monitoring-maintenance-alert-alert"
   },
   "excluded_handlers": {
+    "architecture.schedule_reviews": "Schedules reminders for the manual architecture verification task (architecture-transition-verify_baseline-1).",
     "notification.email": "Transport of domain notifications; the originating business task documents responsibility.",
     "notification.digest": "Notification batching and delivery infrastructure; no independent business decision or workflow task.",
     "glpi.sync_connection": "Platform integration mechanics with GLPI; no independent business decision or workflow task.",

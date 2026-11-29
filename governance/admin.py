@@ -7,6 +7,11 @@ from core.admin import CapabilityAdminMixin
 from core.models import CapabilityCode
 from governance.models import (
     Application,
+    ArchitectureElement,
+    ArchitectureRelation,
+    ArchitectureScenario,
+    ArchitectureSnapshot,
+    ArchitectureTransition,
     ChangeAssessment,
     ConfigurationItem,
     ContinuityExercise,
@@ -457,8 +462,72 @@ class ServiceManagedDataAdmin(GovernanceDataAdmin):
         return False
 
 
+class ArchitectureDataAdmin(ServiceManagedDataAdmin):
+    """Inspection only: enterprise architecture changes through its services (snapshots, verification)."""
+
+    configuration_capability = CapabilityCode.ARCHITECTURE_MANAGE
+    read_capabilities = (CapabilityCode.ARCHITECTURE_MANAGE, CapabilityCode.ARCHITECTURE_REVIEW)
+    list_display = ["title", "unit", "owner", "updated_at"]
+    list_filter = ["unit"]
+    search_fields = ["title"]
+
+    def get_queryset(self, request):
+        from governance.services.architecture import visible
+
+        return super().get_queryset(request).filter(pk__in=visible(request.user, self.model))
+
+    def has_view_permission(self, request, obj=None):
+        from core.module_access import current_availability
+
+        return (
+            current_availability().enabled("architecture")
+            and super().has_view_permission(request, obj)
+            and (obj is None or self.get_queryset(request).filter(pk=obj.pk).exists())
+        )
+
+    def has_module_permission(self, request):
+        return self.has_view_permission(request)
+
+    def get_fields(self, request, obj=None):
+        from governance.services.architecture import readable_related
+
+        fields = super().get_fields(request, obj)
+        if obj is None:
+            return fields
+        visible_fields = []
+        for name in fields:
+            field = self.model._meta.get_field(name)
+            if field.is_relation:
+                allowed = readable_related(request.user, field.related_model)
+                if field.many_to_many:
+                    if getattr(obj, name).exclude(pk__in=allowed).exists():
+                        continue
+                else:
+                    pk = getattr(obj, field.attname)
+                    if pk is not None and not allowed.filter(pk=pk).exists():
+                        continue
+            visible_fields.append(name)
+        return visible_fields
+
+
+class ArchitectureElementAdmin(ArchitectureDataAdmin):
+    list_display = ["code", "title", "kind", "unit", "state", "next_review"]
+    list_filter = ["kind", "state", "unit"]
+    search_fields = ["code", "title"]
+
+
+class ArchitectureRelationAdmin(ArchitectureDataAdmin):
+    list_display = ["title", "kind", "source", "target", "unit", "state"]
+    list_filter = ["kind", "state", "unit"]
+
+
 admin.site.register(GovernanceDecision, ServiceManagedDataAdmin)
 admin.site.register(GovernanceRisk, ServiceManagedDataAdmin)
+admin.site.register(ArchitectureElement, ArchitectureElementAdmin)
+admin.site.register(ArchitectureRelation, ArchitectureRelationAdmin)
+admin.site.register(ArchitectureSnapshot, ArchitectureDataAdmin)
+admin.site.register(ArchitectureScenario, ArchitectureDataAdmin)
+admin.site.register(ArchitectureTransition, ArchitectureDataAdmin)
 admin.site.register(PerformanceIndicator, IndicatorDataAdmin)
 admin.site.register(IndicatorMeasurement, IndicatorMeasurementDataAdmin)
 admin.site.register(ContractObligation, ContractRecordAdmin)
