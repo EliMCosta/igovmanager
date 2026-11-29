@@ -1381,4 +1381,5 @@ def test_new_task_assignee_picker_lists_people_eligible_for_the_chosen_unit(
     response = client.get(url, {"unit": str(unit.pk), "assignee": str(peer.pk)})
     assert f'<option value="{peer.pk}" selected>Carla Dias (carla.dias)</option>' in response.content.decode()
     assert f'value="{elsewhere.pk}"' not in response.content.decode()
-    assert f'value="{elsewhere.pk}"' in client.get(url, {"unit": str(other_unit.pk)}).content.decode()
+    # Without task creation rights there, another unit's people cannot be listed.
+    assert client.get(url, {"unit": str(other_unit.pk)}).status_code == 403

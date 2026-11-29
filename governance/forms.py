@@ -5580,6 +5580,18 @@ class FinancialForecastForm(StyledModelForm):
 class FinancialImportForm(forms.Form):
     file = forms.FileField(label=gettext_lazy("CSV file"))
 
+    def clean_file(self):
+        from governance.services.finance_imports import MAX_BYTES
+
+        upload = self.cleaned_data["file"]
+        if upload.size > MAX_BYTES:
+            raise forms.ValidationError(
+                gettext("The CSV file exceeds the maximum allowed size ({limit} MB).").format(
+                    limit=MAX_BYTES // (1024 * 1024)
+                )
+            )
+        return upload
+
 
 class ServiceAccountForm(forms.Form):
     username = forms.SlugField(

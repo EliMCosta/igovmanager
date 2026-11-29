@@ -1099,7 +1099,7 @@ class EvidenceForm(forms.Form):
         label=gettext_lazy("Share with descending units"), required=False
     )
 
-    def __init__(self, *args, assessment=None, **kwargs):
+    def __init__(self, *args, assessment=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         choices = [("", gettext("No specific ERL"))]
         if assessment:
@@ -1109,10 +1109,15 @@ class EvidenceForm(forms.Form):
                     "code", flat=True
                 )
             )
-            self.fields["supersedes"].queryset = assessment.campaign.program.evidence.filter(
+            queryset = assessment.campaign.program.evidence.filter(
                 assessment__program_control__control__code=assessment.program_control.control.code,
                 assessment__state=AssessmentState.APPROVED,
             )
+            if user is not None:
+                from compliance.permissions import hidden_campaigns
+
+                queryset = queryset.exclude(assessment__campaign__in=hidden_campaigns(user))
+            self.fields["supersedes"].queryset = queryset
         self.fields["erl_code"].choices = choices
         for field in self.fields.values():
             if isinstance(field.widget, forms.CheckboxInput):

@@ -10,11 +10,11 @@ from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from openpyxl import Workbook
-from weasyprint import HTML
 
 from core.list_filters import filter_snapshot
 from core.localization import format_date, locale_snapshot, money_label, money_number, snapshot_locale
 from core.models import BackgroundJob, CapabilityCode, lock_user
+from core.pdf import render_pdf_from_html
 from core.permissions import (
     CapabilityGrants,
     action_capability_candidates,
@@ -163,11 +163,11 @@ def _table_html(rows: list[list], scope_label="", headers=HEADERS, title=None) -
 def _report_pdf(report) -> bytes:
     from governance.services.contract_report import render_report
 
-    return HTML(string=render_report(report, interactive=False)).write_pdf(pdf_tags=True)
+    return render_pdf_from_html(render_report(report, interactive=False))
 
 
 def _pdf(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
-    return HTML(string=_table_html(rows, scope_label, headers, title)).write_pdf(pdf_tags=True)
+    return render_pdf_from_html(_table_html(rows, scope_label, headers, title))
 
 
 def generate_export(export: ExportRequest) -> ExportRequest:

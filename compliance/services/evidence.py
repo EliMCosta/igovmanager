@@ -31,7 +31,11 @@ from compliance.models import (
     EvidenceKind,
     FindingAction,
 )
-from compliance.permissions import can_execute_assessment, can_handle_finding_action
+from compliance.permissions import (
+    can_execute_assessment,
+    can_handle_finding_action,
+    hidden_campaigns,
+)
 from core.holders import holds
 
 MAX_EVIDENCE_SIZE = 20 * 1024 * 1024
@@ -48,6 +52,7 @@ MIME_BY_EXTENSION = {
 }
 FORBIDDEN_PDF_KEYS = {
     "/AA",
+    "/AcroForm",
     "/EF",
     "/EmbeddedFile",
     "/EmbeddedFiles",
@@ -58,11 +63,46 @@ FORBIDDEN_PDF_KEYS = {
     "/Launch",
     "/OpenAction",
     "/RichMedia",
+    "/RichMediaContent",
+    "/RichMediaSettings",
+    "/SubmitForm",
+    "/URI",
+    "/XFA",
+}
+FORBIDDEN_PDF_ACTIONS = {
+    "/GoToE",
+    "/GoToR",
+    "/ImportData",
+    "/JavaScript",
+    "/Launch",
+    "/Movie",
+    "/Rendition",
+    "/Sound",
     "/SubmitForm",
     "/URI",
 }
+FORBIDDEN_PDF_SUBTYPES = {
+    "/FileAttachment",
+    "/Movie",
+    "/RichMedia",
+    "/Screen",
+    "/Sound",
+    "/Widget",
+}
+FORBIDDEN_PDF_TYPES = {"/Filespec"}
 MAX_OFFICE_MEMBERS = 2_000
 MAX_OFFICE_UNCOMPRESSED = 50 * 1024 * 1024
+
+
+def _resolve_pdf_value(value):
+    seen: set[tuple[int, int]] = set()
+    while isinstance(value, IndirectObject):
+        identity = (value.idnum, value.generation)
+        if identity in seen:
+            break
+        seen.add(identity)
+        value = value.get_object()
+    return value
 
 
 def _validate_passive_pdf(content: bytes) -> None:
@@ -72,6 +112,7 @@ def _validate_passive_pdf(content: bytes) -> None:
             raise ValidationError(gettext("Password protected PDFs are not accepted."))
         stack = [reader.trailer]
         seen_indirect = set()
+        seen_direct: set[int] = set()
         inspected = 0
         while stack:
             value = stack.pop()
@@ -85,12 +126,27 @@ def _validate_passive_pdf(content: bytes) -> None:
                 seen_indirect.add(identity)
                 stack.append(value.get_object())
             elif isinstance(value, DictionaryObject):
+                direct_id = id(value)
+                if direct_id in seen_direct:
+                    continue
+                seen_direct.add(direct_id)
                 for key, child in value.items():
                     if str(key) in FORBIDDEN_PDF_KEYS:
                         raise ValidationError(
                             gettext("PDFs with actions, external links or embedded content are not accepted.")
                         )
                     stack.append(child)
+                action_type = str(_resolve_pdf_value(value.get("/S", "")))
+                subtype = str(_resolve_pdf_value(value.get("/Subtype", "")))
+                obj_type = str(_resolve_pdf_value(value.get("/Type", "")))
+                if (
+                    action_type in FORBIDDEN_PDF_ACTIONS
+                    or subtype in FORBIDDEN_PDF_SUBTYPES
+                    or obj_type in FORBIDDEN_PDF_TYPES
+                ):
+                    raise ValidationError(
+                        gettext("PDFs with actions, external links or embedded content are not accepted.")
+                    )
             elif isinstance(value, (ArrayObject, list, tuple)):
                 stack.extend(value)
         list(reader.pages)
@@ -310,6 +366,16 @@ def create_evidence(
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
     if assessment.campaign.program_id != program.pk:
         raise ValidationError(gettext("The assessment must belong to the selected program."))
+    if supersedes is not None:
+        hidden = hidden_campaigns(actor)
+        sup_assessment = supersedes.assessment
+        sup_action = supersedes.finding_action
+        if (sup_assessment is not None and hidden.filter(pk=sup_assessment.campaign_id).exists()) or (
+            sup_action is not None
+            and sup_action.finding.assessment_id is not None
+            and hidden.filter(pk=sup_action.finding.assessment.campaign_id).exists()
+        ):
+            raise ValidationError(gettext("The replaced evidence is outside your scope."))
     item = EvidenceArtifact(
         program=program,
         assessment=assessment,
@@ -334,7 +400,7 @@ def create_evidence(
     return item
 
 
-def reusable_evidence(assessment, *, limit: int = 20):
+def reusable_evidence(assessment, *, user=None, limit: int = 20):
     """Program evidence the executor may attach again: current, reviewed originals, newest first.
 
     Only evidence of approved assessments is offered (never another executor's work in progress),
@@ -344,12 +410,15 @@ def reusable_evidence(assessment, *, limit: int = 20):
     """
     today = timezone.localdate()
     already = assessment.evidence.values_list("sha256", flat=True)
+    queryset = EvidenceArtifact.objects.filter(
+        program_id=assessment.campaign.program_id,
+        assessment__state=AssessmentState.APPROVED,
+        reused_from__isnull=True,
+    )
+    if user is not None:
+        queryset = queryset.exclude(assessment__campaign__in=hidden_campaigns(user))
     return (
-        EvidenceArtifact.objects.filter(
-            program_id=assessment.campaign.program_id,
-            assessment__state=AssessmentState.APPROVED,
-            reused_from__isnull=True,
-        )
+        queryset
         # Only an approved replacement retires the original; a draft one must not hide it.
         .exclude(successors__assessment__state=AssessmentState.APPROVED)
         .exclude(assessment=assessment)
@@ -385,14 +454,21 @@ def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceAr
         raise ValidationError(gettext("The campaign is not running."))
     if not can_execute_assessment(actor, assessment):
         raise ValidationError(gettext("The assessor may not perform the assessment in this scope."))
-    source = EvidenceArtifact.objects.select_related("assessment").get(pk=source.pk)
-    source = source.reused_from or source
+    selected = EvidenceArtifact.objects.select_related("assessment", "reused_from__assessment").get(
+        pk=source.pk
+    )
+    source = selected.reused_from or selected
     if (
         source.program_id != assessment.campaign.program_id
         or source.assessment_id is None
         or source.assessment.state != AssessmentState.APPROVED
     ):
         raise ValidationError(gettext("Only evidence of this program's approved assessments can be reused."))
+    hidden = hidden_campaigns(actor)
+    if (
+        selected.assessment_id is not None and hidden.filter(pk=selected.assessment.campaign_id).exists()
+    ) or hidden.filter(pk=source.assessment.campaign_id).exists():
+        raise ValidationError(gettext("The selected evidence is outside your scope."))
     if source.expired:
         raise ValidationError(gettext("Expired evidence cannot be reused; attach a current version."))
     if source.successors.filter(assessment__state=AssessmentState.APPROVED).exists():

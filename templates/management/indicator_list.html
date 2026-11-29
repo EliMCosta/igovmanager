@@ -74,7 +74,7 @@
           <span class="inline-flex flex-wrap gap-1"><span class="ui-badge ui-tone-primary">{{ item.get_management_level_display }}</span><span class="ui-badge ui-tone-light">{{ item.get_nature_display }}</span></span>
         </td>
         <td data-label="{% translate "Scope" %}">
-          <span>{% if item.service %}{{ item.service.name }}{% elif item.product %}{{ item.product.name }}{% elif item.application %}{{ item.application.name }}{% elif item.configuration_item %}{{ item.configuration_item.name }}{% elif item.process %}{{ item.process.code|record_code }}{% elif item.contract %}{{ item.contract.display_number|record_code }}{% elif item.institutional_objective %}{{ item.institutional_objective.code|record_code }}{% elif item.objective %}{{ item.objective.code|record_code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>
+          <span>{% if item.target_hidden %}{% translate "Target out of scope" %}{% elif item.service %}{{ item.service.name }}{% elif item.product %}{{ item.product.name }}{% elif item.application %}{{ item.application.name }}{% elif item.configuration_item %}{{ item.configuration_item.name }}{% elif item.process %}{{ item.process.code|record_code }}{% elif item.contract %}{{ item.contract.display_number|record_code }}{% elif item.institutional_objective %}{{ item.institutional_objective.code|record_code }}{% elif item.objective %}{{ item.objective.code|record_code }}{% endif %}<small class="block">{% record_coverage item %}</small></span>
         </td>
         <td data-label="{% translate "Operational target" %}"><span>{{ item.target_value|localized_number }} {{ item.unit_of_measure.display_label }}<small class="block">{{ item.get_direction_display }}</small></span>
         </td>

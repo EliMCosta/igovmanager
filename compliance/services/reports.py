@@ -11,7 +11,6 @@ from django.db.models import prefetch_related_objects
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
-from weasyprint import HTML
 
 from compliance.models import (
     AssessmentMethod,
@@ -27,6 +26,7 @@ from compliance.models import (
 from compliance.services.assessment_objectives import objective_review_rows
 from core.forms import person_label
 from core.holders import holder_label
+from core.pdf import render_pdf_from_html
 from core.spreadsheets import safe_csv_writer
 
 
@@ -480,7 +480,7 @@ def _csv_content(snapshot: dict) -> bytes:
 
 def _pdf_content(snapshot: dict) -> bytes:
     html = render_to_string("exports/compliance_report_pdf.html", {"snapshot": snapshot})
-    return HTML(string=html).write_pdf(pdf_tags=True)
+    return render_pdf_from_html(html)
 
 
 def generate_report(report: ComplianceReport) -> ComplianceReport:

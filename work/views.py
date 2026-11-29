@@ -1064,11 +1064,27 @@ def assignee_options(user, params):
         raise PermissionDenied
     projects = project_queryset_for_user(user, participant=True)
     project_id = selected_pk(projects, params.get("project"))
+    project = projects.filter(pk=project_id).first()
+    raw_unit = (params.get("unit") or "").strip()
+    requested_unit = selected_pk(OrganizationUnit.objects.filter(active=True), raw_unit)
+    if raw_unit and requested_unit is None:
+        return get_user_model().objects.none()
+    if requested_unit is not None and not (
+        has_action_capability(user, CapabilityCode.TASKS_MANAGE, "create", unit_id=str(requested_unit))
+        or (project is not None and project.unit_id == requested_unit)
+    ):
+        raise PermissionDenied
+    if (
+        requested_unit is None
+        and project is None
+        and not has_action_capability(user, CapabilityCode.TASKS_MANAGE, "create", unit_id="")
+    ):
+        return get_user_model().objects.none()
     return assignee_candidates(
-        unit=params.get("unit"),
+        unit=requested_unit,
         required_role=params.get("required_role"),
         required_capability=params.get("required_capability"),
-        project=projects.filter(pk=project_id).first(),
+        project=project,
     )
 
 
@@ -2400,7 +2416,9 @@ def planning_action_projects(request, pk):
     }
 
     kind = request.POST.get("kind", "projects")
-    removing_project = request.method == "POST" and kind == "projects" and request.POST.get("operation") == "remove"
+    removing_project = (
+        request.method == "POST" and kind == "projects" and request.POST.get("operation") == "remove"
+    )
 
     class LinkForm(forms.Form):
         project = forms.ModelChoiceField(

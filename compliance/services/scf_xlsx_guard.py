@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import lzma
+import re
 import zipfile
 import zlib
 
@@ -15,9 +16,32 @@ MAX_XLSX_BYTES = 25 * 1024 * 1024  # 25 MB compressed
 MAX_ZIP_ENTRIES = 250
 MAX_UNCOMPRESSED_BYTES = 300 * 1024 * 1024  # 300 MB total uncompressed
 MAX_COMPRESSION_RATIO = 120
+MAX_WORKSHEET_ROWS = 50_000
+MAX_WORKSHEET_COLUMNS = 1_000
 STREAM_CHUNK_BYTES = 64 * 1024
 FORBIDDEN_XML_TOKENS = (b"<!doctype", b"<!entity")
 REQUIRED_OOXML_ENTRIES = ("[Content_Types].xml", "xl/workbook.xml")
+_WORKSHEET_REF_RE = re.compile(
+    rb'(?<=[\s<])(?:ref|r)=["\']([A-Z]{1,6})(\d{1,10})(?::([A-Z]{1,6})(\d{1,10}))?["\']'
+)
+
+
+def _column_index(letters: bytes) -> int:
+    index = 0
+    for byte in letters:
+        index = index * 26 + (byte - 64)
+    return index
+
+
+def _check_worksheet_bounds(window: bytes) -> None:
+    for match in _WORKSHEET_REF_RE.finditer(window):
+        col1, row1, col2, row2 = match.groups()
+        if _column_index(col1) > MAX_WORKSHEET_COLUMNS or int(row1) > MAX_WORKSHEET_ROWS:
+            raise ValidationError(gettext("The workbook worksheet dimensions exceed the safety limits."))
+        if col2 is not None and (
+            _column_index(col2) > MAX_WORKSHEET_COLUMNS or int(row2) > MAX_WORKSHEET_ROWS
+        ):
+            raise ValidationError(gettext("The workbook worksheet dimensions exceed the safety limits."))
 
 
 def _check_entry_stream(
@@ -26,10 +50,12 @@ def _check_entry_stream(
     *,
     remaining_budget: int,
     scan_xml: bool,
+    scan_worksheet: bool = False,
 ) -> int:
-    """Decompress a single ZIP member within ``remaining_budget`` and scan XML for DTD/XXE."""
+    """Decompress a single ZIP member within ``remaining_budget`` and scan XML for DTD/XXE/dimensions."""
     entry_actual = 0
     tail = b""
+    ref_tail = b""
     with archive.open(info, "r") as member:
         while True:
             to_read = min(STREAM_CHUNK_BYTES, remaining_budget - entry_actual + 1)
@@ -41,13 +67,18 @@ def _check_entry_stream(
                 raise ValidationError(gettext("The workbook exceeds the uncompressed safety limit."))
             if scan_xml:
                 # Strip NUL bytes so UTF-16LE/BE and UTF-32 XML declarations cannot evade detection.
-                normalized = chunk.replace(b"\x00", b"").lower()
+                stripped = chunk.replace(b"\x00", b"")
+                normalized = stripped.lower()
                 window = tail + normalized
                 if any(token in window for token in FORBIDDEN_XML_TOKENS):
                     raise ValidationError(
                         gettext("The workbook contains disallowed XML entity or DOCTYPE declarations.")
                     )
                 tail = window[-32:]
+                if scan_worksheet:
+                    ref_window = ref_tail + stripped
+                    _check_worksheet_bounds(ref_window)
+                    ref_tail = ref_window[-64:]
     if entry_actual != info.file_size:
         raise ValidationError(gettext("The workbook archive has inconsistent entry sizes and was rejected."))
     if entry_actual > 1024 * 1024:
@@ -108,6 +139,7 @@ def validate_safe_xlsx(raw_bytes: bytes, *, filename: str = "") -> str:
                     info,
                     remaining_budget=remaining_budget,
                     scan_xml=lower.endswith((".xml", ".rels")),
+                    scan_worksheet=lower.startswith("xl/worksheets/") and lower.endswith(".xml"),
                 )
             missing = [entry for entry in REQUIRED_OOXML_ENTRIES if entry not in names]
             if missing:

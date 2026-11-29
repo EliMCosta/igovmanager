@@ -4,7 +4,7 @@
 {% block title %}{% translate "Import" %} {{ batch.original_name }}
 {% endblock %}
 {% block content %}
-<div id="import-status-summary"{% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %} hx-get="{% scope_link %}{% url 'management:import-detail' batch.pk %}?row_status={{ row_status }}&page={{ page.number }}{% endscope_link %}" hx-trigger="every 2s" hx-select="#import-status-summary" hx-swap="outerHTML"{% endif %}>
+<div id="import-status-summary"{% if batch.status == 'UPLOADED' or batch.status == 'PROCESSING' %} hx-get="{% scope_link %}{% url 'management:import-detail' batch.pk %}?row_status={{ row_status|urlencode }}&page={{ page.number }}{% endscope_link %}" hx-trigger="every 2s" hx-select="#import-status-summary" hx-swap="outerHTML"{% endif %}>
   <header class="page-header content-heading">
     <div class="page-header-main">
       <span class="page-header-eyebrow">{% translate "Contractual import" %}</span>

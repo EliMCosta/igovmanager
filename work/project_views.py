@@ -787,8 +787,12 @@ def msproject_import(request, pk):
     form = MSProjectImportForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         try:
+            from .msproject import MAX_IMPORT_BYTES
+
             result = import_project(
-                actor=request.user, project=project, content=form.cleaned_data["file"].read()
+                actor=request.user,
+                project=project,
+                content=form.cleaned_data["file"].read(MAX_IMPORT_BYTES + 1),
             )
         except ValidationError as exc:
             from .views import _add_form_error

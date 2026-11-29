@@ -2324,7 +2324,11 @@ class PlanningNeedViewSet(viewsets.ModelViewSet):
             "configuration_items",
         ):
             values = serializer.validated_data.get(field)
-            if values is not None and any(item.unit_id not in allowed_unit_ids for item in values):
+            if values is not None and any(
+                item.unit_id not in allowed_unit_ids
+                or not authorized_queryset(type(item).objects.filter(pk=item.pk), self.request.user).exists()
+                for item in values
+            ):
                 raise PermissionDenied(gettext("A related object is outside its scope of contribution."))
 
     @transaction.atomic

@@ -345,6 +345,7 @@ class ICTPlanRevisionSerializer(ImmutableParentSerializerMixin, serializers.Mode
 
 class PlanningNeedSerializer(ImmutableParentSerializerMixin, serializers.ModelSerializer):
     immutable_parent_fields = ("campaign",)
+    portfolio_fields = (*PORTFOLIO_FIELDS, "services", "processes", "contracts")
 
     weighted_score = serializers.DecimalField(max_digits=5, decimal_places=2, read_only=True)
     state_label = serializers.CharField(source="get_state_display", read_only=True)
@@ -1329,9 +1330,7 @@ class FinancialEntrySerializer(WriteScopedRelationsMixin, ValidatedModelSerializ
         contracts = authorized_queryset(Contract.objects.all(), user, "unit_id", roles=roles)
         visible_unit_ids = {str(uid) for uid in contracts.values_list("unit_id", flat=True).distinct()}
         reviews = visible_contract_reviews(
-            ContractPerformanceReview.objects.filter(
-                contract__in=contracts, state=MeasurementState.APPROVED
-            ),
+            ContractPerformanceReview.objects.filter(contract__in=contracts, state=MeasurementState.APPROVED),
             user,
             visible_unit_ids,
         )
@@ -2541,6 +2540,27 @@ class GovernanceRiskSerializer(
 
 
 class PerformanceIndicatorSerializer(ValidatedModelSerializer):
+    portfolio_fields = (
+        *PORTFOLIO_FIELDS,
+        "service",
+        "process",
+        "contract",
+        "objective",
+        "institutional_objective",
+    )
+
+    def _scope_portfolio_field(self, name, queryset, user):
+        if name == "institutional_objective":
+            return authorized_queryset(queryset, user, field="document__unit_id")
+        if name == "objective":
+            from core.unit_scope import authorization_only
+            from governance.services.objectives import objective_catalog
+
+            with authorization_only(user):
+                allowed_ids = [item.pk for item in objective_catalog(user)]
+            return queryset.filter(pk__in=allowed_ids)
+        return super()._scope_portfolio_field(name, queryset, user)
+
     class Meta:
         model = PerformanceIndicator
         fields = "__all__"
@@ -2674,6 +2694,7 @@ class ChangeAssessmentSerializer(ValidatedModelSerializer):
 
 
 class ContinuityPlanSerializer(ValidatedModelSerializer):
+    portfolio_fields = (*PORTFOLIO_FIELDS, "service", "process")
     review_overdue = serializers.BooleanField(read_only=True)
 
     def to_internal_value(self, data):

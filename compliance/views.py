@@ -2982,7 +2982,7 @@ def assessment_detail(request: HttpRequest, pk, *, review_form=None, return_form
             and assessment.state == AssessmentState.SUBMITTED
             and assessment.campaign.status == CampaignStatus.ACTIVE
             and can_execute_program(request.user, assessment.campaign.program),
-            "evidence_form": EvidenceForm(assessment=assessment),
+            "evidence_form": EvidenceForm(assessment=assessment, user=request.user),
             "return_form": return_form or AssessmentReturnForm(prefix="return"),
             "review_form": review_form
             or AssessmentReviewForm(
@@ -3072,6 +3072,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
         data,
         request.FILES or None,
         assessment=assessment,
+        user=request.user,
         prefix="evidence",
         empty_permitted=True,
         use_required_attribute=False,
@@ -3196,7 +3197,7 @@ def assessment_execute(request: HttpRequest, pk) -> HttpResponse:
             "retest_form": retest_form,
             "evidence_form": evidence_form,
             "downloadable_evidence": downloadable_evidence(request.user, assessment.evidence.all()),
-            "reusable_evidence": reusable_evidence(assessment),
+            "reusable_evidence": reusable_evidence(assessment, user=request.user),
             "reuse_selected": reuse_ids,
             "submission_issues": assessment_submission_issues(assessment) if request.method == "GET" else [],
         },
@@ -3349,7 +3350,7 @@ def evidence_upload(request: HttpRequest, pk) -> HttpResponse:
         }
     ):
         raise PermissionDenied
-    form = EvidenceForm(request.POST, request.FILES, assessment=assessment)
+    form = EvidenceForm(request.POST, request.FILES, assessment=assessment, user=request.user)
     if form.is_valid():
         try:
             create_evidence(
@@ -4818,7 +4819,12 @@ def finding_deadline_extension_request(request: HttpRequest, finding_pk) -> Http
 @login_required
 @require_POST
 def finding_deadline_extension_decide(request: HttpRequest, pk, decision: str) -> HttpResponse:
-    extension = get_object_or_404(FindingDeadlineExtension.objects.select_related("finding__program"), pk=pk)
+    extension = get_object_or_404(
+        FindingDeadlineExtension.objects.filter(finding__in=scoped_findings(request.user)).select_related(
+            "finding__program"
+        ),
+        pk=pk,
+    )
     if not can_review_program(
         request.user,
         extension.finding.program,

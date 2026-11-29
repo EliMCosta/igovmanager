@@ -552,7 +552,13 @@ class ReleaseResourceViewSet(
             old_project = instance.project if model is VersionProject else instance.contribution.project
         if not creating and model is ReleaseExecutor:
             will_be_manual = values.get("manual", instance.manual)
+            endpoint_changed = "endpoint" in values and values["endpoint"] != instance.endpoint
+            switching_to_automated = instance.manual and not will_be_manual
             if not will_be_manual and not values.get("secret"):
+                if endpoint_changed or switching_to_automated:
+                    raise ValidationError(
+                        {"secret": gettext("Provide a new secret when changing the executor endpoint.")}
+                    )
                 values["secret"] = instance.secret
         if not creating and model is ReleaseStage and instance.change_id:
             from governance.models import ChangeAssessment

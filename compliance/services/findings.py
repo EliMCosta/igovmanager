@@ -34,6 +34,7 @@ from compliance.permissions import (
     can_handle_finding_action,
     can_register_external_report,
     can_review_program,
+    hidden_campaigns,
 )
 from compliance.services.dispositions import refresh_pending
 from compliance.services.evidence import inspect_evidence_file
@@ -918,6 +919,9 @@ def decide_deadline_extension(
         actor,
         extension.finding.program,
         action="approve" if approve else "review",
+    ) or (
+        extension.finding.assessment_id
+        and hidden_campaigns(actor).filter(pk=extension.finding.assessment.campaign_id).exists()
     ):
         raise ValidationError(gettext("Only the second line may decide to extend."))
     if actor.pk == extension.requested_by_id:

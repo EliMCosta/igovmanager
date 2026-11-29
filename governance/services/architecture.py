@@ -298,6 +298,8 @@ def save_record(actor, instance, values, *, _action: str | None = None):
     if not adding:
         instance = type(instance).objects.select_for_update().get(pk=instance.pk)
         require(actor, instance, _action or "update")
+        if getattr(instance, "state", None) == "RETIRED":
+            raise ValidationError(_("A retired architecture record cannot be edited."))
         if isinstance(instance, (m.ArchitectureScenario, m.ArchitectureTransition)):
             revision = (
                 instance.plan_revision

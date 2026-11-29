@@ -352,7 +352,7 @@ def _deliver_rest_api(config: EmailServiceConfiguration, email: TransactionalEma
             endpoint,
             allowed=allowed,
             private=private,
-            require_allowlist=bool(allowed),
+            require_allowlist=bool(allowed or private),
         )
     except ValidationError as exc:
         raise EmailDeliveryError("; ".join(exc.messages), permanent=False) from exc

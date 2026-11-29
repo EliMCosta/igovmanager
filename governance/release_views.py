@@ -496,11 +496,14 @@ def edit_record(request, kind, pk=None):
             raise Http404
         form.fields[parameter].initial = bound_pk
         form.fields[parameter].disabled = True
-    # Preserve a write-only secret before ModelForm's model validation.
+    # Preserve a write-only secret before ModelForm's model validation, unless the destination changes.
     if request.method == "POST" and kind == "executors" and instance and not request.POST.get("secret"):
-        data = request.POST.copy()
-        data["secret"] = instance.secret
-        form = edit_form(model, serializer_class, request.user, data, instance=instance)
+        posted_endpoint = request.POST.get("endpoint", "").strip()
+        posted_manual = bool(request.POST.get("manual"))
+        if not posted_manual and not instance.manual and posted_endpoint == instance.endpoint:
+            data = request.POST.copy()
+            data["secret"] = instance.secret
+            form = edit_form(model, serializer_class, request.user, data, instance=instance)
     if request.method == "POST" and form.is_valid():
         data = {}
         for name, value in form.cleaned_data.items():

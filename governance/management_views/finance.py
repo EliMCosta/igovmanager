@@ -683,7 +683,11 @@ def entry_import(request: HttpRequest) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         commit = request.POST.get("confirm") == "1"
         try:
-            results = import_entries(request.user, form.cleaned_data["file"].read(), commit=commit)
+            from governance.services.finance_imports import MAX_BYTES
+
+            results = import_entries(
+                request.user, form.cleaned_data["file"].read(MAX_BYTES + 1), commit=commit
+            )
         except ValidationError as exc:
             form.add_error("file", "; ".join(exc.messages))
         else:

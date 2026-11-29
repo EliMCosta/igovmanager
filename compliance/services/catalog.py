@@ -165,6 +165,12 @@ def _cadence(raw: str, row_number: int, warnings: list[str]) -> str:
 
 
 def parse_scf_csv(content: bytes, *, column_overrides: dict[str, str] | None = None) -> ParsedCatalog:
+    if len(content) > MAX_CATALOG_SIZE:
+        raise CatalogParseError(
+            gettext("The catalog exceeds the maximum allowed size ({limit} MB).").format(
+                limit=MAX_CATALOG_SIZE // (1024 * 1024)
+            )
+        )
     overrides = {k: str(v).strip() for k, v in (column_overrides or {}).items() if str(v or "").strip()}
 
     def _override_index(key: str) -> int | None:

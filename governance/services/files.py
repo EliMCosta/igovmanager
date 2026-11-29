@@ -47,39 +47,57 @@ _ACTIVE_PDF_SUBTYPES = {
 _ACTIVE_PDF_TYPES = {"/Filespec"}
 
 
+def _resolve_pdf_value(value):
+    seen: set[tuple[int, int]] = set()
+    while isinstance(value, IndirectObject):
+        key = (value.idnum, value.generation)
+        if key in seen:
+            break
+        seen.add(key)
+        value = value.get_object()
+    return value
+
+
 def pdf_has_active_content(reader: PdfReader) -> bool:
     indirect_objects: set[tuple[int, int]] = set()
     direct_objects: set[int] = set()
+    stack = [reader.trailer]
+    inspected = 0
 
-    def walk(value) -> bool:
+    while stack:
+        value = stack.pop()
+        inspected += 1
+        if inspected > 20_000:
+            return True
         if isinstance(value, IndirectObject):
             key = (value.idnum, value.generation)
             if key in indirect_objects:
-                return False
+                continue
             indirect_objects.add(key)
-            value = value.get_object()
+            stack.append(value.get_object())
+            continue
 
         if isinstance(value, DictionaryObject):
             object_id = id(value)
             if object_id in direct_objects:
-                return False
+                continue
             direct_objects.add(object_id)
             keys = {str(key) for key in value}
             if keys & _ACTIVE_PDF_KEYS:
                 return True
-            if str(value.get("/S", "")) in _ACTIVE_PDF_ACTIONS:
+            if str(_resolve_pdf_value(value.get("/S", ""))) in _ACTIVE_PDF_ACTIONS:
                 return True
-            if str(value.get("/Subtype", "")) in _ACTIVE_PDF_SUBTYPES:
+            if str(_resolve_pdf_value(value.get("/Subtype", ""))) in _ACTIVE_PDF_SUBTYPES:
                 return True
-            if str(value.get("/Type", "")) in _ACTIVE_PDF_TYPES:
+            if str(_resolve_pdf_value(value.get("/Type", ""))) in _ACTIVE_PDF_TYPES:
                 return True
-            return any(walk(item) for item in value.values())
+            stack.extend(value.values())
+            continue
 
-        if isinstance(value, ArrayObject):
-            return any(walk(item) for item in value)
-        return False
+        if isinstance(value, (ArrayObject, list, tuple)):
+            stack.extend(value)
 
-    return walk(reader.trailer)
+    return False
 
 
 def inspect_safe_pdf(

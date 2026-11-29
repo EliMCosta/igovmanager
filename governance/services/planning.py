@@ -23,11 +23,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext, ngettext_lazy, override
-from weasyprint import HTML
 
 from core.issues import Issue
 from core.localization import localized_choice_label, localized_date, organization_settings, validate_money
 from core.models import BackgroundJob, CapabilityCode, NotificationSeverity, OrganizationUnit
+from core.pdf import render_pdf_from_html
 from core.permissions import (
     action_capability_candidates,
     authorized_queryset,
@@ -4662,7 +4662,7 @@ def _render_plan_pdf(revision: ICTPlanRevision, *, public: bool) -> bytes:
             ),
         },
     )
-    return HTML(string=html).write_pdf(pdf_tags=True)
+    return render_pdf_from_html(html)
 
 
 def generate_plan_artifacts(revision: ICTPlanRevision) -> dict:

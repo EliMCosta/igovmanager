@@ -1,4 +1,5 @@
 from django.urls import include, path
+from django.views.decorators.cache import never_cache
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerSplitView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.routers import APIRootView
@@ -40,7 +41,9 @@ urlpatterns = [
     path(
         "docs/",
         # The split view serves its initializer as a script file, so the CSP needs no inline script.
-        SpectacularSwaggerSplitView.as_view(url_name="api-schema", permission_classes=[IsAuthenticated]),
+        never_cache(
+            SpectacularSwaggerSplitView.as_view(url_name="api-schema", permission_classes=[IsAuthenticated])
+        ),
         name="api-docs",
     ),
     *format_suffix_patterns(

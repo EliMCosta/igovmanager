@@ -64,11 +64,7 @@ def action_units(actor, action):
     cap = service.REVIEW if action == "review" else service.CAP
     units = service.related(actor, OrganizationUnit)
     return units.filter(
-        pk__in=[
-            unit.pk
-            for unit in units
-            if has_action_capability(actor, cap, action, unit_id=str(unit.pk))
-        ]
+        pk__in=[unit.pk for unit in units if has_action_capability(actor, cap, action, unit_id=str(unit.pk))]
     )
 
 
@@ -428,6 +424,8 @@ def edit(request, kind, pk=None):
     if pk:
         item = get_object_or_404(service.visible(request.user, model), pk=pk)
         service.require(request.user, item)
+        if getattr(item, "state", None) == "RETIRED":
+            raise PermissionDenied(_("A retired architecture record cannot be edited."))
     else:
         if not action_units(request.user, "create").exists():
             raise PermissionDenied
@@ -589,8 +587,10 @@ def detail(request, kind, pk):
             value = display_value(field, value)
         fields.append((field_label(field), value))
     current = service.is_current(item) if kind in {"elements", "relations"} else None
-    can_edit = kind != "snapshots" and has_action_capability(
-        request.user, service.CAP, "update", unit_id=str(item.unit_id)
+    can_edit = (
+        kind != "snapshots"
+        and getattr(item, "state", None) != "RETIRED"
+        and has_action_capability(request.user, service.CAP, "update", unit_id=str(item.unit_id))
     )
     can_delete = service.can_delete_draft(request.user, item)
     can_verify = (

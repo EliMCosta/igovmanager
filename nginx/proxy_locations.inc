@@ -13,6 +13,8 @@ location ~ "^/static/(?<hashed_asset>.+\.[0-9a-f]{12}\.[^/]+)$" {
     add_header Cache-Control "public, max-age=31536000, immutable";
     # A location's add_header drops the inherited ones, and Django's headers never reach static files.
     add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
     add_header Strict-Transport-Security $govtic_hsts always;
 }
 
@@ -21,6 +23,8 @@ location /static/ {
     access_log off;
     add_header Cache-Control "public, no-cache";
     add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'" always;
     add_header Strict-Transport-Security $govtic_hsts always;
 }
 
@@ -70,7 +74,7 @@ location = / {
     add_header Strict-Transport-Security $govtic_hsts always;
 }
 
-location ~ ^/(account/login|admin/login)/$ {
+location ~ ^/(account/login|account/password/change|admin/login)/$ {
     limit_req zone=auth_limit burst=10 nodelay;
     proxy_pass http://govtic_web;
     proxy_http_version 1.1;

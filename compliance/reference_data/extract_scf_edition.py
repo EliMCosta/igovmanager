@@ -27,6 +27,7 @@ from compliance.scf_versioning import (
     objective_statement_hash,
     parse_scf_version,
 )
+from compliance.services.scf_xlsx_guard import MAX_WORKSHEET_COLUMNS, MAX_WORKSHEET_ROWS
 
 RATINGS = ("Likely", "Possible", "Unlikely")
 MATERIALITY = (
@@ -190,7 +191,7 @@ def inspect_workbook_headers(
         resolved_columns: dict[str, str] = {}
         missing_columns: list[dict[str, str]] = []
         if "scf" in resolved_sheets:
-            header_row = next(book[resolved_sheets["scf"]].iter_rows(values_only=True), ())
+            header_row = next(_bounded_rows(book[resolved_sheets["scf"]]), ())
             headers = [str(cell) for cell in header_row if cell is not None and str(cell).strip()]
             available_columns = headers
             by_key = {_header_key(h): h for h in headers}
@@ -263,6 +264,16 @@ def inspect_workbook_headers(
         book.close()
 
 
+def _bounded_rows(worksheet):
+    if (worksheet.max_column or 0) > MAX_WORKSHEET_COLUMNS or (worksheet.max_row or 0) > MAX_WORKSHEET_ROWS:
+        raise ValueError("Worksheet dimensions exceed safety limits")
+    # Truncate rather than pass max_col: openpyxl pads every row to max_col, changing the source width.
+    return (
+        row[:MAX_WORKSHEET_COLUMNS]
+        for row in worksheet.iter_rows(max_row=MAX_WORKSHEET_ROWS, values_only=True)
+    )
+
+
 def _extract_reference_catalog(
     book, version: str, *, sheet_overrides: dict | None = None
 ) -> tuple[dict, dict, int]:
@@ -273,7 +284,7 @@ def _extract_reference_catalog(
         ("threats", "threats", "Threat Catalog", ("NT-", "MT-")),
     ):
         sheet = _resolve_sheet(book, default_sheet, default_sheet, override=sheet_overrides.get(sheet_key))
-        rows = list(book[sheet].iter_rows(values_only=True))
+        rows = list(_bounded_rows(book[sheet]))
         expected_code_col = "Risk #" if kind == "risks" else "Threat #"
         expected_group_col = "Risk Grouping" if kind == "risks" else "Threat Grouping"
         header = next((r for r in rows if len(r) > 1 and r[1] == expected_code_col), None)
@@ -317,7 +328,7 @@ def _extract_reference_catalog(
             raise ValueError(f"No entries found in {sheet}")
 
     scf_sheet = _resolve_sheet(book, f"SCF {version}", "SCF 20", override=sheet_overrides.get("scf"))
-    rows = book[scf_sheet].iter_rows(values_only=True)
+    rows = _bounded_rows(book[scf_sheet])
     headers = next(rows, None)
     if not headers or len(headers) < 3:
         raise ValueError("Missing SCF control identity header")
@@ -377,7 +388,7 @@ def _extract_objectives(book, version: str, *, sheet_overrides: dict | None = No
         "Assessment Objectives",
         override=sheet_overrides.get("objectives"),
     )
-    rows = book[ao_sheet].iter_rows(values_only=True)
+    rows = _bounded_rows(book[ao_sheet])
     header = next(rows, None)
     if header is None or len(header) < 2 or tuple(header[:2]) != ("SCF #", "SCF AO #"):
         raise ValueError("Missing SCF assessment objective identity headers")
@@ -436,7 +447,7 @@ def _extract_controls(
 
     sheet_overrides = sheet_overrides or {}
     scf_sheet = _resolve_sheet(book, f"SCF {version}", "SCF 20", override=sheet_overrides.get("scf"))
-    rows = list(book[scf_sheet].iter_rows(values_only=True))
+    rows = list(_bounded_rows(book[scf_sheet]))
     if not rows:
         raise ValueError("SCF controls worksheet is empty")
     headers, *values = rows

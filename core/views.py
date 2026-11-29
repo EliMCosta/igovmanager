@@ -8,8 +8,9 @@ from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ImproperlyConfigured, PermissionDenied
+from django.core.exceptions import NON_FIELD_ERRORS, ImproperlyConfigured, PermissionDenied, ValidationError
 from django.db import transaction
+from django.forms.utils import ErrorDict
 from django.http import FileResponse, Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import redirect, render, resolve_url
@@ -22,7 +23,11 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from qrcode.image.svg import SvgPathFillImage
 
-from .auth_throttle import clear_authentication_throttle
+from .auth_throttle import (
+    check_authentication_throttle,
+    clear_authentication_throttle,
+    record_authentication_failure,
+)
 from .encryption import decrypt, encrypt
 from .forms import LocalPasswordChangeForm, TotpAuthenticationForm, TotpSetupForm
 from .local_accounts import (
@@ -40,6 +45,8 @@ from .mfa import (
     totp_provisioning_uri,
 )
 from .models import (
+    AccessToken,
+    AccessTokenKind,
     AuditEvent,
     DensityPreference,
     GovernanceSettings,
@@ -115,8 +122,30 @@ def password_change(request: HttpRequest) -> HttpResponse:
         identity = getattr(user, "identity_metadata", None)
         forced = bool(identity and identity.must_change_password)
         form = LocalPasswordChangeForm(user=user, data=request.POST if submitting else None)
-        if submitting and form.is_valid():
+        throttled = False
+        if submitting:
+            try:
+                check_authentication_throttle(request, user.get_username())
+            except ValidationError as exc:
+                throttled = True
+                # add_error() on the bound form would run full_clean() and check the password anyway.
+                form = LocalPasswordChangeForm(user=user)
+                form._errors = ErrorDict(
+                    {NON_FIELD_ERRORS: form.error_class(exc.messages, error_class="nonfield")}
+                )
+                security_event(
+                    "AUTHENTICATION_THROTTLED",
+                    request=request,
+                    reason="password_change_throttled",
+                    status=429,
+                    actor=user,
+                )
+        if submitting and not throttled and form.is_valid():
             form.save()
+            clear_authentication_throttle(request, user.get_username())
+            AccessToken.objects.active().filter(user=user, kind=AccessTokenKind.MCP).update(
+                revoked_at=timezone.now()
+            )
             if forced:
                 identity.must_change_password = False
                 identity.save(update_fields=["must_change_password", "updated_at"])
@@ -137,6 +166,15 @@ def password_change(request: HttpRequest) -> HttpResponse:
             if forced:
                 return redirect(_password_change_success_url(request))
             return redirect("management:my-access")
+        if submitting and not throttled and "old_password" in form.errors:
+            record_authentication_failure(request, user.get_username())
+            security_event(
+                "AUTHENTICATION_FAILED",
+                request=request,
+                reason="password_change_invalid_password",
+                status=400,
+                actor=user,
+            )
 
     template = "registration/password_change.html" if forced else "management/password_change.html"
     return render(request, template, {"form": form, "forced": forced})

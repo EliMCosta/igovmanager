@@ -813,12 +813,11 @@ def import_list(request: HttpRequest) -> HttpResponse:
 )
 def import_detail(request: HttpRequest, pk) -> HttpResponse:
     batch = get_object_or_404(ImportBatch, pk=pk)
-    row_status = request.GET.get("row_status", "").strip()
+    selected_row_statuses = filter_values(request.GET, "row_status", allowed=ImportRowStatus.values)
+    row_status = selected_row_statuses[0] if selected_row_statuses else ""
     rows = batch.rows.select_related("contract")
-    if filter_values(request.GET, "row_status", allowed=ImportRowStatus.values):
-        rows = rows.filter(
-            status__in=filter_values(request.GET, "row_status", allowed=ImportRowStatus.values)
-        )
+    if selected_row_statuses:
+        rows = rows.filter(status__in=selected_row_statuses)
     page = Paginator(rows, PAGE_SIZE).get_page(request.GET.get("page"))
     contract_ids = {row.contract_id for row in page if row.contract_id}
     visible = set(

@@ -1103,6 +1103,8 @@ def portfolio_reference(context, record):
         "application": "application",
         "configurationitem": "configuration-item",
         "service": "service",
+        "itprocess": "process",
+        "contract": "contract",
     }.get(record._meta.model_name)
     if kind is None:
         return None

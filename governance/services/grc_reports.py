@@ -15,7 +15,6 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy
-from weasyprint import HTML
 
 from core.holders import holder_label
 from core.localization import (
@@ -28,6 +27,7 @@ from core.localization import (
     render_text,
 )
 from core.models import AuditEvent, BackgroundJob, CapabilityCode, NotificationSeverity
+from core.pdf import render_pdf_from_html
 from core.permissions import has_action_capability, read_capability_snapshot, unit_tree_scope
 from core.review import notify, record_transition, settle_notifications
 from core.spreadsheets import safe_csv_writer
@@ -899,7 +899,7 @@ def render_pdf(snapshot):
         "table_rows": presentation_rows(data),
         "cards": [list(zip(data["headers"], row, strict=True)) for row in data["rows"]],
     }
-    return HTML(string=render_to_string("exports/grc_report_pdf.html", data)).write_pdf(pdf_tags=True)
+    return render_pdf_from_html(render_to_string("exports/grc_report_pdf.html", data))
 
 
 def generate_report(report):

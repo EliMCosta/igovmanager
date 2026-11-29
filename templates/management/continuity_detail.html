@@ -17,8 +17,8 @@
       <span class="ui-chip">{% if plan.product %}{% portfolio_reference plan.product as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
       {% elif plan.application %}{% portfolio_reference plan.application as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
       {% elif plan.configuration_item %}{% portfolio_reference plan.configuration_item as reference %}{% if reference %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ reference.label }}</a>{% else %}{% translate "Target out of scope" %}{% endif %}
-      {% elif plan.process %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{% url 'management:process-detail' plan.process.pk %}{% endscope_link %}">{{ plan.process.name }}</a>{% endmodule_link %}
-      {% else %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{% url 'management:service-detail' plan.service.pk %}{% endscope_link %}">{{ plan.service.name }}</a>{% endmodule_link %}
+      {% elif plan.process %}{% portfolio_reference plan.process as reference %}{% if reference %}{% module_link "management:process-detail" %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ plan.process.name }}</a>{% endmodule_link %}{% else %}{% translate "Target out of scope" %}{% endif %}
+      {% else %}{% portfolio_reference plan.service as reference %}{% if reference %}{% module_link "management:service-detail" %}<a href="{% scope_link %}{{ reference.url }}{% endscope_link %}">{{ plan.service.name }}</a>{% endmodule_link %}{% else %}{% translate "Target out of scope" %}{% endif %}
       {% endif %}</span>
     </div>
   </div>

@@ -89,6 +89,20 @@ INDICATOR_WRITE_ROLES = (CapabilityCode.INDICATORS_MANAGE,)
 INDICATOR_REVIEW_ROLES = (CapabilityCode.INDICATORS_REVIEW,)
 
 INDICATOR_SORT_FIELDS = {"code": "code", "level": "management_level", "target": "target_value"}
+# Portfolio targets the detail page redacts (portfolio_reference); the list and its search follow suit.
+INDICATOR_TARGET_SEARCH = {
+    "service": ("name",),
+    "product": ("name",),
+    "application": ("name",),
+    "configuration_item": ("name",),
+    "process": ("code", "name"),
+    "contract": ("number", "object"),
+}
+
+
+def _visible_targets(field, user):
+    model = PerformanceIndicator._meta.get_field(field).related_model
+    return authorized_queryset(model.objects.all(), user)
 
 
 @navigation_read_required("indicators")
@@ -157,20 +171,19 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
     if nature not in {"", *IndicatorNature.values}:
         nature = ""
     if query:
+        target_terms = Q()
+        for field, columns in INDICATOR_TARGET_SEARCH.items():
+            visible = _visible_targets(field, request.user)
+            for column in columns:
+                # Restricted targets are not matched, or the search would reveal their names.
+                target_terms |= Q(**{f"{field}__in": visible, f"{field}__{column}__icontains": query})
         queryset = queryset.filter(
             Q(code__icontains=query)
             | Q(name__icontains=query)
             | Q(description__icontains=query)
             | Q(unit__code__icontains=query)
             | Q(unit__name__icontains=query)
-            | Q(service__name__icontains=query)
-            | Q(product__name__icontains=query)
-            | Q(application__name__icontains=query)
-            | Q(configuration_item__name__icontains=query)
-            | Q(process__code__icontains=query)
-            | Q(process__name__icontains=query)
-            | Q(contract__number__icontains=query)
-            | Q(contract__object__icontains=query)
+            | target_terms
             | Q(objective__code__icontains=query)
         )
 
@@ -225,7 +238,18 @@ def indicator_list(request: HttpRequest) -> HttpResponse:
     queryset = apply_sort(queryset, request, INDICATOR_SORT_FIELDS)
     page = _page(request, queryset)
     result_labels = {**dict(MeasurementResult.choices), "NO_DATA": gettext("No measurement approved")}
+    hidden_targets = set()
+    for field in INDICATOR_TARGET_SEARCH:
+        ids = {getattr(item, f"{field}_id") for item in page} - {None}
+        if ids:
+            visible = set(
+                _visible_targets(field, request.user).filter(pk__in=ids).values_list("pk", flat=True)
+            )
+            hidden_targets |= {(field, pk) for pk in ids - visible}
     for item in page:
+        item.target_hidden = any(
+            (field, getattr(item, f"{field}_id")) in hidden_targets for field in INDICATOR_TARGET_SEARCH
+        )
         item.dashboard_actual = item._dashboard_actual
         item.dashboard_period_end = item._dashboard_period_end
         item.dashboard_result = item._dashboard_result

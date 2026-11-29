@@ -1396,7 +1396,11 @@ TOKEN_PREFIXES = {AccessTokenKind.SERVICE: "gtc_sa", AccessTokenKind.MCP: "gtc_m
 API_PREFIX = "/api/v1/"
 MCP_PATH = "/mcp"
 # Access control and integration secrets stay out of reach of AI agents, even for administrators.
-MCP_DENIED_API_PREFIXES = (f"{API_PREFIX}settings/", f"{API_PREFIX}integrations/")
+MCP_DENIED_API_PREFIXES = (
+    f"{API_PREFIX}settings/",
+    f"{API_PREFIX}integrations/",
+    f"{API_PREFIX}management/releases/executors",  # No slash: also covers the .json suffix route.
+)
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 
@@ -2786,7 +2790,7 @@ class EmailServiceConfiguration(ImmutableIdentityModel):
                     else:
                         allowed_cfg = getattr(settings, "EMAIL_API_ALLOWED_ORIGINS", set())
                         private_cfg = getattr(settings, "EMAIL_API_ALLOWED_PRIVATE_ORIGINS", set())
-                        if allowed_cfg:
+                        if allowed_cfg or private_cfg:
                             approved = {normalized_origin(v) for v in allowed_cfg | private_cfg}
                             if origin not in approved:
                                 errors["api_endpoint"] = gettext(

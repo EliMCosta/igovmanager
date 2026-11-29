@@ -887,6 +887,8 @@ def test_approved_continuity_plan_cannot_be_moved_out_of_scope(client, unit, oth
         {"unit": str(other_unit.pk), "service": str(other.pk)},
         content_type="application/json",
     )
-    assert response.status_code == 403
+    # The out-of-scope service is not selectable, so validation rejects the move before the unit check.
+    assert response.status_code == 400
+    assert "service" in response.json()["error"]["detail"]
     plan.refresh_from_db()
     assert (plan.unit_id, plan.status) == (unit.pk, "APPROVED")

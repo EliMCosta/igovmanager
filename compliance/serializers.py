@@ -792,6 +792,19 @@ class EvidenceSerializer(ProgramArchiveSerializerMixin, serializers.ModelSeriali
     )
     file = EvidenceUploadField(write_only=True)
 
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get("request")
+        if "supersedes" in fields:
+            from compliance.permissions import scoped_evidence
+
+            fields["supersedes"].queryset = (
+                scoped_evidence(request.user)
+                if request and request.user.is_authenticated
+                else EvidenceArtifact.objects.none()
+            )
+        return fields
+
     class Meta:
         model = EvidenceArtifact
         fields = [

@@ -64,6 +64,7 @@ TOKEN = re.compile(
     re.VERBOSE,
 )
 MAX_LENGTH = 1000
+MAX_DEPTH = 20
 
 
 def _tokens(text):
@@ -90,6 +91,7 @@ class _Parser:
             raise ValidationError(gettext("The query is too long."))
         self.tokens = _tokens(text)
         self.index = 0
+        self.depth = 0
         self.user = user
         self.fields = set()
 
@@ -154,17 +156,34 @@ class _Parser:
     def term(self):
         if self.peek(upper=True) == "NOT":
             self.take()
-            return ~self.term()
+            self.depth += 1
+            if self.depth > MAX_DEPTH:
+                raise ValidationError(gettext("The query nesting is too deep."))
+            try:
+                return ~self.term()
+            finally:
+                self.depth -= 1
         if self.peek() == "(":
             self.take()
-            result = self.expression()
-            self.expect(")")
-            return result
+            self.depth += 1
+            if self.depth > MAX_DEPTH:
+                raise ValidationError(gettext("The query nesting is too deep."))
+            try:
+                result = self.expression()
+                self.expect(")")
+                return result
+            finally:
+                self.depth -= 1
         return self.condition()
 
     def lookup(self, name):
         if name.startswith("cf.") and re.fullmatch(r"cf\.[a-z][a-z0-9_]*", name):
-            return f"custom_values__{name[3:]}"
+            key = name[3:]
+            # Every filter ends in an explicit lookup, so Django reads the key as a JSON key even when it is
+            # named like a lookup (range, contains, ...). "__" alone would descend into a nested key.
+            if "__" in key:
+                raise ValidationError(gettext("Invalid custom field “%(field)s”.") % {"field": name})
+            return f"custom_values__{key}"
         field, colon, value = name.partition(":")
         if colon and field in FIELDS:
             raise ValidationError(
@@ -269,7 +288,7 @@ class _Parser:
         lookup_type = OPERATORS[operator]
         if name.startswith("cf.") and operator in {"=", "!="} and isinstance(value, str):
             # Matches a text or choice value, or one of a labels field's entries.
-            result = Q(**{lookup: value}) | Q(**{f"{lookup}__icontains": f'"{value}"'})
+            result = Q(**{f"{lookup}__exact": value}) | Q(**{f"{lookup}__icontains": f'"{value}"'})
         else:
             result = Q(**{f"{lookup}__{lookup_type}": value})
         result &= present

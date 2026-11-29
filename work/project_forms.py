@@ -180,3 +180,11 @@ class MSProjectImportForm(StyledFormMixin, forms.Form):
         ),
         widget=forms.ClearableFileInput(attrs={"accept": ".xml,application/xml,text/xml"}),
     )
+
+    def clean_file(self):
+        from .msproject import MAX_IMPORT_BYTES
+
+        upload = self.cleaned_data["file"]
+        if upload.size > MAX_IMPORT_BYTES:
+            raise forms.ValidationError(gettext("The XML file exceeds the 5 MB limit."))
+        return upload
