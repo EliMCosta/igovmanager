@@ -22,7 +22,7 @@
     const meaningful = unit.value !== 'all' && unit.selectedOptions[0]?.dataset.children === 'true';
     mode.hidden = !meaningful;
     form.querySelector('label[for="analysis-mode"]').hidden = !meaningful;
-    if (unit.value === 'all') mode.value = 'subtree';
+    if (!meaningful) mode.value = 'subtree';
   };
   search.addEventListener('input', refresh);
   inactive.addEventListener('change', refresh);
@@ -39,9 +39,15 @@
       event.preventDefault();
     }
   });
+  const close = () => { selector.open = false; };
+  const closeOutside = event => {
+    if (selector.open && !selector.contains(event.target)) close();
+  };
+  document.addEventListener('click', closeOutside);
+  document.addEventListener('focusin', closeOutside);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape' && selector.open) {
-      selector.open = false;
+      close();
       selector.querySelector('summary').focus();
     }
   });

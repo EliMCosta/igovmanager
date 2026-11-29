@@ -4,7 +4,7 @@
 {% analysis_notice_state as notice %}
 {# Where the scope does not apply, the selector says so instead of a notice above the page title. #}
 <details class="analysis-selector" data-analysis-selector>
-  <summary><span>{% translate "Analysis scope" %}</span><strong>{{ analysis.label }}</strong>{% if notice.policy == 'global' %}<small class="analysis-selector-flag">{% translate "Not applied on this page" %}</small>{% elif notice.policy == 'personal' %}<small class="analysis-selector-flag">{% translate "Personal view" %}</small>{% elif notice.outside %}<small class="analysis-selector-flag">{% translate "Record outside this scope" %}</small>{% endif %}</summary>
+  <summary><span>{% translate "Analysis scope" %}</span><strong>{{ analysis.label|default:_("Invalid analysis scope") }}</strong>{% if notice.policy == 'global' %}<small class="analysis-selector-flag">{% translate "Not applied on this page" %}</small>{% elif notice.policy == 'personal' %}<small class="analysis-selector-flag">{% translate "Personal view" %}</small>{% elif notice.outside %}<small class="analysis-selector-flag">{% translate "Record outside this scope" %}</small>{% endif %}</summary>
   <form class="analysis-selector-panel" method="post" action="{% url 'management:unit-scope-select' %}" aria-label="{% translate 'Analysis scope' %}" data-analysis-form{% if analysis.policy == 'object' or analysis.policy == 'global' %} target="_blank" rel="noopener"{% endif %}>
     {% include "management/_analysis_notice.html" with policy=notice.policy outside=notice.outside unit_url=notice.unit_url %}
     {% csrf_token %}
@@ -19,7 +19,7 @@
       <option value="{{ option.pk }}" data-active="{{ option.active|yesno:'true,false' }}" data-children="{{ option.has_children|yesno:'true,false' }}"{% if option.pk == management_unit_scope.selected_id %} selected{% elif not option.active and not analysis.inactive %} hidden{% endif %}>{{ option.label }}{% if not option.active %} — {% translate "Inactive" %}{% endif %}</option>
       {% endfor %}
     </select>
-    <label class="ui-label" for="analysis-mode">{% translate "Coverage" %}</label>
+    <label class="ui-label" for="analysis-mode">{% translate "Hierarchy" %}</label>
     <select class="ui-select" id="analysis-mode" name="scope_mode">
       <option value="subtree"{% if analysis.scope.mode == 'subtree' %} selected{% endif %}>{% translate "Unit and subordinate units" %}</option>
       <option value="own"{% if analysis.scope.mode == 'own' %} selected{% endif %}>{% translate "This unit only" %}</option>

@@ -78,7 +78,7 @@
           <label class="ui-label" for="personal-unit">{% translate "Unit in personal view" %}</label><select class="ui-select" id="personal-unit" name="personal_unit"><option value="all">{% translate "All units in my scope" %}</option>{% for unit in personal_units %}<option value="{{ unit.pk }}"{% if personal_scope.unit_id == unit.pk|stringformat:'s' %} selected{% endif %}>{{ unit }}{% if not unit.active %} — {% translate "Inactive" %}{% endif %}</option>{% endfor %}</select>
         </div>
         <div class="filter-field">
-          <label class="ui-label" for="personal-mode">{% translate "Coverage" %}</label><select class="ui-select" id="personal-mode" name="personal_mode"><option value="subtree"{% if personal_scope.mode == 'subtree' %} selected{% endif %}>{% translate "Unit and subordinate units" %}</option><option value="own"{% if personal_scope.mode == 'own' %} selected{% endif %}>{% translate "This unit only" %}</option></select>
+          <label class="ui-label" for="personal-mode">{% translate "Hierarchy" %}</label><select class="ui-select" id="personal-mode" name="personal_mode"><option value="subtree"{% if personal_scope.mode == 'subtree' %} selected{% endif %}>{% translate "Unit and subordinate units" %}</option><option value="own"{% if personal_scope.mode == 'own' %} selected{% endif %}>{% translate "This unit only" %}</option></select>
         </div>
         {% endif %}
         <div class="filter-field">

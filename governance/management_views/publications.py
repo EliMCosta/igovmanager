@@ -34,7 +34,7 @@ from core.models import (
 )
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
-from core.unit_scope import authorization_only
+from core.unit_scope import active_unit_scope, authorization_only
 from governance.forms import (
     InstitutionalPageForm,
     PublicationDraftForm,
@@ -367,9 +367,11 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
             PublicationResource.PLAN,
         )
     }
+    scope = active_unit_scope(request.user)
     type_labels = dict(PublicationResource.choices)
     candidates = []
     unit_options: dict[str, str] = {}
+    extra_counts = {"local": 0, "institutional": 0}
     for resource_type, queryset in source_querysets.items():
         if selected_type and resource_type not in filter_values(
             request.GET, "type", allowed=PublicationResource.values
@@ -388,10 +390,23 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
             except ValidationError:
                 continue
             unit_ids, unit_label = _publication_source_units(resource)
+            is_institutional = unit_ids == ["global"]
+            if scope is not None:
+                if (
+                    not is_institutional
+                    and scope.unit_ids is not None
+                    and not (set(unit_ids) & scope.unit_ids)
+                ):
+                    continue
+                extra_counts["institutional" if is_institutional else "local"] += 1
+                if scope.content == "local" and is_institutional:
+                    continue
+                if scope.content == "institutional" and not is_institutional:
+                    continue
             for unit_id in unit_ids:
                 if unit_id == "global":
                     unit_options[unit_id] = gettext("Organizational / without unit")
-                else:
+                elif scope is None or scope.unit_ids is None or unit_id in scope.unit_ids:
                     unit = next(
                         (
                             candidate
@@ -416,6 +431,8 @@ def publication_source_list(request: HttpRequest) -> HttpResponse:
                     "unit_label": unit_label,
                 }
             )
+    if scope is not None:
+        request.analysis_extra_counts = extra_counts
 
     selected_units = filter_values(request.GET, "unit", allowed=unit_options)
     selected_unit = selected_units[-1] if selected_units else ""

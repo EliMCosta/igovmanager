@@ -26,6 +26,7 @@ from core.localization import format_date, format_money, format_number, format_q
 from core.models import BackgroundJob
 from core.permissions import has_action_capability
 from core.spreadsheets import safe_csv_writer
+from core.unit_scope import authorization_only
 from governance.acquisition_forms import (
     AcceptanceForm,
     CatalogForm,
@@ -398,7 +399,9 @@ def _can_edit_parent(actor, kind, parent):
 @catalog_view
 @require_http_methods(["GET", "HEAD"])
 def items(request):
-    kind, parent = _parent(request) if any(request.GET.get(k) for k in PARENT_KINDS) else ("", None)
+    with authorization_only(request.user):
+        kind, parent = _parent(request) if any(request.GET.get(k) for k in PARENT_KINDS) else ("", None)
+        can_edit = bool(parent) and _can_edit_parent(request.user, kind, parent)
     scope = service.scoped_items(request.user)
     queryset = scope
     if parent:
@@ -447,7 +450,7 @@ def items(request):
             "parent": parent,
             "kind": kind,
             "parent_url": _parent_url(kind, parent) if parent else None,
-            "can_edit": bool(parent) and _can_edit_parent(request.user, kind, parent),
+            "can_edit": can_edit,
             "totals": execution.totals(queryset),
             "q": query,
             "selected_view": selected_view,

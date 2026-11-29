@@ -2143,7 +2143,7 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
         for policy in policies
         if can_configure_pools(request.user, str(policy.unit_id) if policy.unit_id else "")
     ]
-    policies = policies.filter(pk__in=allowed_ids)
+    policies = apply_active_unit_scope(policies.filter(pk__in=allowed_ids), request.user)
     if query:
         policies = policies.filter(
             Q(unit__code__icontains=query)
@@ -2182,8 +2182,9 @@ def _unconfigured_pools(user) -> list[dict]:
     def pool_key(group):
         return group["unit_id"], group["required_role_id"], group["required_capability_id"]
 
+    tasks = Task.objects.filter(source_managed=True, origin=TaskOrigin.MODULE, assignee__isnull=True)
     groups = (
-        Task.objects.filter(source_managed=True, origin=TaskOrigin.MODULE, assignee__isnull=True)
+        apply_active_unit_scope(tasks, user)
         .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
         .exclude(status__in=TERMINAL_TASK_STATUSES)
         .values("unit_id", "unit__code", "required_role_id", "required_capability_id")

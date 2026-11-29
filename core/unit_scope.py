@@ -44,7 +44,35 @@ UNIT_SCOPE_EXEMPT_ROUTES = frozenset(
         ("management", "risk-policy-list"),
         ("management", "grc-report-list"),
         ("management", "process-reference-list"),
+        ("management", "scf-reference-list"),
+        ("management", "scf-reference-kind-list"),
+        ("management", "task-template-list"),
+        ("management", "project-template-list"),
+        ("management", "process-connector-list"),
+        ("management", "acquisition-catalog-list"),
+        ("management", "help"),
         ("compliance", "catalog-list"),
+        ("compliance", "catalog-translation-list"),
+    }
+)
+PERSONAL_ROUTES = frozenset(
+    {
+        "notification-list",
+        "notification-read",
+        "notification-open",
+        "notification-read-all",
+        "notification-settings",
+        "my-access",
+        "my-mcp-keys",
+        "mcp-oauth-authorize",
+    }
+)
+NON_CANONICAL_COLLECTION_ROUTES = frozenset(
+    {
+        "architecture-graph",
+        "architecture-export",
+        "finance-export-appropriations",
+        "finance-export-projection",
     }
 )
 INSTITUTIONAL_MODELS = DIRECTION_MODELS | {"compliance.complianceprogram"}
@@ -69,6 +97,7 @@ PARTITION_ROUTES = {
     "organization": "governance.governancebody",
     "supplier-list": "governance.supplier",
     "publication-list": "governance.publication",
+    "publication-source-list": None,
     "release-versions": "governance.itemversion",
 }
 _current_request = ContextVar("analysis_request", default=None)
@@ -255,9 +284,14 @@ def page_policy(request, match) -> str:
         return (
             "collection"
             if request.method in {"GET", "HEAD"}
-            and actions.get("get") in {"list", "gantt", "matrix", "coverage", "totals", "summary"}
+            and actions.get("get")
+            in {"list", "gantt", "matrix", "coverage", "totals", "summary", "health", "outcomes", "export"}
             else "object"
         )
+    if match.url_name == "task-list" and personal_task_tab(request.GET) in {"mine", "following"}:
+        return "personal"
+    if match.url_name in PERSONAL_ROUTES:
+        return "personal"
     from .navigation import ITEMS, ROUTES
 
     owner = ROUTES.get((match.namespace, match.url_name))
@@ -267,10 +301,6 @@ def page_policy(request, match) -> str:
         match.url_name,
     ) in UNIT_SCOPE_EXEMPT_ROUTES:
         return "global"
-    if match.url_name == "task-list" and personal_task_tab(request.GET) in {"mine", "following"}:
-        return "personal"
-    if match.url_name in {"notification-list", "notification-read", "notification-open"}:
-        return "personal"
     if request.method not in {"GET", "HEAD"}:
         return "object"
     if any(key in match.kwargs for key in ("pk", "project_pk", "task_pk", "cycle_pk", "revision_pk")):
@@ -285,6 +315,18 @@ def page_policy(request, match) -> str:
         "organization",
         "release-workspace",
         "dashboard",
+        "finance",
+        "finance-accrual",
+        "finance-cash",
+        "finance-carryover",
+        "finance-export-appropriations",
+        "finance-export-projection",
+        "architecture",
+        "architecture-matrices",
+        "architecture-graph",
+        "architecture-export",
+        "acquisition-items",
+        "risk-program",
     }:
         return "collection"
     return "object"
@@ -359,7 +401,12 @@ def bind_management_unit_scope(request) -> None:
     request.user._analysis_scope = scope
     request.user._analysis_enabled = request.analysis_policy == "collection"
     setattr(request.user, MANAGEMENT_UNIT_SCOPE_ATTR, str(unit.pk) if unit else "")
-    request.analysis_canonicalize = not api and not explicit and request.analysis_policy == "collection"
+    request.analysis_canonicalize = (
+        not api
+        and not explicit
+        and request.analysis_policy == "collection"
+        and match.url_name not in NON_CANONICAL_COLLECTION_ROUTES
+    )
 
 
 def scope_url(request, url, *, scope=None, reset=False):
@@ -381,7 +428,7 @@ def scope_url(request, url, *, scope=None, reset=False):
     query = QueryDict(parts.query, mutable=True)
     if reset:
         for key in list(query):
-            if key.startswith("page") or key == "scope_content":
+            if key.startswith("page") or key in {"scope_content", "scope_inactive"}:
                 query.pop(key)
             elif key in {
                 "unit",
@@ -493,6 +540,8 @@ def analysis_context(request, assignment_rows=None):
             if queryset is not None:
                 count = queryset.filter(partition_query(scope, field, kind, content)).distinct().count()
                 count += sum(extra.values()) if content == "all" else extra.get(content, 0)
+            elif extra:
+                count = sum(extra.values()) if content == "all" else extra.get(content, 0)
             if sources:
                 count = sum(
                     query.filter(replace(scope, content=content).query(unit_field, institutional=True))

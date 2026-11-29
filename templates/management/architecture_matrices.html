@@ -63,7 +63,7 @@
       <button class="ui-button ui-button-secondary ui-button-small" type="button" data-graph-fit>{% translate "Fit graph" %}</button>
     </div>
   </div>
-  <div id="topology-graph" class="topology-graph architecture-graph" data-fit-on-resize="true" data-graph-url="{% url 'management:architecture-graph' %}" role="img" aria-label="{% translate 'Verified enterprise relationships' %}" aria-busy="true">
+  <div id="topology-graph" class="topology-graph architecture-graph" data-fit-on-resize="true" data-graph-url="{% scope_link %}{% url 'management:architecture-graph' %}{% endscope_link %}" role="img" aria-label="{% translate 'Verified enterprise relationships' %}" aria-busy="true">
   </div>
   <p id="graph-status" class="text-sm text-muted mt-2" role="status"></p>
   <details class="mt-3">

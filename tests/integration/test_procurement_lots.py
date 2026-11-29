@@ -512,6 +512,29 @@ def test_contracts_area_awards_a_lot_without_planning_access(allocated, unit, cl
     assert client.get(command).status_code == 404
 
 
+def test_awardable_lot_items_follow_lead_and_participating_demand_units(
+    allocated, other_unit, client, user_factory
+):
+    from tests.support.planning_value import demand
+
+    manager, record, first, planned, desk = allocated
+    item = lot_item(manager, first, desk, (planned, Decimal("4")))
+    value.save_record(manager, record, {"state": "SELECTION"})
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    url = reverse("management:acquisition-items")
+
+    lead = client.get(url, {"scope_unit": record.demand.unit_id, "scope_mode": "own"})
+    assert item in lead.context["page"]
+    params = {"scope_unit": other_unit.pk, "scope_mode": "own"}
+    unrelated = client.get(url, params)
+    assert item not in unrelated.context["page"]
+    assert not unrelated.context["totals"]
+
+    record.participating_demands.add(demand(manager, other_unit))
+    shared = client.get(url, params)
+    assert list(shared.context["page"]).count(item) == 1
+
+
 def test_allocation_form_proposes_the_authorizing_assessment_and_scope(planning_case, client):
     manager, *_, need, _, action = planning_case
     _, assessment, *_ = investment(planning_case)

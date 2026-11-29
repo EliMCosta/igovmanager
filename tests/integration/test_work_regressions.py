@@ -563,6 +563,19 @@ def test_administrator_lists_and_edits_pool_policies(client, unit, other_unit, u
     assert client.get(edit).status_code == 403
 
 
+def test_waiting_pool_warning_follows_analysis_scope(client, unit, other_unit, user_factory):
+    from core.models import AccessRole
+
+    client.force_login(user_factory(role=Role.PROJECT_MANAGER))
+    _module_pool_task(unit, role=AccessRole.objects.get(code=Role.VIEWER))
+    _module_pool_task(other_unit, capability="governance.planning.update")
+
+    listing = client.get(reverse("management:pool-policy-list"), {"scope_unit": unit.pk, "scope_mode": "own"})
+    assert listing.status_code == 200
+    [pool] = listing.context["unconfigured_pools"]
+    assert (pool["unit"], pool["total"]) == (unit.code, 1)
+
+
 def test_pool_policy_shortcut_prechecks_self_claim_and_the_row_waits_while_closed(client, unit, user_factory):
     from core.models import AccessRole
     from work.models import TaskPoolPolicy

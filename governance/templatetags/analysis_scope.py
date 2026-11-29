@@ -74,19 +74,41 @@ def analysis_notice_state(context):
         "process",
         "cycle",
         "execution",
+        "decision",
+        "change",
+        "plan",
+        "evaluation",
+        "appropriation",
+        "routine",
     ):
         candidate = context.get(key)
         if candidate is not None and hasattr(candidate, "unit_id"):
             obj = candidate
             break
     if obj is None:
-        instance = context.get("instance")
-        candidate = getattr(instance, "process", None) if instance is not None else None
-        if candidate is not None and hasattr(candidate, "unit_id"):
-            obj = candidate
+        indirect = (
+            ("instance", ("process",)),
+            ("campaign", ("program",)),
+            ("engagement", ("program",)),
+            ("report", ("program",)),
+            ("finding", ("program",)),
+            ("evidence", ("program",)),
+            ("assessment", ("campaign", "program")),
+            ("entry", ("contract",)),
+            ("entry", ("appropriation",)),
+        )
+        for key, attrs in indirect:
+            candidate = context.get(key)
+            for attr in attrs:
+                candidate = getattr(candidate, attr, None) if candidate is not None else None
+            if candidate is not None and hasattr(candidate, "unit_id"):
+                obj = candidate
+                break
     if obj is not None:
         unit_id = obj.unit_id
-        result["outside"] = not request.analysis_scope.contains(unit_id)
+        model_label = getattr(getattr(obj, "_meta", None), "label_lower", "")
+        is_institutional = unit_id is None and model_label in INSTITUTIONAL_MODELS
+        result["outside"] = False if is_institutional else not request.analysis_scope.contains(unit_id)
         from core.unit_scope import available_management_units
 
         if (

@@ -25,6 +25,7 @@
     {% include "management/_filter_toggle.html" %}
     <div class="filter-options-body">
       <div class="filter-fields">
+        {% include "management/_coverage_filter.html" %}
         <div class="filter-field"><label class="ui-label" for="publication-source-type">{% translate "Type" %}</label>
           <input type="hidden" name="type" value=""><select class="ui-select" id="publication-source-type" name="type" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">
 
@@ -38,7 +39,7 @@
       </div>
 
       <div class="filter-actions">
-        {% if request.GET %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
+        {% if query or selected_type or selected_unit or analysis.scope.content != 'all' %}<a class="filter-clear" href="{% scope_link %}{{ request.path }}?scope_content=all{% endscope_link %}">{% translate "Clear filters" %}</a>{% endif %}
       </div>
     </div>
   </details>

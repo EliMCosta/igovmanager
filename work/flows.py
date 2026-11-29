@@ -541,8 +541,11 @@ def start_alerts(*, today=None) -> dict:
 
 def overdue_starts(user, *, today=None, limit=50) -> list[dict]:
     """Subjects the user can operate whose latest start passed without a running flow."""
+    from core.unit_scope import active_unit_scope
+
     today = today or timezone.localdate()
     calendar = WorkCalendar.institutional()
+    scope = active_unit_scope(user)
     rows = []
     for code, flow_type in flow_types().items():
         found = _start_plan(code)
@@ -555,6 +558,8 @@ def overdue_starts(user, *, today=None, limit=50) -> list[dict]:
         if subjects is None:
             continue
         for subject in subjects.exclude(pk__in=_running_subjects(code)).iterator(chunk_size=BATCH_SIZE):
+            if scope is not None and not scope.contains(flow_type.unit_id(subject)):
+                continue
             target = flow_type.target_date(subject)
             if target is None or not _served(process, flow_type, subject):
                 continue

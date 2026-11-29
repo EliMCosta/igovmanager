@@ -29,6 +29,7 @@ from core.models import BackgroundJob, CapabilityCode
 from core.module_access import current_availability
 from core.permissions import has_action_capability, scope_queryset
 from core.review import record_transition
+from core.unit_scope import active_unit_scope
 from governance.acquisition_models import (
     BOUND_FIELDS,
     QUALIFICATION_FIELDS,
@@ -843,6 +844,12 @@ def scoped_items(actor):
     lots = planning_value.visible(actor, ProcurementLot)
     # The contracts area also reads the items of lots it may award or has received on its contracts.
     awarding = planning_value.awardable_lots(actor)
+    scope = active_unit_scope(actor)
+    if scope is not None and (scope.unit_ids is not None or scope.content == "institutional"):
+        procurements = PlanningProcurement.objects.filter(
+            scope.query("demand__unit_id") | scope.query("participating_demands__unit_id")
+        )
+        awarding = awarding.filter(procurement__in=procurements)
     available = current_availability()
     if not available.allows(("contracts-register",)):
         contracts = contracts.none()

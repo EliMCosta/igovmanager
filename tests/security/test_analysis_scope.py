@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from core.models import Role
 from core.unit_scope import MANAGEMENT_UNIT_SCOPE_SESSION_KEY
+from tests.support.frontend import Elements
 from tests.support.unit_scope import indicator_at, services_for_tree
 
 pytestmark = pytest.mark.django_db
@@ -436,3 +437,317 @@ def test_api_risk_list_keeps_risks_linked_to_findings_in_scope(client, user_fact
     api = client.get("/api/v1/management/risks/", params).json()["results"]
     assert {risk.code for risk in page.context["page"]} == {"R-OWN", "R-LINKED"}
     assert {row["code"] for row in api} == {"R-OWN", "R-LINKED"}
+
+
+@pytest.mark.parametrize(
+    ("route", "kwargs", "expected_policy", "canonical"),
+    [
+        ("management:finance", {}, "collection", True),
+        ("management:finance-accrual", {}, "collection", True),
+        ("management:finance-cash", {}, "collection", True),
+        ("management:finance-carryover", {}, "collection", True),
+        ("management:finance-export-appropriations", {}, "collection", False),
+        ("management:finance-export-projection", {}, "collection", False),
+        ("management:architecture", {}, "collection", True),
+        ("management:architecture-matrices", {}, "collection", True),
+        ("management:architecture-graph", {}, "collection", False),
+        ("management:architecture-export", {}, "collection", False),
+        ("management:acquisition-items", {}, "collection", True),
+        ("management:risk-program", {}, "collection", True),
+        ("management:scf-reference-list", {}, "global", False),
+        ("management:scf-reference-kind-list", {"kind": "risks"}, "global", False),
+        ("compliance:catalog-translation-list", {}, "global", False),
+        ("management:task-template-list", {}, "global", False),
+        ("management:project-template-list", {}, "global", False),
+        ("management:process-connector-list", {}, "global", False),
+        ("management:acquisition-catalog-list", {}, "global", False),
+        ("management:help", {}, "global", False),
+        ("management:notification-list", {}, "personal", False),
+        ("management:notification-settings", {}, "personal", False),
+        ("management:my-access", {}, "personal", False),
+        ("management:my-mcp-keys", {}, "personal", False),
+    ],
+)
+def test_route_policies_and_canonicalization(user_factory, route, kwargs, expected_policy, canonical):
+    from django.test import RequestFactory
+    from django.urls import resolve
+
+    from core.unit_scope import bind_management_unit_scope
+
+    path = reverse(route, kwargs=kwargs)
+    request = RequestFactory().get(path)
+    request.user = user_factory(role=Role.GOVERNANCE_MANAGER)
+    request.session = {}
+    request.resolver_match = resolve(path)
+    bind_management_unit_scope(request)
+    assert request.analysis_policy == expected_policy
+    assert request.analysis_canonicalize is canonical
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/api/v1/governance/architecture/elements/health/",
+        "/api/v1/management/service-management/agreements/outcomes/",
+        "/api/v1/management/finance/appropriations/export.xlsx/",
+    ],
+)
+def test_api_aggregate_and_export_actions_enable_explicit_scope(user_factory, scope_tree, path):
+    from django.test import RequestFactory
+    from django.urls import resolve
+
+    from core.unit_scope import bind_management_unit_scope
+
+    request = RequestFactory().get(path, {"scope_unit": str(scope_tree["tic"].pk)})
+    request.user = user_factory(role=Role.GOVERNANCE_MANAGER)
+    request.session = {}
+    request.resolver_match = resolve(path)
+    bind_management_unit_scope(request)
+    assert request.analysis_policy == "collection"
+    assert request.user._analysis_enabled is True
+
+
+def test_finance_overview_and_exports_follow_analysis_scope(client, user_factory, unit, other_unit):
+    from decimal import Decimal
+    from io import BytesIO
+
+    from django.utils import timezone
+    from openpyxl import load_workbook
+
+    from governance.models import BudgetAppropriation
+
+    year = timezone.localdate().year
+    BudgetAppropriation.objects.create(
+        code="APP-A",
+        name="Appropriation A",
+        unit=unit,
+        fiscal_year=year,
+        initial_amount=Decimal("100"),
+    )
+    BudgetAppropriation.objects.create(
+        code="APP-B",
+        name="Appropriation B",
+        unit=other_unit,
+        fiscal_year=year,
+        initial_amount=Decimal("250"),
+    )
+    BudgetAppropriation.objects.create(
+        code="APP-A-PREV",
+        name="Prior appropriation A",
+        unit=unit,
+        fiscal_year=year - 1,
+        initial_amount=Decimal("75"),
+    )
+    client.force_login(user_factory(role=Role.BUDGET_MANAGER))
+    finance_url = reverse("management:finance")
+    client.post(
+        reverse("management:unit-scope-select"),
+        {"scope_unit": other_unit.pk, "scope_mode": "own", "next": finance_url},
+    )
+
+    overview = collection(client, "management:finance", unit, "own", year=year)
+    assert overview.status_code == 200
+    assert overview.context["totals"]["authorized"] == Decimal("100")
+    year_form = next(
+        part.rsplit("<form", 1)[-1] for part in overview.text.split("</form>") if 'id="finance-year"' in part
+    )
+    year_fields = {
+        attrs["name"]: attrs["value"]
+        for tag, attrs in Elements(year_form).elements
+        if tag == "input" and attrs.get("type") == "hidden"
+    }
+    prior_year = client.get(finance_url, {**year_fields, "year": year - 1})
+    assert prior_year.context["totals"]["authorized"] == Decimal("75")
+    assert prior_year.wsgi_request.analysis_scope.mode == "own"
+
+    direct_export = client.get(
+        reverse("management:finance-export-appropriations"),
+        {"year": year},
+        follow_scope=False,
+    )
+    assert direct_export.status_code == 200
+
+    scoped_export = client.get(
+        reverse("management:finance-export-appropriations"),
+        {"year": year, "scope_unit": str(unit.pk), "scope_mode": "own"},
+        follow_scope=False,
+    )
+    assert scoped_export.status_code == 200
+    sheet = load_workbook(BytesIO(scoped_export.content)).active
+    codes = [row[0] for row in sheet.iter_rows(min_row=2, values_only=True)]
+    assert codes == ["APP-A"]
+
+
+def test_architecture_landing_matrices_graph_and_export_follow_analysis_scope(
+    client, user_factory, unit, other_unit
+):
+    from governance.services import architecture as arch
+    from tests.support.architecture import element
+
+    owner = user_factory(role=Role.SERVICE_ARCHITECT)
+    reviewer = user_factory(role=Role.SERVICE_ARCHITECT)
+    el_a = element(owner, unit, code="ARC-A", title="Element A")
+    el_b = element(owner, other_unit, code="ARC-B", title="Element B")
+    arch.verify(reviewer, el_a, "Verified in review")
+    arch.verify(reviewer, el_b, "Verified in review")
+    client.force_login(owner)
+    params = {"scope_unit": str(unit.pk), "scope_mode": "own"}
+    client.post(
+        reverse("management:unit-scope-select"),
+        {"scope_unit": other_unit.pk, "scope_mode": "own", "next": reverse("management:architecture")},
+    )
+
+    landing = client.get(reverse("management:architecture"), params)
+    assert landing.status_code == 200
+    assert {item.code for item in landing.context["page"]} == {"ARC-A"}
+
+    matrices = client.get(reverse("management:architecture-matrices"), params)
+    assert matrices.status_code == 200
+    assert {item.code for item in matrices.context["elements"]} == {"ARC-A"}
+    assert f"scope_unit={unit.pk}" in matrices.content.decode()
+
+    graph = client.get(reverse("management:architecture-graph"), params, follow_scope=False)
+    assert graph.status_code == 200
+    [node] = graph.json()["nodes"]
+    assert node["data"]["label"] == "Element A"
+    detail = client.get(node["data"]["url"])
+    assert detail.status_code == 200
+    assert detail.wsgi_request.analysis_scope.unit_id == str(unit.pk)
+    assert detail.wsgi_request.analysis_scope.mode == "own"
+
+    exported = client.get(
+        reverse("management:architecture-export"), {**params, "format": "csv"}, follow_scope=False
+    )
+    assert exported.status_code == 200
+    body = exported.content.decode()
+    assert "ARC-A" in body and "ARC-B" not in body
+
+
+def test_pool_policies_and_publication_sources_follow_analysis_scope(client, user_factory, unit, other_unit):
+    from core.models import AccessRole
+    from governance.models import InstitutionalPage, Service, ServiceType
+    from work.models import TaskPoolPolicy
+
+    role = AccessRole.objects.get(code=Role.VIEWER)
+    manager = user_factory(role=Role.PROJECT_MANAGER)
+    TaskPoolPolicy.objects.create(
+        unit=unit, required_role=role, self_claim_enabled=True, configured_by=manager
+    )
+    TaskPoolPolicy.objects.create(
+        unit=other_unit, required_role=role, self_claim_enabled=True, configured_by=manager
+    )
+    client.force_login(manager)
+    pool_page = collection(client, "management:pool-policy-list", unit, "own")
+    assert {policy.unit_id for policy in pool_page.context["page"]} == {unit.pk}
+
+    owner = user_factory(role=Role.EDITOR)
+    Service.objects.create(
+        name="Svc Unit A",
+        unit=unit,
+        service_type=ServiceType.BUSINESS,
+        description="A",
+        owner=owner,
+    )
+    Service.objects.create(
+        name="Svc Unit B",
+        unit=other_unit,
+        service_type=ServiceType.BUSINESS,
+        description="B",
+        owner=owner,
+    )
+    InstitutionalPage.objects.create(slug="org-page", title="Org Page", body="Body", active=True)
+
+    client.force_login(owner)
+    both = collection(client, "management:publication-source-list", unit, "own", scope_content="all")
+    titles_all = {row["title"] for row in both.context["page"]}
+    assert "Svc Unit A" in titles_all
+    assert "Org Page" in titles_all
+    assert "Svc Unit B" not in titles_all
+
+    local_only = collection(client, "management:publication-source-list", unit, "own", scope_content="local")
+    assert {row["title"] for row in local_only.context["page"]} == {"Svc Unit A"}
+
+    org_only = collection(
+        client, "management:publication-source-list", unit, "own", scope_content="institutional"
+    )
+    assert "Org Page" in {row["title"] for row in org_only.context["page"]}
+    assert "Svc Unit A" not in {row["title"] for row in org_only.context["page"]}
+    clear_url = next(
+        attrs["href"]
+        for tag, attrs in Elements(org_only.text).elements
+        if tag == "a" and attrs.get("class") == "filter-clear"
+    )
+    cleared = client.get(clear_url)
+    assert {row["title"] for row in cleared.context["page"]} == titles_all
+    assert cleared.wsgi_request.analysis_scope.parameters() == {
+        "scope_unit": str(unit.pk),
+        "scope_mode": "own",
+        "scope_content": "all",
+    }
+
+
+def test_selector_unchecking_inactive_and_invalid_scope_label(client, user_factory, scope_tree):
+    client.force_login(user_factory(role=Role.SERVICE_ARCHITECT))
+    services_url = reverse("management:service-list")
+    checked = client.post(
+        reverse("management:unit-scope-select"),
+        {"scope_unit": str(scope_tree["tic"].pk), "scope_inactive": "1", "next": services_url},
+    )
+    assert "scope_inactive=1" in checked.url
+
+    unchecked = client.post(
+        reverse("management:unit-scope-select"),
+        {"scope_unit": str(scope_tree["tic"].pk), "next": checked.url},
+    )
+    assert "scope_inactive" not in unchecked.url
+
+    invalid = client.get(services_url, {"scope_unit": "not-a-uuid"})
+    assert invalid.status_code == 400
+    assert "<strong>Invalid analysis scope</strong>" in invalid.content.decode()
+
+
+def test_analysis_notice_state_direct_indirect_and_institutional_records(user_factory, scope_tree):
+    from types import SimpleNamespace
+
+    from django.test import RequestFactory
+    from django.urls import resolve
+
+    from compliance.models import ComplianceProgram
+    from core.unit_scope import bind_management_unit_scope
+    from governance.templatetags.analysis_scope import analysis_notice_state
+
+    user = user_factory(role=Role.GOVERNANCE_MANAGER)
+    path = reverse("management:service-detail", args=[scope_tree["adm"].pk])
+    request = RequestFactory().get(path, {"scope_unit": str(scope_tree["tic"].pk), "scope_mode": "own"})
+    request.user = user
+    request.session = {}
+    request.resolver_match = resolve(path)
+    bind_management_unit_scope(request)
+
+    adm_obj = SimpleNamespace(unit_id=scope_tree["adm"].pk)
+    tic_obj = SimpleNamespace(unit_id=scope_tree["tic"].pk)
+    for key in ("decision", "change", "plan", "evaluation", "appropriation", "routine"):
+        state = analysis_notice_state({"request": request, key: adm_obj})
+        assert state["outside"] is True
+        assert state.get("unit_url")
+
+    # Indirect compliance lookups + list-typed evidence in finding_detail stay safe.
+    adm_program = ComplianceProgram(code="ADM-P", name="ADM", unit=scope_tree["adm"])
+    finding = SimpleNamespace(program=adm_program)
+    assert analysis_notice_state({"request": request, "finding": finding, "evidence": []})["outside"] is True
+    assessment = SimpleNamespace(campaign=SimpleNamespace(program=adm_program))
+    assert analysis_notice_state({"request": request, "assessment": assessment})["outside"] is True
+    assert (
+        analysis_notice_state({"request": request, "entry": SimpleNamespace(contract=tic_obj)})["outside"]
+        is False
+    )
+
+    # Organization-wide institutional records (unit_id=None) are not flagged as outside.
+    org_program = ComplianceProgram(code="ORG-P", name="Org", unit=None)
+    assert analysis_notice_state({"request": request, "program": org_program})["outside"] is False
+    assert (
+        analysis_notice_state({"request": request, "finding": SimpleNamespace(program=org_program)})[
+            "outside"
+        ]
+        is False
+    )

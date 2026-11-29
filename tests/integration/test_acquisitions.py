@@ -7,7 +7,7 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext
 
-from core.models import AccessRole, Capability, RoleAssignment
+from core.models import AccessRole, Capability, Role, RoleAssignment
 from governance.acquisition_models import (
     AcquisitionCatalog,
     AcquisitionCatalogItem,
@@ -22,6 +22,7 @@ from tests.support.acquisitions import actor as _fixture_actor
 from tests.support.acquisitions import catalog as _fixture_catalog
 from tests.support.acquisitions import private_media as _fixture_private_media
 from tests.support.client import refused_post
+from tests.support.frontend import Elements
 
 pytest_plugins = ["tests.support.contracts"]
 
@@ -201,6 +202,33 @@ def test_scope_denies_foreign_and_scoped_publication(actor, catalog, contract, u
         service.save_catalog(
             outsider, AcquisitionCatalog(), {"identifier": "bad", "name": "Bad", "nature": "GOODS"}
         )
+
+
+def test_contract_acquisition_link_resolves_parent_outside_analysis_scope(
+    actor, catalog, contract, client, user_factory, other_unit
+):
+    version = publish_rows(actor, catalog, [row()])
+    item = acquire(actor, contract, version)
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER))
+    contract_url = reverse("management:contract-detail", args=[contract.pk])
+    detail = client.get(contract_url, {"scope_unit": other_unit.pk, "scope_mode": "own"})
+    assert detail.status_code == 200
+    list_url = reverse("management:acquisition-items")
+    items_url = next(
+        attrs["href"]
+        for tag, attrs in Elements(detail.text).elements
+        if tag == "a" and attrs.get("href", "").startswith(f"{list_url}?contract={contract.pk}")
+    )
+    scoped = client.get(items_url)
+    assert scoped.status_code == 200
+    assert scoped.context["parent"] == contract
+    assert not scoped.context["page"].object_list
+
+    in_scope = client.get(list_url, {"contract": contract.pk, "scope_unit": contract.unit_id})
+    assert list(in_scope.context["page"]) == [item]
+
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=other_unit))
+    assert client.get(items_url).status_code == 404
 
 
 def test_published_content_immutable(actor, catalog):

@@ -31,6 +31,7 @@ from core.models import OrganizationUnit
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from core.spreadsheets import safe_csv_writer
+from core.unit_scope import scope_url
 from governance import models as m
 from governance.forms import StyledModelForm
 from governance.planning_value_views import CommandForm
@@ -1108,7 +1109,7 @@ def matrices(request):
     )
 
 
-def graph_data(actor):
+def graph_data(actor, *, request=None):
     """The verified graph the matrices page draws: up to 500 current elements and their current relations."""
     rows = list(
         service.with_definitions(service.visible(actor, m.ArchitectureElement).filter(state="VERIFIED"))[:501]
@@ -1130,7 +1131,7 @@ def graph_data(actor):
                     "kind_label": str(row.get_kind_display()),
                     "layer": row.togaf_layer,
                     "layer_label": str(row.get_togaf_layer_display()),
-                    "url": reverse("management:architecture-detail", args=["elements", row.pk]),
+                    "url": scope_url(request, url(pk=row.pk)),
                 }
             }
             for row in elements
@@ -1155,4 +1156,4 @@ def graph_data(actor):
 @login_required
 def graph(request):
     check_read(request.user)
-    return JsonResponse(graph_data(request.user))
+    return JsonResponse(graph_data(request.user, request=request))
