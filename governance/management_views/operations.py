@@ -9,7 +9,7 @@ from uuid import UUID
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import (
@@ -373,6 +373,8 @@ def export_create(request: HttpRequest, format: str) -> HttpResponse:
         )
     except AdmissionLimited as exc:
         return limited_response(request, exc, "management:export-list")
+    except ValidationError as exc:
+        raise BadRequest(gettext("Invalid analysis scope.")) from exc
     return redirect("management:export-detail", pk=export.pk)
 
 

@@ -42,7 +42,7 @@ from core.permissions import (
     permitted_unit_ids,
     scope_queryset,
 )
-from core.unit_scope import available_management_units, personal_task_tab
+from core.unit_scope import PERSONAL_TASK_TABS, available_management_units, personal_task_tab
 from governance.models import PlanningScope
 from work.models import TaskStructure
 
@@ -871,17 +871,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
     tasks = task_queryset_for_user(request.user, tasks, **access)
     accessible = task_queryset_for_user(request.user, tab_tasks, **access)
     personal_scope = None
-    if tab in {"mine", "following"}:
-        from core.unit_scope import apply_analysis_scope, parse_scope
+    if tab in PERSONAL_TASK_TABS:
+        from core.unit_scope import apply_analysis_scope, parse_personal_task_scope
 
         try:
-            personal_scope, _ = parse_scope(
-                request.user,
-                {
-                    "scope_unit": request.GET.get("personal_unit", "all"),
-                    "scope_mode": request.GET.get("personal_mode", "subtree"),
-                },
-            )
+            personal_scope = parse_personal_task_scope(request.user, request.GET)
         except ValidationError as exc:
             raise BadRequest(gettext("Invalid analysis scope.")) from exc
         tasks = apply_analysis_scope(tasks, personal_scope)
@@ -905,6 +899,21 @@ def task_list(request: HttpRequest) -> HttpResponse:
     )
     if selected_assignee:
         selected_assignee = available_assignees.filter(pk=selected_assignee.pk).first()
+    personal_units = list(available_management_units(request.user)) if personal_scope else []
+    selected_personal_unit = (
+        next((unit for unit in personal_units if str(unit.pk) == personal_scope.unit_id), None)
+        if personal_scope and personal_scope.unit_id != "all"
+        else None
+    )
+    selected_statuses = filter_values(request.GET, "status", allowed=TaskStatus.values)
+    selected_priorities = filter_values(request.GET, "priority", allowed=WorkPriority.values)
+    selected_projects = filter_values(request.GET, "project")
+    selected_domains = filter_values(request.GET, "domain")
+    selected_kinds = filter_values(request.GET, "kind", allowed=TaskKind.values)
+    selected_dues = filter_values(request.GET, "due", allowed=("overdue", "soon"))
+    selected_deadlines = filter_values(request.GET, "deadline", allowed=("overdue", "soon"))
+    selected_assignee_ids = set(filter_values(request.GET, "assignee"))
+    selected_assignees = [person for person in available_assignees if str(person.pk) in selected_assignee_ids]
     counters = open_tasks.aggregate(
         open=Count("pk", distinct=True),
         overdue=Count("pk", filter=Q(due_date__lt=today), distinct=True),
@@ -914,7 +923,8 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "page": _page(request, tasks.distinct()),
         "selected_tab": tab,
         "personal_scope": personal_scope,
-        "personal_units": available_management_units(request.user) if personal_scope else [],
+        "personal_units": personal_units,
+        "selected_personal_unit": selected_personal_unit,
         "query": query,
         "advanced_query": advanced_query,
         "query_error": query_error,
@@ -927,6 +937,27 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "selected_due": due,
         "selected_deadline": deadline_filter,
         "selected_assignee": selected_assignee,
+        "selected_statuses": selected_statuses,
+        "selected_priorities": selected_priorities,
+        "selected_projects": selected_projects,
+        "selected_domains": selected_domains,
+        "selected_kinds": selected_kinds,
+        "selected_dues": selected_dues,
+        "selected_deadlines": selected_deadlines,
+        "selected_assignees": selected_assignees,
+        "has_active_filters": bool(
+            query
+            or advanced_query
+            or selected_statuses
+            or selected_priorities
+            or selected_dues
+            or selected_deadlines
+            or selected_projects
+            or selected_domains
+            or selected_kinds
+            or selected_assignees
+            or selected_personal_unit
+        ),
         "assignees": available_assignees,
         "statuses": TaskStatus.choices,
         "priorities": WorkPriority.choices,
@@ -944,6 +975,10 @@ def task_list(request: HttpRequest) -> HttpResponse:
         "can_manage_pools": can_configure_pools(request.user),
         "can_manage_task_templates": can_manage_templates(request.user),
         "can_create_task": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "create"),
+        "can_manage_routines": any(
+            has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, action)
+            for action in ("create", "update", "execute")
+        ),
         "can_export": has_action_capability(request.user, CapabilityCode.TASKS_MANAGE, "export"),
         # Platform tasks belong to who reads jobs, synchronized data or contract imports.
         "show_operation_tab": any(
@@ -1030,7 +1065,10 @@ def _pool_label(unit, role, capability) -> str:
 def _closed_pools(user) -> tuple[int, list[str]]:
     """Open pool tasks the user qualifies for whose pool no self-claim policy opens: their count and pools."""
     groups = (
-        Task.objects.filter(structure_type="ACTIVITY", assignee__isnull=True)
+        apply_active_unit_scope(
+            Task.objects.filter(structure_type="ACTIVITY", assignee__isnull=True),
+            user,
+        )
         .filter(Q(required_role__isnull=False) | Q(required_capability__isnull=False))
         .exclude(status__in=TERMINAL_TASK_STATUSES)
         .exclude(origin=TaskOrigin.OPERATION)
@@ -1544,8 +1582,28 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
             and (attachment.uploaded_by_id == request.user.pk or context["can_cancel"])
         )
     context["task_level_attachments"] = [
-        attachment for attachment in task.attachments.all() if attachment.comment_id is None
+        attachment
+        for attachment in task.attachments.all()
+        if attachment.comment_id is None and attachment.available
     ]
+    context["has_sidebar_actions"] = bool(
+        (task.project_id and context["project_transitions_secondary"])
+        or (
+            not task.project_id
+            and context["can_execute"]
+            and not task.is_terminal
+            and (
+                task.status == TaskStatus.IN_PROGRESS
+                or task.status != TaskStatus.BLOCKED
+                or bool(task.required_role_id or task.required_capability_id)
+            )
+        )
+        or (context["can_assign"] and not task.is_terminal)
+        or (
+            not task.project_id and context["can_cancel"] and not task.is_terminal and not task.source_managed
+        )
+        or (not task.project_id and context["can_manage"] and task.is_terminal and not task.source_managed)
+    )
     # Reading the source is enough, including after completion. Only the target needs
     # attachment permission: the copy leaves the source and its evidence untouched.
     context["share_target_tasks"] = (
@@ -1563,6 +1621,7 @@ def task_detail(request: HttpRequest, pk) -> HttpResponse:
     for comment in task.comments.all():
         comment.can_attach = bool(
             not task.is_terminal
+            and not task.completion_managed_by_source
             and has_action_capability(
                 request.user,
                 CapabilityCode.TASKS_MANAGE,
@@ -2150,14 +2209,10 @@ def pool_policy_list(request: HttpRequest) -> HttpResponse:
             | Q(required_role__name__icontains=query)
             | Q(required_capability__name__icontains=query)
         )
-    if claim in {"open", "closed"}:
-        policies = policies.filter(
-            self_claim_enabled__in=[
-                value == "open" for value in filter_values(request.GET, "claim", allowed=("open", "closed"))
-            ]
-        )
-    else:
-        claim = ""
+    claim_values = filter_values(request.GET, "claim", allowed=("open", "closed"))
+    if claim_values:
+        policies = policies.filter(self_claim_enabled__in=[value == "open" for value in claim_values])
+    claim = claim_values[-1] if claim_values else ""
     return render(
         request,
         "management/pool_policy_list.html",
@@ -2687,6 +2742,8 @@ def planning_action_project_create(request, pk):
 @login_required
 @require_POST
 def task_filter_save(request: HttpRequest) -> HttpResponse:
+    from core.bulk import return_url
+
     from .models import SavedTaskFilter
 
     name, query = request.POST.get("name", "").strip()[:120], request.POST.get("query", "").strip()
@@ -2701,14 +2758,18 @@ def task_filter_save(request: HttpRequest) -> HttpResponse:
     else:
         saved.save()
         messages.success(request, gettext("Filter saved."))
+    if request.POST.get("next"):
+        return redirect(return_url(request, "management:task-list"))
     return redirect(f"{reverse('management:task-list')}?{urlencode({'query': query})}")
 
 
 @login_required
 @require_POST
 def task_filter_delete(request: HttpRequest, pk) -> HttpResponse:
+    from core.bulk import return_url
+
     from .models import SavedTaskFilter
 
     get_object_or_404(SavedTaskFilter, pk=pk, owner=request.user).delete()
     messages.success(request, gettext("Filter removed."))
-    return redirect("management:task-list")
+    return redirect(return_url(request, "management:task-list"))

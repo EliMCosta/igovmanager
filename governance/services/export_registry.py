@@ -51,51 +51,46 @@ def _can_export_tasks(user) -> bool:
 
 
 def _task_records(user, parameters=None) -> QuerySet:
-    from work.models import Task
+    from core.unit_scope import PERSONAL_TASK_TABS, authorization_only, parse_personal_task_scope
+    from work.models import Task, TaskOrigin
     from work.permissions import task_queryset_for_user
+    from work.task_filters import filter_tasks
 
-    # The task list's analysis scope (bound from the export's snapshot), as on the page.
-    queryset = apply_active_unit_scope(
-        task_queryset_for_user(user, Task.objects.filter(structure_type="ACTIVITY")), user
-    )
+    filters = _filters(parameters)
+    tab = filters.get("tab")
+    base = Task.objects.filter(structure_type="ACTIVITY")
+    if tab in PERSONAL_TASK_TABS:
+        # Source adapters can consult scoped lists during the object-level read checks.
+        with authorization_only(user):
+            queryset = task_queryset_for_user(user, base)
+        snapshot = (parameters or {}).get("analysis_scope", {})
+        if snapshot.get("personal"):
+            if snapshot["unit_id"] != "all":
+                queryset = queryset.filter(unit_id__in=snapshot["unit_ids"])
+        else:
+            queryset = queryset.filter(parse_personal_task_scope(user, filters).query())
+    else:
+        queryset = apply_active_unit_scope(task_queryset_for_user(user, base), user)
     queryset = authorized_queryset(
         queryset, user, roles=action_capability_candidates(CapabilityCode.TASKS_MANAGE, "export")
     )
-    filters = _filters(parameters)
-    from work.models import TaskOrigin
-    from work.task_filters import filter_tasks
 
-    if "tab" in filters:
-        tab = filters.get("tab")
-        if tab == "mine":
-            queryset = queryset.filter(assignee=user).exclude(origin=TaskOrigin.OPERATION)
-        elif tab == "following":
-            queryset = queryset.filter(followers__user=user).exclude(origin=TaskOrigin.OPERATION)
-        elif tab == "pools":
-            queryset = task_queryset_for_user(
-                user,
-                queryset.filter(assignee__isnull=True).exclude(origin=TaskOrigin.OPERATION),
-                claimable_only=True,
-            )
-        elif tab == "managed":
-            queryset = task_queryset_for_user(
-                user, queryset.exclude(origin=TaskOrigin.OPERATION), managed_only=True
-            )
-        elif tab == "operation":
-            queryset = queryset.filter(origin=TaskOrigin.OPERATION)
-    if filters.get("tab") in {"mine", "following"} and any(
-        key in filters for key in ("personal_unit", "personal_mode")
-    ):
-        from core.unit_scope import apply_analysis_scope, parse_scope
-
-        personal_scope, _ = parse_scope(
+    if tab == "mine":
+        queryset = queryset.filter(assignee=user).exclude(origin=TaskOrigin.OPERATION)
+    elif tab == "following":
+        queryset = queryset.filter(followers__user=user).exclude(origin=TaskOrigin.OPERATION)
+    elif tab == "pools":
+        queryset = task_queryset_for_user(
             user,
-            {
-                "scope_unit": filters.get("personal_unit", "all"),
-                "scope_mode": filters.get("personal_mode", "subtree"),
-            },
+            queryset.filter(assignee__isnull=True).exclude(origin=TaskOrigin.OPERATION),
+            claimable_only=True,
         )
-        queryset = apply_analysis_scope(queryset, personal_scope)
+    elif tab == "managed":
+        queryset = task_queryset_for_user(
+            user, queryset.exclude(origin=TaskOrigin.OPERATION), managed_only=True
+        )
+    elif tab == "operation":
+        queryset = queryset.filter(origin=TaskOrigin.OPERATION)
     queryset, _selected = filter_tasks(
         queryset, filters, user, board_view=filters.get("view", "kanban") == "kanban"
     )

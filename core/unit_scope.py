@@ -55,6 +55,8 @@ UNIT_SCOPE_EXEMPT_ROUTES = frozenset(
         ("compliance", "catalog-translation-list"),
     }
 )
+PERSONAL_TASK_TABS = frozenset({"mine", "following"})
+
 PERSONAL_ROUTES = frozenset(
     {
         "notification-list",
@@ -288,7 +290,7 @@ def page_policy(request, match) -> str:
             in {"list", "gantt", "matrix", "coverage", "totals", "summary", "health", "outcomes", "export"}
             else "object"
         )
-    if match.url_name == "task-list" and personal_task_tab(request.GET) in {"mine", "following"}:
+    if match.url_name == "task-list" and personal_task_tab(request.GET) in PERSONAL_TASK_TABS:
         return "personal"
     if match.url_name in PERSONAL_ROUTES:
         return "personal"
@@ -349,6 +351,16 @@ def parse_scope(user, parameters, default_content="local") -> tuple[UnitScope, O
         raise ValidationError(gettext("Invalid analysis scope."))
     ids = {str(unit.pk)} if mode == "own" else unit_tree().descendant_ids([unit.pk])
     return UnitScope(frozenset(ids), mode=mode, content=content, unit_id=str(unit.pk)), unit
+
+
+def parse_personal_task_scope(user, parameters) -> UnitScope:
+    return parse_scope(
+        user,
+        {
+            "scope_unit": parameters.get("personal_unit", "all"),
+            "scope_mode": parameters.get("personal_mode", "subtree"),
+        },
+    )[0]
 
 
 def bind_management_unit_scope(request) -> None:

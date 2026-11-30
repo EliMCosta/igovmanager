@@ -11,7 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
 from openpyxl import Workbook
 
-from core.list_filters import filter_snapshot
+from core.list_filters import filter_snapshot, query_params
 from core.localization import format_date, locale_snapshot, money_label, money_number, snapshot_locale
 from core.models import BackgroundJob, CapabilityCode, lock_user
 from core.pdf import render_pdf_from_html
@@ -22,6 +22,7 @@ from core.permissions import (
     has_action_capability,
 )
 from core.spreadsheets import neutralize_spreadsheet_row, safe_csv_writer, xlsx_cell
+from core.unit_scope import PERSONAL_TASK_TABS, parse_personal_task_scope
 from governance.models import Contract, ExportFormat, ExportRequest, ExportStatus
 
 HEADERS = [
@@ -214,6 +215,38 @@ def purge_expired_exports() -> int:
     )
 
 
+def _is_personal_task_export(resource, filters) -> bool:
+    return resource == "TASKS" and query_params(filters).get("tab") in PERSONAL_TASK_TABS
+
+
+def _export_scope_snapshot(actor, scope, *, personal=False) -> dict:
+    from core.models import OrganizationUnit
+    from core.unit_scope import available_management_units
+
+    ids = scope.unit_ids
+    if ids is None:
+        ids = {str(pk) for pk in available_management_units(actor).values_list("pk", flat=True)}
+    unit = OrganizationUnit.objects.filter(pk=scope.unit_id).first() if scope.unit_id != "all" else None
+    label = (
+        gettext("All units in my scope")
+        if unit is None
+        else (
+            gettext("{unit} only") if scope.mode == "own" else gettext("{unit} and subordinate units")
+        ).format(unit=unit.code)
+    )
+    snapshot = {
+        "unit_id": scope.unit_id,
+        "mode": scope.mode,
+        "content": scope.content,
+        "unit_ids": sorted(ids),
+        "include_unassigned": scope.unit_id == "all",
+        "label": label,
+    }
+    if personal:
+        snapshot["personal"] = True
+    return snapshot
+
+
 def _generate_registered_export(export: ExportRequest) -> ExportRequest:
     from governance.services.export_registry import RESOURCES
 
@@ -222,19 +255,28 @@ def _generate_registered_export(export: ExportRequest) -> ExportRequest:
         raise PermissionError(gettext("The user does not have permission to export these records."))
     export.status = ExportStatus.PROCESSING
     export.save(update_fields=["status", "updated_at"])
-    if snapshot := export.parameters.get("analysis_scope"):
-        from core.unit_scope import UnitScope
-
-        # The list's analysis scope, as the requester saw it; the coverage filter is not carried
-        # (the form posts "local"), so organizational records stay in the file.
-        export.requested_by._analysis_enabled = True
-        export.requested_by._analysis_scope = UnitScope(
-            None if snapshot["unit_id"] == "all" else frozenset(snapshot["unit_ids"]),
-            mode=snapshot["mode"],
-            content="all",
-            unit_id=snapshot["unit_id"],
-        )
     try:
+        snapshot = export.parameters.get("analysis_scope") or {}
+        filters = export.parameters.get("filters", {})
+        if _is_personal_task_export(export.resource, filters):
+            if not snapshot.get("personal"):
+                # Older requests captured the global selector. Recover the personal selection from its filters.
+                scope = parse_personal_task_scope(export.requested_by, query_params(filters))
+                export.parameters["analysis_scope"] = _export_scope_snapshot(
+                    export.requested_by, scope, personal=True
+                )
+        elif snapshot:
+            from core.unit_scope import UnitScope
+
+            # The list's analysis scope, as the requester saw it; the coverage filter is not carried
+            # (the form posts "local"), so organizational records stay in the file.
+            export.requested_by._analysis_enabled = True
+            export.requested_by._analysis_scope = UnitScope(
+                None if snapshot["unit_id"] == "all" else frozenset(snapshot["unit_ids"]),
+                mode=snapshot["mode"],
+                content="all",
+                unit_id=snapshot["unit_id"],
+            )
         records = list(resource.records(export.requested_by, export.parameters))
         export.parameters["exported_ids"] = [str(record.pk) for record in records]
         export.parameters["result_summary"] = {
@@ -376,31 +418,14 @@ def request_export(*, actor, format, unit_id="", scope=None, filters=None, resou
             wait=(recent.first().created_at + timedelta(minutes=10) - timezone.now()).total_seconds()
         )
     parameters = {} if resource != "CONTRACTS" else {"unit_id": unit_id}
-    if scope is not None:
-        from core.models import OrganizationUnit
-        from core.unit_scope import available_management_units
-
-        ids = scope.unit_ids
-        if ids is None:
-            ids = {str(pk) for pk in available_management_units(actor).values_list("pk", flat=True)}
-        parameters["analysis_scope"] = {
-            "unit_id": scope.unit_id,
-            "mode": scope.mode,
-            "content": scope.content,
-            "unit_ids": sorted(ids),
-            "include_unassigned": scope.unit_id == "all",
-        }
-        unit = OrganizationUnit.objects.filter(pk=scope.unit_id).first() if scope.unit_id != "all" else None
-        parameters["analysis_scope"]["label"] = (
-            gettext("All units in my scope")
-            if unit is None
-            else (
-                gettext("{unit} only") if scope.mode == "own" else gettext("{unit} and subordinate units")
-            ).format(unit=unit.code)
-        )
     if resource != "CONTRACTS":
-        keys = RESOURCES[resource].filter_keys
-        parameters["filters"] = filter_snapshot(filters, keys)
+        parameters["filters"] = filter_snapshot(filters, RESOURCES[resource].filter_keys)
+    personal = _is_personal_task_export(resource, parameters.get("filters"))
+    if personal:
+        scope = parse_personal_task_scope(actor, query_params(parameters["filters"]))
+    if scope is not None:
+        parameters["analysis_scope"] = _export_scope_snapshot(actor, scope, personal=personal)
+    if resource != "CONTRACTS":
         export = ExportRequest.objects.create(
             requested_by=actor, format=format, resource=resource, parameters=parameters
         )
@@ -419,6 +444,9 @@ def regeneration_scope(export, actor):
     """Resolve the saved logical selection against today's units, never the old row manifest."""
     from core.unit_scope import parse_scope
 
+    filters = export.parameters.get("filters", {})
+    if _is_personal_task_export(export.resource, filters):
+        return parse_personal_task_scope(actor, query_params(filters))
     saved = export.parameters.get("analysis_scope") or {}
     return parse_scope(
         actor,

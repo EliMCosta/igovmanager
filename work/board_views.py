@@ -15,6 +15,7 @@ from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext
 from django.views.decorators.http import require_POST
 
+from core.list_filters import filter_values
 from core.module_access import require_modules
 from core.permissions import apply_active_unit_scope, read_capability_snapshot
 
@@ -35,6 +36,7 @@ def _view_all_url(request, status):
     for key in list(query):
         if key == "view" or key.startswith("page"):
             query.pop(key)
+    query["view"] = "list"
     query["status"] = status
     return f"{reverse('management:task-list')}?{query.urlencode()}"
 
@@ -42,7 +44,7 @@ def _view_all_url(request, status):
 def task_columns(request, tasks):
     # board_position is only meaningful within one project's board (see move_card);
     # a multi-project or unfiltered board keeps the priority/due-date rank order.
-    single_project = bool(request.GET.get("project", "").strip())
+    single_project = len(filter_values(request.GET, "project")) == 1
     tasks = (
         tasks.distinct()
         .select_related("project", "assignee", "unit", "required_role", "required_capability")

@@ -47,9 +47,7 @@
   <p>{% translate "No occurrences visible." %}</p>
   {% endfor %}
 </section>
-<nav aria-label="{% translate 'Pagination' %}">
-  {% if page_obj.has_previous %}<a href="?page={{ page_obj.previous_page_number }}">{% translate "Previous" %}</a>{% endif %} {{ page_obj.number }} / {{ page_obj.paginator.num_pages }} {% if page_obj.has_next %}<a href="?page={{ page_obj.next_page_number }}">{% translate "Next" %}</a>{% endif %}
-</nav>
+{% include "management/_pagination.html" with page=page_obj %}
 <details class="panel">
   <summary>{% translate "Calendar preview" %} · {% blocktranslate count count=preview.pending %}{{ count }} awaiting generation{% plural %}{{ count }} awaiting generation{% endblocktranslate %}</summary>
   <p>

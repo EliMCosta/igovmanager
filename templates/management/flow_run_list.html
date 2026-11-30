@@ -16,7 +16,7 @@
 <section class="panel mb-4" role="status">
   <h2 class="text-base">{% translate "Flows that should already have started" %}</h2>
   <ul class="ui-list mb-0">
-    {% for item in overdue_starts %}<li class="ui-list-item"><a class="record-link" href="{{ item.url }}">{{ item.subject }}</a> · {{ item.flow_type.label }} · {% translate "Latest start" %} {{ item.deadline|date:"SHORT_DATE_FORMAT" }} · {% translate "Target date" %} {{ item.target|date:"SHORT_DATE_FORMAT" }}</li>{% endfor %}
+    {% for item in overdue_starts %}<li class="ui-list-item"><a class="record-link" href="{% scope_link %}{{ item.url }}{% endscope_link %}">{{ item.subject }}</a> · {{ item.flow_type.label }} · {% translate "Latest start" %} {{ item.deadline|date:"SHORT_DATE_FORMAT" }} · {% translate "Target date" %} {{ item.target|date:"SHORT_DATE_FORMAT" }}</li>{% endfor %}
   </ul>
 </section>
 {% endif %}

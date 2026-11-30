@@ -84,7 +84,7 @@
 {% if pending_predecessors %}<p class="ui-alert ui-alert-warning">{% translate "Pending dependency on:" %} {% for predecessor in pending_predecessors %}<a href="{% scope_link %}{% url 'management:task-detail' predecessor.pk %}{% endscope_link %}">{{ predecessor.display_title }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
 <div class="detail-layout">
   <aside class="detail-layout-rail" aria-label="{% translate "Summary" %}">
-    {% if can_claim or can_execute or can_assign or can_cancel or can_manage %}
+    {% if has_sidebar_actions %}
     <section class="panel task-actions">
       <div class="panel-heading"><h2>{% translate "Actions" %}</h2></div>
       <div class="task-action-list" data-action-menu-scope>

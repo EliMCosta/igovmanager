@@ -87,13 +87,30 @@ def test_task_columns_hide_old_terminal_cards_with_view_all_link(project_setup, 
     assert columns["DONE"]["total"] == 1
     assert [card.pk for card in columns["DONE"]["cards"]] == [recent.pk]
     assert "status=DONE" in columns["DONE"]["view_all_url"]
+    assert "view=list" in columns["DONE"]["view_all_url"]
     assert not columns["TODO"]["view_all_url"]
     all_done = client.get(columns["DONE"]["view_all_url"])
+    assert not all_done.context["board_view"]
     assert {task.pk for task in all_done.context["page"]} == {recent.pk, old.pk}
+    assert b"Done long ago" in all_done.content
 
 
 def test_task_columns_use_board_position_only_when_filtered_to_one_project(project_setup, client):
+    from work.services import create_project
+
     actor, project = project_setup
+    today = timezone.localdate()
+    other_project = create_project(
+        actor=actor,
+        code="PRJ-OTHER",
+        title="Other project",
+        description="Test",
+        manager=actor,
+        planned_start=today - timedelta(days=30),
+        planned_end=today + timedelta(days=180),
+        approach="TRADITIONAL",
+        kanban_enabled=True,
+    )
     high = task_for(actor, project, "High", priority="HIGH")
     normal = task_for(actor, project, "Normal", priority="NORMAL")
     move_card(actor=actor, task=normal, version=normal.updated_at.isoformat(), before=high.pk)
@@ -102,6 +119,9 @@ def test_task_columns_use_board_position_only_when_filtered_to_one_project(proje
     filtered = client.get(url, {"view": "kanban", "project": str(project.pk)})
     columns = {c["id"]: c for c in filtered.context["columns"]}
     assert [card.pk for card in columns["TODO"]["cards"]] == [normal.pk, high.pk]
+    multi = client.get(url, {"view": "kanban", "project": [str(project.pk), str(other_project.pk)]})
+    columns = {c["id"]: c for c in multi.context["columns"]}
+    assert [card.pk for card in columns["TODO"]["cards"]] == [high.pk, normal.pk]
     unfiltered = client.get(url, {"view": "kanban"})
     columns = {c["id"]: c for c in unfiltered.context["columns"]}
     assert [card.pk for card in columns["TODO"]["cards"]] == [high.pk, normal.pk]

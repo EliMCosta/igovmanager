@@ -721,3 +721,273 @@ def test_an_edit_by_someone_who_cannot_edit_is_refused_before_its_data_is_checke
         f"/api/v1/tasks/{task.pk}/", {"due_date": "not a date"}, content_type="application/json"
     )
     assert response.status_code == 400
+
+
+def test_personal_task_export_ignores_global_analysis_scope(client, unit, other_unit, user_factory):
+    from core.unit_scope import parse_scope
+    from governance.models import ExportFormat, ExportRequest
+    from governance.services.exports import generate_export, request_export
+
+    owner = user_factory(role=Role.ADMIN)
+    grant_work_management(owner)
+    in_unit = create_task(actor=owner, title="Task in unit A", unit=unit, assignee=owner)
+    in_other = create_task(actor=owner, title="Task in unit B", unit=other_unit, assignee=owner)
+    scope, _ = parse_scope(owner, {"scope_unit": str(unit.pk), "scope_mode": "own"})
+    export, _ = request_export(
+        actor=owner,
+        format=ExportFormat.CSV,
+        resource="TASKS",
+        scope=scope,
+        filters={"tab": "mine", "view": "list"},
+    )
+    content = bytes(generate_export(export).content).decode("utf-8-sig")
+    assert in_unit.title in content and in_other.title in content
+    assert export.parameters["analysis_scope"]["unit_id"] == "all"
+    assert export.parameters["analysis_scope"]["label"] == "All units in my scope"
+
+    client.force_login(owner)
+    action = f"{reverse('management:export-create', args=['CSV'])}?scope_unit={unit.pk}&scope_mode=own"
+    response = client.post(
+        action,
+        {
+            "resource": "TASKS",
+            "tab": "mine",
+            "view": "list",
+            "personal_unit": other_unit.pk,
+            "personal_mode": "own",
+        },
+    )
+    assert response.status_code == 302
+    narrowed = ExportRequest.objects.exclude(pk=export.pk).get()
+    assert narrowed.parameters["analysis_scope"]["unit_ids"] == [str(other_unit.pk)]
+    assert narrowed.parameters["analysis_scope"]["mode"] == "own"
+    narrowed_content = bytes(generate_export(narrowed).content).decode("utf-8-sig")
+    assert in_other.title in narrowed_content and in_unit.title not in narrowed_content
+    assert f"Analysis scope</strong>: {other_unit.code} only" in client.get(response.url).text
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_following_export_uses_source_authorization_across_units(
+    client, unit, other_unit, user_factory, legacy
+):
+    from core.unit_scope import parse_scope
+    from governance.models import ExportFormat, ExportRequest
+    from governance.services.exports import generate_export, regeneration_scope, request_export
+    from tests.support.risk_governance import create_risk
+    from work.models import Task
+    from work.services import follow_task
+
+    follower = user_factory(role=Role.GOVERNANCE_MANAGER)
+    grant_work_management(follower)
+    assignee = user_factory(role=None)
+    grant_work_management(assignee)
+    risk = create_risk(other_unit, follower)
+    task = create_task(
+        actor=follower, title="Follow risk in another unit", unit=other_unit, assignee=assignee
+    )
+    Task.objects.filter(pk=task.pk).update(
+        source_managed=True, source_type="governance.governancerisk", source_object_id=str(risk.pk)
+    )
+    follow_task(actor=follower, task=task)
+
+    filters = {
+        "tab": "following",
+        "view": "list",
+        "personal_unit": str(other_unit.pk),
+        "personal_mode": "own",
+    }
+    global_scope = {"scope_unit": str(unit.pk), "scope_mode": "own"}
+    client.force_login(follower)
+    response = client.get(reverse("management:task-list"), {**filters, **global_scope})
+    assert [row.pk for row in response.context["page"]] == [task.pk]
+
+    if legacy:
+        export = ExportRequest.objects.create(
+            requested_by=follower,
+            resource="TASKS",
+            format=ExportFormat.CSV,
+            parameters={
+                "filters": filters,
+                "analysis_scope": {"unit_id": str(unit.pk), "unit_ids": [str(unit.pk)], "mode": "own"},
+            },
+        )
+    else:
+        scope, _ = parse_scope(follower, global_scope)
+        export, _ = request_export(
+            actor=follower, resource="TASKS", format=ExportFormat.CSV, scope=scope, filters=filters
+        )
+    assert regeneration_scope(export, follower).unit_id == str(other_unit.pk)
+    generated = generate_export(ExportRequest.objects.get(pk=export.pk))
+    assert generated.parameters["exported_ids"] == [str(task.pk)]
+    assert generated.parameters["analysis_scope"]["label"] == f"{other_unit.code} only"
+
+
+def test_closed_pool_banner_honors_analysis_unit_scope(client, unit, other_unit, user_factory):
+    from core.models import AccessRole
+
+    manager = user_factory(role=Role.ADMIN)
+    grant_work_management(manager)
+    role = AccessRole.objects.get(code=Role.PROJECT_MANAGER)
+    worker = user_factory(role=Role.PROJECT_MANAGER)
+    create_task(actor=manager, title="Pool A", unit=unit, required_role=role)
+    create_task(actor=manager, title="Pool B", unit=other_unit, required_role=role)
+    client.force_login(worker)
+    response = client.get(
+        reverse("management:task-list"),
+        {"tab": "pools", "scope_unit": str(unit.pk), "scope_mode": "own"},
+    )
+    assert response.status_code == 200
+    assert response.context["closed_pool_count"] == 1
+    assert unit.code in response.context["closed_pools"]
+    assert other_unit.code not in response.context["closed_pools"]
+
+
+def test_saved_filters_and_header_links_preserve_context_and_chips(client, unit, other_unit, user_factory):
+    from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+    from work.models import SavedTaskFilter, TaskPoolPolicy
+    from work.services import configure_pool_policy
+
+    manager = user_factory(role=Role.ADMIN)
+    grant_work_management(manager)
+    RoleAssignment.objects.create(user=manager, role=AccessRole.objects.get(code=Role.CONTRACT_MANAGER))
+    alpha = create_task(actor=manager, title="Alpha docs", unit=unit, assignee=manager, priority="HIGH")
+    create_task(actor=manager, title="Beta docs", unit=other_unit, assignee=manager, priority="URGENT")
+    client.force_login(manager)
+
+    # Saved filter save/click/delete preserve tab, view and scope_unit.
+    list_url = reverse("management:task-list")
+    current = f"{list_url}?tab=managed&view=list&query=title+~+docs&scope_unit={unit.pk}&scope_mode=own"
+    save_response = client.post(
+        reverse("management:task-filter-save"),
+        {"name": "Docs", "query": "title ~ docs", "next": current},
+    )
+    assert save_response.status_code == 302
+    assert save_response.url.startswith(current)
+    saved = SavedTaskFilter.objects.get(owner=manager, name="Docs")
+
+    import re
+    from html import unescape
+    from urllib.parse import parse_qs, urlsplit
+
+    managed = client.get(
+        list_url,
+        {"tab": "managed", "view": "list", "scope_unit": str(unit.pk), "scope_mode": "own"},
+    )
+    html = managed.content.decode()
+    saved_link = re.search(r'<a href="([^"]+)"[^>]*>Docs</a>', html)
+    assert saved_link is not None
+    saved_params = parse_qs(urlsplit(unescape(saved_link.group(1))).query)
+    assert saved_params["tab"] == ["managed"]
+    assert saved_params["view"] == ["list"]
+    assert saved_params["query"] == ["title ~ docs"]
+    assert saved_params["scope_unit"] == [str(unit.pk)]
+    assert f"{reverse('management:routine-list')}?scope_unit={unit.pk}" in html
+    assert f"{reverse('management:flow-run-list')}?scope_unit={unit.pk}" in html
+
+    personal = client.get(
+        list_url, {"tab": "mine", "view": "list", "personal_unit": str(unit.pk), "personal_mode": "own"}
+    )
+    saved_link = re.search(r'<a href="([^"]+)"[^>]*>Docs</a>', personal.text)
+    assert saved_link is not None
+    filtered = client.get(unescape(saved_link.group(1)))
+    assert filtered.context["personal_scope"].mode == "own"
+    assert [task.pk for task in filtered.context["page"]] == [alpha.pk]
+
+    delete_response = client.post(
+        reverse("management:task-filter-delete", args=[saved.pk]),
+        {"next": current},
+    )
+    assert delete_response.status_code == 302
+    assert delete_response.url.startswith(current)
+
+    # Personal unit filter renders its own chip; multi-select filters render all server-side chips.
+    personal = client.get(
+        list_url,
+        {"tab": "mine", "personal_unit": str(unit.pk), "priority": ["HIGH", "URGENT"]},
+    )
+    personal_html = personal.content.decode()
+    assert 'data-filter-param="personal_unit"' in personal_html
+    assert personal_html.count('data-filter-param="priority"') == 2
+
+    # Routine executor without create permission still sees the Routines button.
+    executor_role = AccessRole.objects.create(code="ROUTINE_EXEC", name="Routine executor", active=True)
+    executor_role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                f"{CapabilityCode.TASKS_MANAGE[:-7]}.read",
+                f"{CapabilityCode.TASKS_MANAGE[:-7]}.execute",
+            ]
+        )
+    )
+    executor = user_factory(role=None)
+    RoleAssignment.objects.create(user=executor, role=executor_role, unit=unit)
+    client.force_login(executor)
+    assert reverse("management:routine-list") in client.get(list_url).content.decode()
+
+    # pool_policy_list honors claim even with a trailing empty value.
+    configure_pool_policy(
+        actor=manager,
+        unit=unit,
+        required_role=AccessRole.objects.get(code=Role.PROJECT_MANAGER),
+        self_claim_enabled=True,
+    )
+    configure_pool_policy(
+        actor=manager,
+        unit=other_unit,
+        required_role=AccessRole.objects.get(code=Role.PROJECT_MANAGER),
+        self_claim_enabled=False,
+    )
+    client.force_login(manager)
+    policies = client.get(reverse("management:pool-policy-list"), {"claim": ["open", ""]})
+    assert list(policies.context["page"]) == list(TaskPoolPolicy.objects.filter(self_claim_enabled=True))
+
+
+def test_task_detail_sidebar_and_attachments_edge_cases(client, unit, user_factory, tmp_path, settings):
+    from core.models import AccessRole, Capability, CapabilityCode, RoleAssignment
+    from work.models import Task
+    from work.services import add_attachment, add_comment, configure_pool_policy, remove_attachment
+
+    settings.PRIVATE_MEDIA_ROOT = tmp_path
+    manager = user_factory(role=Role.ADMIN)
+    grant_work_management(manager)
+    role = AccessRole.objects.create(code="POOL_CLAIMER", name="Pool claimer", active=True)
+    role.capabilities.set(
+        Capability.objects.filter(
+            code__in=[
+                f"{CapabilityCode.TASKS_MANAGE[:-7]}.read",
+                f"{CapabilityCode.TASKS_MANAGE[:-7]}.assign",
+            ]
+        )
+    )
+    configure_pool_policy(actor=manager, unit=unit, required_role=role, self_claim_enabled=True)
+    worker = user_factory(role=None)
+    RoleAssignment.objects.create(user=worker, role=role, unit=unit)
+    pool_task = create_task(actor=manager, title="Claimable pool task", unit=unit, required_role=role)
+
+    # A claim-only user gets Claim in Next Action, not an empty Actions sidebar card.
+    client.force_login(worker)
+    detail = client.get(reverse("management:task-detail", args=[pool_task.pk]))
+    assert detail.status_code == 200
+    assert detail.context["can_claim"]
+    assert not detail.context["has_sidebar_actions"]
+    assert "panel task-actions" not in detail.content.decode()
+
+    # Withdrawn-only task-level attachments show the empty message instead of a blank list.
+    owned = create_task(actor=manager, title="Withdrawn attachment", unit=unit, assignee=manager)
+    attachment = add_attachment(
+        actor=manager,
+        task=owned,
+        upload=SimpleUploadedFile("proof.txt", b"proof", content_type="text/plain"),
+    )
+    remove_attachment(actor=manager, attachment=attachment)
+    client.force_login(manager)
+    owned_detail = client.get(reverse("management:task-detail", args=[owned.pk]))
+    assert owned_detail.context["task_level_attachments"] == []
+    assert "No attachments." in owned_detail.content.decode()
+
+    # Source-managed tasks hide comment attachment upload alongside task-level attachments.
+    add_comment(actor=manager, task=owned, body="Status note")
+    Task.objects.filter(pk=owned.pk).update(source_managed=True, source_type="governance.risk")
+    source_detail = client.get(reverse("management:task-detail", args=[owned.pk]))
+    assert source_detail.context["task"].completion_managed_by_source
+    assert not any(c.can_attach for c in source_detail.context["task"].comments.all())
