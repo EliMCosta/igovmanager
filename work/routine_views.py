@@ -78,8 +78,15 @@ class RoutineForm(StyledModelForm):
                 allowed_units.add(str(self.instance.unit_id))
             units_qs = units_qs.filter(pk__in=allowed_units)
         self.fields["unit"].queryset = units_qs
+        from core.module_access import current_availability
+
+        availability = current_availability()
+        existing = bool(self.instance.pk and not self.instance._state.adding)
         for name in ("services", "processes"):
-            self.fields[name].queryset = scope_queryset(self.fields[name].queryset, actor)
+            if not availability.enabled(name) and (not existing or not getattr(self.instance, name).exists()):
+                self.fields.pop(name, None)
+            else:
+                self.fields[name].queryset = scope_queryset(self.fields[name].queryset, actor)
         # The owner must create tasks in the unit (routines.save); the generated tasks need
         # an assignee who can work them.
         units = self.fields["unit"].queryset.values("pk")

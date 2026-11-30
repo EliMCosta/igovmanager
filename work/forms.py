@@ -554,7 +554,14 @@ class TaskForm(StyledModelForm):
             self.initial.update(
                 {name: value for name, value in template.task_defaults().items() if value not in (None, "")}
             )
-        projects = project_queryset_for_user(actor, participant=True) if actor else Project.objects.none()
+        from core.module_access import current_availability
+
+        projects_enabled = current_availability().enabled("projects")
+        projects = (
+            project_queryset_for_user(actor, participant=True)
+            if actor and (projects_enabled or project is not None or self.instance.project_id)
+            else Project.objects.none()
+        )
         self.fields["project"].queryset = projects.exclude(status__in=["COMPLETED", "CANCELLED"]).order_by(
             "code"
         )
@@ -653,6 +660,8 @@ class TaskForm(StyledModelForm):
                 "Cannot find someone? Check the execution unit and assignment requirements."
             )
         self.fields["assignee"].widget.attrs["data-dependent-selection"] = "true"
+        if not projects_enabled and project is None and not self.instance.project_id:
+            self.fields.pop("project", None)
         if self.instance._state.adding:
             # Refresh the picker when the unit or the requirements change (task edits lock the assignee).
             refresh = {
@@ -662,12 +671,14 @@ class TaskForm(StyledModelForm):
                 "hx-include": ", ".join(
                     f"#{self[name].auto_id}"
                     for name in ("project", "unit", "required_role", "required_capability", "assignee")
+                    if name in self.fields
                 ),
             }
             if project:
                 refresh["hx-vals"] = json.dumps({"project": str(project.pk)})
             for name in ("project", "unit", "required_role", "required_capability"):
-                self.fields[name].widget.attrs.update(refresh)
+                if name in self.fields:
+                    self.fields[name].widget.attrs.update(refresh)
         if current_project and current_project.is_agile:
             self.layout_sections = (
                 {

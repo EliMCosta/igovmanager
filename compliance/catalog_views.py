@@ -226,7 +226,7 @@ def catalog_import_create(request: HttpRequest) -> HttpResponse:
                     request,
                     gettext("Workbook received. Asynchronous validation has been queued."),
                 )
-                return redirect("management:scf-import-detail", pk=batch.pk)
+                return redirect("compliance:catalog-import-detail", pk=batch.pk)
     return render(
         request,
         "compliance/catalog_import_upload.html",
@@ -268,7 +268,7 @@ def catalog_import_map(request: HttpRequest, pk) -> HttpResponse:
         messages.error(request, "; ".join(exc.messages))
     else:
         messages.success(request, gettext("Header mappings saved. Re-validation has been queued."))
-    return redirect("management:scf-import-detail", pk=batch.pk)
+    return redirect("compliance:catalog-import-detail", pk=batch.pk)
 
 
 @login_required
@@ -288,4 +288,4 @@ def catalog_import_confirm(request: HttpRequest, pk) -> HttpResponse:
             request,
             gettext("Publication confirmed. The new SCF edition is being installed in the background."),
         )
-    return redirect("management:scf-import-detail", pk=batch.pk)
+    return redirect("compliance:catalog-import-detail", pk=batch.pk)

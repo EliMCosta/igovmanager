@@ -1136,6 +1136,8 @@ def _architecture_navigation(request, match, breadcrumbs):
         return breadcrumbs, {}
     can_read = has_action_capability(request.user, CapabilityCode.ARCHITECTURE_MANAGE, "read")
     current = "matrices" if route == "architecture-matrices" else kind
+    availability = getattr(request, "module_availability", None)
+    planning_enabled = availability is None or availability.enabled("planning-cycles")
     links = [
         {
             "key": f"architecture-{key}",
@@ -1145,6 +1147,7 @@ def _architecture_navigation(request, match, breadcrumbs):
             "mobile_current": current == key,
         }
         for key, definition in RESOURCES.items()
+        if planning_enabled or key not in {"scenarios", "transitions"} or current == key
     ]
     links.append(
         {

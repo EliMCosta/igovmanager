@@ -113,6 +113,9 @@ def _public_page_snapshots():
 
 
 def home(request: HttpRequest) -> HttpResponse:
+    from core.module_access import availability_for_request
+
+    availability = availability_for_request(request)
     service_snapshots = published_snapshots(PublicationResource.SERVICE)
     service_count = service_snapshots.count()
     process_count = published_snapshots(PublicationResource.PROCESS).count()
@@ -121,7 +124,9 @@ def home(request: HttpRequest) -> HttpResponse:
     contract_count = contract_snapshots.count()
     contracts = list(contract_snapshots[:PUBLIC_AGGREGATE_MAX_ITEMS])
     suppliers_count = published_snapshots(PublicationResource.SUPPLIER).count()
-    institutional = _public_page_snapshots().filter(slug="inicio").first()
+    institutional = (
+        _public_page_snapshots().filter(slug="inicio").first() if availability.enabled("pages") else None
+    )
     context = {
         "services": services,
         "counts": {
@@ -333,6 +338,12 @@ OPEN_DATA_RESOURCES = {
     "suppliers": PublicationResource.SUPPLIER,
     "contracts": PublicationResource.CONTRACT,
 }
+OPEN_DATA_MODULE_KEYS = {
+    "services": "services",
+    "processes": "processes",
+    "suppliers": "suppliers",
+    "contracts": "contracts-register",
+}
 
 
 def _open_data_value(value):
@@ -343,8 +354,12 @@ def _open_data_value(value):
 
 def open_data(request: HttpRequest, resource: str, extension: str) -> HttpResponse:
     """Every published record of a public list as CSV or JSON, straight from its snapshot."""
+    from core.module_access import availability_for_request
+
     resource_type = OPEN_DATA_RESOURCES.get(resource)
     if resource_type is None or extension not in {"csv", "json"}:
+        raise Http404
+    if not availability_for_request(request).enabled(OPEN_DATA_MODULE_KEYS[resource]):
         raise Http404
     if request.GET:
         return _cache_response(

@@ -353,6 +353,7 @@ class ContingencyPlanForm(StyledModelForm):
         self.fields["owner"].queryset = (
             eligible_risk_owners(unit_id) if unit_id is not None else get_user_model().objects.none()
         )
+        self.fields["owner"].required = True
         self.fields["owner"].label_from_instance = picker_label
         holderize(self, "owner", grant=(CapabilityCode.GOVERNANCE_MANAGE, "update", str(unit_id or "")))
         self.fields["continuity_plan"].queryset = (

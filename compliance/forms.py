@@ -1447,6 +1447,7 @@ class ExternalAuditDiligenceForm(ComplianceStyledForm):
         self.fields["received_on"].label = gettext("Date of receipt")
         self.fields["response_due_date"].label = gettext("Reply deadline")
         self.fields["owner"].label = gettext("First-line owner")
+        self.fields["owner"].required = True
         self.fields["owner"].queryset = _active_users_for_program(
             engagement.program,
             CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,
@@ -1585,6 +1586,7 @@ class FindingActionForm(ComplianceStyledForm):
     def __init__(self, *args, finding=None, **kwargs):
         super().__init__(*args, **kwargs)
         if finding:
+            self.fields["owner"].required = True
             self.fields["owner"].queryset = _active_users_for_program(
                 finding.program,
                 CapabilityCode.COMPLIANCE_FINDINGS_MANAGE,

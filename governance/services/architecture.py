@@ -29,7 +29,7 @@ from core.models import (
     NotificationSeverity,
     OrganizationUnit,
 )
-from core.module_access import ModuleAvailability
+from core.module_access import ModuleAvailability, current_availability
 from core.permissions import has_action_capability, scope_queryset
 from core.review import notify, record_transition, reviewer_queryset
 from governance import architecture_models as m
@@ -766,6 +766,15 @@ def catalog_sync_candidates(actor, unit) -> list[dict]:
     )
     candidates = []
 
+    availability = current_availability()
+    node_modules = {
+        "APPLICATION": "applications",
+        "PRODUCT": "products",
+        "BUSINESS_SERVICE": "services",
+        "TECHNICAL_SERVICE": "services",
+        "CI": "configuration-items",
+        "IT_PROCESS": "processes",
+    }
     node_prefixes = {
         "APPLICATION": "APP",
         "PRODUCT": "PRD",
@@ -774,12 +783,15 @@ def catalog_sync_candidates(actor, unit) -> list[dict]:
         "CI": "CI",
         "IT_PROCESS": "ITP",
     }
+    enabled_node_kinds = [kind for kind, mod in node_modules.items() if availability.enabled(mod)]
     for node in (
         related(actor, TopologyNode)
-        .filter(unit=unit, active=True, kind__in=list(node_prefixes))
+        .filter(unit=unit, active=True, kind__in=enabled_node_kinds)
         .exclude(pk__in=mapped_resources)
         .select_related("service", "product", "application", "configuration_item", "process")
         .order_by("kind", "label", "pk")
+        if enabled_node_kinds
+        else ()
     ):
         canonical = next(
             (
@@ -834,6 +846,8 @@ def catalog_sync_candidates(actor, unit) -> list[dict]:
 
     for stream in (
         related(actor, ValueStream).filter(unit=unit).exclude(pk__in=mapped_streams).order_by("title", "pk")
+        if availability.enabled("planning-demands")
+        else ()
     ):
         candidates.append(
             {
@@ -858,6 +872,8 @@ def catalog_sync_candidates(actor, unit) -> list[dict]:
         .filter(unit=unit)
         .exclude(pk__in=mapped_decisions)
         .order_by("reference", "title", "pk")
+        if availability.enabled("decisions")
+        else ()
     ):
         candidates.append(
             {

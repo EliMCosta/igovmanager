@@ -93,9 +93,12 @@
         <div class="filter-field">
           <label class="ui-label" for="task-deadline">{% translate "Deadline" %}</label><input type="hidden" name="deadline" value=""><select class="ui-select" id="task-deadline" name="deadline" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% if selected_deadline == 'overdue' %}{% filter_option_selected "deadline" 'overdue' True as option_selected %}{% else %}{% filter_option_selected "deadline" 'overdue' as option_selected %}{% endif %}<option value="overdue"{% if option_selected %} selected{% endif %}>{% translate "Overdue" %}</option>{% if selected_deadline == 'soon' %}{% filter_option_selected "deadline" 'soon' True as option_selected %}{% else %}{% filter_option_selected "deadline" 'soon' as option_selected %}{% endif %}<option value="soon"{% if option_selected %} selected{% endif %}>{% translate "Up to 7 days" %}</option></select>
         </div>
+        {% module_enabled "projects" as show_project_filter %}
+        {% if show_project_filter or selected_projects %}
         <div class="filter-field">
           <label class="ui-label" for="task-project">{% translate "Project" %}</label><input type="hidden" name="project" value=""><select class="ui-select" id="task-project" name="project" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for project in projects %}{% if selected_project == project.pk|stringformat:'s' %}{% filter_option_selected "project" project.pk True as option_selected %}{% else %}{% filter_option_selected "project" project.pk as option_selected %}{% endif %}<option value="{{ project.pk }}"{% if option_selected %} selected{% endif %}>{{ project.code }} — {{ project.title }}</option>{% endfor %}</select>
         </div>
+        {% endif %}
         <div class="filter-field">
           <label class="ui-label" for="task-domain">{% translate "Domain" %}</label><input type="hidden" name="domain" value=""><select class="ui-select" id="task-domain" name="domain" multiple data-filter-multiple data-placeholder="{% translate 'All' %}">{% for code,label in domains %}{% if selected_domain == code %}{% filter_option_selected "domain" code True as option_selected %}{% else %}{% filter_option_selected "domain" code as option_selected %}{% endif %}<option value="{{ code }}"{% if option_selected %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
         </div>
@@ -178,7 +181,7 @@
           </th>
           {% endif %}
           <th scope="col">{% translate "Task" %}</th>
-          <th scope="col">{% translate "Project" %}</th>
+          {% if show_project_column %}<th scope="col">{% translate "Project" %}</th>{% endif %}
           <th scope="col">{% translate "Assignee or requirement" %}</th>
           {% sort_header "status" _("Status") %}{% sort_header "priority" _("Priority") %}{% sort_header "due" _("Due date") "ui-cell-numeric" %}
         </tr>
@@ -196,9 +199,11 @@
                 {% module_link "management:task-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:task-detail' task.pk %}{% endscope_link %}"><strong>{{ task.display_title }}</strong></a>{% endmodule_link %}<small class="block text-muted">{{ task.domain_label|default:task.get_origin_display }}</small>{% if task.related_decision_url %}<small class="block"><a href="{% scope_link %}{{ task.related_decision_url }}{% endscope_link %}">{% translate "Same work in Decisions" %}</a></small>{% endif %}
               </div>
             </td>
+            {% if show_project_column %}
             <td data-label="{% translate "Project" %}">
               {% if task.project %}{% module_link "management:project-detail" %}<a href="{% scope_link %}{% url 'management:project-detail' task.project.pk %}{% endscope_link %}">{{ task.project.code|record_code }}</a>{% endmodule_link %}{% else %}<span class="text-muted">{% translate "Standalone" %}</span>{% endif %}
             </td>
+            {% endif %}
             <td data-label="{% translate "Assignee or requirement" %}">
               {% if task.assignee %}{{ task.assignee.get_full_name|default:task.assignee.username }}{% elif task.required_role %}{{ task.required_role.display_name }}{% elif task.required_capability %}{{ task.required_capability.display_name }}{% else %}{{ task.unassigned_label }}{% endif %}
             </td>
@@ -212,7 +217,7 @@
           </tr>
         {% empty %}
         <tr>
-          <td colspan="{% if bulk_actions %}7{% else %}6{% endif %}">
+          <td colspan="{% if bulk_actions and show_project_column %}7{% elif bulk_actions or show_project_column %}6{% else %}5{% endif %}">
             {% if has_active_filters %}{% include "management/_empty_state.html" with icon="filter" title=_("No tasks found for the active filters.") filtered=True clear_url=task_clear_url variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No assignments found.") actor_hint=_("Work appears here when someone assigns it to you or a process creates it. If you expected a task, check the task pools or ask whoever coordinates your unit.") variant="compact" %}{% if selected_tab == "mine" %}<div class="flex flex-wrap gap-2 mt-3">{% if has_accessible_projects %}{% module_link "management:project-list" %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:project-list' %}{% endscope_link %}">{% translate "Projects" %}</a>{% endmodule_link %}{% endif %}{% if can_manage_pools %}<a class="ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:task-list' %}?tab=managed{% endscope_link %}">{% translate "Managed by me" %}</a>{% endif %}</div>{% endif %}{% endif %}
           </td>
         </tr>

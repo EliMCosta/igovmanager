@@ -1170,6 +1170,7 @@ class ITProcessForm(StyledModelForm):
         self.fields["parent"].queryset = parent_queryset.order_by("code", "name")
         self._runs_for()
         # The engine acts as the process owner (consent, service steps): a person or a position, not a role.
+        self.fields["owner"].required = True
         holderize(self, "owner", roles=False)
         add_visibility(self)
 
@@ -1886,7 +1887,14 @@ class ContractForm(StyledModelForm):
             )
 
         evaluation.label_from_instance = evaluation_label
-        if not self.instance._state.adding:
+        from core.module_access import current_availability
+
+        availability = current_availability()
+        if not availability.enabled("supplier-performance") and not self.instance.renewal_evaluation_id:
+            self.fields.pop("renewal_evaluation", None)
+        elif not self.instance._state.adding and availability.route_enabled(
+            "management:supplier-evaluation-create"
+        ):
             # The decision rests on an approved evaluation: offer the way to start one.
             evaluation.help_text = format_html(
                 '<a href="{}?{}">{}</a>',
@@ -2627,6 +2635,16 @@ class GovernanceDecisionForm(StyledModelForm):
         "title": {"size": "wide"},
         "owner": {"size": "standard"},
     }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from core.module_access import current_availability
+
+        if (
+            not current_availability().enabled("planning-objectives")
+            and not getattr(self.instance, "objective_id", None)
+        ):
+            self.fields.pop("objective", None)
 
     class Meta:
         model = GovernanceDecision
@@ -3421,6 +3439,7 @@ class GovernanceRiskForm(StyledModelForm):
             eligible_risk_owners(selected, any_unit=not self.is_bound and not selected),
             [self.instance.owner_id],
         )
+        self.fields["owner"].required = True
         holderize(
             self,
             "owner",
@@ -3428,8 +3447,24 @@ class GovernanceRiskForm(StyledModelForm):
         )
         add_visibility(self)
 
+        from core.module_access import current_availability
+
+        availability = current_availability()
+        existing_risk = bool(self.instance and self.instance.pk and not self.instance._state.adding)
+        for field_name, module_key in (
+            ("services", "services"),
+            ("products", "products"),
+            ("applications", "applications"),
+            ("configuration_items", "configuration-items"),
+            ("processes", "processes"),
+            ("contracts", "contracts-register"),
+        ):
+            if field_name in self.fields and not availability.enabled(module_key):
+                if not existing_risk or not getattr(self.instance, field_name).exists():
+                    self.fields.pop(field_name, None)
+
         # UUID PKs are pre-populated on unsaved instances; only load state for saved risks.
-        if self.instance and self.instance.pk and not self.instance._state.adding:
+        if existing_risk:
             self.fields["program_control_ids"].initial = self.instance.program_controls.values_list(
                 "pk", flat=True
             )

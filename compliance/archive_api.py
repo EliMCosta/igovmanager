@@ -19,6 +19,31 @@ class ProgramArchiveSerializerMixin:
         return archived(obj)
 
 
+@extend_schema(
+    parameters=[
+        OpenApiParameter(
+            "program_archived",
+            bool,
+            description="Filter by the owning program's archive state. Omit to include both.",
+        )
+    ]
+)
+def _program_archive_list(self, request, *args, **kwargs):
+    return super(ProgramArchiveAPIMixin, self).list(request, *args, **kwargs)
+
+
+class _ProgramArchiveListDescriptor:
+    """Expose ``list`` only on viewsets whose MRO actually provides a list implementation."""
+
+    def __get__(self, instance, owner=None):
+        cls = type(instance) if instance is not None else owner
+        if cls is None or not hasattr(super(ProgramArchiveAPIMixin, cls), "list"):
+            raise AttributeError("list")
+        if instance is None:
+            return _program_archive_list
+        return _program_archive_list.__get__(instance, cls)
+
+
 class ProgramArchiveAPIMixin:
     def dispatch(self, request, *args, **kwargs):
         if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
@@ -30,17 +55,7 @@ class ProgramArchiveAPIMixin:
                 return response
         return super().dispatch(request, *args, **kwargs)
 
-    @extend_schema(
-        parameters=[
-            OpenApiParameter(
-                "program_archived",
-                bool,
-                description="Filter by the owning program's archive state. Omit to include both.",
-            )
-        ]
-    )
-    def list(self, request, *args, **kwargs):
-        return super().list(request, *args, **kwargs)
+    list = _ProgramArchiveListDescriptor()
 
     def filter_queryset(self, queryset):
         queryset = super().filter_queryset(queryset)

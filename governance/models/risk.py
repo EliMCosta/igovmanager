@@ -696,6 +696,8 @@ class GovernanceRisk(VisibilityFields, TimeStampedUUIDModel):
     def clean(self) -> None:
         from governance.services.risks import validate_risk_owner
 
+        if not self.owner_id and not self.owner_holder_id:
+            raise ValidationError({"owner": gettext("This field is required.")})
         validate_risk_owner(self.owner if self.owner_id else None, self.unit_id)
         if holder_problem(self, "owner", CapabilityCode.GOVERNANCE_MANAGE, "update", self.unit_id):
             raise ValidationError(

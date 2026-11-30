@@ -9,7 +9,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import redirect, render, resolve_url
 from django.urls import reverse
 from django.utils import translation
@@ -54,12 +54,18 @@ class ModuleAvailabilityMiddleware:
     def process_view(self, request, view_func, view_args, view_kwargs):
         from core.module_access import availability_for_request, route_requirements
 
-        requirements = route_requirements(request.resolver_match)
-        if requirements and not availability_for_request(request).allows(requirements):
-            message = gettext("This module has been disabled by the administrator.")
-            if request.path.startswith("/api/"):
-                return JsonResponse({"detail": message}, status=403)
-            return render(request, "management/module_disabled.html", {"message": message}, status=403)
+        match = request.resolver_match
+        requirements = route_requirements(match)
+        if requirements:
+            if not availability_for_request(request).allows(requirements):
+                if match and match.namespace == "public":
+                    raise Http404
+                message = gettext("This module has been disabled by the administrator.")
+                if request.path.startswith("/api/"):
+                    return JsonResponse({"detail": message}, status=403)
+                return render(request, "management/module_disabled.html", {"message": message}, status=403)
+        elif match and match.namespace == "public":
+            availability_for_request(request)
         return None
 
 

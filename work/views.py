@@ -1049,6 +1049,11 @@ def task_list(request: HttpRequest) -> HttpResponse:
             capability=CapabilityCode.TASKS_MANAGE,
             action="execute",
         )
+    from core.module_access import availability_for_request
+
+    context["show_project_column"] = availability_for_request(request).enabled("projects") or (
+        not board_view and any(task.project_id for task in context["page"])
+    )
     return render(request, "management/task_list.html", context)
 
 

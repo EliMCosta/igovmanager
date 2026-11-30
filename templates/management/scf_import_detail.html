@@ -15,7 +15,7 @@
     </div>
     <div class="page-header-actions" data-action-overflow data-action-limit="3">
       {% if batch.installed_release %}{% module_link "compliance:catalog-detail" hide %}<a class="ui-button ui-button-primary" href="{% scope_link %}{% url 'compliance:catalog-detail' batch.installed_release.pk %}{% endscope_link %}">{% translate "Open published catalog" %}</a>{% endmodule_link %}{% endif %}
-      {% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}
+      {% if request.resolver_match.namespace == "compliance" %}{% module_link "compliance:catalog-import-create" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'compliance:catalog-import-create' %}{% endscope_link %}" title="{% translate "Back to catalog" %}" aria-label="{% translate "Back to catalog" %}">{% include "_action_icon.html" with name="back" label=_("Back to catalog") %}</a>{% endmodule_link %}{% else %}{% module_link "management:import-list" hide %}<a class="ui-button-icon ui-button ui-button-secondary" href="{% scope_link %}{% url 'management:import-list' %}{% endscope_link %}" title="{% translate "Back to imports" %}" aria-label="{% translate "Back to imports" %}">{% include "_action_icon.html" with name="back" label=_("Back to imports") %}</a>{% endmodule_link %}{% endif %}
     </div>
   </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}

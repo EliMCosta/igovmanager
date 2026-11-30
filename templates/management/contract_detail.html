@@ -322,7 +322,7 @@
           <tbody>
             {% for lot in procurement_lots %}
             <tr>
-              <td data-label="{% translate "Lot" %}">{% if lot.pk in readable_lot_ids %}<a class="record-link" href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a>{% else %}{{ lot.procurement }} · {{ lot }}{% endif %}</td>
+              <td data-label="{% translate "Lot" %}">{% if lot.pk in readable_lot_ids %}{% module_link "management:planning-value-detail" %}<a class="record-link" href="{% scope_link %}{% url 'management:planning-value-detail' 'lots' lot.pk %}{% endscope_link %}">{{ lot.procurement }} · {{ lot }}</a>{% endmodule_link %}{% else %}{{ lot.procurement }} · {{ lot }}{% endif %}</td>
               <td data-label="{% translate "Award date" %}">{{ lot.awarded_on|date:"SHORT_DATE_FORMAT" }}</td>
             </tr>
             {% endfor %}

@@ -178,6 +178,18 @@ urlpatterns = [
         parents=((gettext_lazy("SCF catalog"), "compliance:catalog-list"),),
     ),
     compliance_path(
+        "catalog/import/<uuid:pk>/",
+        compliance_catalog_views.import_detail,
+        name="catalog-import-detail",
+        item="guiding_documents",
+        label=gettext_lazy("SCF catalog import"),
+        label_source="batch.original_name",
+        parents=(
+            (gettext_lazy("SCF catalog"), "compliance:catalog-list"),
+            (gettext_lazy("Import SCF workbook"), "compliance:catalog-import-create"),
+        ),
+    ),
+    compliance_path(
         "catalog/import/<uuid:pk>/map/",
         compliance_catalog_views.catalog_import_map,
         name="catalog-import-map",

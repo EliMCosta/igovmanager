@@ -2383,6 +2383,8 @@ class ExternalAuditDiligence(TimeStampedUUIDModel):
                 raise ValidationError(
                     {"response_due_date": gettext("The deadline for reply cannot precede receipt.")}
                 )
+        if not self.owner_id and not self.owner_holder_id:
+            raise ValidationError({"owner": gettext("This field is required.")})
         if self.owner_id:
             if not self.owner.is_active:
                 raise ValidationError({"owner": gettext("The audit request owner must be active.")})
@@ -3140,6 +3142,8 @@ class FindingAction(TimeStampedUUIDModel):
     def clean(self) -> None:
         if not self.finding_id:
             return
+        if not self.owner_id and not self.owner_holder_id:
+            raise ValidationError({"owner": gettext("This field is required.")})
         action = "create" if self._state.adding else "update"
         unit_id = str(self.finding.program.unit_id or "")
         if self.owner_id and not self.owner.is_active:

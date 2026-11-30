@@ -14,6 +14,10 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
+{% if disabled_dependency_notice %}
+<p class="ui-alert ui-alert-info mb-4" role="status">{{ disabled_dependency_notice }}</p>
+{% endif %}
+
 {% if health %}
 <section class="panel mb-4" aria-label="{% translate 'TOGAF architecture summary' %}">
   <div class="flex flex-wrap items-center justify-between gap-3">
@@ -25,7 +29,7 @@
     <div class="flex flex-wrap gap-3 text-sm text-muted">
       <span>{% translate "Pending verification" %}: <strong>{{ health.pending_total }}</strong></span>
       <span>{% translate "Overdue reviews" %}: <strong>{{ health.overdue_reviews }}</strong></span>
-      <span>{% translate "Open transitions" %}: <strong>{{ health.approved_pending_transitions }}</strong></span>
+      {% module_enabled "planning-cycles" as show_planning_transitions %}{% if show_planning_transitions %}<span>{% translate "Open transitions" %}: <strong>{{ health.approved_pending_transitions }}</strong></span>{% endif %}
     </div>
   </div>
 </section>

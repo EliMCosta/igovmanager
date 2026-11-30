@@ -45,7 +45,7 @@
       <tbody>
         {% for item in recent_imports %}
         <tr>
-          <td><a class="record-link" href="{% scope_link %}{% url 'management:scf-import-detail' item.pk %}{% endscope_link %}">{{ item.original_name }}</a></td>
+          <td><a class="record-link" href="{% scope_link %}{% url 'compliance:catalog-import-detail' item.pk %}{% endscope_link %}">{{ item.original_name }}</a></td>
           <td>{{ item.detected_version|default:"—" }}</td>
           <td><span class="ui-badge ui-tone-{{ item.status|status_class }}">{{ item.get_status_display }}</span></td>
           <td>{{ item.created_at|date:"SHORT_DATETIME_FORMAT" }}</td>

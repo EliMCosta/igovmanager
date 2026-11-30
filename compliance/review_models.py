@@ -176,6 +176,11 @@ class FindingDisposition(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Finding disposition")
         verbose_name_plural = gettext_lazy("Finding dispositions")
 
+    def __str__(self) -> str:
+        if self.finding_id:
+            return f"{self.finding} · {self.get_decision_display()}"
+        return str(self.get_decision_display())
+
     @program_write("self")
     def delete(self, *args, **kwargs):
         return super().delete(*args, **kwargs)

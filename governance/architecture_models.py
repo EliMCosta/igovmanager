@@ -236,25 +236,26 @@ class ArchitectureRelation(ArchitectureRecord):
             )
         ]
 
+    ALLOWED_ENDPOINTS = {
+        "REALIZED_BY": (frozenset({"CAPABILITY", "PUBLIC_SERVICE"}), frozenset({"PROCESS"})),
+        "SUPPORTED_BY": (frozenset({"PROCESS"}), frozenset({"RESOURCE"})),
+        "PRODUCES": (frozenset({"RESOURCE", "PROCESS", "INTERFACE"}), frozenset({"DATA"})),
+        "USES": (frozenset({"RESOURCE", "PROCESS", "INTERFACE"}), frozenset({"DATA"})),
+        "INTEGRATES": (frozenset({"RESOURCE", "INTERFACE"}), frozenset({"RESOURCE", "INTERFACE"})),
+        "CONTAINS": (frozenset({"VALUE_STREAM"}), frozenset({"PROCESS"})),
+        "ENABLED_BY": (frozenset({"VALUE_STREAM"}), frozenset({"CAPABILITY"})),
+        "GOVERNED_BY": (frozenset(ArchitectureElement.Kind.values), frozenset({"PRINCIPLE"})),
+        "SATISFIES": (frozenset({"PROCESS", "RESOURCE", "INTERFACE"}), frozenset({"REQUIREMENT"})),
+        "DECIDED_BY": (frozenset(ArchitectureElement.Kind.values), frozenset({"DECISION"})),
+        "ALIGNED_WITH": (frozenset({"PROCESS"}), frozenset({"RESOURCE"})),
+        "AFFECTS": (frozenset({"GAP"}), frozenset(ArchitectureElement.Kind.values) - {"GAP"}),
+    }
+
     def clean(self):
         super().clean()
         if not self.source_id or not self.target_id:
             return
-        allowed = {
-            "REALIZED_BY": ({"CAPABILITY", "PUBLIC_SERVICE"}, {"PROCESS"}),
-            "SUPPORTED_BY": ({"PROCESS"}, {"RESOURCE"}),
-            "PRODUCES": ({"RESOURCE", "PROCESS", "INTERFACE"}, {"DATA"}),
-            "USES": ({"RESOURCE", "PROCESS", "INTERFACE"}, {"DATA"}),
-            "INTEGRATES": ({"RESOURCE", "INTERFACE"}, {"RESOURCE", "INTERFACE"}),
-            "CONTAINS": ({"VALUE_STREAM"}, {"PROCESS"}),
-            "ENABLED_BY": ({"VALUE_STREAM"}, {"CAPABILITY"}),
-            "GOVERNED_BY": (set(ArchitectureElement.Kind.values), {"PRINCIPLE"}),
-            "SATISFIES": ({"PROCESS", "RESOURCE", "INTERFACE"}, {"REQUIREMENT"}),
-            "DECIDED_BY": (set(ArchitectureElement.Kind.values), {"DECISION"}),
-            "ALIGNED_WITH": ({"PROCESS"}, {"RESOURCE"}),
-            "AFFECTS": ({"GAP"}, set(ArchitectureElement.Kind.values) - {"GAP"}),
-        }
-        pair = allowed.get(self.kind)
+        pair = self.ALLOWED_ENDPOINTS.get(self.kind)
         if (
             self.source_id == self.target_id
             or not pair

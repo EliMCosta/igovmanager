@@ -1,4 +1,4 @@
-{% load i18n analysis_scope %}{% url 'management:export-create' 'CSV' as csv_url %}{% url 'management:export-create' 'XLSX' as xlsx_url %}{% url 'management:export-create' 'PDF' as pdf_url %}
+{% load i18n analysis_scope igovmanager %}{% module_link "management:export-create" hide %}{% url 'management:export-create' 'CSV' as csv_url %}{% url 'management:export-create' 'XLSX' as xlsx_url %}{% url 'management:export-create' 'PDF' as pdf_url %}
 <div class="ui-menu">
   <button class="ui-button ui-button-secondary" data-menu-toggle aria-controls="{{ resource|lower }}-export-menu" data-action-tooltip title="{{ label }}" aria-label="{{ label }}" aria-expanded="false" type="button">{% include "_action_icon.html" with name="download" label=label %}</button>
   <ul class="ui-menu-popup" id="{{ resource|lower }}-export-menu" popover="auto">
@@ -6,4 +6,4 @@
     <li><form method="post" action="{% scope_link %}{{ xlsx_url }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="resource" value="{{ resource }}">{% export_filter_fields %}<button class="ui-menu-item" type="submit">{% include "_action_icon.html" with name="download" label="XLSX" %}</button></form></li>
     <li><form method="post" action="{% scope_link %}{{ pdf_url }}{% endscope_link %}">{% csrf_token %}<input type="hidden" name="resource" value="{{ resource }}">{% export_filter_fields %}<button class="ui-menu-item" type="submit">{% include "_action_icon.html" with name="download" label="PDF" %}</button></form></li>
   </ul>
-</div>
+</div>{% endmodule_link %}

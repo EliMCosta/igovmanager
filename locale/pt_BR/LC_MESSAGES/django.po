@@ -81871,3 +81871,6 @@ msgstr "Fila"
 
 msgid "Realtime"
 msgstr "Tempo real"
+
+msgid "Target scenarios and architecture transitions require the IT planning module."
+msgstr "Cenários pretendidos e transições arquiteturais exigem o módulo de Planejamento de TI."

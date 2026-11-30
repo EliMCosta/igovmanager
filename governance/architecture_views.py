@@ -28,6 +28,7 @@ from core.list_filters import (
 )
 from core.localization import display_value
 from core.models import OrganizationUnit
+from core.module_access import ModuleDisabled, availability_for_request, current_availability
 from core.navigation import navigation_read_required
 from core.permissions import has_action_capability
 from core.spreadsheets import safe_csv_writer
@@ -116,9 +117,47 @@ CANONICAL_LINK_BY_KIND = {
 }
 ALL_CANONICAL_LINK_FIELDS = ("capability", "resource", "value_stream", "guiding_revision", "decision")
 CONTEXT_IO_KINDS = {"CAPABILITY", "PROCESS", "PUBLIC_SERVICE", "VALUE_STREAM", "DATA", "INTERFACE"}
+RESOURCE_CATALOG_MODULES = ("services", "products", "applications", "configuration-items", "processes")
 
 
-def record_form(model, actor, *args, element_kind=None, **kwargs):
+def _available_element_kinds(availability):
+    resource_enabled = any(availability.enabled(key) for key in RESOURCE_CATALOG_MODULES)
+    allowed = []
+    for value, label in m.ArchitectureElement.Kind.choices:
+        if value == m.ArchitectureElement.Kind.RESOURCE and not resource_enabled:
+            continue
+        if value == m.ArchitectureElement.Kind.VALUE_STREAM and not availability.enabled("planning-demands"):
+            continue
+        if value == m.ArchitectureElement.Kind.DECISION and not availability.enabled("decisions"):
+            continue
+        if value == m.ArchitectureElement.Kind.PRINCIPLE and not availability.enabled("guiding_documents"):
+            continue
+        allowed.append((value, label))
+    return allowed
+
+
+def _available_relation_kinds(availability, *, include_kind: str = ""):
+    enabled_kinds = {value for value, _ in _available_element_kinds(availability)}
+    service_resources_enabled = any(availability.enabled(k) for k in ("services", "products", "applications"))
+    processes_enabled = availability.enabled("processes")
+    allowed = []
+    for value, label in m.ArchitectureRelation._meta.get_field("kind").choices:
+        if value == include_kind:
+            allowed.append((value, label))
+            continue
+        pair = m.ArchitectureRelation.ALLOWED_ENDPOINTS.get(value)
+        if not pair or not (pair[0] & enabled_kinds) or not (pair[1] & enabled_kinds):
+            continue
+        if value == "SUPPORTED_BY" and not service_resources_enabled:
+            continue
+        if value == "ALIGNED_WITH" and not processes_enabled:
+            continue
+        allowed.append((value, label))
+    return allowed
+
+
+def record_form(model, actor, *args, element_kind=None, availability=None, **kwargs):
+    availability = availability or current_availability()
     model_fields = service.editable_fields(model)
     instance = kwargs.get("instance")
     active_kind = None
@@ -139,6 +178,29 @@ def record_form(model, actor, *args, element_kind=None, **kwargs):
             if active_kind not in CONTEXT_IO_KINDS:
                 drop.update({"beneficiaries", "inputs", "outputs"})
             model_fields = [name for name in model_fields if name not in drop]
+        else:
+            existing = instance is not None and not instance._state.adding
+            resource_enabled = any(availability.enabled(key) for key in RESOURCE_CATALOG_MODULES)
+            drop = set()
+            if not resource_enabled and not getattr(instance, "resource_id", None):
+                drop.add("resource")
+            if not availability.enabled("planning-demands") and not getattr(instance, "value_stream_id", None):
+                drop.add("value_stream")
+            if not availability.enabled("decisions") and not getattr(instance, "decision_id", None):
+                drop.add("decision")
+            if not availability.enabled("guiding_documents") and not getattr(
+                instance, "guiding_revision_id", None
+            ):
+                drop.add("guiding_revision")
+            if not availability.enabled("planning-objectives") and (
+                not existing or not instance.objectives.exists()
+            ):
+                drop.add("objectives")
+            model_fields = [name for name in model_fields if name not in drop]
+        if active_kind and not availability.enabled("planning-objectives"):
+            existing = instance is not None and not instance._state.adding
+            if not existing or not instance.objectives.exists():
+                model_fields = [name for name in model_fields if name != "objectives"]
     if model is m.ArchitectureTransition:
         model_fields = [name for name in model_fields if name != "target_attributes"]
     form_class = forms.modelform_factory(model, form=StyledModelForm, fields=model_fields)
@@ -153,6 +215,9 @@ def record_form(model, actor, *args, element_kind=None, **kwargs):
         )
     if "description" in form.fields:
         form.fields["description"].label = _("Purpose and scope")
+    if model is m.ArchitectureRelation and "kind" in form.fields:
+        include_kind = "" if form.instance._state.adding else form.instance.kind
+        form.fields["kind"].choices = _available_relation_kinds(availability, include_kind=include_kind)
     if model is m.ArchitectureTransition and "addressed_gaps" in form.fields:
         form.fields["addressed_gaps"].queryset = service.visible(actor, m.ArchitectureElement).filter(
             kind=m.ArchitectureElement.Kind.GAP
@@ -162,6 +227,8 @@ def record_form(model, actor, *args, element_kind=None, **kwargs):
             form.fields[name].help_text = ""
             form.fields[name].description = ""
     if model is m.ArchitectureElement:
+        if form.instance._state.adding and "kind" in form.fields:
+            form.fields["kind"].choices = _available_element_kinds(availability)
         if active_kind:
             form.fields["kind"].initial = active_kind
             if form.instance._state.adding:
@@ -321,8 +388,16 @@ def workspace(request, kind="elements"):
         rows = rows.filter(scenario__plan_revision__state="APPROVED", realized_at__isnull=True)
     else:
         realized = ""
+    availability = availability_for_request(request)
     layers = m.ArchitectureLayer.choices
-    domains = m.ArchitectureElement.Kind.choices
+    domains = _available_element_kinds(availability)
+    if domain_values:
+        domain_set = {value for value, _ in domains}
+        domains = list(domains) + [
+            (value, label)
+            for value, label in m.ArchitectureElement.Kind.choices
+            if value in domain_values and value not in domain_set
+        ]
     realized_choices = [
         ("0", _("Pending realization")),
         ("1", _("Realized")),
@@ -355,6 +430,7 @@ def workspace(request, kind="elements"):
         for row in page.object_list:
             row.can_bulk_verify = row.state != "RETIRED" and row.unit_id in review_unit_ids
     can_create_unit = action_units(request.user, "create").exists()
+    planning_disabled = kind in {"scenarios", "transitions"} and not availability.enabled("planning-cycles")
     return render(
         request,
         "management/architecture_list.html",
@@ -365,6 +441,11 @@ def workspace(request, kind="elements"):
             "resources": service.RESOURCES,
             "page_obj": page,
             "health": service.architecture_health(request.user) if kind == "elements" else None,
+            "disabled_dependency_notice": (
+                _("Target scenarios and architecture transitions require the IT planning module.")
+                if planning_disabled
+                else ""
+            ),
             **list_filter_context(
                 clear_url=reverse("management:architecture-list", args=[kind]),
                 total=page.paginator.count,
@@ -404,7 +485,7 @@ def workspace(request, kind="elements"):
                     dict(realized_choices).get(realized),
                 ],
             ),
-            "can_create": kind != "snapshots" and can_create_unit,
+            "can_create": kind != "snapshots" and can_create_unit and not planning_disabled,
             "can_sync": kind == "elements" and can_create_unit,
             "can_verify_bulk": kind in {"elements", "relations"} and can_review,
             "can_read": has_action_capability(request.user, service.CAP, "read")
@@ -428,15 +509,28 @@ def edit(request, kind, pk=None):
         if getattr(item, "state", None) == "RETIRED":
             raise PermissionDenied(_("A retired architecture record cannot be edited."))
     else:
+        availability = availability_for_request(request)
+        if kind in {"scenarios", "transitions"} and not availability.enabled("planning-cycles"):
+            raise ModuleDisabled(_("This module has been disabled by the administrator."))
         if not action_units(request.user, "create").exists():
             raise PermissionDenied
         item = model(owner=request.user)
+    availability = availability_for_request(request)
+    allowed_element_kinds = _available_element_kinds(availability) if model is m.ArchitectureElement else []
+    allowed_element_kind_values = {value for value, _ in allowed_element_kinds}
     selected_kind = None
     if model is m.ArchitectureElement and not pk:
         candidate = (request.POST.get("kind") or request.GET.get("kind") or "").strip()
-        if candidate in m.ArchitectureElement.Kind.values:
+        if candidate in allowed_element_kind_values:
             selected_kind = candidate
-    form = record_form(model, request.user, request.POST or None, instance=item, element_kind=selected_kind)
+    form = record_form(
+        model,
+        request.user,
+        request.POST or None,
+        instance=item,
+        element_kind=selected_kind,
+        availability=availability,
+    )
     # A solution assessment links here to create its target scenario and expects to come back.
     back = request.GET.get("next", "")
     if not url_has_allowed_host_and_scheme(back, {request.get_host()}, require_https=request.is_secure()):
@@ -477,7 +571,7 @@ def edit(request, kind, pk=None):
             "name": "kind",
             "label": _("Domain"),
             "value": selected_kind or "",
-            "choices": m.ArchitectureElement.Kind.choices,
+            "choices": allowed_element_kinds,
         }
     return render(
         request,

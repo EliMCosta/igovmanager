@@ -39,15 +39,16 @@
             <svg class="icon" aria-hidden="true"><use href="{{ icon_sprite }}#menu"></use></svg>
           </button>
         </div>
+        {% module_enabled "services" as pub_services %}{% module_enabled "processes" as pub_processes %}{% module_enabled "suppliers" as pub_suppliers %}{% module_enabled "contracts-register" as pub_contracts %}{% module_enabled "guiding_documents" as pub_guiding_documents %}{% module_enabled "planning-cycles" as pub_planning %}{% module_enabled "pages" as pub_pages %}
         <div class="public-navigation-links" id="publicNav">
           <ul class="public-navigation-list">
-            <li><a {% nav_attrs 'services' 'service-detail' base_class='ui-tab' %} href="{% url 'public:services' %}">{% translate "Services" %}</a></li>
-            <li><a {% nav_attrs 'processes' 'process-detail' base_class='ui-tab' %} href="{% url 'public:processes' %}">{% translate "Processes" %}</a></li>
-            <li><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='ui-tab' %} href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a></li>
-            <li><a {% nav_attrs 'contracts' 'contract-detail' base_class='ui-tab' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>
-            <li><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='ui-tab' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>
-            <li><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='ui-tab' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>
-            <li><a {% nav_attrs 'pages' 'page-detail' base_class='ui-tab' %} href="{% url 'public:pages' %}">{% translate "Institutional pages" %}</a></li>
+            {% if pub_services %}<li><a {% nav_attrs 'services' 'service-detail' base_class='ui-tab' %} href="{% url 'public:services' %}">{% translate "Services" %}</a></li>{% endif %}
+            {% if pub_processes %}<li><a {% nav_attrs 'processes' 'process-detail' base_class='ui-tab' %} href="{% url 'public:processes' %}">{% translate "Processes" %}</a></li>{% endif %}
+            {% if pub_suppliers %}<li><a {% nav_attrs 'suppliers' 'supplier-detail' base_class='ui-tab' %} href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a></li>{% endif %}
+            {% if pub_contracts %}<li><a {% nav_attrs 'contracts' 'contract-detail' base_class='ui-tab' %} href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a></li>{% endif %}
+            {% if pub_guiding_documents %}<li><a {% nav_attrs 'guiding-documents' 'guiding-document-detail' 'guiding-document-download' base_class='ui-tab' %} href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a></li>{% endif %}
+            {% if pub_planning %}<li><a {% nav_attrs 'planning' 'planning-detail' 'planning-download' base_class='ui-tab' %} href="{% url 'public:planning' %}">{% translate "Planning" %}</a></li>{% endif %}
+            {% if pub_pages %}<li><a {% nav_attrs 'pages' 'page-detail' base_class='ui-tab' %} href="{% url 'public:pages' %}">{% translate "Institutional pages" %}</a></li>{% endif %}
           </ul>
         </div>
       </div>
@@ -64,10 +65,10 @@
         <span><strong>{{ organization.organization_name|default:"iGovManager" }}</strong><br>{% translate "Open governance platform" %}</span>
       </div>
       <div class="footer-meta">
-        <a href="{% url 'public:services' %}">{% translate "Service catalog" %}</a>
-        <span aria-hidden="true">·</span>
-        <a href="{% url 'public:processes' %}">{% translate "IT processes" %}</a>
-        <span aria-hidden="true">·</span>
+        {% if pub_services %}<a href="{% url 'public:services' %}">{% translate "Service catalog" %}</a>
+        <span aria-hidden="true">·</span>{% endif %}
+        {% if pub_processes %}<a href="{% url 'public:processes' %}">{% translate "IT processes" %}</a>
+        <span aria-hidden="true">·</span>{% endif %}
         {% if organization.access_to_information_url %}<a href="{{ organization.access_to_information_url }}" rel="noopener">{% translate "Access to information" %}</a><span aria-hidden="true">·</span>{% endif %}
         {% if organization.ombudsman_url %}<a href="{{ organization.ombudsman_url }}" rel="noopener">{% translate "Ombudsman" %}</a><span aria-hidden="true">·</span>{% endif %}
         <a href="{% url 'public:accessibility' %}">{% translate "Accessibility" %}</a>

@@ -385,6 +385,8 @@ class RiskContingencyPlan(TimeStampedUUIDModel):
         ]
 
     def clean(self) -> None:
+        if not self.owner_id and not self.owner_holder_id:
+            raise ValidationError({"owner": gettext("This field is required.")})
         if self.continuity_plan_id and self.risk_id and self.continuity_plan.unit_id != self.risk.unit_id:
             raise ValidationError(
                 {"continuity_plan": gettext("The continuity plan must belong to the risk unit.")}

@@ -109,6 +109,9 @@ HTML_EXTRA_REQUIREMENTS = {
             "project-process-start",
             "project-process-cancel",
             "project-process-responsibility",
+            "flow-run-list",
+            "flow-run-start",
+            "flow-cancel",
         )
     },
     ("management", "planning-action-project-create"): ("projects",),
@@ -128,8 +131,32 @@ HTML_EXTRA_REQUIREMENTS = {
     ("compliance", "assessment-rta"): ("compliance-reports",),
 }
 
+PUBLIC_ROUTE_REQUIREMENTS = {
+    "services": ("services",),
+    "service-detail": ("services",),
+    "processes": ("processes",),
+    "process-detail": ("processes",),
+    "suppliers": ("suppliers",),
+    "supplier-detail": ("suppliers",),
+    "contracts": ("contracts-register",),
+    "contract-detail": ("contracts-register",),
+    "contracts-csv": ("contracts-register",),
+    "guiding-documents": ("guiding_documents",),
+    "guiding-document-detail": ("guiding_documents",),
+    "guiding-document-download": ("guiding_documents",),
+    "indicators": ("indicators",),
+    "indicator-detail": ("indicators",),
+    "planning": ("planning-cycles",),
+    "planning-detail": ("planning-cycles",),
+    "planning-download": ("planning-cycles",),
+    "pages": ("pages",),
+    "page-detail": ("pages",),
+}
+
 
 def html_requirements(namespace, name):
+    if namespace == "public":
+        return PUBLIC_ROUTE_REQUIREMENTS.get(name, ())
     # Workflow documentation is also available from its operational module.
     # The view checks the owning feature's read permission and availability.
     if namespace == "management" and name in {
@@ -282,7 +309,7 @@ def availability_for_request(request):
 
 
 def route_requirements(match):
-    if match.namespace in {"management", "compliance"}:
+    if match.namespace in {"management", "compliance", "public"}:
         return html_requirements(match.namespace, match.url_name)
     view_class = getattr(match.func, "cls", None)
     if view_class:

@@ -44,6 +44,17 @@ class ModuleLinkNode(template.Node):
         return _ANCHOR_RE.sub(r"\1", rendered, count=1)
 
 
+@register.simple_tag(takes_context=True)
+def module_enabled(context, key: str) -> bool:
+    request = context.get("request")
+    if request is None:
+        return True
+    availability = getattr(request, "module_availability", None)
+    if availability is None:
+        return True
+    return availability.enabled(key)
+
+
 @register.tag
 def module_link(parser, token):
     bits = token.split_contents()

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
@@ -49,6 +49,7 @@ from compliance.models import (
     SCFCatalogRelease,
     SCFCatalogTranslationKind,
     SCFControl,
+    SCFControlReferenceMapping,
     SCFDomain,
     SCFReferenceSource,
     TestExecution,
@@ -238,7 +239,10 @@ class ControlViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         queryset = SCFControl.objects.select_related("domain", "parent", "release").prefetch_related(
-            "reference_mappings__reference__source",
+            Prefetch(
+                "reference_mappings",
+                queryset=SCFControlReferenceMapping.objects.select_related("reference__source"),
+            ),
             "evidence_requests",
             "risk_references",
             "threat_references",

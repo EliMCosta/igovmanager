@@ -5,44 +5,54 @@
 {% block title %}{% translate "ICT governance portal" %}{% endblock %}
 {% block body_class %}public-body home-body{% endblock %}
 {% block content %}
+{% module_enabled "services" as pub_services %}{% module_enabled "processes" as pub_processes %}{% module_enabled "suppliers" as pub_suppliers %}{% module_enabled "contracts-register" as pub_contracts %}{% module_enabled "guiding_documents" as pub_guiding_documents %}{% module_enabled "planning-cycles" as pub_planning %}
 <section class="public-introduction">
   <div class="page-container public-introduction-grid">
     <div class="public-introduction-content">
       <h1>{% translate "ICT governance portal" %}</h1>
       <p class="lead">{% translate "Consult processes, services, suppliers and ICT contracts in a clear, traceable and up-to-date view." %}</p>
+      {% if pub_services %}
       <form class="public-service-search" role="search" method="get" action="{% url 'public:services' %}">
         <label class="ui-label" for="home-service-search">{% translate "Search services" %}</label>
         <div class="flex gap-2">
           <input class="ui-input" type="search" id="home-service-search" name="q" placeholder="{% translate "Search by name or description" %}"><button class="ui-button ui-button-primary" type="submit">{% include "_action_icon.html" with name="search" label=_("Search") %}</button>
         </div>
       </form>
+      {% endif %}
+      {% if pub_services or pub_processes or pub_suppliers or pub_contracts or pub_guiding_documents or pub_planning %}
       <nav class="public-shortcuts" aria-label="{% translate "Public catalogs" %}">
-        <a href="{% url 'public:services' %}">{% translate "Services" %}</a>
-        <a href="{% url 'public:processes' %}">{% translate "Processes" %}</a>
-        <a href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a>
-        <a href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a>
-        <a href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a>
-        <a href="{% url 'public:planning' %}">{% translate "Planning" %}</a>
+        {% if pub_services %}<a href="{% url 'public:services' %}">{% translate "Services" %}</a>{% endif %}
+        {% if pub_processes %}<a href="{% url 'public:processes' %}">{% translate "Processes" %}</a>{% endif %}
+        {% if pub_suppliers %}<a href="{% url 'public:suppliers' %}">{% translate "Suppliers" %}</a>{% endif %}
+        {% if pub_contracts %}<a href="{% url 'public:contracts' %}">{% translate "Contracts" %}</a>{% endif %}
+        {% if pub_guiding_documents %}<a href="{% url 'public:guiding-documents' %}">{% translate "Guiding documents" %}</a>{% endif %}
+        {% if pub_planning %}<a href="{% url 'public:planning' %}">{% translate "Planning" %}</a>{% endif %}
       </nav>
+      {% endif %}
     </div>
+    {% if pub_services or pub_processes or pub_suppliers or pub_contracts %}
     <section class="public-summary" aria-labelledby="resumo-title">
       <h2 id="resumo-title">{% translate "Public portfolio" %}</h2>
       <p class="public-summary-note">{% translate "Consolidated and approved data for publication" %}</p>
       <dl class="public-summary-grid">
+        {% if pub_contracts %}
         <div class="public-summary-value">
           <dt>{% translate "Total value of published contracts" %}</dt>
           <dd>{{ portfolio_value|money }}</dd>
           {% if portfolio_value_cap %}<dd class="catalog-meta">{% blocktranslate with count=portfolio_value_cap|localized_number %}Adds up only the first {{ count }} published contracts.{% endblocktranslate %}</dd>{% endif %}
         </div>
-        <div><dt>{% translate "Featured services" %}</dt><dd>{{ counts.services }}</dd></div>
-        <div><dt>{% translate "Published processes" %}</dt><dd>{{ counts.processes }}</dd></div>
-        <div><dt>{% translate "Published suppliers" %}</dt><dd>{{ counts.suppliers }}</dd></div>
-        <div><dt>{% translate "Published contracts" %}</dt><dd>{{ counts.contracts }}</dd></div>
+        {% endif %}
+        {% if pub_services %}<div><dt>{% translate "Featured services" %}</dt><dd>{{ counts.services }}</dd></div>{% endif %}
+        {% if pub_processes %}<div><dt>{% translate "Published processes" %}</dt><dd>{{ counts.processes }}</dd></div>{% endif %}
+        {% if pub_suppliers %}<div><dt>{% translate "Published suppliers" %}</dt><dd>{{ counts.suppliers }}</dd></div>{% endif %}
+        {% if pub_contracts %}<div><dt>{% translate "Published contracts" %}</dt><dd>{{ counts.contracts }}</dd></div>{% endif %}
       </dl>
     </section>
+    {% endif %}
   </div>
 </section>
 
+{% if pub_services %}
 <section class="services-band">
   <div class="page-container section-space" aria-labelledby="services-title">
     <div class="section-heading">
@@ -72,6 +82,7 @@
     </div>
   </div>
 </section>
+{% endif %}
 {% if institutional %}
 <section class="page-container section-space">
   <div class="institutional-callout">
