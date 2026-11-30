@@ -82,6 +82,11 @@ def _schedule_periodic_jobs() -> int:
     # Daily: an export past its one-day expiry loses its file.
     _, was_created = BackgroundJob.enqueue("export.purge", unique_key=f"export-purge:{today}", priority=49)
     created += int(was_created)
+    # Daily: remove aged completed jobs (BPMS jobs retain their own BPMS_RETENTION_DAYS window).
+    _, was_created = BackgroundJob.enqueue(
+        "core.purge_jobs", unique_key=f"core-purge-jobs:{today}", priority=49
+    )
+    created += int(was_created)
     _, was_created = BackgroundJob.enqueue(
         "contract.renewal_alerts",
         unique_key=f"contract-renewal-alerts:{today}",

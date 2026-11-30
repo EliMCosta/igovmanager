@@ -592,7 +592,7 @@ def test_t1_16_02_public_portal_and_login_base_layout(client):
     assert home.status_code == 200
     home_html = home.content.decode("utf-8")
     assert '<html lang="en"' in home_html
-    assert home_html.index("js/theme.js") < home_html.index("css/igovmanager.css")
+    assert home_html.index("js/theme.js") < home_html.index("css/public.css")
     assert 'id="locale-config"' in home_html
     assert reverse("public:services") in home_html
     assert reverse("public:processes") in home_html

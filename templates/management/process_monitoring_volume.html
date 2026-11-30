@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n static igovmanager %}
 {% block title %}{{ entry.name }} · {% translate "Execution monitoring" %}{% endblock %}
-{% block head_extra %}{% if editor_config.xml %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endif %}{% endblock %}
+{% block head_extra %}{% if editor_config.xml %}<link rel="stylesheet" href="{% static 'vendor/bpm-viewer.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <header class="page-header">
   <div class="page-header-main">
@@ -93,6 +93,6 @@
 {% endif %}
 {% endblock %}
 
-{% block scripts %}{% if editor_config.xml %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if editor_config.xml %}<script src="{% static 'vendor/bpm-viewer.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

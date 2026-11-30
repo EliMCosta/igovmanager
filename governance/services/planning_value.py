@@ -1140,9 +1140,7 @@ def can_refer(actor, source, field):
     if field == "source_improvement" and source.effective is True:
         return False  # a verified improvement has nothing left to ask planning for
     subject = source.demand or source.benefit if field == "source_result" else source
-    unit_id = (
-        subject.program.unit_id if field == "source_finding" else getattr(subject, "unit_id", None)
-    )
+    unit_id = subject.program.unit_id if field == "source_finding" else getattr(subject, "unit_id", None)
     if unit_id is None:
         return False
     return any(
@@ -1665,12 +1663,12 @@ def ensure_inventory_entry(need):
     need.save(update_fields=["inventory_item", "solution_snapshot", "updated_at"])
 
 
-def execution_evidence(actor, action):
+def execution_evidence(actor, action, *, projects=None, visible_tasks=None):
     from work.models import ProjectCost, TaskTimeEntry
     from work.permissions import can_view_project_detail, task_queryset_for_user
     from work.planning import project_references
 
-    projects = list(project_references(action, actor))
+    projects = list(project_references(action, actor)) if projects is None else list(projects)
     detailed = {project.pk for project in projects if can_view_project_detail(actor, project)}
     costs, hours = {}, {}
     if detailed:
@@ -1680,10 +1678,9 @@ def execution_evidence(actor, action):
             .annotate(total=Sum("actual"))
             .values_list("project_id", "total")
         )
+        scoped_tasks = visible_tasks if visible_tasks is not None else task_queryset_for_user(actor)
         hours = dict(
-            TaskTimeEntry.objects.filter(
-                task__project_id__in=detailed, task__in=task_queryset_for_user(actor)
-            )
+            TaskTimeEntry.objects.filter(task__project_id__in=detailed, task__in=scoped_tasks)
             .values("task__project_id")
             .annotate(total=Sum("hours"))
             .values_list("task__project_id", "total")

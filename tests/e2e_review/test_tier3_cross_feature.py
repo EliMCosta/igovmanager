@@ -838,7 +838,7 @@ def test_t3_05_frontend_tokens_css_theme_and_template_rendering(repo_root: Path,
     pub_resp = anon.get(reverse("public:home"))
     assert pub_resp.status_code == 200
     pub_html = pub_resp.content.decode("utf-8")
-    assert pub_html.index("js/theme.js") < pub_html.index("css/igovmanager.css")
+    assert pub_html.index("js/theme.js") < pub_html.index("css/public.css")
     assert "session-lifetime.css" not in pub_html
 
     user = user_factory(role=Role.VIEWER, unit=unit, username=_uid("t305_u"))

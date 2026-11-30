@@ -2,8 +2,8 @@
 
 from config.settings import LOGGING
 
-# Nginx retires idle upstream connections after 1 second.
-keepalive = 5
+# Nginx retires idle upstream connections after 60 seconds.
+keepalive = 65
 
 logconfig_dict = {
     **LOGGING,

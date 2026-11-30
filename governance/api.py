@@ -3292,6 +3292,7 @@ class GuidingDocumentRevisionViewSet(viewsets.ModelViewSet):
             True, item.original_name or f"{item.document.code}.pdf"
         )
         response_file["X-Content-Type-Options"] = "nosniff"
+        response_file["Cache-Control"] = "private, no-store"
         return response_file
 
 
@@ -5474,7 +5475,7 @@ class PublicationViewSet(viewsets.ReadOnlyModelViewSet):
 
 
 class ImportBatchViewSet(viewsets.ReadOnlyModelViewSet):
-    queryset = ImportBatch.objects.select_related("uploaded_by")
+    queryset = ImportBatch.objects.select_related("uploaded_by").defer("source_content")
     serializer_class = ImportBatchSerializer
     permission_classes = [permissions.IsAuthenticated]
 

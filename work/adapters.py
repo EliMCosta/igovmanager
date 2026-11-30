@@ -167,14 +167,35 @@ def source_visibility_q(user, grants):
 
     Adapters may expose ``visibility_q(user, grants)``; rows of any other type,
     or rows an adapter leaves undecided, still need ``adapter.can_view``.
+    Adapters declaring the same ``visibility_group`` share a single emitted predicate
+    via ``source_type__in`` instead of duplicating complex SQL subqueries per type.
     """
     visible, undecided, decided_types = Q(pk__in=[]), Q(pk__in=[]), []
+    grouped: dict[str, tuple[list[str], SourceAdapter]] = {}
+    ungrouped: list[tuple[str, SourceAdapter]] = []
     for source_type, adapter in _REGISTRY.items():
-        if hasattr(adapter, "visibility_q"):
-            shown, unknown = adapter.visibility_q(user=user, grants=grants)
-            visible |= Q(source_type=source_type) & shown & ~unknown
-            undecided |= Q(source_type=source_type) & unknown
-            decided_types.append(source_type)
+        if not hasattr(adapter, "visibility_q"):
+            continue
+        group = getattr(adapter, "visibility_group", None)
+        if group:
+            if group not in grouped:
+                grouped[group] = ([source_type], adapter)
+            else:
+                grouped[group][0].append(source_type)
+        else:
+            ungrouped.append((source_type, adapter))
+    for source_types, adapter in grouped.values():
+        shown, unknown = adapter.visibility_q(user=user, grants=grants)
+        match = Q(source_type__in=source_types)
+        visible |= match & shown & ~unknown
+        undecided |= match & unknown
+        decided_types.extend(source_types)
+    for source_type, adapter in ungrouped:
+        shown, unknown = adapter.visibility_q(user=user, grants=grants)
+        match = Q(source_type=source_type)
+        visible |= match & shown & ~unknown
+        undecided |= match & unknown
+        decided_types.append(source_type)
     return visible, undecided | ~Q(source_type__in=decided_types)
 
 

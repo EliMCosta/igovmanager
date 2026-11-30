@@ -12,8 +12,10 @@ from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
-from ldap3 import ALL, SUBTREE, Connection, Server, Tls
+from ldap3 import NONE, SUBTREE, Connection, Server, Tls
 from ldap3.core.exceptions import LDAPException
+from ldap3.protocol.formatters.formatters import format_sid, format_uuid, format_uuid_le
+from ldap3.utils.ciDict import CaseInsensitiveDict
 from ldap3.utils.conv import escape_filter_chars
 
 from .models import (
@@ -29,6 +31,13 @@ from .models import (
 logger = logging.getLogger(__name__)
 User = get_user_model()
 DIRECTORY_USER_ATTRIBUTES = ("uid", "sAMAccountName", "givenName", "sn", "mail", "cn")
+_BINARY_SUBJECT_FORMATTERS = CaseInsensitiveDict(
+    {
+        "objectGUID": format_uuid_le,
+        "objectSid": format_sid,
+        "entryUUID": format_uuid,
+    }
+)
 
 
 class LDAPBackend(BaseBackend):
@@ -41,7 +50,14 @@ class LDAPBackend(BaseBackend):
         user_filter = settings.LDAP_USER_FILTER.format(username=safe_username)
         tls = Tls(validate=ssl.CERT_REQUIRED if settings.LDAP_TLS_VALIDATE else ssl.CERT_NONE)
         try:
-            server = Server(settings.LDAP_URI, get_info=ALL, tls=tls, connect_timeout=5)
+            # Skip full Root DSE / subschema download on every login while keeping AD/UUID subject formatters.
+            server = Server(
+                settings.LDAP_URI,
+                get_info=NONE,
+                tls=tls,
+                connect_timeout=5,
+                formatter=_BINARY_SUBJECT_FORMATTERS,
+            )
             with self._bound_connection(
                 server,
                 user=settings.LDAP_BIND_DN or None,
@@ -88,13 +104,27 @@ class LDAPBackend(BaseBackend):
                 )
                 if not created and not user.is_active:
                     return None
-                user.first_name = self._first(attributes, "givenName")[:150]
-                user.last_name = self._first(attributes, "sn")[:150]
-                user.email = self._first(attributes, "mail")[:254]
+                first_name = self._first(attributes, "givenName")[:150]
+                last_name = self._first(attributes, "sn")[:150]
+                email = self._first(attributes, "mail")[:254]
+                dirty_fields: list[str] = []
+                if user.first_name != first_name:
+                    user.first_name = first_name
+                    dirty_fields.append("first_name")
+                if user.last_name != last_name:
+                    user.last_name = last_name
+                    dirty_fields.append("last_name")
+                if user.email != email:
+                    user.email = email
+                    dirty_fields.append("email")
                 # The password hash also signs existing Django sessions.
                 if created or user.has_usable_password():
                     user.set_unusable_password()
-                user.save()
+                    dirty_fields.append("password")
+                if created:
+                    user.save()
+                elif dirty_fields:
+                    user.save(update_fields=dirty_fields)
                 UserIdentity.objects.update_or_create(
                     user=user,
                     defaults={
@@ -173,7 +203,9 @@ class LDAPBackend(BaseBackend):
         if isinstance(value, list):
             value = value[0] if value else None
         if isinstance(value, bytes):
-            value = value.hex()
+            formatter = _BINARY_SUBJECT_FORMATTERS.get(settings.LDAP_SUBJECT_ATTRIBUTE)
+            formatted = formatter(value) if formatter is not None else None
+            value = formatted if isinstance(formatted, str) else value.hex()
         subject = str(value or "").strip()
         if not subject:
             raise ImproperlyConfigured(
@@ -258,7 +290,9 @@ class LDAPBackend(BaseBackend):
                     gettext("The LDAP mapping contains invalid or duplicate group DNs.")
                 )
             normalized_map[group_dn] = mapping
-        desired_assignments = []
+        raw_entries: list[tuple[str, str | None, str | None]] = []
+        role_pks: set[str] = set()
+        unit_codes: set[str] = set()
         for group in groups:
             mapping = normalized_map.get(group.strip().casefold())
             if not mapping:
@@ -277,23 +311,39 @@ class LDAPBackend(BaseBackend):
                             value0=f"{group!r}"
                         )
                     )
-                access_role = AccessRole.objects.filter(pk=role, active=True).first()
-                if access_role is None:
-                    raise ImproperlyConfigured(
-                        gettext(
-                            "Invalid LDAP mapping for group {value0}: nonexistent or inactive role {value1}."
-                        ).format(value0=f"{group!r}", value1=f"{role!r}")
-                    )
-                unit = None
+                raw_entries.append((group, role, unit_code))
+                if role is not None:
+                    role_pks.add(role)
                 if unit_code:
-                    unit = OrganizationUnit.objects.filter(code=unit_code).first()
-                    if unit is None:
-                        raise ImproperlyConfigured(
-                            gettext("Invalid LDAP mapping for group {value0}: missing unit {value1}.").format(
-                                value0=f"{group!r}", value1=f"{unit_code!r}"
-                            )
+                    unit_codes.add(unit_code)
+        active_roles = (
+            set(AccessRole.objects.filter(pk__in=role_pks, active=True).values_list("pk", flat=True))
+            if role_pks
+            else set()
+        )
+        units_by_code = (
+            {unit.code: unit for unit in OrganizationUnit.objects.filter(code__in=unit_codes)}
+            if unit_codes
+            else {}
+        )
+        desired_assignments = []
+        for group, role, unit_code in raw_entries:
+            if role not in active_roles:
+                raise ImproperlyConfigured(
+                    gettext(
+                        "Invalid LDAP mapping for group {value0}: nonexistent or inactive role {value1}."
+                    ).format(value0=f"{group!r}", value1=f"{role!r}")
+                )
+            unit = None
+            if unit_code:
+                unit = units_by_code.get(unit_code)
+                if unit is None:
+                    raise ImproperlyConfigured(
+                        gettext("Invalid LDAP mapping for group {value0}: missing unit {value1}.").format(
+                            value0=f"{group!r}", value1=f"{unit_code!r}"
                         )
-                desired_assignments.append((access_role.pk, unit))
+                    )
+            desired_assignments.append((role, unit))
         with transaction.atomic():
             from .sod import lock_access_changes
 

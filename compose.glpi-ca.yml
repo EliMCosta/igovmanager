@@ -21,6 +21,24 @@ services:
     volumes:
       - *glpi_ca_mount
 
+  worker-realtime:
+    environment:
+      GLPI_CA_BUNDLE: /etc/govtic/glpi-ca.pem
+    volumes:
+      - *glpi_ca_mount
+
+  worker-heavy:
+    environment:
+      GLPI_CA_BUNDLE: /etc/govtic/glpi-ca.pem
+    volumes:
+      - *glpi_ca_mount
+
+  scheduler:
+    environment:
+      GLPI_CA_BUNDLE: /etc/govtic/glpi-ca.pem
+    volumes:
+      - *glpi_ca_mount
+
   maintenance:
     environment:
       GLPI_CA_BUNDLE: /etc/govtic/glpi-ca.pem

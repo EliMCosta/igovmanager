@@ -569,13 +569,19 @@ def _claim_q(user, grants) -> Q:
         & _unit_match(policies.filter(required_role_id=OuterRef("required_role_id")))
         & Exists(role_holder)
     )
+    from core import cache_epochs
+
     by_capability = CapabilityGrants.NONE
-    for capability in (
-        policies.filter(required_capability__isnull=False)
-        .order_by()
-        .values_list("required_capability_id", flat=True)
-        .distinct()
-    ):
+    pool_caps = cache_epochs.get_or_load(
+        "work_pool_caps",
+        lambda: tuple(
+            policies.filter(required_capability__isnull=False)
+            .order_by()
+            .values_list("required_capability_id", flat=True)
+            .distinct()
+        ),
+    )
+    for capability in pool_caps:
         by_capability |= Q(required_capability_id=capability) & grants.scope_q(
             capability, required_capability_action(capability)
         )
@@ -631,13 +637,13 @@ def task_queryset_for_user(
     ).prefetch_related("project__memberships", "followers")
     if not user.is_authenticated or not user.is_active:
         return queryset.none()
-    grants = CapabilityGrants(user)
-    readable = grants.scope_q(CapabilityCode.TASKS_MANAGE, "read")
-    if readable is CapabilityGrants.NONE:
-        return queryset.none()
-    manageable = grants.scope_q(CapabilityCode.TASKS_MANAGE, "update")
     # The adapters read the same grants for each kind of record (flows and processes run for records): once.
     with read_capability_snapshot(user):
+        grants = CapabilityGrants(user)
+        readable = grants.scope_q(CapabilityCode.TASKS_MANAGE, "read")
+        if readable is CapabilityGrants.NONE:
+            return queryset.none()
+        manageable = grants.scope_q(CapabilityCode.TASKS_MANAGE, "update")
         source_visible, source_undecided = source_visibility_q(user, grants)
     source_ok = Q(source_managed=False) | (Q(source_managed=True) & source_visible)
     undecided = Q(source_managed=True) & source_undecided

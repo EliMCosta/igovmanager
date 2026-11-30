@@ -3,10 +3,11 @@ from __future__ import annotations
 import logging
 import ssl
 import time
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from itertools import takewhile
 from typing import Any
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 import httpx
 from django.conf import settings
@@ -14,7 +15,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from core.outbound import pinned_request
+from core.outbound import normalized_origin, pinned_request
 from integrations.identifiers import ExternalNumber
 from integrations.models import GLPIConnection, GLPIVersion
 from integrations.security import validate_outbound_url
@@ -85,16 +86,64 @@ def _modified_at_or_after(item: dict, since: datetime) -> bool:
     return modified is None or modified >= since
 
 
+class _ClientPool:
+    """Reuse DNS validation, SSLContext, and a keep-alive httpx.Client across a GLPI session."""
+
+    def __init__(self, timeout: httpx.Timeout):
+        self.timeout = timeout
+        self._ca_bundle: str | None = None
+        self._tls: ssl.SSLContext | None = None
+        self._client: httpx.Client | None = None
+        self._addresses: dict[str, str] = {}
+
+    def address_for(self, url: str) -> str:
+        parsed = urlsplit(url)
+        if parsed.username or parsed.password or parsed.fragment:
+            # Delegate to validate_outbound_url to reject credentials/fragments consistently.
+            return validate_outbound_url(url)
+        origin = normalized_origin(url.split("?", 1)[0])
+        address = self._addresses.get(origin)
+        if address is None:
+            address = validate_outbound_url(url)
+            self._addresses[origin] = address
+        return address
+
+    def client(self) -> httpx.Client:
+        ca_bundle = settings.GLPI_CA_BUNDLE or None
+        if self._client is not None and self._ca_bundle == ca_bundle:
+            return self._client
+        self.close()
+        self._tls = ssl.create_default_context(cafile=ca_bundle)
+        self._ca_bundle = ca_bundle
+        self._client = httpx.Client(
+            timeout=self.timeout,
+            verify=self._tls,
+            follow_redirects=False,
+            trust_env=False,
+            limits=httpx.Limits(max_connections=8, max_keepalive_connections=4, keepalive_expiry=15.0),
+        )
+        return self._client
+
+    def close(self) -> None:
+        if self._client is not None:
+            try:
+                self._client.close()
+            finally:
+                self._client = None
+                self._tls = None
+
+
 def _bounded_request(
     method: str,
     url: str,
     *,
     timeout: httpx.Timeout,
     verify: bool,
+    pool: _ClientPool | None = None,
     **kwargs: Any,
 ) -> httpx.Response:
     try:
-        address = validate_outbound_url(url)
+        address = pool.address_for(url) if pool is not None else validate_outbound_url(url)
     except ValidationError as exc:
         raise GLPIError(
             gettext("The GLPI destination did not go through the approved network policy.")
@@ -102,44 +151,63 @@ def _bounded_request(
     if not verify:
         raise GLPIError(gettext("TLS certificate verification cannot be disabled."))
     try:
-        tls = ssl.create_default_context(cafile=settings.GLPI_CA_BUNDLE or None)
+        if pool is not None:
+            client_ctx = None
+            active_client = pool.client()
+        else:
+            tls = ssl.create_default_context(cafile=settings.GLPI_CA_BUNDLE or None)
+            client_ctx = httpx.Client(timeout=timeout, verify=tls, follow_redirects=False, trust_env=False)
+            active_client = client_ctx
     except (ssl.SSLError, OSError) as exc:
         raise GLPIError(gettext("Invalid TLS CA bundle configuration for GLPI.")) from exc
     pinned_url, host_headers, extensions = pinned_request(url, address)
     headers = dict(kwargs.pop("headers", {}))
     headers.update(host_headers)
     headers.setdefault("Accept-Encoding", "identity")
-    try:
-        with httpx.Client(timeout=timeout, verify=tls, follow_redirects=False, trust_env=False) as client:
-            with client.stream(
-                method, pinned_url, headers=headers, extensions=extensions, **kwargs
-            ) as streamed:
-                if 300 <= streamed.status_code < 400:
-                    raise GLPIError(gettext("GLPI redirects are not allowed."))
-                declared_length = streamed.headers.get("Content-Length")
-                if declared_length:
-                    try:
-                        if int(declared_length) > settings.GLPI_MAX_RESPONSE_BYTES:
-                            raise GLPIError(gettext("GLPI's response exceeds the size limit."))
-                    except ValueError as exc:
-                        raise GLPIError(gettext("GLPI returned invalid Content-Length.")) from exc
-                chunks = []
-                received = 0
-                for chunk in streamed.iter_bytes():
-                    received += len(chunk)
-                    if received > settings.GLPI_MAX_RESPONSE_BYTES:
+
+    def _execute(active_client: httpx.Client) -> httpx.Response:
+        with active_client.stream(
+            method, pinned_url, headers=headers, extensions=extensions, **kwargs
+        ) as streamed:
+            if 300 <= streamed.status_code < 400:
+                raise GLPIError(gettext("GLPI redirects are not allowed."))
+            declared_length = streamed.headers.get("Content-Length")
+            if declared_length:
+                try:
+                    if int(declared_length) > settings.GLPI_MAX_RESPONSE_BYTES:
                         raise GLPIError(gettext("GLPI's response exceeds the size limit."))
-                    chunks.append(chunk)
-                return httpx.Response(
-                    status_code=streamed.status_code,
-                    headers=streamed.headers,
-                    content=b"".join(chunks),
-                    request=httpx.Request(method, url),
-                )
+                except ValueError as exc:
+                    raise GLPIError(gettext("GLPI returned invalid Content-Length.")) from exc
+            chunks = []
+            received = 0
+            for chunk in streamed.iter_bytes():
+                received += len(chunk)
+                if received > settings.GLPI_MAX_RESPONSE_BYTES:
+                    raise GLPIError(gettext("GLPI's response exceeds the size limit."))
+                chunks.append(chunk)
+            return httpx.Response(
+                status_code=streamed.status_code,
+                headers=streamed.headers,
+                content=b"".join(chunks),
+                request=httpx.Request(method, url),
+            )
+
+    try:
+        try:
+            return _execute(active_client)
+        except httpx.RemoteProtocolError:
+            if pool is not None and method.upper() == "GET":
+                # Retry once on a fresh socket when an upstream proxy drops an idle keep-alive connection.
+                pool.close()
+                return _execute(pool.client())
+            raise
     except GLPIError:
         raise
     except (httpx.HTTPError, ssl.SSLError, OSError) as exc:
         raise GLPIError(gettext("Network failure when consulting GLPI.")) from exc
+    finally:
+        if client_ctx is not None:
+            client_ctx.close()
 
 
 class BaseGLPIClient:
@@ -149,6 +217,11 @@ class BaseGLPIClient:
         self.connection = connection
         self.base_url = connection.base_url.rstrip("/") + "/"
         self._sync_pages_fetched: int = 0
+        self._pool = _ClientPool(self.timeout)
+
+    @contextmanager
+    def preserve_list_cache(self):
+        yield
 
     @property
     def pages_fetched(self) -> int:
@@ -180,7 +253,7 @@ class BaseGLPIClient:
             self.list(item_type, start=0, limit=1)
 
     def close(self) -> None:
-        return None
+        self._pool.close()
 
 
 class LegacyGLPIClient(BaseGLPIClient):
@@ -201,6 +274,22 @@ class LegacyGLPIClient(BaseGLPIClient):
         super().__init__(connection)
         self._token: str | None = None
         self._item_lists: dict[tuple[str, datetime | None], list[dict]] = {}
+        self._preserve_depth = 0
+        self._deferred_invalidations: set[str] = set()
+
+    @contextmanager
+    def preserve_list_cache(self):
+        """Keep buffered TRASHABLE_TYPES pagination slices intact during mid-sync updates."""
+        self._preserve_depth += 1
+        try:
+            yield
+        finally:
+            self._preserve_depth -= 1
+            if self._preserve_depth == 0 and self._deferred_invalidations:
+                to_clear = set(self._deferred_invalidations)
+                self._deferred_invalidations.clear()
+                for item_type in to_clear:
+                    self._invalidate_item_list(item_type)
 
     def _has_cached_list(self, item_type: str, modified_since: datetime | None = None) -> bool:
         return (item_type, modified_since) in self._item_lists
@@ -222,6 +311,7 @@ class LegacyGLPIClient(BaseGLPIClient):
             },
             timeout=self.timeout,
             verify=self.connection.verify_tls,
+            pool=self._pool,
         )
         if response.is_error:
             raise GLPIError(
@@ -240,22 +330,26 @@ class LegacyGLPIClient(BaseGLPIClient):
         return self._token
 
     def close(self) -> None:
-        if not self._token:
-            return
         try:
-            _bounded_request(
-                "GET",
-                urljoin(self.api_root, "killSession"),
-                headers={
-                    "App-Token": self.connection.app_token,
-                    "Session-Token": self._token,
-                    "Content-Type": "application/json",
-                },
-                timeout=self.timeout,
-                verify=self.connection.verify_tls,
-            )
+            if not self._token:
+                return
+            try:
+                _bounded_request(
+                    "GET",
+                    urljoin(self.api_root, "killSession"),
+                    headers={
+                        "App-Token": self.connection.app_token,
+                        "Session-Token": self._token,
+                        "Content-Type": "application/json",
+                    },
+                    timeout=self.timeout,
+                    verify=self.connection.verify_tls,
+                    pool=self._pool,
+                )
+            finally:
+                self._token = None
         finally:
-            self._token = None
+            super().close()
 
     def _send(self, method: str, path: str, **kwargs: Any) -> httpx.Response:
         target_url = _resolve_api_url(self.api_root, path)
@@ -273,6 +367,7 @@ class LegacyGLPIClient(BaseGLPIClient):
             headers=headers,
             timeout=self.timeout,
             verify=self.connection.verify_tls,
+            pool=self._pool,
             **kwargs,
         )
 
@@ -387,6 +482,9 @@ class LegacyGLPIClient(BaseGLPIClient):
         )
 
     def _invalidate_item_list(self, item_type: str) -> None:
+        if self._preserve_depth > 0:
+            self._deferred_invalidations.add(item_type)
+            return
         self._item_lists = {key: items for key, items in self._item_lists.items() if key[0] != item_type}
 
     def list(
@@ -538,6 +636,7 @@ class V11GLPIClient(BaseGLPIClient):
             },
             timeout=self.timeout,
             verify=self.connection.verify_tls,
+            pool=self._pool,
         )
         if response.is_error:
             raise GLPIError(
@@ -588,6 +687,7 @@ class V11GLPIClient(BaseGLPIClient):
             headers=headers,
             timeout=self.timeout,
             verify=self.connection.verify_tls,
+            pool=self._pool,
             **kwargs,
         )
 
@@ -690,8 +790,16 @@ class V11GLPIClient(BaseGLPIClient):
         for item_type in self.LEGACY_TYPES:
             self.legacy._raw_list(item_type, start=0, limit=1)
 
+    @contextmanager
+    def preserve_list_cache(self):
+        with self.legacy.preserve_list_cache():
+            yield
+
     def close(self) -> None:
-        self.legacy.close()
+        try:
+            self.legacy.close()
+        finally:
+            super().close()
 
 
 def client_for(connection: GLPIConnection) -> BaseGLPIClient:

@@ -892,6 +892,7 @@ class Task(TimeStampedUUIDModel):
             models.Index(fields=["project", "status"], name="work_task_project_state_idx"),
             models.Index(fields=["origin", "status"], name="work_task_origin_state_idx"),
             models.Index(fields=["source_type", "status"], name="work_task_source_state_idx"),
+            models.Index(fields=["due_date"], name="work_task_due_date_idx"),
         ]
 
     def __str__(self) -> str:

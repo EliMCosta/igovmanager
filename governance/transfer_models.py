@@ -119,7 +119,20 @@ class ExportRequest(TimeStampedUUIDModel):
     )
     filename = models.CharField(max_length=255, blank=True, verbose_name=gettext_lazy("Filename"))
     content_type = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Content type"))
-    content = models.BinaryField(null=True, blank=True, editable=False, verbose_name=gettext_lazy("Content"))
+    file = models.FileField(
+        upload_to="exports/",
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=gettext_lazy("File"),
+    )
+    legacy_content = models.BinaryField(
+        db_column="content",
+        null=True,
+        blank=True,
+        editable=False,
+        verbose_name=gettext_lazy("Content"),
+    )
     error = models.TextField(blank=True, verbose_name=gettext_lazy("Error"))
     expires_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Expires at"))
     downloaded_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Downloaded at"))
@@ -148,13 +161,37 @@ class ExportRequest(TimeStampedUUIDModel):
         return bool(self.expires_at and self.expires_at < timezone.now())
 
     @property
+    def content(self) -> bytes | None:
+        if self.file:
+            try:
+                with self.file.open("rb") as handle:
+                    return handle.read()
+            except FileNotFoundError:
+                return None
+        if self.legacy_content is not None:
+            return bytes(self.legacy_content)
+        return None
+
+    @content.setter
+    def content(self, value: bytes | memoryview | None) -> None:
+        self.file = ""
+        self.legacy_content = value
+
+    @property
+    def has_content(self) -> bool:
+        annotated = getattr(self, "_has_content", None)
+        if annotated is not None:
+            return bool(annotated)
+        return bool(self.file) or bool(self.legacy_content)
+
+    @property
     def availability_label(self):
         if self.expired:
             return pgettext_lazy("export availability", "Expired")
-        if self.status == ExportStatus.READY and not self.content:
+        if self.status == ExportStatus.READY and not self.has_content:
             return gettext_lazy("File unavailable")
         return self.get_status_display()
 
     @property
     def available(self) -> bool:
-        return bool(self.status == ExportStatus.READY and self.content and not self.expired)
+        return bool(self.status == ExportStatus.READY and self.has_content and not self.expired)

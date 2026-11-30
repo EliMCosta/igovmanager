@@ -605,6 +605,18 @@ def test_a_text_answer_is_kept_as_text(actors, process, connector):
     assert instance.variables["answer"] == "accepted"
 
 
+def test_http_jobs_open_independent_request_transports(actors, process, connector):
+    deploy(actors, process, http())
+    first = engine.start(actors[0], process, variables={"amount": 1}, business_key="one")
+    second = engine.start(actors[0], process, variables={"amount": 2}, business_key="two")
+    sent = run_with(httpx.Response(204), httpx.Response(204))
+    transports = [call.args[0] for call in sent.call_args_list]
+    assert len(transports) == 2 and transports[0] is not transports[1]
+    for instance in (first, second):
+        instance.refresh_from_db()
+        assert instance.state == "COMPLETED"
+
+
 def test_a_500_is_caught_by_its_http_500_boundary(actors, process, connector):
     deploy(actors, process, http(), boundary="ERR-0902")
     instance = engine.start(actors[0], process, variables={"amount": 1})

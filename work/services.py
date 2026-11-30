@@ -2014,10 +2014,7 @@ def notify_comment(
     return unnotified
 
 
-@transaction.atomic
-def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = None) -> TaskAttachment:
-    lock_graph()
-    task = Task.objects.select_for_update().get(pk=task.pk)
+def _check_attachment_access(actor, task: Task, comment: TaskComment | None) -> None:
     if task.is_terminal:
         raise ValidationError(gettext("Closed task attachments are immutable."))
     _require_task_access(actor, task)
@@ -2034,29 +2031,47 @@ def add_attachment(*, actor, task: Task, upload, comment: TaskComment | None = N
         comment.author_id != actor.pk and task.assignee_id != actor.pk and not can_manage_task(actor, task)
     ):
         _require_task_editor(actor, task, action="create")
-    original_name, size, mime_type, digest = inspect_evidence_file(upload)
-    attachment = TaskAttachment(
-        task=task,
-        comment=comment,
-        file=upload,
-        original_name=original_name,
-        mime_type=mime_type,
-        size=size,
-        sha256=digest,
-        uploaded_by=actor,
-    )
-    attachment.full_clean()
-    attachment.save()
-    _task_activity(
-        task,
-        actor,
-        "ATTACHMENT_ADDED",
-        format_lazy(gettext_lazy("Annex added: {value0}"), value0=original_name),
-    )
-    return attachment
 
 
-@transaction.atomic
+def add_attachment(
+    *,
+    actor,
+    task: Task,
+    upload,
+    comment: TaskComment | None = None,
+    _verified_metadata: tuple[str, int, str, str] | None = None,
+) -> TaskAttachment:
+    # Pre-check authorization and scan up to 20 MiB evidence files outside global advisory locks.
+    _check_attachment_access(actor, task, comment)
+    if _verified_metadata is None:
+        original_name, size, mime_type, digest = inspect_evidence_file(upload)
+    else:
+        original_name, size, mime_type, digest = _verified_metadata
+    with transaction.atomic():
+        lock_graph()
+        task = Task.objects.select_for_update().get(pk=task.pk)
+        _check_attachment_access(actor, task, comment)
+        attachment = TaskAttachment(
+            task=task,
+            comment=comment,
+            file=upload,
+            original_name=original_name,
+            mime_type=mime_type,
+            size=size,
+            sha256=digest,
+            uploaded_by=actor,
+        )
+        attachment.full_clean()
+        attachment.save()
+        _task_activity(
+            task,
+            actor,
+            "ATTACHMENT_ADDED",
+            format_lazy(gettext_lazy("Annex added: {value0}"), value0=original_name),
+        )
+        return attachment
+
+
 def share_attachment(*, actor, attachment: TaskAttachment, target_task: Task) -> TaskAttachment:
     """Copy evidence the actor may read into another task they may attach to, with provenance.
 
@@ -2064,66 +2079,93 @@ def share_attachment(*, actor, attachment: TaskAttachment, target_task: Task) ->
     recipient reads it under the target task's access rules without opening the source task.
     Sharing never grants access to the source task itself.
     """
+    import hashlib
+
     from django.core.files.base import ContentFile
 
-    lock_graph()
-    attachment = (
-        TaskAttachment.objects.select_for_update().select_related("task", "uploaded_by").get(pk=attachment.pk)
-    )
-    source = attachment.task
-    _require_task_access(actor, source)
+    # Read and verify integrity of the stored file outside the global advisory lock.
+    _require_task_access(actor, attachment.task)
     if attachment.removed_at or not attachment.file:
         raise ValidationError(gettext("This attachment is no longer available."))
-    target = Task.objects.select_for_update().get(pk=target_task.pk)
-    if target.pk == source.pk:
+    if target_task.pk == attachment.task_id:
         raise ValidationError(gettext("Choose a different task to share this evidence with."))
-    _require_task_access(actor, target)
-    with attachment.file.open("rb") as stored:
-        content = stored.read()
-    shared = add_attachment(
-        actor=actor,
-        task=target,
-        upload=ContentFile(content, name=attachment.original_name),
-    )
+    _require_task_access(actor, target_task)
     try:
-        if shared.sha256 != attachment.sha256:
+        with attachment.file.open("rb") as stored:
+            content = stored.read()
+    except FileNotFoundError as exc:
+        raise ValidationError(gettext("This attachment is no longer available.")) from exc
+    digest = hashlib.sha256(content).hexdigest()
+    if digest != attachment.sha256:
+        raise ValidationError(gettext("The shared copy does not match the original evidence."))
+    verified = (
+        attachment.original_name,
+        len(content),
+        attachment.mime_type,
+        digest,
+    )
+    with transaction.atomic():
+        lock_graph()
+        attachment = (
+            TaskAttachment.objects.select_for_update()
+            .select_related("task", "uploaded_by")
+            .get(pk=attachment.pk)
+        )
+        source = attachment.task
+        _require_task_access(actor, source)
+        if attachment.removed_at or not attachment.file:
+            raise ValidationError(gettext("This attachment is no longer available."))
+        if digest != attachment.sha256:
             raise ValidationError(gettext("The shared copy does not match the original evidence."))
-        comment = add_comment(
+        target = Task.objects.select_for_update().get(pk=target_task.pk)
+        if target.pk == source.pk:
+            raise ValidationError(gettext("Choose a different task to share this evidence with."))
+        _require_task_access(actor, target)
+        shared = add_attachment(
             actor=actor,
             task=target,
-            body=gettext(
-                'Evidence shared from task "%(source)s" by %(person)s: %(name)s (SHA-256 %(hash)s). '
-                "The copy attached to this comment is identical to the original; sharing it grants no "
-                "access to the source task."
+            upload=ContentFile(content, name=attachment.original_name),
+            _verified_metadata=verified,
+        )
+        try:
+            if shared.sha256 != attachment.sha256:
+                raise ValidationError(gettext("The shared copy does not match the original evidence."))
+            comment = add_comment(
+                actor=actor,
+                task=target,
+                body=gettext(
+                    'Evidence shared from task "%(source)s" by %(person)s: %(name)s (SHA-256 %(hash)s). '
+                    "The copy attached to this comment is identical to the original; sharing it grants no "
+                    "access to the source task."
+                )
+                % {
+                    "source": _task_message(source),
+                    "person": person_label(actor),
+                    "name": attachment.original_name,
+                    "hash": attachment.sha256,
+                },
             )
-            % {
-                "source": _task_message(source),
-                "person": person_label(actor),
-                "name": attachment.original_name,
-                "hash": attachment.sha256,
-            },
-        )
-        shared.comment = comment
-        shared.save(update_fields=["comment", "updated_at"])
-    except Exception:
-        if shared.file:
-            shared.file.storage.delete(shared.file.name)
-        raise
-    if target.assignee_id and target.assignee_id != actor.pk:
-        _notify(
-            target.assignee,
-            key=f"work:task:{target.pk}:shared-evidence:{shared.pk}",
-            title=gettext_lazy("Evidence shared with your task"),
-            message=format_lazy(
-                gettext_lazy("{value0} shared {value1} from another task."),
-                value0=person_label(actor),
-                value1=attachment.original_name,
-            ),
-            link=_task_link(target),
-            actor=actor,
-            about=target,
-        )
-    return shared
+            shared.comment = comment
+            shared.save(update_fields=["comment", "updated_at"])
+        except Exception:
+            if shared.file:
+                shared.file.storage.delete(shared.file.name)
+            raise
+        if target.assignee_id and target.assignee_id != actor.pk:
+            _notify(
+                target.assignee,
+                key=f"work:task:{target.pk}:shared-evidence:{shared.pk}",
+                title=gettext_lazy("Evidence shared with your task"),
+                message=format_lazy(
+                    gettext_lazy("{value0} shared {value1} from another task."),
+                    value0=person_label(actor),
+                    value1=attachment.original_name,
+                ),
+                link=_task_link(target),
+                actor=actor,
+                about=target,
+            )
+        return shared
 
 
 @transaction.atomic
@@ -2249,8 +2291,14 @@ def source_task_unchanged(task: Task, spec: SourceTaskSpec) -> bool:
     )
 
 
-@transaction.atomic
-def upsert_source_task(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
+def upsert_source_task(spec: SourceTaskSpec, *, actor=None, existing: Task | None = None) -> tuple[Task, str]:
+    if existing is not None and source_task_unchanged(existing, spec):
+        return existing, "unchanged"
+    with transaction.atomic():
+        return _upsert_source_task_locked(spec, actor=actor)
+
+
+def _upsert_source_task_locked(spec: SourceTaskSpec, *, actor=None) -> tuple[Task, str]:
     lock_graph()
     if spec.required_role_id and spec.required_capability_id:
         raise ValidationError(gettext("Responsibility requires role or permission, never both."))

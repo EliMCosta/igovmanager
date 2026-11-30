@@ -73,10 +73,42 @@
     }
     else if (button.classList.contains('ui-button-icon')) button.title = label;
   }
+  const ACTION_ICON_GLYPHS = new Set([
+    'next', 'external', 'open', 'read', 'help', 'more', 'follow', 'unfollow', 'fullscreen', 'exit_fullscreen',
+    'edit', 'search', 'filter', 'download', 'back', 'clear', 'add', 'undo', 'redo', 'start', 'calendar',
+    'keyboard', 'expand', 'collapse', 'expand_all', 'collapse_all', 'process', 'save', 'delete', 'copy',
+    'refresh', 'upload', 'send', 'check', 'reject', 'archive', 'publish', 'pause', 'play', 'warning',
+    'assign', 'link', 'unlink', 'up', 'down', 'zoom_in', 'zoom_out', 'settings', 'comment', 'lock', 'history',
+  ]);
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function buildActionIconSvg(glyph) {
+    const sprite = document.body?.dataset?.iconSprite || '/static/img/icons.svg';
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    const use = document.createElementNS(SVG_NS, 'use');
+    use.setAttribute('href', `${sprite}#action-${glyph}`);
+    svg.append(use);
+    return svg;
+  }
   function setIcon(button, name, label) {
     const template = document.querySelector(`template[data-action-icon="${name}"]`);
-    if (!template) throw new Error(interpolate(gettext('Unregistered action icon: %(value0)s'), {value0: name}, true));
-    button.replaceChildren(template.content.cloneNode(true));
+    if (template) {
+      button.replaceChildren(template.content.cloneNode(true));
+    } else {
+      const glyph = name === 'close' ? 'clear' : name;
+      if (!ACTION_ICON_GLYPHS.has(glyph)) {
+        throw new Error(interpolate(gettext('Unregistered action icon: %(value0)s'), {value0: name}, true));
+      }
+      const nodes = [buildActionIconSvg(glyph)];
+      if (glyph === 'expand') nodes.push(buildActionIconSvg('collapse'));
+      const span = document.createElement('span');
+      span.setAttribute('data-action-label', '');
+      nodes.push(span);
+      button.replaceChildren(...nodes);
+    }
     // Presentation belongs to the caller, not to the chosen glyph.
     if (name === 'close' && !button.classList.contains('ui-menu-item')) button.classList.add('ui-button-icon');
     updateLabel(button, label); initializeTooltips(button);

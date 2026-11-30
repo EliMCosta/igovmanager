@@ -19,7 +19,7 @@
 <div class="workflow-hint" role="note">
   <strong>{% translate "Consolidated export:" %}</strong> {% translate "choose a program and, in the following form, set the campaign and output format." %}</div>
 {% include "management/_list_filters.html" %}
-<div id="report-results"{% if has_pending_reports %} hx-get="{% scope_link %}{{ request.get_full_path }}{% endscope_link %}" hx-trigger="every 3s" hx-select="#report-results" hx-swap="outerHTML"{% endif %}>
+<div id="report-results"{% if has_pending_reports %} hx-get="{% scope_link %}{{ report_poll_url }}{% endscope_link %}" hx-trigger="every 3s" hx-select="#report-results" hx-swap="outerHTML"{% endif %}>
 <div data-scroll-region class="panel ui-table-scroll operational-table">
   <table class="ui-table ui-table-sticky" aria-labelledby="compliance-report-list-heading">
     <thead>

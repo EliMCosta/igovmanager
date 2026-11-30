@@ -1,5 +1,7 @@
 """Authenticated encryption for recoverable application credentials."""
 
+from functools import lru_cache
+
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
@@ -8,14 +10,19 @@ from django.db import models
 PREFIX = "v1:"
 
 
-def key_ring():
-    keys = settings.CREDENTIAL_ENCRYPTION_KEYS
-    if not keys:
-        raise ImproperlyConfigured("CREDENTIAL_ENCRYPTION_KEYS is required")
+@lru_cache(maxsize=4)
+def _build_key_ring(keys: tuple[str, ...]) -> MultiFernet:
     try:
         return MultiFernet([Fernet(key.encode("ascii")) for key in keys])
     except (ValueError, TypeError, UnicodeError) as exc:
         raise ImproperlyConfigured("Invalid credential encryption key ring") from exc
+
+
+def key_ring():
+    keys = settings.CREDENTIAL_ENCRYPTION_KEYS
+    if not keys:
+        raise ImproperlyConfigured("CREDENTIAL_ENCRYPTION_KEYS is required")
+    return _build_key_ring(tuple(keys))
 
 
 def encrypt(value: str) -> str:

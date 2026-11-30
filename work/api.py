@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.http import FileResponse
-from django.utils.http import content_disposition_header
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status, viewsets
@@ -545,11 +543,14 @@ class TaskViewSet(viewsets.ModelViewSet):
             request_id=audit_request_id.get(),
             metadata={"task_id": str(task.pk), "sha256": attachment.sha256},
         )
-        response = FileResponse(attachment.file.open("rb"), content_type="application/octet-stream")
-        response["Content-Disposition"] = content_disposition_header(True, attachment.original_name)
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
-        return response
+        from core.media_response import serve_private_file
+
+        return serve_private_file(
+            request,
+            attachment.file,
+            filename=attachment.original_name,
+            content_type="application/octet-stream",
+        )
 
     @action(
         detail=True,

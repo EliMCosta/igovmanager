@@ -23,6 +23,7 @@ from dotenv import dotenv_values
 ROOT = Path(__file__).resolve().parent.parent
 DIGEST = re.compile(r"^.+@sha256:[0-9a-f]{64}$")
 DEFAULT_SUBNET = "10.89.240.0/24"  # compose.yml default
+SPLIT_WORKER_MIGRATION = ("core", "0016_backgroundjob_queue_and_heartbeat")
 
 
 class MaintenanceLockedError(RuntimeError):
@@ -114,6 +115,7 @@ class Operations:
         self.state = self.directory / f"{self.project}-operations.json"
         self.image = self.env.get("GOVTIC_IMAGE", "")
         self.maintenance = False
+        self._legacy_starting = False
         # Scheduled recovery sets and drills are opt-in; upgrades always keep their rollback set.
         self.backups = self.env.get("BACKUP_ENABLED", "false").lower() == "true"
         self.engine = self.env.get("CONTAINER_ENGINE") or ("podman" if shutil.which("podman") else "docker")
@@ -144,7 +146,10 @@ class Operations:
 
     def compose_command(self):
         command = ["podman-compose"] if self.engine == "podman" else ["docker", "compose"]
-        command += ["--profile", "operations", "--env-file", str(self.env_file), "-p", self.project]
+        command += ["--profile", "operations"]
+        if self._legacy_starting:
+            command += ["--profile", "legacy"]
+        command += ["--env-file", str(self.env_file), "-p", self.project]
         for path in self.files:
             command += ["-f", str(path)]
         return command
@@ -154,6 +159,17 @@ class Operations:
 
     def app(self, *args, owner=False, mounts=(), **kwargs):
         command = ["run", "--rm", "--no-deps", "-T"]
+        if not owner:
+            # Maintenance steps run while pgbouncer is stopped; connect directly to postgres
+            # using the least-privilege runtime role from the web service definition.
+            command += [
+                "-e",
+                "POSTGRES_HOST=postgres",
+                "-e",
+                "POSTGRES_PORT=5432",
+                "-e",
+                "PGBOUNCER_ENABLED=false",
+            ]
         for mount in mounts:
             command += ["-v", mount]
         return self.compose(
@@ -212,26 +228,59 @@ class Operations:
     def image_id(self, reference):
         return json.loads(self.run([self.engine, "image", "inspect", reference]))[0]["Id"]
 
+    APP_SERVICES = ("pgbouncer", "web", "worker-realtime", "worker-heavy", "scheduler", "proxy")
+    LEGACY_APP_SERVICES = ("web", "worker", "proxy")
+    IMAGE_SERVICES = frozenset({"web", "worker", "worker-realtime", "worker-heavy", "scheduler"})
+    START_ORDER = ("pgbouncer", "web", "worker", "worker-realtime", "worker-heavy", "scheduler", "proxy")
+
     def running(self):
         return [
-            name
-            for name in ("web", "worker", "proxy")
-            if (info := self.inspect(name)) and info["State"]["Running"]
+            name for name in self.START_ORDER if (info := self.inspect(name)) and info["State"]["Running"]
         ]
 
     def stop(self):
         # Stop ingress first; cached responses must not conceal maintenance.
         self.maintenance = True
-        self.compose("stop", "proxy", "worker", "web")
+        self.compose("stop", "proxy", "worker-realtime", "worker-heavy", "scheduler", "web", "pgbouncer")
+        legacy_worker = self.inspect("worker")
+        if legacy_worker and legacy_worker.get("State", {}).get("Running"):
+            self.run([self.engine, "stop", "--time", "960", legacy_worker["Id"]])
+
+    def initialize_private_media(self):
+        if self.media_storage == "filesystem":
+            self.compose("run", "--rm", "--no-deps", "-T", "media-init")
+
+    @contextlib.contextmanager
+    def legacy_environment(self):
+        previous = self.env
+        self.env = {
+            **previous,
+            "POSTGRES_POOL_HOST": "postgres",
+            "POSTGRES_POOL_PORT": "5432",
+            "PGBOUNCER_ENABLED": "false",
+        }
+        self._legacy_starting = True
+        try:
+            yield
+        finally:
+            self._legacy_starting = False
+            self.env = previous
 
     def start(self, services):
         # Never let an application deployment implicitly recreate PostgreSQL.
-        # Publish ingress only after both serving processes have passed health.
-        for service in ("web", "worker", "proxy"):
+        # Publish ingress only after PgBouncer and all serving processes have passed health.
+        environment = self.legacy_environment() if "worker" in services else contextlib.nullcontext()
+        with environment:
+            self._start_services(services)
+
+    def _start_services(self, services):
+        for service in self.START_ORDER:
             if service not in services:
                 continue
             self.compose("up", "-d", "--no-build", "--no-deps", "--force-recreate", service)
-            if service in {"web", "worker"}:
+            if service == "pgbouncer":
+                self.wait_healthy(service)
+            elif service in self.IMAGE_SERVICES:
                 self.wait_healthy(service)
                 if self.inspect(service)["Image"] != self.image_id(self.env["GOVTIC_IMAGE"]):
                     raise RuntimeError(f"{service} is not running the selected immutable image")
@@ -333,6 +382,7 @@ class Operations:
                     output=output,
                 )
             if self.media_storage == "filesystem":
+                self.initialize_private_media()
                 with (target / "private-media.tar").open("wb") as output:
                     self.compose(
                         "run",
@@ -455,6 +505,7 @@ class Operations:
         )
         # No restart handler from this point: database and media must agree.
         if filesystem_media:
+            self.initialize_private_media()
             with (bundle / "private-media.tar").open("rb") as stream:
                 staging = (
                     self.app(
@@ -478,6 +529,7 @@ class Operations:
             self.restore_database(stream, owner, database)
         if staging:
             self.app("deploy/restore_media.py", "--publish", staging, "/app/private-media")
+            self.initialize_private_media()
         self.app("-m", "deploy.provision_database", owner=True)
         self.app("manage.py", "migrate", "--check")
         self.app(
@@ -498,7 +550,8 @@ class Operations:
         self.app("manage.py", "collectreleaseassets", owner=False)
         self.app("manage.py", "production_check")
         self.clear_cache()
-        self.start(["web", "worker", "proxy"])
+        split_workers = any((row["app"], row["name"]) == SPLIT_WORKER_MIGRATION for row in restored)
+        self.start(list(self.APP_SERVICES if split_workers else self.LEGACY_APP_SERVICES))
         atomic_json(self.state, {"status": "restored", "set": str(bundle), "image": self.image})
 
     def restore_database(self, stream, owner, database):
@@ -542,12 +595,13 @@ class Operations:
         if self.psql("SELECT to_regclass('public.django_migrations')"):
             raise ValueError("Database already initialized; use upgrade")
         self.stop()
+        self.initialize_private_media()
         self.app("manage.py", "migrate", "--noinput", owner=True)
         self.app("-m", "deploy.provision_database", owner=True)
         self.app("manage.py", "reconcile_work")
         self.app("manage.py", "collectreleaseassets")
         self.app("manage.py", "production_check")
-        self.start(["web", "worker", "proxy"])
+        self.start(list(self.APP_SERVICES))
         atomic_json(self.state, {"status": "installed", "image": self.image})
 
     def upgrade(self, candidate):
@@ -583,13 +637,14 @@ class Operations:
             },
         )
         self.env["GOVTIC_IMAGE"] = candidate
+        self.initialize_private_media()
         self.app("manage.py", "migrate", "--noinput", owner=True)
         self.app("-m", "deploy.provision_database", owner=True)
         self.app("manage.py", "reconcile_work")
         self.app("manage.py", "collectreleaseassets")
         self.app("manage.py", "production_check")
         self.clear_cache()
-        self.start(["web", "worker", "proxy"])
+        self.start(list(self.APP_SERVICES))
         atomic_json(
             self.state,
             {"status": "upgraded", "previous_image": previous, "image": candidate, "set": recovery},
@@ -682,8 +737,10 @@ class Operations:
                 },
             )
         finally:
-            target.maintenance = True
-            target.compose("stop", "proxy", "worker", "web", "postgres")
+            try:
+                target.stop()
+            finally:
+                target.compose("stop", "postgres")
 
 
 def main():

@@ -5,7 +5,11 @@ x-environment: &environment
   DJANGO_DEBUG: "false"
   DJANGO_SECRET_KEY: disposable-performance-secret-not-for-production
   CREDENTIAL_ENCRYPTION_KEYS: dGVzdC1vbmx5LWtleS0zMi1ieXRlcy1sb25nISEhISE=
-  POSTGRES_HOST: postgres
+  POSTGRES_HOST: pgbouncer
+  POSTGRES_PORT: "5432"
+  POSTGRES_DIRECT_HOST: postgres
+  POSTGRES_DIRECT_PORT: "5432"
+  PGBOUNCER_ENABLED: "true"
   POSTGRES_DB: govtic_performance
   POSTGRES_USER: govtic_performance
   POSTGRES_PASSWORD: disposable-performance-only
@@ -13,6 +17,7 @@ x-environment: &environment
   DJANGO_CSRF_TRUSTED_ORIGINS: http://127.0.0.1:18084,http://localhost:18084,http://proxy:8080
   OTEL_SDK_DISABLED: "true"
   PRIVATE_MEDIA_ROOT: /app/private-media
+  MEDIA_X_ACCEL_PREFIX: /_protected_media
   JOB_POLL_SECONDS: "1"
 services:
   mailpit:
@@ -21,8 +26,9 @@ services:
     mem_limit: 256m
   postgres:
     image: docker.io/library/postgres:15.19-alpine@sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8
-    cpus: ${PERF_DB_CPU:-0.6}
-    mem_limit: ${PERF_DB_MEMORY:-1280m}
+    command: ["postgres", "-c", "jit=off"]
+    cpus: ${PERF_DB_CPU:-0.4}
+    mem_limit: ${PERF_DB_MEMORY:-1024m}
     environment:
       POSTGRES_DB: govtic_performance
       POSTGRES_USER: govtic_performance
@@ -34,12 +40,41 @@ services:
       interval: 2s
       timeout: 2s
       retries: 60
+  pgbouncer:
+    image: ${PGBOUNCER_IMAGE:-docker.io/edoburu/pgbouncer:v1.23.1-p3@sha256:377dec3c0e4a66a1077ec043e16a26ed5702a6d954011a7983a1457c2e070b1d}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: ${PERF_PGBOUNCER_CPU:-0.05}
+    mem_limit: ${PERF_PGBOUNCER_MEMORY:-128m}
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: govtic_performance
+      DB_USER: govtic_performance
+      DB_PASSWORD: disposable-performance-only
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: "25"
+      MAX_CLIENT_CONN: "300"
+      SERVER_RESET_QUERY: DISCARD ALL
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options
+      AUTH_TYPE: scram-sha-256
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -p 5432]
+      interval: 2s
+      timeout: 2s
+      retries: 60
   init:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
     profiles: [setup]
-    environment: *environment
+    environment:
+      <<: *environment
+      POSTGRES_HOST: postgres
+      PGBOUNCER_ENABLED: "false"
     command: [sh, /app/tests/performance/init.sh]
     volumes:
       - ./tests:/app/tests:ro,z
@@ -49,34 +84,70 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
-    cpus: ${PERF_WEB_CPU:-1.0}
+    cpus: ${PERF_WEB_CPU:-1.3}
     mem_limit: ${PERF_WEB_MEMORY:-2048m}
     environment: *environment
-    command: [gunicorn, config.wsgi:application, --config, config/gunicorn.py, --bind, '0.0.0.0:8000', --workers, '${PERF_WORKERS:-4}', --threads, '${PERF_THREADS:-4}', --timeout, '60']
+    command: [gunicorn, config.wsgi:application, --config, config/gunicorn.py, --bind, '0.0.0.0:8000', --workers, '${PERF_WORKERS:-4}', --threads, '${PERF_THREADS:-4}', --timeout, '60', --max-requests, '2000', --max-requests-jitter, '200', --worker-tmp-dir, /dev/shm]
     volumes:
       - ./tests:/app/tests:ro,z
       - assets:/app/staticfiles:U
       - media:/app/private-media:U
-  worker:
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+  worker-realtime:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
-    cpus: ${PERF_WORKER_CPU:-0.3}
-    mem_limit: ${PERF_WORKER_MEMORY:-640m}
+    cpus: ${PERF_WORKER_REALTIME_CPU:-0.07}
+    mem_limit: ${PERF_WORKER_REALTIME_MEMORY:-256m}
     environment: *environment
-    command: [python, manage.py, runworker]
+    command: [python, manage.py, runworker, --queues, realtime, --concurrency, '4', --no-scheduler]
     volumes:
       - ./tests:/app/tests:ro,z
       - media:/app/private-media:U
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+  worker-heavy:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
+    cpus: ${PERF_WORKER_HEAVY_CPU:-0.1}
+    mem_limit: ${PERF_WORKER_HEAVY_MEMORY:-384m}
+    environment: *environment
+    command: [python, manage.py, runworker, --queues, heavy, --concurrency, '1', --max-jobs, '50', --no-scheduler]
+    restart: unless-stopped
+    volumes:
+      - ./tests:/app/tests:ro,z
+      - media:/app/private-media:U
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+  scheduler:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    image: ${PERF_IMAGE:-localhost/govtic-performance:baseline}
+    cpus: ${PERF_SCHEDULER_CPU:-0.03}
+    mem_limit: ${PERF_SCHEDULER_MEMORY:-128m}
+    environment: *environment
+    command: [python, manage.py, runscheduler]
+    volumes:
+      - ./tests:/app/tests:ro,z
+      - media:/app/private-media:U
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
   proxy:
     image: docker.io/library/nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
-    cpus: ${PERF_PROXY_CPU:-0.1}
+    cpus: ${PERF_PROXY_CPU:-0.05}
     mem_limit: ${PERF_PROXY_MEMORY:-128m}
     ports: ['127.0.0.1:18084:8080']
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro,z
       - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,z
       - assets:/app/staticfiles:ro
+      - media:/app/private-media:ro
       - cache:/var/cache/nginx/govtic
 volumes:
   database:

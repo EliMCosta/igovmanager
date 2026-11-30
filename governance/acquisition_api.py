@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
@@ -252,19 +252,19 @@ class VersionViewSet(ReadViewSet):
     def download(self, request, pk=None):
         run(service.require, request.user, "import", shared=True)
         version = self.get_object()
+        from core.media_response import serve_private_file
+
+        if not version.source_file:
+            raise Http404(gettext("The source file is no longer available."))
         try:
-            stream = version.source_file.open("rb")
-        except (FileNotFoundError, ValueError) as exc:
+            return serve_private_file(
+                request,
+                version.source_file,
+                filename=version.source_name,
+                content_type="text/csv",
+            )
+        except (FileNotFoundError, ValueError, Http404) as exc:
             raise Http404(gettext("The source file is no longer available.")) from exc
-        result = FileResponse(
-            stream,
-            as_attachment=True,
-            filename=version.source_name,
-            content_type="text/csv",
-        )
-        result["X-Content-Type-Options"] = "nosniff"
-        result["Cache-Control"] = "private, no-store"
-        return result
 
     @extend_schema(responses=AcquisitionPreviewSerializer)
     @decorators.action(detail=True)
@@ -376,11 +376,13 @@ class _ItemListSerializer(serializers.ListSerializer):
     def to_representation(self, data):
         records = service.attach_current(data.all() if hasattr(data, "all") else data)
         if records and "request" in self.context:
-            visible = self.context.setdefault("visible_items", service.scoped_items(self.context["request"].user))
+            visible = self.context.setdefault(
+                "visible_items", service.scoped_items(self.context["request"].user)
+            )
             sources_by_item = defaultdict(list)
-            for row in AcquisitionItemSource.objects.filter(
-                item__in=records, source__in=visible
-            ).values("item_id", "source_id", "quantity"):
+            for row in AcquisitionItemSource.objects.filter(item__in=records, source__in=visible).values(
+                "item_id", "source_id", "quantity"
+            ):
                 sources_by_item[row["item_id"]].append(
                     {"source": str(row["source_id"]), "quantity": str(row["quantity"])}
                 )
@@ -719,9 +721,7 @@ class ItemViewSet(mixins.CreateModelMixin, mixins.UpdateModelMixin, ReadViewSet)
             sources["contract-ceiling"] = item.contract.acquisition_ceilings
         if kind not in sources:
             raise serializers.ValidationError(gettext("Unknown history kind."))
-        rows = self.paginate_queryset(
-            sources[kind].order_by("-effective_on", "-created_at", "-pk").values()
-        )
+        rows = self.paginate_queryset(sources[kind].order_by("-effective_on", "-created_at", "-pk").values())
         return self.get_paginated_response(
             [
                 {key: str(value) if isinstance(value, Decimal) else value for key, value in row.items()}

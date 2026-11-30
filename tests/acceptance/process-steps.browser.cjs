@@ -47,8 +47,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
 
     // The steps editor opens on the simplified edit's draft: one step, named after the process.
     await expect(page.locator('h1')).toHaveText('Steps of Equipment loan');
-    await expect(page.locator('head link[href*="bpm-editor.css"]')).toHaveCount(1);
-    await expect(page.locator('body link[href*="bpm-editor.css"]')).toHaveCount(0);
+    await expect(page.locator('head link[href*="bpm-viewer.css"]')).toHaveCount(1);
+    await expect(page.locator('body link[href*="bpm-viewer.css"]')).toHaveCount(0);
     await expect(page.locator('#id_steps-0-name')).toHaveValue('Equipment loan');
     await check();
     await page.locator('#id_steps-0-name').fill('Receive request');

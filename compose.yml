@@ -1,6 +1,7 @@
 services:
   postgres:
     image: ${POSTGRES_IMAGE:-docker.io/library/postgres@sha256:aae6554de426ae1990f1a939ff183a0299146cf7142a6f4c379c3357af9cc2d8}
+    command: ["postgres", "-c", "jit=off"]
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-govtic}
       POSTGRES_USER: ${POSTGRES_USER:-govtic}
@@ -9,6 +10,39 @@ services:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-govtic} -d ${POSTGRES_DB:-govtic}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: ${LOG_DRIVER:-k8s-file}
+      options:
+        max-size: "10mb"
+    restart: unless-stopped
+
+  pgbouncer:
+    image: ${PGBOUNCER_IMAGE:-docker.io/edoburu/pgbouncer:v1.23.1-p3@sha256:377dec3c0e4a66a1077ec043e16a26ed5702a6d954011a7983a1457c2e070b1d}
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-govtic}
+      DB_USER: ${POSTGRES_RUNTIME_USER:-govtic_app}
+      DB_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD}
+      POOL_MODE: transaction
+      DEFAULT_POOL_SIZE: ${PGBOUNCER_POOL_SIZE:-25}
+      MIN_POOL_SIZE: "2"
+      RESERVE_POOL_SIZE: "5"
+      MAX_CLIENT_CONN: ${PGBOUNCER_MAX_CLIENT_CONN:-300}
+      MAX_DB_CONNECTIONS: ${PGBOUNCER_MAX_DB_CONNECTIONS:-40}
+      SERVER_RESET_QUERY: DISCARD ALL
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,options
+      AUTH_TYPE: scram-sha-256
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -32,7 +66,11 @@ services:
       DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
       DJANGO_SECURE_SSL_REDIRECT: ${DJANGO_SECURE_SSL_REDIRECT:-false}
       DJANGO_MFA_REQUIRED_FOR_LOCAL_ADMINS: ${DJANGO_MFA_REQUIRED_FOR_LOCAL_ADMINS:-false}
-      POSTGRES_HOST: postgres
+      POSTGRES_HOST: ${POSTGRES_POOL_HOST:-pgbouncer}
+      POSTGRES_PORT: ${POSTGRES_POOL_PORT:-5432}
+      POSTGRES_DIRECT_HOST: postgres
+      POSTGRES_DIRECT_PORT: "5432"
+      PGBOUNCER_ENABLED: ${PGBOUNCER_ENABLED:-true}
       POSTGRES_DB: ${POSTGRES_DB:-govtic}
       POSTGRES_USER: ${POSTGRES_RUNTIME_USER:-govtic_app}
       POSTGRES_PASSWORD: ${POSTGRES_RUNTIME_PASSWORD:?Set POSTGRES_RUNTIME_PASSWORD}
@@ -88,6 +126,7 @@ services:
       JOB_POLL_SECONDS: ${JOB_POLL_SECONDS:-1}
       JOB_LOCK_TIMEOUT_SECONDS: ${JOB_LOCK_TIMEOUT_SECONDS:-900}
       JOB_MAX_ATTEMPTS: ${JOB_MAX_ATTEMPTS:-8}
+      JOB_RETENTION_DAYS: ${JOB_RETENTION_DAYS:-30}
       OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
       OTEL_SERVICE_NAME: ${OTEL_SERVICE_NAME:-govtic}
       OTEL_RESOURCE_ATTRIBUTES: ${OTEL_RESOURCE_ATTRIBUTES:-}
@@ -108,6 +147,8 @@ services:
       GUNICORN_WORKERS: ${GUNICORN_WORKERS:-4}
       GUNICORN_THREADS: ${GUNICORN_THREADS:-4}
       PRIVATE_MEDIA_ROOT: /app/private-media
+      MEDIA_X_ACCEL_PREFIX: ${MEDIA_X_ACCEL_PREFIX:-}
+      MEDIA_S3_PRESIGNED_REDIRECT: ${MEDIA_S3_PRESIGNED_REDIRECT:-false}
       MEDIA_S3_BUCKET: ${MEDIA_S3_BUCKET:-}
       MEDIA_S3_ENDPOINT_URL: ${MEDIA_S3_ENDPOINT_URL:-}
       MEDIA_S3_REGION: ${MEDIA_S3_REGION:-us-east-1}
@@ -118,7 +159,7 @@ services:
       - static_data:/app/staticfiles
       - private_media:/app/private-media
     depends_on:
-      postgres:
+      pgbouncer:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-m", "core.web_health"]
@@ -139,6 +180,9 @@ services:
     entrypoint: ["python"]
     environment:
       <<: *app_environment
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      PGBOUNCER_ENABLED: "false"
       POSTGRES_USER: ${POSTGRES_USER:-govtic}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
       POSTGRES_RUNTIME_USER: ${POSTGRES_RUNTIME_USER:-govtic_app}
@@ -151,12 +195,106 @@ services:
       options:
         max-size: "10mb"
 
+  media-init:
+    profiles: [operations]
+    image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
+    security_opt: [no-new-privileges:true]
+    network_mode: none
+    read_only: true
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        install -d -o govtic -g govtic -m 0750 /app/private-media
+        # A later Podman mount can change the owner of an empty volume.
+        if [ ! -e /app/private-media/exports ]; then
+          install -d -o govtic -g govtic -m 0750 /app/private-media/exports
+        fi
+    volumes:
+      - private_media:/app/private-media
+
   worker:
+    profiles: [legacy]
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     stop_grace_period: 16m
     image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
     command: ["python", "manage.py", "runworker"]
+    environment:
+      <<: *app_environment
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      PGBOUNCER_ENABLED: "false"
+    volumes:
+      - private_media:/app/private-media
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: ${LOG_DRIVER:-k8s-file}
+      options:
+        max-size: "10mb"
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.worker_health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  worker-realtime:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 2m
+    image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
+    command: ["python", "manage.py", "runworker", "--queues", "realtime", "--concurrency", "4", "--no-scheduler"]
+    environment: *app_environment
+    volumes:
+      - private_media:/app/private-media
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: ${LOG_DRIVER:-k8s-file}
+      options:
+        max-size: "10mb"
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.worker_health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  worker-heavy:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 16m
+    image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
+    command: ["python", "manage.py", "runworker", "--queues", "heavy", "--concurrency", "1", "--max-jobs", "50", "--no-scheduler"]
+    environment: *app_environment
+    volumes:
+      - private_media:/app/private-media
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: ${LOG_DRIVER:-k8s-file}
+      options:
+        max-size: "10mb"
+    healthcheck:
+      test: ["CMD", "python", "-m", "core.worker_health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  scheduler:
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 1m
+    image: ${GOVTIC_IMAGE:?Set an immutable GOVTIC_IMAGE digest}
+    command: ["python", "manage.py", "runscheduler"]
     environment: *app_environment
     volumes:
       - private_media:/app/private-media
@@ -189,6 +327,7 @@ services:
       - ./nginx/real_ip.conf.template:/etc/nginx/templates/real_ip.conf.template:ro,Z
       - ./nginx/proxy_locations.inc:/etc/nginx/conf.d/proxy_locations.inc:ro,Z
       - static_data:/app/staticfiles:ro
+      - private_media:/app/private-media:ro
       - nginx_cache:/var/cache/nginx/govtic
     depends_on:
       web:

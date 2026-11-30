@@ -1,17 +1,19 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import logging
 import re
 import uuid
+import weakref
+from collections.abc import Sequence
+from contextvars import ContextVar
 from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
-from django.db import DEFAULT_DB_ALIAS, connection, connections, models, transaction
+from django.db import DEFAULT_DB_ALIAS, DatabaseError, connection, connections, models, transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.functional import cached_property
@@ -72,6 +74,11 @@ class ModuleConfiguration(ImmutableIdentityModel):
             raise ValidationError({"disabled_keys": gettext("Select only valid configurable modules.")})
 
 
+_monetary_locale_guard: ContextVar[tuple[str, weakref.ReferenceType[Any], tuple[str, ...], Any] | None] = (
+    ContextVar("monetary_locale_guard", default=None)
+)
+
+
 class TimeStampedUUIDModel(ImmutableIdentityModel):
     id = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False, verbose_name=gettext_lazy("Id")
@@ -89,13 +96,37 @@ class TimeStampedUUIDModel(ImmutableIdentityModel):
             return super().save(*args, **kwargs)
         from django.utils.translation import get_language
 
-        with transaction.atomic():
+        using = kwargs.get("using") or self._state.db or DEFAULT_DB_ALIAS
+        db_conn = connections[using]
+        guard = _monetary_locale_guard.get()
+        if guard is not None:
+            enclosing = guard[1]()
+            if (
+                db_conn.in_atomic_block
+                and not db_conn.needs_rollback
+                and guard[0] == using
+                and enclosing is not None
+                and any(block is enclosing for block in db_conn.atomic_blocks)
+                and tuple(db_conn.savepoint_ids[: len(guard[2])]) == guard[2]
+            ):
+                with organization_locale(guard[3], language=get_language()):
+                    return super().save(*args, **kwargs)
+            _monetary_locale_guard.set(None)
+
+        with transaction.atomic(using=using):
             # Graph before the settings row: the audit event of this save takes the graph after it.
-            lock_task_graph()
+            lock_task_graph(using=using)
             GovernanceSettings.load()
-            profile = GovernanceSettings.objects.select_for_update().get(singleton=1)
+            profile = GovernanceSettings.objects.using(using).select_for_update().get(singleton=1)
             with organization_locale(profile, language=get_language()):
-                return super().save(*args, **kwargs)
+                result = super().save(*args, **kwargs)
+        # Reuse the held lock/profile only after the inner savepoint succeeded inside an active outer atomic block.
+        if db_conn.in_atomic_block and not db_conn.needs_rollback and db_conn.atomic_blocks:
+            enclosing = db_conn.atomic_blocks[-1]
+            base_sp = tuple(db_conn.savepoint_ids)
+            _monetary_locale_guard.set((using, weakref.ref(enclosing), base_sp, profile))
+            db_conn.on_commit(lambda: _monetary_locale_guard.set(None))
+        return result
 
 
 class OrganizationUnit(TimeStampedUUIDModel):
@@ -1627,7 +1658,12 @@ class AuditEvent(ImmutableIdentityModel):
         after: dict[str, Any] | None = None,
         metadata: dict[str, Any] | None = None,
     ) -> AuditEvent:
-        from core.audit import audit_access_key, notify_audit_observers, redact
+        from core.audit import (
+            audit_access_key,
+            canonical_audit_json,
+            notify_audit_observers,
+            redact_and_normalize,
+        )
 
         request_id = _normalize_request_id(request_id)
         if access_key := audit_access_key.get():
@@ -1636,23 +1672,37 @@ class AuditEvent(ImmutableIdentityModel):
             cls.lock_trail()
             previous = cls.objects.order_by("-id").only("entry_hash").first()
             occurred_at = timezone.now()
-            safe_before = json.loads(json.dumps(redact(before or {}), default=str))
-            safe_after = json.loads(json.dumps(redact(after or {}), default=str))
-            safe_metadata = json.loads(json.dumps(redact(metadata or {}), default=str))
+            safe_before, ok_before = redact_and_normalize(before or {})
+            safe_after, ok_after = redact_and_normalize(after or {})
+            safe_metadata, ok_metadata = redact_and_normalize(metadata or {})
+            actor_name = actor.get_username() if actor else ""
+            object_id_str = str(object_id)
+            request_id_str = str(request_id or "")
             payload = {
                 "occurred_at": occurred_at.isoformat(),
-                "actor": actor.get_username() if actor else "",
+                "actor": actor_name,
                 "action": action,
                 "object_type": object_type,
-                "object_id": str(object_id),
+                "object_id": object_id_str,
                 "source": source,
-                "request_id": str(request_id or ""),
+                "request_id": request_id_str,
                 "before": safe_before,
                 "after": safe_after,
                 "metadata": safe_metadata,
                 "previous_hash": previous.entry_hash if previous else "",
             }
-            encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
+            orjson_safe = (
+                ok_before
+                and ok_after
+                and ok_metadata
+                and actor_name.isascii()
+                and object_id_str.isascii()
+                and action.isascii()
+                and object_type.isascii()
+                and source.isascii()
+                and request_id_str.isascii()
+            )
+            encoded = canonical_audit_json(payload, orjson_safe=orjson_safe)
             event = cls.objects.create(
                 occurred_at=occurred_at,
                 actor=actor,
@@ -2059,6 +2109,13 @@ class Notification(TimeStampedUUIDModel):
         verbose_name = gettext_lazy("Notification")
         verbose_name_plural = gettext_lazy("Notifications")
         ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["recipient"],
+                condition=Q(read_at__isnull=True),
+                name="notif_unread_recipient_idx",
+            )
+        ]
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         from core.localization import freeze_text, organization_locale, user_language
@@ -2099,6 +2156,28 @@ class JobStatus(models.TextChoices):
     DEAD = "DEAD", gettext_lazy("Failed")
 
 
+class JobQueue(models.TextChoices):
+    REALTIME = "realtime", gettext_lazy("Realtime")
+    HEAVY = "heavy", gettext_lazy("Heavy")
+
+
+def _notify_job_queue(queue: str) -> None:
+    """Wake idle PostgreSQL LISTEN/NOTIFY workers after the enqueuing transaction commits."""
+    if queue not in {JobQueue.REALTIME, JobQueue.HEAVY}:
+        return
+
+    def _emit() -> None:
+        if connection.vendor != "postgresql":
+            return
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_notify(%s, '')", [f"govtic_jobs_{queue}"])
+        except DatabaseError:
+            logger.debug("Skipping pg_notify for queue %s.", queue, exc_info=True)
+
+    transaction.on_commit(_emit)
+
+
 class BackgroundJob(ImmutableIdentityModel):
     id = models.UUIDField(
         primary_key=True, default=uuid.uuid4, editable=False, verbose_name=gettext_lazy("Id")
@@ -2107,6 +2186,12 @@ class BackgroundJob(ImmutableIdentityModel):
     actor_id = models.BigIntegerField(null=True, blank=True, editable=False)
     request_id = models.UUIDField(null=True, blank=True, editable=False)
     job_type = models.CharField(max_length=100, db_index=True, verbose_name=gettext_lazy("Job type"))
+    queue = models.CharField(
+        max_length=24,
+        choices=JobQueue.choices,
+        default=JobQueue.REALTIME,
+        verbose_name=gettext_lazy("Queue"),
+    )
     payload = models.JSONField(default=dict, verbose_name=gettext_lazy("Payload"))
     priority = models.SmallIntegerField(default=100, db_index=True, verbose_name=gettext_lazy("Priority"))
     status = models.CharField(
@@ -2122,6 +2207,7 @@ class BackgroundJob(ImmutableIdentityModel):
         default=settings.JOB_MAX_ATTEMPTS, verbose_name=gettext_lazy("Max attempts")
     )
     locked_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Locked at"))
+    heartbeat_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Heartbeat at"))
     locked_by = models.CharField(max_length=120, blank=True, verbose_name=gettext_lazy("Locked by"))
     last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
     result = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Result"))
@@ -2141,7 +2227,13 @@ class BackgroundJob(ImmutableIdentityModel):
                 fields=["unique_key"], condition=Q(unique_key__isnull=False), name="uniq_job_key"
             )
         ]
-        indexes = [models.Index(fields=["status", "run_at", "priority"], name="job_ready_idx")]
+        indexes = [
+            models.Index(
+                fields=["queue", "priority", "run_at", "created_at"],
+                condition=Q(status__in=[JobStatus.PENDING, JobStatus.RETRY]),
+                name="job_claim_ready_idx",
+            )
+        ]
 
     @classmethod
     def enqueue(
@@ -2152,26 +2244,34 @@ class BackgroundJob(ImmutableIdentityModel):
         unique_key: str | None = None,
         run_at: Any | None = None,
         priority: int = 100,
+        queue: str | None = None,
     ) -> tuple[BackgroundJob, bool]:
         if job_type in {"planning.generate_artifacts", "grc.report.generate", "compliance.report.generate"}:
             from core.localization import locale_snapshot
 
             payload = {**(payload or {}), "_locale": locale_snapshot()}
         from core.audit import audit_actor_id, audit_request_id
+        from core.jobs import job_queue_for
         from core.telemetry import capture_context
 
+        resolved_queue = queue or job_queue_for(job_type)
         defaults = {
             "trace_context": capture_context(),
             "actor_id": audit_actor_id.get(),
             "request_id": audit_request_id.get(),
             "job_type": job_type,
+            "queue": resolved_queue,
             "payload": payload or {},
             "run_at": run_at or timezone.now(),
             "priority": priority,
         }
         if unique_key:
-            return cls.objects.get_or_create(unique_key=unique_key, defaults=defaults)
-        return cls.objects.create(**defaults), True
+            job, created = cls.objects.get_or_create(unique_key=unique_key, defaults=defaults)
+        else:
+            job, created = cls.objects.create(**defaults), True
+        if created:
+            _notify_job_queue(job.queue)
+        return job, created
 
     @transaction.atomic
     def requeue(self, *, actor, reason: str, request_id: uuid.UUID | str | None = None) -> None:
@@ -2181,6 +2281,7 @@ class BackgroundJob(ImmutableIdentityModel):
         self.attempts = 0
         self.run_at = timezone.now()
         self.locked_at = None
+        self.heartbeat_at = None
         self.locked_by = ""
         self.finished_at = None
         self.save(
@@ -2189,6 +2290,7 @@ class BackgroundJob(ImmutableIdentityModel):
                 "attempts",
                 "run_at",
                 "locked_at",
+                "heartbeat_at",
                 "locked_by",
                 "finished_at",
                 "updated_at",
@@ -2202,45 +2304,72 @@ class BackgroundJob(ImmutableIdentityModel):
             request_id=normalized_request_id,
             metadata={"job_type": self.job_type, "reason": reason},
         )
+        _notify_job_queue(self.queue)
 
     @classmethod
     @transaction.atomic
     def recover_stale(cls) -> int:
         now = timezone.now()
         cutoff = now - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS)
-        recovered = 0
-        for job in cls.objects.select_for_update().filter(status=JobStatus.RUNNING, locked_at__lt=cutoff):
-            exhausted = job.attempts >= job.max_attempts
-            job.status = JobStatus.DEAD if exhausted else JobStatus.RETRY
-            job.finished_at = now if exhausted else None
+        queryset = cls.objects.filter(
+            Q(heartbeat_at__lt=cutoff) | Q(heartbeat_at__isnull=True, locked_at__lt=cutoff),
+            status=JobStatus.RUNNING,
+        ).order_by("pk")
+        if connection.features.has_select_for_update_skip_locked:
+            queryset = queryset.select_for_update(skip_locked=True)
+        else:
+            queryset = queryset.select_for_update()
+        stale = list(queryset)
+        if not stale:
+            return 0
+        retry_jobs = [job for job in stale if job.attempts < job.max_attempts]
+        retry_ids = [job.pk for job in retry_jobs]
+        exhausted = [job for job in stale if job.attempts >= job.max_attempts]
+        if retry_ids:
+            cls.objects.filter(pk__in=retry_ids).update(
+                status=JobStatus.RETRY,
+                finished_at=None,
+                locked_at=None,
+                heartbeat_at=None,
+                locked_by="",
+                run_at=now,
+                last_error=gettext("Lock expired; work recovered automatically."),
+                updated_at=now,
+            )
+            for queue in {job.queue for job in retry_jobs}:
+                _notify_job_queue(queue)
+        # Keep model .save() for DEAD jobs so operational-task signals fire.
+        for job in exhausted:
+            job.status = JobStatus.DEAD
+            job.finished_at = now
             job.locked_at = None
+            job.heartbeat_at = None
             job.locked_by = ""
             job.run_at = now
-            job.last_error = (
-                gettext("Lock expired; limit of attempts reached.")
-                if exhausted
-                else gettext("Lock expired; work recovered automatically.")
-            )
+            job.last_error = gettext("Lock expired; limit of attempts reached.")
             job.save(
                 update_fields=[
                     "status",
                     "finished_at",
                     "locked_at",
+                    "heartbeat_at",
                     "locked_by",
                     "run_at",
                     "last_error",
                     "updated_at",
                 ]
             )
-            recovered += 1
-        return recovered
+        return len(stale)
 
     @classmethod
-    def claim(cls, worker_id: str) -> BackgroundJob | None:
+    def claim(cls, worker_id: str, *, queues: Sequence[str] | None = None) -> BackgroundJob | None:
         with transaction.atomic():
             queryset = cls.objects.filter(
                 status__in=[JobStatus.PENDING, JobStatus.RETRY], run_at__lte=timezone.now()
-            ).order_by("priority", "run_at", "created_at")
+            )
+            if queues:
+                queryset = queryset.filter(queue__in=list(queues))
+            queryset = queryset.order_by("priority", "run_at", "created_at")
             if connection.features.has_select_for_update_skip_locked:
                 queryset = queryset.select_for_update(skip_locked=True)
             else:
@@ -2248,12 +2377,34 @@ class BackgroundJob(ImmutableIdentityModel):
             job = queryset.first()
             if not job:
                 return None
+            now = timezone.now()
             job.status = JobStatus.RUNNING
-            job.locked_at = timezone.now()
+            job.locked_at = now
+            job.heartbeat_at = None
             job.locked_by = worker_id
             job.attempts += 1
-            job.save(update_fields=["status", "locked_at", "locked_by", "attempts", "updated_at"])
+            job.save(
+                update_fields=["status", "locked_at", "heartbeat_at", "locked_by", "attempts", "updated_at"]
+            )
             return job
+
+    def renew_lease(self) -> bool:
+        """Refresh the running attempt heartbeat without mutating claim-time locked_at."""
+        now = timezone.now()
+        updated = (
+            type(self)
+            .objects.filter(
+                pk=self.pk,
+                status=JobStatus.RUNNING,
+                attempts=self.attempts,
+                locked_by=self.locked_by,
+                locked_at=self.locked_at,
+            )
+            .update(heartbeat_at=now, updated_at=now)
+        )
+        if updated:
+            self.heartbeat_at = now
+        return bool(updated)
 
     def _owns_locked_attempt(self) -> bool:
         current = type(self).objects.select_for_update().get(pk=self.pk)
@@ -2276,6 +2427,7 @@ class BackgroundJob(ImmutableIdentityModel):
         self.last_error = ""
         self.finished_at = timezone.now()
         self.locked_at = None
+        self.heartbeat_at = None
         self.locked_by = ""
         self.save(
             update_fields=[
@@ -2284,6 +2436,7 @@ class BackgroundJob(ImmutableIdentityModel):
                 "last_error",
                 "finished_at",
                 "locked_at",
+                "heartbeat_at",
                 "locked_by",
                 "updated_at",
             ]
@@ -2297,6 +2450,7 @@ class BackgroundJob(ImmutableIdentityModel):
 
         self.last_error = redact_secret_text(str(error), marker="[protected]")[:8000]
         self.locked_at = None
+        self.heartbeat_at = None
         self.locked_by = ""
         if self.attempts >= self.max_attempts:
             self.status = JobStatus.DEAD
@@ -2310,6 +2464,7 @@ class BackgroundJob(ImmutableIdentityModel):
                 "status",
                 "last_error",
                 "locked_at",
+                "heartbeat_at",
                 "locked_by",
                 "run_at",
                 "finished_at",
@@ -2412,12 +2567,27 @@ class GovernanceSettings(ImmutableIdentityModel):
                 lock_task_graph()
                 type(self).objects.select_for_update().get(pk=self.pk)
             self.full_clean()
-            return super().save(*args, **kwargs)
+            _monetary_locale_guard.set(None)
+            result = super().save(*args, **kwargs)
+            from . import cache_epochs
+
+            cache_epochs.invalidate("settings")
+            return result
 
     @classmethod
     def load(cls) -> GovernanceSettings:
-        instance, _ = cls.objects.get_or_create(singleton=1)
-        return instance
+        from copy import copy
+
+        from . import cache_epochs
+
+        def _fetch() -> GovernanceSettings:
+            instance, _ = cls.objects.get_or_create(singleton=1)
+            return instance
+
+        copied = copy(cache_epochs.get_or_load("settings", _fetch))
+        if isinstance(copied.alert_days, list):
+            copied.alert_days = list(copied.alert_days)
+        return copied
 
     class Meta:
         # Created by governance; the table keeps its name so identity triggers and data stay intact.

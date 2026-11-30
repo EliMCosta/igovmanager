@@ -18,6 +18,8 @@ from babel.numbers import (
     format_percent,
     get_currency_precision,
 )
+from django.db.models import Sum
+from django.db.models.functions import TruncMonth
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -114,25 +116,39 @@ def month_label(month) -> str:
 
 
 def finance_totals(contract_ids) -> tuple[dict, dict]:
-    """Net ledger totals per contract and net movements per month, in one query.
+    """Net ledger totals per contract and net movements per month, aggregated in SQL.
 
     Reversals subtract from their original entry's type: from its contract total, and from the month
     in which the reversal occurred.
     """
     totals = defaultdict(lambda: dict.fromkeys(FINANCE_KEYS.values(), ZERO))
     months = defaultdict(lambda: dict.fromkeys(("committed", "settled", "paid"), ZERO))
-    entries = FinancialEntry.objects.filter(contract_id__in=list(contract_ids)).values_list(
-        "contract_id", "entry_type", "reversal_of__entry_type", "occurred_on", "amount"
-    )
-    for contract_id, entry_type, original_type, occurred_on, amount in entries:
-        reversal = entry_type == FinancialEntryType.REVERSAL
-        key = FINANCE_KEYS.get(original_type if reversal else entry_type)
-        if key is None:
+    ids = list(contract_ids)
+    if not ids:
+        return totals, months
+    base = FinancialEntry.objects.filter(contract_id__in=ids)
+    for row in (
+        base.values("contract_id", "entry_type", "reversal_of__entry_type")
+        .annotate(total=Sum("amount"))
+        .order_by()
+    ):
+        reversal = row["entry_type"] == FinancialEntryType.REVERSAL
+        key = FINANCE_KEYS.get(row["reversal_of__entry_type"] if reversal else row["entry_type"])
+        if key is None or row["total"] is None:
             continue
-        signed = -amount if reversal else amount
-        totals[contract_id][key] += signed
-        if key != "adjustments":
-            months[occurred_on.replace(day=1)][key] += signed
+        totals[row["contract_id"]][key] += -row["total"] if reversal else row["total"]
+    for row in (
+        base.annotate(month=TruncMonth("occurred_on"))
+        .values("month", "entry_type", "reversal_of__entry_type")
+        .annotate(total=Sum("amount"))
+        .order_by()
+    ):
+        reversal = row["entry_type"] == FinancialEntryType.REVERSAL
+        key = FINANCE_KEYS.get(row["reversal_of__entry_type"] if reversal else row["entry_type"])
+        if key is None or key == "adjustments" or row["total"] is None or row["month"] is None:
+            continue
+        month_date = row["month"].date() if hasattr(row["month"], "date") else row["month"]
+        months[month_date.replace(day=1)][key] += -row["total"] if reversal else row["total"]
     return totals, months
 
 
@@ -732,65 +748,89 @@ def _share(value):
 
 def report_xlsx(report) -> bytes:
     """Overview with pie charts, monthly follow-up with column charts, then one sheet per detail list."""
-    from openpyxl import Workbook
-    from openpyxl.chart import BarChart, PieChart, Reference
-    from openpyxl.chart.label import DataLabelList
-    from openpyxl.chart.series import DataPoint
-    from openpyxl.styles import Alignment, Font, PatternFill
-    from openpyxl.utils import get_column_letter
+    import xlsxwriter
 
     from core.spreadsheets import xlsx_cell
 
-    brand = PatternFill("solid", fgColor="176B61")
-    workbook = Workbook()
+    output = io.BytesIO()
+    workbook = xlsxwriter.Workbook(
+        output,
+        {
+            "in_memory": True,
+            "constant_memory": True,
+            "strings_to_formulas": False,
+            "strings_to_urls": False,
+            "default_date_format": DATE_FORMAT,
+        },
+    )
     digits = get_currency_precision(report["currency"])
     money_format = "#,##0" + ("." + "0" * digits if digits else "")
+    formats: dict[tuple, object] = {}
+
+    def fmt(*, number_format=None, bold=False, size=None, color=None, fill=None, wrap=False):
+        key = (number_format, bold, size, color, fill, wrap)
+        cached = formats.get(key)
+        if cached is not None:
+            return cached
+        props: dict[str, object] = {}
+        if number_format:
+            props["num_format"] = number_format
+        if bold:
+            props["bold"] = True
+        if size:
+            props["font_size"] = size
+        if color:
+            props["font_color"] = f"#{color.lstrip('#')}"
+        if fill:
+            props["bg_color"] = f"#{fill.lstrip('#')}"
+        if wrap:
+            props["text_wrap"] = True
+            props["valign"] = "top"
+        created = workbook.add_format(props) if props else None
+        formats[key] = created
+        return created
 
     def write(sheet, row, column, value, *, number_format=None, bold=False, size=None, color=None, fill=None):
-        cell = sheet.cell(row=row, column=column, value=xlsx_cell(value))
-        if number_format:
-            cell.number_format = number_format
-        if bold or size or color:
-            cell.font = Font(bold=bold, size=size or 11, color=color)
-        if fill:
-            cell.fill = fill
-        return cell
+        cell_format = fmt(number_format=number_format, bold=bold, size=size, color=color, fill=fill)
+        sheet.write(row - 1, column - 1, xlsx_cell(value), cell_format)
+
+    header_format = fmt(bold=True, color="FFFFFF", fill="176B61", wrap=True)
 
     def table(sheet, start, columns, rows, *, totals=None, filters=True):
-        """``columns``: (header, width, getter, number format). Returns the last written row."""
-        for index, (header, width, _, _) in enumerate(columns, start=1):
-            write(sheet, start, index, str(header), bold=True, color="FFFFFF", fill=brand)
-            sheet.cell(row=start, column=index).alignment = Alignment(wrap_text=True, vertical="top")
+        """``columns``: (header, width, getter, number format). Returns the last 1-based written row."""
+        for index, (header, width, _, _) in enumerate(columns):
             if width:
-                sheet.column_dimensions[get_column_letter(index)].width = width
+                sheet.set_column(index, index, width)
+            sheet.write(start - 1, index, xlsx_cell(str(header)), header_format)
+        col_formats = [fmt(number_format=number_format) for _, _, _, number_format in columns]
         line = start
         for row in rows:
             line += 1
-            for index, (_, _, getter, number_format) in enumerate(columns, start=1):
-                write(sheet, line, index, getter(row), number_format=number_format)
+            for index, (_, _, getter, _) in enumerate(columns):
+                sheet.write(line - 1, index, xlsx_cell(getter(row)), col_formats[index])
         if filters and rows:
-            sheet.auto_filter.ref = f"A{start}:{get_column_letter(len(columns))}{line}"
+            sheet.autofilter(start - 1, 0, line - 1, len(columns) - 1)
         if totals is not None:
             line += 1
-            for index, (_, _, getter, number_format) in enumerate(columns, start=1):
-                if index == 1 or number_format:
+            for index, (_, _, getter, number_format) in enumerate(columns):
+                if index == 0 or number_format:
                     write(
                         sheet,
                         line,
-                        index,
-                        gettext("Total") if index == 1 else getter(totals),
+                        index + 1,
+                        gettext("Total") if index == 0 else getter(totals),
                         number_format=number_format,
                         bold=True,
                     )
         return line
 
     def detail_sheet(title, columns, rows, *, totals=None, empty=""):
-        sheet = workbook.create_sheet(_sheet_title(title))
+        sheet = workbook.add_worksheet(_sheet_title(title))
         last = table(sheet, 1, columns, rows, totals=totals)
         if not rows and empty:
             write(sheet, last + 1, 1, empty, color="6B6A65")
-        sheet.freeze_panes = "B2"
-        sheet.print_title_rows = "1:1"
+        sheet.freeze_panes(1, 1)
+        sheet.repeat_rows(0, 0)
         return sheet
 
     def joined(key):
@@ -806,11 +846,11 @@ def report_xlsx(report) -> bytes:
     decision = (gettext("Renewal decision"), 34, lambda row: row["decision_label"], None)
 
     # Overview ------------------------------------------------------------------------------------
-    sheet = workbook.active
-    sheet.title = _sheet_title(gettext("Overview"))
-    sheet.sheet_view.showGridLines = False
-    for letter, width in zip("ABCD", (40, 12, 18, 30), strict=True):
-        sheet.column_dimensions[letter].width = width
+    overview_name = _sheet_title(gettext("Overview"))
+    sheet = workbook.add_worksheet(overview_name)
+    sheet.hide_gridlines(2)
+    for index, width in enumerate((40, 12, 18, 30)):
+        sheet.set_column(index, index, width)
     write(sheet, 1, 1, gettext("Contract management report"), bold=True, size=16, color="176B61")
     write(sheet, 2, 1, gettext("Analysis scope"), bold=True)
     write(sheet, 2, 2, report["scope_label"])
@@ -858,28 +898,28 @@ def report_xlsx(report) -> bytes:
         line = last + (1 if chart_data["note"] else 0)
         if not chart_data["has_pie"]:
             continue
-        pie = PieChart()
-        pie.title = chart_data["title"]
-        pie.height, pie.width = 8, 15.5
-        measure_column = 3 if chart_data["measure"] == "value" else 2
-        pie.add_data(Reference(sheet, min_col=measure_column, min_row=header + 1, max_row=last))
-        pie.set_categories(Reference(sheet, min_col=1, min_row=header + 1, max_row=last))
-        series = pie.series[0]
-        for index, item in enumerate(chart_data["slices"]):
-            point = DataPoint(idx=index)
-            point.graphicalProperties.solidFill = item["color"][1:]
-            point.graphicalProperties.line.solidFill = "FFFFFF"
-            series.dPt.append(point)
-        pie.dataLabels = DataLabelList()
-        pie.dataLabels.showPercent = True
-        for flag in ("showVal", "showCatName", "showSerName", "showLegendKey"):
-            setattr(pie.dataLabels, flag, False)
-        pie.legend.position = "r"
-        sheet.add_chart(pie, f"{'F' if position % 2 == 0 else 'O'}{2 + (position // 2) * 17}")
+        pie = workbook.add_chart({"type": "pie"})
+        pie.set_title({"name": str(chart_data["title"])})
+        pie.set_size({"width": 586, "height": 302})
+        measure_col = 2 if chart_data["measure"] == "value" else 1
+        pie.add_series(
+            {
+                "categories": [overview_name, header, 0, last - 1, 0],
+                "values": [overview_name, header, measure_col, last - 1, measure_col],
+                "points": [
+                    {"fill": {"color": item["color"]}, "border": {"color": "#FFFFFF"}}
+                    for item in chart_data["slices"]
+                ],
+                "data_labels": {"percentage": True},
+            }
+        )
+        pie.set_legend({"position": "right"})
+        sheet.insert_chart(f"{'F' if position % 2 == 0 else 'O'}{2 + (position // 2) * 17}", pie)
 
     # Monthly follow-up -------------------------------------------------------------------------------
-    sheet = workbook.create_sheet(_sheet_title(gettext("Monthly follow-up")))
-    sheet.sheet_view.showGridLines = False
+    monthly_name = _sheet_title(gettext("Monthly follow-up"))
+    sheet = workbook.add_worksheet(monthly_name)
+    sheet.hide_gridlines(2)
     write(
         sheet,
         1,
@@ -900,13 +940,19 @@ def report_xlsx(report) -> bytes:
         report["expiry_months"],
         filters=False,
     )
-    chart = BarChart()
-    chart.type, chart.title, chart.legend = "col", gettext("Contract ends by month"), None
-    chart.height, chart.width = 7.5, 16
-    chart.add_data(Reference(sheet, min_col=2, min_row=2, max_row=last), titles_from_data=True)
-    chart.set_categories(Reference(sheet, min_col=1, min_row=3, max_row=last))
-    chart.series[0].graphicalProperties.solidFill = SERIES[0][1:]
-    sheet.add_chart(chart, "F2")
+    chart = workbook.add_chart({"type": "column"})
+    chart.set_title({"name": str(gettext("Contract ends by month"))})
+    chart.set_legend({"none": True})
+    chart.set_size({"width": 604, "height": 284})
+    chart.add_series(
+        {
+            "name": [monthly_name, 1, 1],
+            "categories": [monthly_name, 2, 0, last - 1, 0],
+            "values": [monthly_name, 2, 1, last - 1, 1],
+            "fill": {"color": SERIES[0]},
+        }
+    )
+    sheet.insert_chart("F2", chart)
     start = last + 3
     write(
         sheet,
@@ -927,17 +973,20 @@ def report_xlsx(report) -> bytes:
         report["finance_months"],
         filters=False,
     )
-    chart = BarChart()
-    chart.type, chart.title = "col", gettext("Financial movements by month")
-    chart.height, chart.width = 7.5, 16
-    chart.add_data(
-        Reference(sheet, min_col=2, max_col=4, min_row=start + 1, max_row=last), titles_from_data=True
-    )
-    chart.set_categories(Reference(sheet, min_col=1, min_row=start + 2, max_row=last))
-    for series, (_, _, color) in zip(chart.series, MONTH_SERIES, strict=True):
-        series.graphicalProperties.solidFill = color[1:]
-    chart.legend.position = "b"
-    sheet.add_chart(chart, f"F{start}")
+    chart = workbook.add_chart({"type": "column"})
+    chart.set_title({"name": str(gettext("Financial movements by month"))})
+    chart.set_size({"width": 604, "height": 284})
+    for col_offset, (_, _, color) in enumerate(MONTH_SERIES, start=1):
+        chart.add_series(
+            {
+                "name": [monthly_name, start, col_offset],
+                "categories": [monthly_name, start + 1, 0, last - 1, 0],
+                "values": [monthly_name, start + 1, col_offset, last - 1, col_offset],
+                "fill": {"color": color},
+            }
+        )
+    chart.set_legend({"position": "bottom"})
+    sheet.insert_chart(f"F{start}", chart)
 
     # Detail sheets ---------------------------------------------------------------------------------------
     detail_sheet(
@@ -1073,11 +1122,9 @@ def report_xlsx(report) -> bytes:
         empty=gettext("No contract closed in the last %(days)s days.")
         % {"days": report["recently_closed_days"]},
     )
-    for sheet in workbook.worksheets:
-        sheet.page_setup.orientation = "landscape"
-        sheet.page_setup.fitToWidth, sheet.page_setup.fitToHeight = 1, 0
-        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    for sheet in workbook.worksheets():
+        sheet.set_landscape()
+        sheet.fit_to_pages(1, 0)
 
-    output = io.BytesIO()
-    workbook.save(output)
+    workbook.close()
     return output.getvalue()

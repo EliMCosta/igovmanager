@@ -370,7 +370,13 @@ def _deliver_django(config, email, *, connection=None) -> DeliveryResult:
     return DeliveryResult(sent=sent)
 
 
-def _deliver_rest_api(config: EmailServiceConfiguration, email: TransactionalEmail) -> DeliveryResult:
+def _deliver_rest_api(
+    config: EmailServiceConfiguration,
+    email: TransactionalEmail,
+    *,
+    http_client: httpx.Client | None = None,
+    resolved_addresses: dict[str, str] | None = None,
+) -> DeliveryResult:
     endpoint, headers, body, content_type = build_rest_api_request(config, email)
     allowed = getattr(settings, "EMAIL_API_ALLOWED_ORIGINS", set())
     private = getattr(settings, "EMAIL_API_ALLOWED_PRIVATE_ORIGINS", set())
@@ -378,70 +384,85 @@ def _deliver_rest_api(config: EmailServiceConfiguration, email: TransactionalEma
         config.api_provider == EmailApiProvider.GENERIC and not settings.DEBUG
     )
     try:
-        address = resolve_https_destination(
-            endpoint,
-            allowed=allowed,
-            private=private,
-            require_allowlist=require_allowlist,
-        )
+        if resolved_addresses is not None and endpoint in resolved_addresses:
+            address = resolved_addresses[endpoint]
+        else:
+            address = resolve_https_destination(
+                endpoint,
+                allowed=allowed,
+                private=private,
+                require_allowlist=require_allowlist,
+            )
+            if resolved_addresses is not None:
+                resolved_addresses[endpoint] = address
     except ValidationError as exc:
         raise EmailDeliveryError("; ".join(exc.messages), permanent=False) from exc
-
-    ca_bundle = getattr(settings, "EMAIL_API_CA_BUNDLE", "") or None
-    try:
-        ssl_context = ssl.create_default_context(cafile=ca_bundle)
-    except (ssl.SSLError, OSError) as exc:
-        raise EmailDeliveryError(
-            gettext("Invalid TLS CA bundle configuration for the e-mail API."), permanent=False
-        ) from exc
 
     pinned_url, host_headers, extensions = pinned_request(endpoint, address)
     request_headers = {**headers, **host_headers, "Content-Type": content_type}
 
-    try:
-        with httpx.Client(
+    owned_client: httpx.Client | None = None
+    if http_client is None:
+        ca_bundle = getattr(settings, "EMAIL_API_CA_BUNDLE", "") or None
+        try:
+            ssl_context = ssl.create_default_context(cafile=ca_bundle)
+        except (ssl.SSLError, OSError) as exc:
+            raise EmailDeliveryError(
+                gettext("Invalid TLS CA bundle configuration for the e-mail API."), permanent=False
+            ) from exc
+        owned_client = httpx.Client(
             timeout=int(config.timeout_seconds),
             verify=ssl_context,
             follow_redirects=False,
             trust_env=False,
-        ) as client:
-            with client.stream(
-                "POST",
-                pinned_url,
-                content=body,
-                headers=request_headers,
-                extensions=extensions,
-            ) as response:
-                declared = response.headers.get("Content-Length", "")
-                if declared:
-                    try:
-                        if int(declared) > MAX_EMAIL_API_RESPONSE_BYTES:
-                            raise EmailDeliveryError(
-                                gettext("The e-mail API response exceeded the maximum allowed size.")
-                            )
-                    except ValueError as exc:
-                        raise EmailDeliveryError(
-                            gettext("The e-mail API returned an invalid Content-Length header.")
-                        ) from exc
-                chunks: list[bytes] = []
-                total = 0
-                for chunk in response.iter_bytes():
-                    total += len(chunk)
-                    if total > MAX_EMAIL_API_RESPONSE_BYTES:
+        )
+        active_client = owned_client
+    else:
+        active_client = http_client
+
+    try:
+        with active_client.stream(
+            "POST",
+            pinned_url,
+            content=body,
+            headers=request_headers,
+            extensions=extensions,
+        ) as response:
+            declared = response.headers.get("Content-Length", "")
+            if declared:
+                try:
+                    if int(declared) > MAX_EMAIL_API_RESPONSE_BYTES:
                         raise EmailDeliveryError(
                             gettext("The e-mail API response exceeded the maximum allowed size.")
                         )
-                    chunks.append(chunk)
-                status_code = response.status_code
-                raw_body = b"".join(chunks)
+                except ValueError as exc:
+                    raise EmailDeliveryError(
+                        gettext("The e-mail API returned an invalid Content-Length header.")
+                    ) from exc
+            chunks: list[bytes] = []
+            total = 0
+            for chunk in response.iter_bytes():
+                total += len(chunk)
+                if total > MAX_EMAIL_API_RESPONSE_BYTES:
+                    raise EmailDeliveryError(
+                        gettext("The e-mail API response exceeded the maximum allowed size.")
+                    )
+                chunks.append(chunk)
+            status_code = response.status_code
+            raw_body = b"".join(chunks)
     except EmailDeliveryError:
         raise
     except httpx.HTTPError as exc:
+        if resolved_addresses is not None:
+            resolved_addresses.pop(endpoint, None)
         raise EmailDeliveryError(
             gettext("Could not reach the e-mail API: %(error)s")
             % {"error": _sanitize_email_error(config, str(exc))[:300]},
             permanent=False,
         ) from exc
+    finally:
+        if owned_client is not None and hasattr(owned_client, "close"):
+            owned_client.close()
 
     if 200 <= status_code < 300:
         return DeliveryResult(sent=1, provider_message_id=_extract_provider_message_id(raw_body))
@@ -459,6 +480,92 @@ def _deliver_rest_api(config: EmailServiceConfiguration, email: TransactionalEma
         permanent=status_code in PERMANENT_HTTP_STATUSES,
         status_code=status_code,
     )
+
+
+class EmailBatchTransport:
+    """Reuse one SMTP or HTTPS connection across a batch of transactional e-mails."""
+
+    def __init__(self, config: EmailServiceConfiguration) -> None:
+        self.config = config
+        self._smtp_connection: SmtpEmailBackend | None = None
+        self._http_client: httpx.Client | None = None
+        self._resolved_addresses: dict[str, str] = {}
+
+    def __enter__(self) -> EmailBatchTransport:
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._smtp_connection is not None:
+            try:
+                self._smtp_connection.close()
+            except Exception:
+                pass
+            finally:
+                self._smtp_connection = None
+        if self._http_client is not None:
+            try:
+                self._http_client.close()
+            finally:
+                self._http_client = None
+
+    def send(self, email: TransactionalEmail) -> DeliveryResult:
+        if self.config.transport == EmailTransport.DISABLED:
+            return DeliveryResult(
+                sent=0,
+                skipped=True,
+                reason=gettext("E-mail delivery is disabled by the administrator."),
+            )
+        if self.config.transport == EmailTransport.ENVIRONMENT:
+            return _deliver_django(self.config, email)
+        if self.config.transport == EmailTransport.SMTP:
+            if self._smtp_connection is None:
+                self._smtp_connection = _smtp_backend(self.config)
+                try:
+                    self._smtp_connection.open()
+                except (SMTPException, OSError, ssl.SSLError) as exc:
+                    try:
+                        self._smtp_connection.close()
+                    except Exception:
+                        pass
+                    self._smtp_connection = None
+                    raise EmailDeliveryError(
+                        _sanitize_email_error(self.config, str(exc)), permanent=False
+                    ) from exc
+            try:
+                return _deliver_django(self.config, email, connection=self._smtp_connection)
+            except EmailDeliveryError:
+                if self._smtp_connection is not None:
+                    try:
+                        self._smtp_connection.close()
+                    except Exception:
+                        pass
+                    self._smtp_connection = None
+                raise
+        if self.config.transport == EmailTransport.REST_API:
+            if self._http_client is None:
+                ca_bundle = getattr(settings, "EMAIL_API_CA_BUNDLE", "") or None
+                try:
+                    ssl_context = ssl.create_default_context(cafile=ca_bundle)
+                except (ssl.SSLError, OSError) as exc:
+                    raise EmailDeliveryError(
+                        gettext("Invalid TLS CA bundle configuration for the e-mail API."), permanent=False
+                    ) from exc
+                self._http_client = httpx.Client(
+                    timeout=int(self.config.timeout_seconds),
+                    verify=ssl_context,
+                    follow_redirects=False,
+                    trust_env=False,
+                )
+            return _deliver_rest_api(
+                self.config,
+                email,
+                http_client=self._http_client,
+                resolved_addresses=self._resolved_addresses,
+            )
+        raise EmailDeliveryError(gettext("Unsupported e-mail transport configuration."))
 
 
 def deliver_email(

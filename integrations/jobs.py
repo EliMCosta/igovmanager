@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import time
+from contextlib import nullcontext
 from datetime import timedelta
 
 from django.conf import settings
@@ -143,71 +144,81 @@ def sync_connection(payload: dict) -> dict:
                 start = 0
                 legacy_counter = getattr(read_client, "legacy", read_client)
                 try:
-                    while True:
-                        _verify_sync_lease()
-                        if time.monotonic() >= deadline:
-                            raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
-                        has_cached = isinstance(read_client, BaseGLPIClient) and read_client._has_cached_list(
-                            item_type, list_options.get("modified_since")
-                        )
-                        if not has_cached and pages >= settings.GLPI_SYNC_MAX_PAGES:
-                            raise GLPIError(gettext("GLPI synchronization exceeded the page limit."))
-                        call_options = dict(list_options)
-                        if isinstance(read_client, BaseGLPIClient):
-                            call_options.update(
-                                deadline=deadline,
-                                max_pages=settings.GLPI_SYNC_MAX_PAGES - pages,
-                                max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
-                            )
-                        fetched_before = (
-                            read_client.pages_fetched if isinstance(read_client, BaseGLPIClient) else None
-                        )
-                        failed_list = False
-                        try:
-                            items = read_client.list(item_type, start=start, limit=200, **call_options)
-                        except Exception:
-                            failed_list = True
-                            raise
-                        finally:
-                            fetched_after = (
+                    cache_ctx = (
+                        read_client.preserve_list_cache()
+                        if isinstance(read_client, BaseGLPIClient)
+                        else nullcontext()
+                    )
+                    with cache_ctx:
+                        while True:
+                            _verify_sync_lease()
+                            if time.monotonic() >= deadline:
+                                raise GLPIError(gettext("GLPI synchronization exceeded the total deadline."))
+                            has_cached = isinstance(
+                                read_client, BaseGLPIClient
+                            ) and read_client._has_cached_list(item_type, list_options.get("modified_since"))
+                            if not has_cached and pages >= settings.GLPI_SYNC_MAX_PAGES:
+                                raise GLPIError(gettext("GLPI synchronization exceeded the page limit."))
+                            call_options = dict(list_options)
+                            if isinstance(read_client, BaseGLPIClient):
+                                call_options.update(
+                                    deadline=deadline,
+                                    max_pages=settings.GLPI_SYNC_MAX_PAGES - pages,
+                                    max_items=settings.GLPI_SYNC_MAX_ITEMS - attempted,
+                                )
+                            fetched_before = (
                                 read_client.pages_fetched if isinstance(read_client, BaseGLPIClient) else None
                             )
-                            if isinstance(fetched_before, int) and isinstance(fetched_after, int):
-                                delta = fetched_after - fetched_before
-                                pages += max(1, delta) if failed_list and not has_cached else delta
-                            else:
-                                pages += 1
-                        fingerprint = (
-                            item_type,
-                            tuple("" if item.get("id") is None else str(item.get("id")) for item in items),
-                        )
-                        if items and fingerprint in seen_pages:
-                            raise GLPIError(
-                                gettext("The GLPI pagination of {value0} did not advance.").format(
-                                    value0=f"{item_type}"
+                            failed_list = False
+                            try:
+                                items = read_client.list(item_type, start=start, limit=200, **call_options)
+                            except Exception:
+                                failed_list = True
+                                raise
+                            finally:
+                                fetched_after = (
+                                    read_client.pages_fetched
+                                    if isinstance(read_client, BaseGLPIClient)
+                                    else None
                                 )
+                                if isinstance(fetched_before, int) and isinstance(fetched_after, int):
+                                    delta = fetched_after - fetched_before
+                                    pages += max(1, delta) if failed_list and not has_cached else delta
+                                else:
+                                    pages += 1
+                            fingerprint = (
+                                item_type,
+                                tuple(
+                                    "" if item.get("id") is None else str(item.get("id")) for item in items
+                                ),
                             )
-                        seen_pages.add(fingerprint)
-                        if attempted + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
-                            raise GLPIError(
-                                gettext("GLPI synchronization exceeded the total limit of items.")
-                            )
-                        if item_type == "Supplier":
-                            glpi_suppliers.extend(items)
-                        for item in items:
-                            external_id = _normalize_external_id(item.get("id"))
-                            if external_id:
-                                seen_ids.add(external_id)
-                            attempted += 1
-                            if _sync_item(
-                                connection, client, entity_type, item_type, external_id, item, read_client
-                            ):
-                                processed += 1
-                            else:
-                                failed += 1
-                        if len(items) < 200:
-                            break
-                        start += len(items)
+                            if items and fingerprint in seen_pages:
+                                raise GLPIError(
+                                    gettext("The GLPI pagination of {value0} did not advance.").format(
+                                        value0=f"{item_type}"
+                                    )
+                                )
+                            seen_pages.add(fingerprint)
+                            if attempted + len(items) > settings.GLPI_SYNC_MAX_ITEMS:
+                                raise GLPIError(
+                                    gettext("GLPI synchronization exceeded the total limit of items.")
+                                )
+                            if item_type == "Supplier":
+                                glpi_suppliers.extend(items)
+                            for item in items:
+                                external_id = _normalize_external_id(item.get("id"))
+                                if external_id:
+                                    seen_ids.add(external_id)
+                                attempted += 1
+                                if _sync_item(
+                                    connection, client, entity_type, item_type, external_id, item, read_client
+                                ):
+                                    processed += 1
+                                else:
+                                    failed += 1
+                            if len(items) < 200:
+                                break
+                            start += len(items)
                     if operational:
                         # Failed records older than the watermark are not listed again: retry them directly.
                         for external_id in ExternalMapping.objects.filter(

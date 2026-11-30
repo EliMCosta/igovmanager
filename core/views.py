@@ -8,6 +8,7 @@ from django.contrib.auth import logout as auth_logout
 from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.hashers import check_password, make_password
 from django.core.exceptions import NON_FIELD_ERRORS, ImproperlyConfigured, PermissionDenied, ValidationError
 from django.db import transaction
 from django.forms.utils import ErrorDict
@@ -115,20 +116,45 @@ def password_change(request: HttpRequest) -> HttpResponse:
     submitting = request.method == "POST"
     if submitting:
         request.exception_reporter_filter = PasswordExceptionReporterFilter()
-    with transaction.atomic():
-        user = lock_user(request.user.pk) if submitting else request.user
-        if not can_change_local_password(user):
-            raise PermissionDenied(gettext("Password changes are only available for local accounts."))
-        identity = getattr(user, "identity_metadata", None)
-        forced = bool(identity and identity.must_change_password)
-        form = LocalPasswordChangeForm(user=user, data=request.POST if submitting else None)
-        throttled = False
-        if submitting:
+    user = request.user
+    if not can_change_local_password(user):
+        raise PermissionDenied(gettext("Password changes are only available for local accounts."))
+    identity = getattr(user, "identity_metadata", None)
+    forced = bool(identity and identity.must_change_password)
+    form = LocalPasswordChangeForm(user=user, data=request.POST if submitting else None)
+    throttled = False
+    if submitting:
+        try:
+            check_authentication_throttle(request, user.get_username())
+        except ValidationError as exc:
+            throttled = True
+            # add_error() on the bound form would run full_clean() and check the password anyway.
+            form = LocalPasswordChangeForm(user=user)
+            form._errors = ErrorDict(
+                {NON_FIELD_ERRORS: form.error_class(exc.messages, error_class="nonfield")}
+            )
+            security_event(
+                "AUTHENTICATION_THROTTLED",
+                request=request,
+                reason="password_change_throttled",
+                status=429,
+                actor=user,
+            )
+    # Run Argon2id verification and new-password hashing outside the global user/audit lock.
+    initial_password = user.password if submitting else None
+    if submitting and not throttled and form.is_valid():
+        raw_old_password = form.cleaned_data["old_password"]
+        hashed_new_password = make_password(form.cleaned_data["new_password1"])
+        with transaction.atomic():
+            user = lock_user(request.user.pk)
+            if not can_change_local_password(user):
+                raise PermissionDenied(gettext("Password changes are only available for local accounts."))
+            identity = getattr(user, "identity_metadata", None)
+            forced = bool(identity and identity.must_change_password)
             try:
                 check_authentication_throttle(request, user.get_username())
             except ValidationError as exc:
                 throttled = True
-                # add_error() on the bound form would run full_clean() and check the password anyway.
                 form = LocalPasswordChangeForm(user=user)
                 form._errors = ErrorDict(
                     {NON_FIELD_ERRORS: form.error_class(exc.messages, error_class="nonfield")}
@@ -140,41 +166,45 @@ def password_change(request: HttpRequest) -> HttpResponse:
                     status=429,
                     actor=user,
                 )
-        if submitting and not throttled and form.is_valid():
-            form.save()
-            clear_authentication_throttle(request, user.get_username())
-            AccessToken.objects.active().filter(user=user, kind=AccessTokenKind.MCP).update(
-                revoked_at=timezone.now()
-            )
-            if forced:
-                identity.must_change_password = False
-                identity.save(update_fields=["must_change_password", "updated_at"])
-            AuditEvent.append(
-                action="settings.user.password_changed",
-                object_type="auth.user",
-                object_id=str(user.pk),
-                actor=user,
-                source="WEB",
-                request_id=getattr(request, "request_id", None),
-                metadata={"username": user.get_username(), "forced": forced},
-            )
-            request.user = user
-            if isinstance(getattr(request, "_identity_security", None), dict):
-                request._identity_security["must_change_password"] = False
-            update_session_auth_hash(request, user)
-            messages.success(request, gettext("Password updated."))
-            if forced:
-                return redirect(_password_change_success_url(request))
-            return redirect("management:my-access")
-        if submitting and not throttled and "old_password" in form.errors:
-            record_authentication_failure(request, user.get_username())
-            security_event(
-                "AUTHENTICATION_FAILED",
-                request=request,
-                reason="password_change_invalid_password",
-                status=400,
-                actor=user,
-            )
+            else:
+                if user.password != initial_password and not check_password(raw_old_password, user.password):
+                    form.add_error("old_password", form.error_messages["password_incorrect"])
+                else:
+                    user.password = hashed_new_password
+                    user.save(update_fields=["password"])
+                    clear_authentication_throttle(request, user.get_username())
+                    AccessToken.objects.active().filter(user=user, kind=AccessTokenKind.MCP).update(
+                        revoked_at=timezone.now()
+                    )
+                    if forced:
+                        identity.must_change_password = False
+                        identity.save(update_fields=["must_change_password", "updated_at"])
+                    AuditEvent.append(
+                        action="settings.user.password_changed",
+                        object_type="auth.user",
+                        object_id=str(user.pk),
+                        actor=user,
+                        source="WEB",
+                        request_id=getattr(request, "request_id", None),
+                        metadata={"username": user.get_username(), "forced": forced},
+                    )
+                    request.user = user
+                    if isinstance(getattr(request, "_identity_security", None), dict):
+                        request._identity_security["must_change_password"] = False
+                    update_session_auth_hash(request, user)
+                    messages.success(request, gettext("Password updated."))
+                    if forced:
+                        return redirect(_password_change_success_url(request))
+                    return redirect("management:my-access")
+    if submitting and not throttled and "old_password" in form.errors:
+        record_authentication_failure(request, user.get_username())
+        security_event(
+            "AUTHENTICATION_FAILED",
+            request=request,
+            reason="password_change_invalid_password",
+            status=400,
+            actor=user,
+        )
 
     template = "registration/password_change.html" if forced else "management/password_change.html"
     return render(request, template, {"form": form, "forced": forced})

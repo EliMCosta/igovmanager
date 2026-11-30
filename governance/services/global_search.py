@@ -576,9 +576,9 @@ def _search_records(request, query: str) -> list[dict]:
     availability = availability_for_request(request)
     results, mirrors = [], []
     for provider in PROVIDERS:
-        if not can_read_navigation(request.user, provider.read_key):
-            continue
-        if not availability.allows(html_requirements(*provider.list_route)):
+        if not can_read_navigation(request.user, provider.read_key) or not availability.allows(
+            html_requirements(*provider.list_route)
+        ):
             continue
         # Each record shows the icon of the menu entry that lists it.
         icon_key = {

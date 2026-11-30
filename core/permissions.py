@@ -70,10 +70,18 @@ def unit_tree_scope():
 
 def unit_tree() -> UnitTree:
     # ponytail: one full read of the unit table per scope; recursive CTE if units reach the thousands.
+    from . import cache_epochs
+
     state = _unit_tree.get()
     if state is not None and state["tree"] is not None:
         return state["tree"]
-    tree = UnitTree(OrganizationUnit.objects.values_list("pk", "parent_id"))
+    if state is not None and state["live"]:
+        tree = UnitTree(OrganizationUnit.objects.values_list("pk", "parent_id"))
+    else:
+        tree = cache_epochs.get_or_load(
+            "units",
+            lambda: UnitTree(OrganizationUnit.objects.values_list("pk", "parent_id")),
+        )
     if state is not None and not state["live"]:
         state["tree"] = tree
     return tree
@@ -82,6 +90,10 @@ def unit_tree() -> UnitTree:
 @contextmanager
 def read_capability_snapshot(user, *, enabled=True):
     """Reuse grants during one read request; service writes always read live state."""
+    current = _read_capability_snapshot.get()
+    if enabled and user.is_authenticated and current is not None and current["user_id"] == user.pk:
+        yield
+        return
     token = _read_capability_snapshot.set(
         {"user_id": user.pk, "grants": None} if enabled and user.is_authenticated else None
     )
@@ -92,6 +104,14 @@ def read_capability_snapshot(user, *, enabled=True):
 
 
 def invalidate_capability_snapshot(instance):
+    if instance._meta.label_lower == "core.organizationunit":
+        from . import cache_epochs
+
+        cache_epochs.invalidate("units")
+    elif instance._meta.label_lower == "core.governancesettings":
+        from . import cache_epochs
+
+        cache_epochs.invalidate("settings")
     tree = _unit_tree.get()
     if tree is not None and instance._meta.label_lower == "core.organizationunit":
         # A changed unit may still roll back: read the tree live until the scope ends.
@@ -110,15 +130,28 @@ def invalidate_capability_snapshot(instance):
 def _load_snapshot_grants(snapshot, user, capabilities):
     if snapshot["grants"] is None:
         snapshot["decisions"] = {}
+        rows = list(
+            RoleAssignment.objects.filter(user=user, role__active=True)
+            .values_list("role_id", "unit_id", "role__capabilities__code")
+            .distinct()
+        )
         grants = {}
-        for role, unit, code in RoleAssignment.objects.filter(user=user, role__active=True).values_list(
-            "role_id", "unit_id", "role__capabilities__code"
-        ):
+        for role, unit, code in rows:
             if code and not (role == Role.ADMIN and not is_configuration_capability(code)):
                 scope = str(unit) if unit is not None else ""
                 grants.setdefault(code, set()).add(scope)
+        snapshot["rows"] = rows
         snapshot["grants"] = grants
     return snapshot["grants"]
+
+
+def read_snapshot_assignment_rows(user) -> list[tuple] | None:
+    """Return cached (role_id, unit_id, capability_code) rows if a read capability snapshot is active."""
+    snapshot = _active_snapshot(user)
+    if snapshot is None:
+        return None
+    _load_snapshot_grants(snapshot, user, ())
+    return snapshot.get("rows")
 
 
 def _active_snapshot(user):
@@ -460,9 +493,13 @@ class CapabilityGrants:
         if not user.is_authenticated:
             return
         if rows is None:
-            rows = RoleAssignment.objects.filter(user=user, role__active=True).values_list(
-                "role_id", "unit_id", "role__capabilities__code"
-            )
+            snapshot_rows = read_snapshot_assignment_rows(user)
+            if snapshot_rows is not None:
+                rows = snapshot_rows
+            else:
+                rows = RoleAssignment.objects.filter(user=user, role__active=True).values_list(
+                    "role_id", "unit_id", "role__capabilities__code"
+                )
         for role, unit, code in rows:
             if code:
                 scope = str(unit) if unit is not None else ""

@@ -83,15 +83,15 @@ def _extract_member(archive: tarfile.TarFile, member: tarfile.TarInfo, parts: tu
         return
     destination = staging.joinpath(*parts)
     if member.isdir():
-        destination.mkdir(parents=True, exist_ok=True, mode=0o700)
+        destination.mkdir(parents=True, exist_ok=True, mode=0o750)
         return
-    destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    destination.parent.mkdir(parents=True, exist_ok=True, mode=0o750)
     source = archive.extractfile(member)
     if source is None:
         raise ValueError(f"Could not read {member.name!r}")
     with source, destination.open("xb") as target:
         shutil.copyfileobj(source, target, length=1024 * 1024)
-    os.chmod(destination, 0o600)
+    os.chmod(destination, 0o640)
 
 
 def stage(archive_path: Path, media_root: Path, *, stream=None) -> Path:

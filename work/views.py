@@ -13,12 +13,11 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, OuterRef, Prefetch, Q, Subquery, Sum
 from django.db.models.functions import Coalesce
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.html import format_html
-from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, gettext_noop, ngettext, pgettext, pgettext_lazy
 from django.views.decorators.http import require_POST
@@ -2145,11 +2144,14 @@ def task_attachment_download(request: HttpRequest, pk, attachment_pk) -> HttpRes
         request_id=audit_request_id.get(),
         metadata={"task_id": str(task.pk), "sha256": attachment.sha256},
     )
-    response = FileResponse(attachment.file.open("rb"), content_type="application/octet-stream")
-    response["Content-Disposition"] = content_disposition_header(True, attachment.original_name)
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        attachment.file,
+        filename=attachment.original_name,
+        content_type="application/octet-stream",
+    )
 
 
 @login_required

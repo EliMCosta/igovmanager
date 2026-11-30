@@ -675,7 +675,7 @@ def related_items(item, field, user, cycle):
     return queryset
 
 
-def relation_links(item, user, cycle):
+def relation_links(item, user, cycle, *, m2m_cache: dict[str, list] | None = None):
     links = []
     names = {f.name for f in item._meta.many_to_many}
     for field, route in (
@@ -689,17 +689,26 @@ def relation_links(item, user, cycle):
         ("linked_indicators", "indicator-detail"),
     ):
         if field in names:
+            targets = (
+                m2m_cache[field]
+                if m2m_cache is not None and field in m2m_cache
+                else related_items(item, field, user, cycle)
+            )
             links.extend(
-                (str(target), reverse("management:" + route, args=[target.pk]))
-                for target in related_items(item, field, user, cycle)
+                (str(target), reverse("management:" + route, args=[target.pk])) for target in targets
             )
     if "needs" in names:
+        needs = (
+            m2m_cache["needs"]
+            if m2m_cache is not None and "needs" in m2m_cache
+            else related_items(item, "needs", user, cycle).select_related("campaign")
+        )
         links.extend(
             (
                 str(need),
                 cycle_url(cycle, "needs", foundation=need.campaign.foundation_id) + f"#need-{need.pk}",
             )
-            for need in related_items(item, "needs", user, cycle).select_related("campaign")
+            for need in needs
         )
     return links
 
@@ -847,7 +856,14 @@ def content_groups(key, parent, user, cycle, editable):
                 continue
         field = "foundation" if key in {"preparation", "needs"} else "plan_revision"
         rows = []
+        fk_names = [
+            f.name
+            for f in model._meta.fields
+            if f.is_relation and f.many_to_one and f.name not in {"foundation", "plan_revision"}
+        ]
         items = model.objects.filter(**{field: parent})
+        if fk_names:
+            items = items.select_related(*fk_names)
         if kind == "commitment" and not planning_access.can_view_cycle(user, cycle, restricted=True):
             items = items.exclude(action__visibility="RESTRICTED").exclude(
                 action__annex__visibility="RESTRICTED"
@@ -858,7 +874,8 @@ def content_groups(key, parent, user, cycle, editable):
                 if key == "needs"
                 else items.exclude(template_section__phase="DIAGNOSIS")
             )
-        for item in visible(items, user, cycle):
+        visible_items = list(visible(items, user, cycle))
+        for item in visible_items:
             values = []
             excluded = {
                 "id",
@@ -890,14 +907,20 @@ def content_groups(key, parent, user, cycle, editable):
                 if value is not None and value != "":
                     label = FIELD_LABELS.get(f.name, str(f.verbose_name).capitalize())
                     values.append((label, str(display_value(f, value))))
+            m2m_cache: dict[str, list] = {}
             for f in item._meta.many_to_many:
+                qs = related_items(item, f.name, user, cycle)
+                if f.name == "needs":
+                    qs = qs.select_related("campaign")
+                rel_list = list(qs)
+                m2m_cache[f.name] = rel_list
                 values.append(
                     (
                         FIELD_LABELS.get(f.name, str(f.verbose_name).capitalize()),
-                        ", ".join(str(x) for x in related_items(item, f.name, user, cycle)) or "—",
+                        ", ".join(str(x) for x in rel_list) or "—",
                     )
                 )
-            links = relation_links(item, user, cycle)
+            links = relation_links(item, user, cycle, m2m_cache=m2m_cache)
             if kind == "budget" and item.action_id:
                 values, links = _budget_ledger(item, user, values, links)
             if kind == "budget":
@@ -1810,14 +1833,20 @@ def monitoring_workspace(period, user, *, mine=False):
         )
         rows = []
         exempt = domain.exempt_monitoring_actions(period) if kind == "action" else {}
+        targets = list(monitoring_targets(period, kind, user))
         if kind == "indicator":
             # Indicators measured every N periods (e.g. annual) are not expected in the others.
             not_due = gettext("not due in this period; the indicator is measured less often")
             due = {commitment.pk for commitment in domain.due_indicator_commitments(period)}
-            exempt = {
-                item.pk: not_due for item in monitoring_targets(period, kind, user) if item.pk not in due
-            }
-        for item in monitoring_targets(period, kind, user):
+            exempt = {item.pk: not_due for item in targets if item.pk not in due}
+        owner_ids = {oid for item in targets if (oid := monitoring_owner(item, kind)) is not None}
+        owners_by_id = get_user_model().objects.in_bulk(owner_ids) if owner_ids else {}
+        visible_tasks = None
+        if kind == "action" and targets:
+            from work.permissions import task_queryset_for_user
+
+            visible_tasks = task_queryset_for_user(user)
+        for item in targets:
             update = updates.get(item.pk)
             required = kind in {"objective", "action", "indicator"} and item.pk not in exempt
             pending_count += required and update is None
@@ -1840,7 +1869,12 @@ def monitoring_workspace(period, user, *, mine=False):
                 + str(item.pk)
             )
             url += ("&" if "?" in url else "?") + urlencode(context)
-            evidence = execution_evidence(user, item) if kind == "action" else []
+            action_projects = list(project_references(item, user)) if kind == "action" else []
+            evidence = (
+                execution_evidence(user, item, projects=action_projects, visible_tasks=visible_tasks)
+                if kind == "action"
+                else []
+            )
             rows.append(
                 {
                     "item": item,
@@ -1851,13 +1885,13 @@ def monitoring_workspace(period, user, *, mine=False):
                         if kind == "budget"
                         else str(item)
                     ),
-                    "owner": get_user_model().objects.filter(pk=owner_id).first(),
+                    "owner": owners_by_id.get(owner_id),
                     "update": update,
                     "exempt_reason": exempt.get(item.pk, ""),
                     "official": update if period.state == "APPROVED" else approved_updates.get(item.pk),
                     "editable": editable,
                     "url": url,
-                    "projects": project_references(item, user) if kind == "action" else [],
+                    "projects": action_projects,
                     "delivery_evidence": evidence,
                     "logged_effort": logged_effort(evidence, item.estimated_person_days)
                     if kind == "action"

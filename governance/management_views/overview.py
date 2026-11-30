@@ -188,7 +188,10 @@ def group_overview(request: HttpRequest, section: str) -> HttpResponse:
         and can_access_compliance(request.user)
         and current_availability().route_enabled("compliance:program-list")
     ):
-        context["compliance_dashboard"] = build_compliance_dashboard(request.user)
+        context["compliance_dashboard"] = build_compliance_dashboard(
+            request.user,
+            posture=context.pop("_compliance_posture", None),
+        )
         # Readers keep the details folded; people who work compliance or audit it see them open.
         context["compliance_open"] = any(
             has_action_capability(request.user, capability, action)

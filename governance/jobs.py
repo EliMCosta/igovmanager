@@ -155,40 +155,47 @@ def send_notification_digests(payload: dict) -> dict:
     active_config = EmailServiceConfiguration.load()
     sent = 0
     failures = []
-    for recipient, items in pending.items():
-        ids = [item.pk for item in items]
-        if not recipient.is_active or not recipient.email:
-            Notification.objects.filter(pk__in=ids).update(
-                email_state=EmailState.SKIPPED,
-                email_error=gettext("Inactive user.")
-                if not recipient.is_active
-                else gettext("User without e-mail address."),
-            )
-            continue
-        email = render_digest_email(recipient, items)
-        try:
-            result = deliver_email(email, config=active_config)
-        except EmailDeliveryError as exc:
-            if exc.permanent:
+    from core.email_transport import EmailBatchTransport
+
+    # Preserve test monkeypatching of governance.jobs.deliver_email while pooling real SMTP/REST batches.
+    use_batch = deliver_email.__module__ == "core.email_transport"
+    with EmailBatchTransport(active_config) as batch_transport:
+        for recipient, items in pending.items():
+            ids = [item.pk for item in items]
+            if not recipient.is_active or not recipient.email:
                 Notification.objects.filter(pk__in=ids).update(
-                    email_state=EmailState.FAILED, email_error=str(exc)[:8000]
+                    email_state=EmailState.SKIPPED,
+                    email_error=gettext("Inactive user.")
+                    if not recipient.is_active
+                    else gettext("User without e-mail address."),
                 )
                 continue
-            Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])
-            failures.append(exc)
-            continue
-        except Exception as exc:
-            # Kept for the digest: the job retry (or tomorrow's run) sends them; sent digests are not repeated.
-            Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])
-            failures.append(exc)
-            continue
-        if result.skipped:
-            Notification.objects.filter(pk__in=ids).update(
-                email_state=EmailState.SKIPPED, email_error=result.reason[:8000]
-            )
-            continue
-        Notification.objects.filter(pk__in=ids).update(email_state=EmailState.SENT, email_error="")
-        sent += 1
+            try:
+                email = render_digest_email(recipient, items)
+                result = (
+                    batch_transport.send(email) if use_batch else deliver_email(email, config=active_config)
+                )
+            except EmailDeliveryError as exc:
+                if exc.permanent:
+                    Notification.objects.filter(pk__in=ids).update(
+                        email_state=EmailState.FAILED, email_error=str(exc)[:8000]
+                    )
+                    continue
+                Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])
+                failures.append(exc)
+                continue
+            except Exception as exc:
+                # Kept for the digest: the job retry (or tomorrow's run) sends them; sent digests are not repeated.
+                Notification.objects.filter(pk__in=ids).update(email_error=str(exc)[:8000])
+                failures.append(exc)
+                continue
+            if result.skipped:
+                Notification.objects.filter(pk__in=ids).update(
+                    email_state=EmailState.SKIPPED, email_error=result.reason[:8000]
+                )
+                continue
+            Notification.objects.filter(pk__in=ids).update(email_state=EmailState.SENT, email_error="")
+            sent += 1
     if failures:
         raise RuntimeError(
             ngettext(
@@ -215,7 +222,14 @@ def stage_contract_import(payload: dict) -> dict:
 @job_handler("export.generate")
 def export_generate(payload: dict) -> dict:
     export = generate_export(ExportRequest.objects.get(pk=payload["export_id"]))
-    return {"filename": export.filename, "size": len(export.content or b"")}
+    if export.file:
+        try:
+            size = export.file.size
+        except OSError:
+            size = 0
+    else:
+        size = len(export.legacy_content or b"")
+    return {"filename": export.filename, "size": size}
 
 
 @job_handler("export.purge")

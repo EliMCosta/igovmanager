@@ -233,6 +233,31 @@ def test_backfill_reconstructs_history_and_marks_partial_coverage(document_case,
     assert set(ProcessEvent.objects.values_list("ingestion", flat=True)) == {EventIngestion.BACKFILL}
 
 
+def test_backfill_reconciles_historical_completed_executions(document_case):
+    from io import StringIO
+
+    from django.core.management import call_command
+
+    author, reviewer, release, control, document = document_case
+    revision = _draft_revision(document, release, control, author)
+    submit_revision(revision, author, reviewer)
+    approve_revision(revision, reviewer)
+    execution = _execution(revision)
+    assert execution.state == ExecutionState.COMPLETED
+    ProcessExecution.objects.filter(pk=execution.pk).update(updated_at=timezone.now() - timedelta(days=8))
+    type(revision).objects.filter(pk=revision.pk).update(state="REVIEW")
+
+    preview = StringIO()
+    call_command("backfill_process_events", dry_run=True, stdout=preview)
+    assert "flagged=1" in preview.getvalue()
+    execution.refresh_from_db()
+    assert execution.divergence == ""
+
+    call_command("backfill_process_events", stdout=StringIO())
+    execution.refresh_from_db()
+    assert execution.divergence.startswith("source=REVIEW;observed=COMPLETED")
+
+
 @pytest.mark.parametrize("collect_delete", [False, True])
 @pytest.mark.parametrize("delete_parent", [False, True])
 def test_deleted_draft_is_recovered_from_audit_evidence(

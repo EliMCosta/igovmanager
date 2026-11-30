@@ -20,20 +20,36 @@ import logging
 import math
 import statistics
 from collections import Counter, defaultdict
+from copy import copy, deepcopy
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
+from functools import lru_cache
 from itertools import batched
 from types import SimpleNamespace
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, connection, transaction
-from django.db.models import CharField, Count, Max, Min, Q
+from django.db.models import (
+    Aggregate,
+    CharField,
+    Count,
+    DateTimeField,
+    DurationField,
+    ExpressionWrapper,
+    FloatField,
+    Max,
+    Min,
+    Q,
+    Sum,
+    Value,
+)
 from django.db.models.functions import Cast, Coalesce, TruncMonth
 from django.utils import timezone
 from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
 
+from core import cache_epochs
 from core.models import AuditEvent, BackgroundJob, CapabilityCode
 from core.permissions import (
     apply_active_unit_scope,
@@ -394,12 +410,8 @@ def element_id(node: dict) -> str:
     return f"{prefix}_{node['id']}"
 
 
-def definition_for(process_key: str) -> ProcessDefinition | None:
-    """The definition version in force now; earlier events keep the version they were recorded with.
-
-    An executable process's definitions are written with its instances: the latest, if any."""
-    if process_key.startswith(EXECUTABLE):
-        return ProcessDefinition.objects.filter(key=process_key).order_by("-created_at", "-pk").first()
+@lru_cache(maxsize=64)
+def _catalog_definition_spec(process_key: str) -> tuple[str, int, str, list[dict], str]:
     instrumentation = BY_PROCESS[process_key]
     entry = reference.get(process_key)
     version = reference.catalog()["version"]
@@ -413,13 +425,31 @@ def definition_for(process_key: str) -> ProcessDefinition | None:
             {"nodes": entry.get("nodes", []), "flows": entry.get("flows", []), "steps": steps}, sort_keys=True
         ).encode()
     ).hexdigest()
-    definition, _created = ProcessDefinition.objects.get_or_create(
-        key=process_key,
-        catalog_version=version,
-        mapping_version=instrumentation.mapping_version,
-        defaults={"name": entry["name"], "activities": activities, "digest": digest},
-    )
-    return definition
+    return version, instrumentation.mapping_version, entry["name"], activities, digest
+
+
+def definition_for(process_key: str) -> ProcessDefinition | None:
+    """The definition version in force now; earlier events keep the version they were recorded with.
+
+    An executable process's definitions are written with its instances: the latest, if any."""
+    if process_key.startswith(EXECUTABLE):
+        return ProcessDefinition.objects.filter(key=process_key).order_by("-created_at", "-pk").first()
+    version, mapping_version, name, activities, digest = _catalog_definition_spec(process_key)
+
+    def _load() -> ProcessDefinition:
+        definition, _created = ProcessDefinition.objects.get_or_create(
+            key=process_key,
+            catalog_version=version,
+            mapping_version=mapping_version,
+            defaults={"name": name, "activities": activities, "digest": digest},
+        )
+        return definition
+
+    cached = cache_epochs.get_or_load(f"proc_def:{process_key}:{version}:{mapping_version}", _load)
+    cloned = copy(cached)
+    if isinstance(cloned.activities, list):
+        cloned.activities = deepcopy(cloned.activities)
+    return cloned
 
 
 # Collection -----------------------------------------------------------------
@@ -512,7 +542,8 @@ def _ingest(event: AuditEvent, instrumentation, ingestion: str) -> ProcessEvent 
             )
     except IntegrityError:
         return None
-    rebuild(execution)
+    if not _apply_incremental(execution, recorded, step):
+        rebuild(execution)
     return recorded
 
 
@@ -665,6 +696,76 @@ def replay(events, steps: dict[str, Step]) -> dict:
     return result
 
 
+def _apply_incremental(execution: ProcessExecution, recorded: ProcessEvent, step: Step) -> bool:
+    """O(1) incremental projection for in-order events; returns False to fall back to full rebuild()."""
+    if execution.process_key.startswith(EXECUTABLE) or execution.needs_rebuild or recorded.corrects_id:
+        return False
+    if execution.last_event_at is not None:
+        if recorded.occurred_at < execution.last_event_at:
+            return False
+        if (
+            recorded.occurred_at == execution.last_event_at
+            and ProcessEvent.objects.filter(
+                execution=execution, occurred_at=recorded.occurred_at, pk__gt=recorded.pk
+            ).exists()
+        ):
+            return False
+    try:
+        with transaction.atomic():
+            if execution.first_event_at is None:
+                execution.first_event_at = recorded.occurred_at
+                execution.coverage = ExecutionCoverage.FULL if step.starts else ExecutionCoverage.PARTIAL
+            execution.last_event_at = recorded.occurred_at
+            if step.after_end:
+                execution.save(update_fields=["first_event_at", "last_event_at", "coverage", "updated_at"])
+                return True
+            if step.reassign:
+                ActivityOccurrence.objects.filter(execution=execution, exited_at__isnull=True).update(
+                    responsible_id=recorded.responsible_id
+                )
+                execution.save(update_fields=["first_event_at", "last_event_at", "coverage", "updated_at"])
+                return True
+            if execution.state != ExecutionState.RUNNING:
+                execution.save(update_fields=["first_event_at", "last_event_at", "coverage", "updated_at"])
+                return True
+            if step.starts:
+                execution.started_at = recorded.occurred_at
+            ActivityOccurrence.objects.filter(execution=execution, exited_at__isnull=True).update(
+                exited_at=recorded.occurred_at
+            )
+            execution.rework_count += step.rework
+            execution.withdrawal_count += step.withdrawal
+            if step.end:
+                execution.state = (
+                    ExecutionState.CANCELLED if step.end == "CANCELLED" else ExecutionState.COMPLETED
+                )
+                execution.outcome = step.end
+                execution.path = (getattr(recorded, "attributes", None) or {}).get("path") or step.path
+                execution.ended_at = recorded.occurred_at
+            elif step.to:
+                previous_attempt = (
+                    ActivityOccurrence.objects.filter(execution=execution, activity=step.to).aggregate(
+                        latest=Max("attempt")
+                    )["latest"]
+                    or 0
+                )
+                ActivityOccurrence.objects.create(
+                    execution=execution,
+                    activity=step.to,
+                    attempt=previous_attempt + 1,
+                    entered_at=recorded.occurred_at,
+                    exited_at=None,
+                    responsible_id=recorded.responsible_id,
+                )
+            execution.save()
+        return True
+    except Exception:
+        logger.exception(
+            "Incremental projection failed for execution %s; falling back to rebuild.", execution.pk
+        )
+        return False
+
+
 def rebuild(execution: ProcessExecution) -> None:
     """Rewrite the projection; on failure flag it for the maintenance job instead of failing the operation."""
     if execution.process_key.startswith(EXECUTABLE):
@@ -727,16 +828,24 @@ def rebuild_pending() -> int:
     return count
 
 
-def reconcile(*, batch: int = 500) -> dict:
-    """Compare every projection with its source record; divergences are flagged, never auto-corrected."""
+def reconcile(*, batch: int = 500, full: bool = False) -> dict:
+    """Compare active, divergent, or recently updated projections with their source record."""
     flagged = cleared = 0
+    recent_cutoff = timezone.now() - timedelta(days=7)
     for instrumentation in (item for item in REGISTRY if not getattr(item, "volume", False)):
         last = None
         executions = ProcessExecution.objects.filter(
             subject_type=instrumentation.subject_type, process_key__in=instrumentation.process_keys
         )
+        scoped_executions = (
+            executions
+            if full
+            else executions.filter(
+                Q(state=ExecutionState.RUNNING) | ~Q(divergence="") | Q(updated_at__gte=recent_cutoff)
+            )
+        )
         while True:
-            queryset = executions.order_by("pk")
+            queryset = scoped_executions.order_by("pk")
             if last is not None:
                 queryset = queryset.filter(pk__gt=last)
             chunk = list(queryset.only("pk", "subject_id", "cycle", "state", "divergence")[:batch])
@@ -1419,6 +1528,18 @@ def compute(queryset, measure: str, start: date, end: date, *, target: int | Non
     }
 
 
+class _PgMedianAgeDays(Aggregate):
+    function = "percentile_cont"
+    template = "percentile_cont(0.5) WITHIN GROUP (ORDER BY EXTRACT(EPOCH FROM (%(expressions)s)) / 86400.0)"
+    output_field = FloatField()
+
+
+class _PgMaxAgeDays(Aggregate):
+    function = "MAX"
+    template = "MAX(EXTRACT(EPOCH FROM (%(expressions)s)) / 86400.0)"
+    output_field = FloatField()
+
+
 def summary(
     queryset, start: date, end: date, *, targets: dict | None = None, today: date | None = None
 ) -> dict:
@@ -1431,37 +1552,67 @@ def summary(
         for measure in OperationalMeasure.values
     }
     position = until if end < today else timezone.now()
-    open_at = queryset.filter(
-        Q(started_at__lt=position) | Q(started_at__isnull=True, first_event_at__lt=position)
-    )
-    open_at = open_at.filter(Q(ended_at__isnull=True) | Q(ended_at__gte=position))
-    running = list(
-        queryset.filter(state=ExecutionState.RUNNING).values_list("started_at", "first_event_at", "coverage")
+    open_q = (Q(started_at__lt=position) | Q(started_at__isnull=True, first_event_at__lt=position)) & (
+        Q(ended_at__isnull=True) | Q(ended_at__gte=position)
     )
     now = timezone.now()
-    ages = [days(now - at) for started, first, _coverage in running if (at := started or first) is not None]
+    agg = queryset.aggregate(
+        first=Min("first_event_at"),
+        open_at=Count("pk", filter=open_q),
+        partial=Count("pk", filter=Q(coverage=ExecutionCoverage.PARTIAL)),
+        divergent=Count("pk", filter=~Q(divergence="")),
+        running=Count("pk", filter=Q(state=ExecutionState.RUNNING)),
+        running_partial=Count(
+            "pk", filter=Q(state=ExecutionState.RUNNING, coverage=ExecutionCoverage.PARTIAL)
+        ),
+    )
+    age_median = None
+    age_max = None
+    if agg["running"]:
+        if connection.vendor == "postgresql":
+            age_expr = ExpressionWrapper(
+                Value(now, output_field=DateTimeField()) - Coalesce("started_at", "first_event_at"),
+                output_field=DurationField(),
+            )
+            age_agg = (
+                queryset.filter(state=ExecutionState.RUNNING)
+                .filter(Q(started_at__isnull=False) | Q(first_event_at__isnull=False))
+                .aggregate(age_median=_PgMedianAgeDays(age_expr), age_max=_PgMaxAgeDays(age_expr))
+            )
+            if age_agg["age_median"] is not None:
+                age_median = max(0.0, float(age_agg["age_median"]))
+                age_max = max(0.0, float(age_agg["age_max"]))
+        else:
+            running_times = queryset.filter(state=ExecutionState.RUNNING).values_list(
+                "started_at", "first_event_at"
+            )
+            ages = [
+                max(0.0, days(now - at))
+                for started, first in running_times
+                if (at := started or first) is not None
+            ]
+            age_median = percentile(ages, 0.5)
+            age_max = max(ages) if ages else None
     completed_ids = measures[OperationalMeasure.COMPLETED]["population"]
     withdrawals = (
-        sum(queryset.filter(pk__in=completed_ids).values_list("withdrawal_count", flat=True))
+        (queryset.filter(pk__in=completed_ids).aggregate(total=Sum("withdrawal_count"))["total"] or 0)
         if completed_ids
         else 0
     )
-    coverage = queryset.aggregate(first=Min("first_event_at"))
-    partial = queryset.filter(coverage=ExecutionCoverage.PARTIAL).count()
     return {
         "measures": measures,
-        "open_at": open_at.count(),
+        "open_at": agg["open_at"],
         "open_now": end >= today,
         "open_position": position,
-        "running": len(running),
-        "running_partial": sum(coverage == ExecutionCoverage.PARTIAL for *_x, coverage in running),
-        "age_median": percentile(ages, 0.5),
-        "age_max": max(ages) if ages else None,
+        "running": agg["running"],
+        "running_partial": agg["running_partial"],
+        "age_median": age_median,
+        "age_max": age_max,
         "withdrawals": withdrawals,
-        "observed_since": coverage["first"],
-        "period_before_coverage": coverage["first"] is None or coverage["first"] > since,
-        "partial": partial,
-        "divergent": queryset.exclude(divergence="").count(),
+        "observed_since": agg["first"],
+        "period_before_coverage": agg["first"] is None or agg["first"] > since,
+        "partial": agg["partial"],
+        "divergent": agg["divergent"],
         "overdue": overdue(queryset, targets).count() if targets else None,
     }
 

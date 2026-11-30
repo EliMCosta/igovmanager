@@ -1,7 +1,7 @@
 {% extends "management/base.html" %}
 {% load i18n static igovmanager %}
 {% block title %}{% translate "Steps" %} · {{ process.name }}{% endblock %}
-{% block head_extra %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{% static 'vendor/bpm-viewer.css' %}">{% endblock %}
 {% block content %}
 <header class="page-header content-heading">
   <div class="page-header-main">
@@ -86,4 +86,4 @@
 </section>
 {% endblock %}
 {% block local_navigation %}{% endblock %}
-{% block scripts %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/bpm-viewer.js' %}" defer></script>{% endblock %}

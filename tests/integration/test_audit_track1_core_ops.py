@@ -12,6 +12,7 @@ import ssl
 import tarfile
 import threading
 import time
+from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -282,7 +283,10 @@ def test_c01_glpi_external_id_validation_and_api_root_guard(client):
         net_call.assert_not_called()
 
 
-def test_c02_load_preserves_0700_0600_and_restore_streams_media_over_stdin(tmp_path, monkeypatch):
+@pytest.mark.parametrize("split_workers", [False, True], ids=["legacy", "split"])
+def test_c02_load_preserves_0700_0600_and_restore_streams_media_over_stdin(
+    tmp_path, monkeypatch, split_workers
+):
     monkeypatch.delenv("COMPOSE_PROJECT_NAME", raising=False)
     monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
     env_file = tmp_path / "prod.env"
@@ -292,6 +296,12 @@ def test_c02_load_preserves_0700_0600_and_restore_streams_media_over_stdin(tmp_p
 
     bundle_dir = tmp_path / "staged-recovery"
     manifest = _make_v3_bundle(bundle_dir)
+    if split_workers:
+        app, name = deploy_ops.SPLIT_WORKER_MIGRATION
+        manifest["migrations"] = [{"app": app, "name": name}]
+        manifest["services"] = list(Operations.APP_SERVICES)
+        atomic_json(bundle_dir / "MANIFEST.json", manifest)
+        (bundle_dir / "MANIFEST.json").chmod(0o600)
     loaded_dir, loaded_manifest = ops.load(str(bundle_dir))
     assert loaded_dir == bundle_dir.resolve()
     assert loaded_manifest["image"] == manifest["image"]
@@ -306,7 +316,7 @@ def test_c02_load_preserves_0700_0600_and_restore_streams_media_over_stdin(tmp_p
     validate(Path("-"), media_root, stream=io.BytesIO(archive_bytes))
     staged = stage(Path("-"), media_root, stream=io.BytesIO(archive_bytes))
     assert (staged / "docs/evidence.txt").read_bytes() == b"confidential"
-    assert ((staged / "docs/evidence.txt").stat().st_mode & 0o777) == 0o600
+    assert ((staged / "docs/evidence.txt").stat().st_mode & 0o777) == 0o640
     publish(staged, media_root)
     assert not (media_root / "stale.txt").exists()
     assert (media_root / "docs/evidence.txt").read_bytes() == b"confidential"
@@ -324,7 +334,7 @@ def test_c02_load_preserves_0700_0600_and_restore_streams_media_over_stdin(tmp_p
     ops.env["CONFIRM_RESTORE"] = "c02proj"
     ops.image = manifest["image"]
     ops.run = Mock(return_value=b"[]")
-    ops.psql = Mock(side_effect=["160000", "[]"])
+    ops.psql = Mock(side_effect=["160000", json.dumps(manifest["migrations"])])
     ops.compose = Mock(return_value=b"999999999")
     ops.stop = Mock()
     ops.start = Mock()
@@ -346,6 +356,9 @@ def test_c02_load_preserves_0700_0600_and_restore_streams_media_over_stdin(tmp_p
     ops.app = Mock(side_effect=fake_app)
     ops.restore(str(bundle_dir))
     assert streamed_calls == ["--validate", "--stage"]
+    ops.compose.assert_any_call("run", "--rm", "--no-deps", "-T", "media-init")
+    expected_services = Operations.APP_SERVICES if split_workers else Operations.LEGACY_APP_SERVICES
+    ops.start.assert_called_once_with(list(expected_services))
 
 
 @pytest.mark.django_db
@@ -853,7 +866,8 @@ def test_c09_outbound_idna_ipv4_mapped_stripped_settings_and_production_check(mo
         call_command("production_check", "--offline")
 
 
-def test_c10_drill_stops_postgres_container_in_finally_keeping_volumes(tmp_path, monkeypatch):
+@pytest.mark.parametrize("app_stop_fails", [False, True])
+def test_c10_drill_stops_postgres_container_in_finally_keeping_volumes(tmp_path, monkeypatch, app_stop_fails):
     prod_backups = tmp_path / "prod-backups"
     drill_backups = tmp_path / "drill-backups"
     bundle_dir = prod_backups / "sets" / "20261112T000000000000Z-abcdef"
@@ -899,24 +913,29 @@ def test_c10_drill_stops_postgres_container_in_finally_keeping_volumes(tmp_path,
     ).encode()
 
     target_compose_calls = []
+    stop_app = ("stop", "proxy", "worker-realtime", "worker-heavy", "scheduler", "web", "pgbouncer")
 
     def fake_compose(self, *args, **kwargs):
         if self.project == "govtic-drill":
             target_compose_calls.append(args)
             if args == ("config",):
                 return drill_config
+            if app_stop_fails and args == stop_app:
+                raise RuntimeError("Application stop failed")
         return b""
 
     with (
         patch.object(Operations, "compose", fake_compose),
         patch.object(Operations, "wait_healthy"),
         patch.object(Operations, "restore"),
+        patch.object(Operations, "inspect", return_value=None),
         patch.object(Operations, "app", return_value=b""),
+        pytest.raises(RuntimeError, match="Application stop failed") if app_stop_fails else nullcontext(),
     ):
         ops = Operations(prod_env)
         ops.drill()
 
-    assert ("stop", "proxy", "worker", "web", "postgres") in target_compose_calls
+    assert target_compose_calls[-2:] == [stop_app, ("stop", "postgres")]
     assert not any("down" in call for call in target_compose_calls)
 
 
@@ -954,7 +973,7 @@ def test_c11_nginx_tls_and_proxy_locations_hsts_cache_key_and_redirect_hardening
     # Every location in proxy_locations.inc that sets add_header must also set gated HSTS once,
     # and any proxied location with add_header must also hide upstream Strict-Transport-Security.
     location_blocks = re.findall(r"location\s+[^{]+\{([^}]*)\}", locations_conf, flags=re.S)
-    assert len(location_blocks) == 11
+    assert len(location_blocks) == 15
     for block in location_blocks:
         if "add_header " in block:
             assert block.count("Strict-Transport-Security") == (2 if "proxy_pass " in block else 1)

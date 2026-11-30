@@ -34,7 +34,7 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = GLPIConnection
-        exclude = ["access_token", "refresh_token"]
+        exclude = ["access_token", "refresh_token", "sync_lock_token", "sync_locked_until"]
         read_only_fields = [
             "id",
             "created_at",
@@ -98,7 +98,7 @@ class GLPIConnectionSerializer(serializers.ModelSerializer):
 class ExternalMappingSerializer(serializers.ModelSerializer):
     class Meta:
         model = ExternalMapping
-        exclude = ["reconciliation"]
+        exclude = ["reconciliation", "reconciliation_lock_token", "reconciliation_locked_until"]
         read_only_fields = [
             "id",
             "created_at",

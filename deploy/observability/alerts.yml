@@ -23,10 +23,14 @@ groups:
         labels: {severity: warning}
         annotations: {summary: "iGovManager request p95 exceeds one second"}
       - alert: GovTICWorkerStalled
-        expr: time() - max(govtic_worker_heartbeat_seconds) > 900 or absent_over_time(govtic_worker_heartbeat_seconds[5m])
+        expr: |
+          time() - max by (job_pool) (govtic_worker_heartbeat_seconds{job_pool=~"realtime|heavy|scheduler"}) > 900
+          or absent_over_time(govtic_worker_heartbeat_seconds{job_pool="realtime"}[5m])
+          or absent_over_time(govtic_worker_heartbeat_seconds{job_pool="heavy"}[5m])
+          or absent_over_time(govtic_worker_heartbeat_seconds{job_pool="scheduler"}[5m])
         for: 2m
         labels: {severity: critical}
-        annotations: {summary: "iGovManager worker has stopped progressing beyond its default lease"}
+        annotations: {summary: "iGovManager {{ $labels.job_pool }} has stopped reporting progress"}
       - alert: GovTICQueueDelayed
         expr: govtic_queue_oldest_due_age_seconds > 300
         for: 5m

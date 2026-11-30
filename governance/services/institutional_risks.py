@@ -517,18 +517,11 @@ def require_treatment(risk):
         raise ValidationError(issues)
 
 
-@transaction.atomic
 def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=None, sent_document=None):
+    from governance.services.risks import _ensure_risk_manager
     from work.project_services import lock_graph
 
-    # Graph before risk, as transition_task does: replacing an older referral closes its follow-up task.
-    lock_graph()
-    risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
-    from governance.services.risks import _ensure_risk_manager
-
     _ensure_risk_manager(actor, risk)
-    if risk.status == "CLOSED":
-        raise ValidationError(gettext("A closed risk is not sent for external decision."))
     sent_on = sent_on or timezone.localdate()
     if (
         not authority.strip()
@@ -539,44 +532,52 @@ def send_treatment(risk, actor, *, authority, reference, expected_on, sent_on=No
         raise ValidationError(
             gettext("Enter the body, the protocol, and valid sending and expected return dates.")
         )
-    if risk.referrals.filter(outcome="PENDING", treatment_hash=treatment_hash(risk)).exists():
-        raise ValidationError(gettext("This treatment is already awaiting external return."))
-    supersede_stale_referrals(risk, actor)
+    # Inspect PDF upload before acquiring the global advisory lock.
     sent_name, sent_sha = "", ""
     if sent_document:
         sent_name, _, _, sent_sha = inspect_safe_pdf(sent_document)
-    referral = RiskTreatmentReferral.objects.create(
-        risk=risk,
-        authority=authority.strip(),
-        reference=reference.strip(),
-        sent_on=sent_on,
-        sent_document=sent_document or "",
-        sent_document_name=sent_name,
-        sent_sha256=sent_sha,
-        expected_on=expected_on,
-        recorded_by=actor,
-        treatment_hash=treatment_hash(risk),
-        treatment_snapshot=json.loads(json.dumps(treatment_payload(risk), default=str)),
-    )
-    record_transition(risk, actor, "TREATMENT_SENT", metadata={"referral": str(referral.pk)})
-    from governance.services.risks import risk_managers
-
-    # The protocol is for the unit's risk managers only, so it stays out of the text.
-    for user in risk_managers(risk, exclude=[actor.pk]):
-        notify(
-            user,
-            key=f"risk-return-sent:{referral.pk}:{user.pk}",
-            title=format_lazy(gettext_lazy("External return to record: {value0}"), value0=risk.code),
-            message=format_lazy(
-                gettext_lazy("Sent on {value0}; return expected by {value1}."),
-                value0=localized_date(sent_on),
-                value1=localized_date(expected_on),
-            ),
-            link=reverse("management:risk-treatment", kwargs={"pk": risk.pk}),
-            actor=actor,
-            about=referral,
+    with transaction.atomic():
+        # Graph before risk, as transition_task does: replacing an older referral closes its follow-up task.
+        lock_graph()
+        risk = GovernanceRisk.objects.select_for_update().get(pk=risk.pk)
+        _ensure_risk_manager(actor, risk)
+        if risk.status == "CLOSED":
+            raise ValidationError(gettext("A closed risk is not sent for external decision."))
+        if risk.referrals.filter(outcome="PENDING", treatment_hash=treatment_hash(risk)).exists():
+            raise ValidationError(gettext("This treatment is already awaiting external return."))
+        supersede_stale_referrals(risk, actor)
+        referral = RiskTreatmentReferral.objects.create(
+            risk=risk,
+            authority=authority.strip(),
+            reference=reference.strip(),
+            sent_on=sent_on,
+            sent_document=sent_document or "",
+            sent_document_name=sent_name,
+            sent_sha256=sent_sha,
+            expected_on=expected_on,
+            recorded_by=actor,
+            treatment_hash=treatment_hash(risk),
+            treatment_snapshot=json.loads(json.dumps(treatment_payload(risk), default=str)),
         )
-    return referral
+        record_transition(risk, actor, "TREATMENT_SENT", metadata={"referral": str(referral.pk)})
+        from governance.services.risks import risk_managers
+
+        # The protocol is for the unit's risk managers only, so it stays out of the text.
+        for user in risk_managers(risk, exclude=[actor.pk]):
+            notify(
+                user,
+                key=f"risk-return-sent:{referral.pk}:{user.pk}",
+                title=format_lazy(gettext_lazy("External return to record: {value0}"), value0=risk.code),
+                message=format_lazy(
+                    gettext_lazy("Sent on {value0}; return expected by {value1}."),
+                    value0=localized_date(sent_on),
+                    value1=localized_date(expected_on),
+                ),
+                link=reverse("management:risk-treatment", kwargs={"pk": risk.pk}),
+                actor=actor,
+                about=referral,
+            )
+        return referral
 
 
 def supersede_stale_referrals(risk, actor):
@@ -593,14 +594,9 @@ def supersede_stale_referrals(risk, actor):
         record_transition(risk, actor, "TREATMENT_SUPERSEDED", metadata={"referral": str(referral.pk)})
 
 
-@transaction.atomic
 def return_treatment(referral, actor, *, outcome, decided_on, notes, document=None):
-    from work.project_services import lock_graph
-
-    # Graph before referral, as send_treatment does: closing the follow-up task takes the graph.
-    lock_graph()
-    referral = RiskTreatmentReferral.objects.select_for_update().select_related("risk").get(pk=referral.pk)
     from governance.services.risks import _ensure_risk_manager
+    from work.project_services import lock_graph
 
     _ensure_risk_manager(actor, referral.risk)
     if referral.outcome != "PENDING" or outcome not in {"APPROVED", "RETURNED", "REJECTED"}:
@@ -613,44 +609,70 @@ def return_treatment(referral, actor, *, outcome, decided_on, notes, document=No
         raise ValidationError(gettext("Enter the guidance and a valid decision date."))
     if outcome == "APPROVED" and not document:
         raise ValidationError(gettext("Approval requires PDF document."))
+    # Inspect PDF upload before taking the global advisory lock.
+    doc_name, doc_digest = "", ""
     if document:
-        name, _, _, digest = inspect_safe_pdf(document)
-        referral.document = document
-        referral.document_name = name
-        referral.sha256 = digest
-    referral.outcome, referral.decided_on, referral.notes, referral.returned_by = (
-        outcome,
-        decided_on,
-        notes.strip(),
-        actor,
-    )
-    referral.save()
-    from governance.services.grc_work import finish_task
+        doc_name, _, _, doc_digest = inspect_safe_pdf(document)
+    with transaction.atomic():
+        # Graph before referral, as send_treatment does: closing the follow-up task takes the graph.
+        lock_graph()
+        referral = (
+            RiskTreatmentReferral.objects.select_for_update().select_related("risk").get(pk=referral.pk)
+        )
+        _ensure_risk_manager(actor, referral.risk)
+        if referral.outcome != "PENDING" or outcome not in {"APPROVED", "RETURNED", "REJECTED"}:
+            raise ValidationError(gettext("Unavailable return or invalid result."))
+        if referral.recorded_by_id == actor.pk:
+            raise ValidationError(
+                gettext(
+                    "The return must be recorded by someone other than the person who sent the treatment."
+                )
+            )
+        if (
+            not notes.strip()
+            or decided_on is None
+            or not referral.sent_on <= decided_on <= timezone.localdate()
+        ):
+            raise ValidationError(gettext("Enter the guidance and a valid decision date."))
+        if outcome == "APPROVED" and not document:
+            raise ValidationError(gettext("Approval requires PDF document."))
+        if document:
+            referral.document = document
+            referral.document_name = doc_name
+            referral.sha256 = doc_digest
+        referral.outcome, referral.decided_on, referral.notes, referral.returned_by = (
+            outcome,
+            decided_on,
+            notes.strip(),
+            actor,
+        )
+        referral.save()
+        from governance.services.grc_work import finish_task
 
-    finish_task(referral)
-    # Its follow-up task opens only once the return is due: the request may be all there is.
-    settle_requests(request_subject(referral))
-    record_transition(
-        referral.risk,
-        actor,
-        "TREATMENT_RETURNED",
-        metadata={"referral": str(referral.pk), "outcome": outcome},
-    )
-    notify_holders(
-        referral.risk,
-        "owner",
-        key=f"risk-return:{referral.pk}",
-        # The outcome in the title, and anything but an approval asks for attention.
-        title=format_lazy(
-            gettext_lazy("External return on {value0}: {value1}"),
-            value0=f"{referral.risk.code}",
-            value1=localized_choice_label(referral, "outcome", lower=True),
-        ),
-        message=notes,
-        link=reverse("management:risk-detail", kwargs={"pk": referral.risk_id}),
-        severity=NotificationSeverity.INFO if outcome == "APPROVED" else NotificationSeverity.WARNING,
-    )
-    return referral
+        finish_task(referral)
+        # Its follow-up task opens only once the return is due: the request may be all there is.
+        settle_requests(request_subject(referral))
+        record_transition(
+            referral.risk,
+            actor,
+            "TREATMENT_RETURNED",
+            metadata={"referral": str(referral.pk), "outcome": outcome},
+        )
+        notify_holders(
+            referral.risk,
+            "owner",
+            key=f"risk-return:{referral.pk}",
+            # The outcome in the title, and anything but an approval asks for attention.
+            title=format_lazy(
+                gettext_lazy("External return on {value0}: {value1}"),
+                value0=f"{referral.risk.code}",
+                value1=localized_choice_label(referral, "outcome", lower=True),
+            ),
+            message=notes,
+            link=reverse("management:risk-detail", kwargs={"pk": referral.risk_id}),
+            severity=NotificationSeverity.INFO if outcome == "APPROVED" else NotificationSeverity.WARNING,
+        )
+        return referral
 
 
 @transaction.atomic
@@ -942,7 +964,6 @@ def suggested_review_outcome(action, today=None) -> str:
     return ActionReviewOutcome.IN_PROGRESS
 
 
-@transaction.atomic
 def review_treatment_action(action, actor, *, evidence=None, new_due_date=None, actual_cost=None, **values):
     """The second line records how a treatment action stands at the end of a period (Metodologia 6.4.10).
 
@@ -962,57 +983,64 @@ def review_treatment_action(action, actor, *, evidence=None, new_due_date=None, 
                 )
             }
         )
-    lock_graph()
-    action = (
-        RiskTreatmentAction.objects.active()
-        .select_for_update(of=("self",))
-        .select_related("risk", "task", "finding_action")
-        .filter(pk=action.pk)
-        .first()
-    )
-    if action is None:
-        raise ValidationError(gettext("This treatment action is no longer active."))
-    if (action.task_id and action.task.status == TaskStatus.CANCELLED) or (
-        action.finding_action_id and action.finding_action.status == "CANCELLED"
-    ):
-        raise ValidationError(gettext("A cancelled treatment action cannot be reviewed."))
-    if new_due_date and action.task_id and action.task.status in TERMINAL_TASK_STATUSES:
-        raise ValidationError({"new_due_date": gettext("Cannot extend the deadline of a closed task.")})
-    review = RiskActionReview(
-        action=action, reviewed_by=actor, new_due_date=new_due_date, actual_cost=actual_cost, **values
-    )
+    # Inspect PDF evidence outside the global advisory lock.
+    ev_name, ev_sha256 = "", ""
     if evidence:
-        review.evidence_name, _size, _type, review.evidence_sha256 = inspect_safe_pdf(evidence)
-        review.evidence = evidence
-    review.save()
-    if (
-        actual_cost is not None
-        and not action.reviews.filter(period_end__gt=review.period_end, actual_cost__isnull=False).exists()
-    ):
-        action.actual_cost = actual_cost
-        action.save(update_fields=["actual_cost", "updated_at"])
-    metadata = {"review": str(review.pk), "action": str(action.pk), "outcome": review.outcome}
-    if new_due_date:
-        task = Task.objects.select_for_update().get(pk=action.task_id)
-        metadata["previous_due_date"] = task.due_date.isoformat() if task.due_date else None
-        metadata["new_due_date"] = new_due_date.isoformat()
-        task.due_date = new_due_date
-        task.save(update_fields=["due_date", "updated_at"])
-    record_transition(action.risk, actor, "RISK_ACTION_REVIEWED", metadata=metadata)
-    if review.outcome != ActionReviewOutcome.DELIVERED:
-        notify_holders(
-            action.risk,
-            "owner",
-            key=f"governance:risk:{action.risk_id}:action:{action.pk}:review:{review.pk}",
-            title=format_lazy(
-                gettext_lazy("Treatment action reviewed: {value0}"), value0=review.get_outcome_display()
-            ),
-            message=review.complement_required or review.notes or str(action.display_title),
-            link=reverse("management:risk-treatment", kwargs={"pk": action.risk_id}),
-            actor=actor,
-            severity=NotificationSeverity.WARNING,
+        ev_name, _size, _type, ev_sha256 = inspect_safe_pdf(evidence)
+    with transaction.atomic():
+        lock_graph()
+        action = (
+            RiskTreatmentAction.objects.active()
+            .select_for_update(of=("self",))
+            .select_related("risk", "task", "finding_action")
+            .filter(pk=action.pk)
+            .first()
         )
-    return review
+        if action is None:
+            raise ValidationError(gettext("This treatment action is no longer active."))
+        if (action.task_id and action.task.status == TaskStatus.CANCELLED) or (
+            action.finding_action_id and action.finding_action.status == "CANCELLED"
+        ):
+            raise ValidationError(gettext("A cancelled treatment action cannot be reviewed."))
+        if new_due_date and action.task_id and action.task.status in TERMINAL_TASK_STATUSES:
+            raise ValidationError({"new_due_date": gettext("Cannot extend the deadline of a closed task.")})
+        review = RiskActionReview(
+            action=action, reviewed_by=actor, new_due_date=new_due_date, actual_cost=actual_cost, **values
+        )
+        if evidence:
+            review.evidence_name, review.evidence_sha256 = ev_name, ev_sha256
+            review.evidence = evidence
+        review.save()
+        if (
+            actual_cost is not None
+            and not action.reviews.filter(
+                period_end__gt=review.period_end, actual_cost__isnull=False
+            ).exists()
+        ):
+            action.actual_cost = actual_cost
+            action.save(update_fields=["actual_cost", "updated_at"])
+        metadata = {"review": str(review.pk), "action": str(action.pk), "outcome": review.outcome}
+        if new_due_date:
+            task = Task.objects.select_for_update().get(pk=action.task_id)
+            metadata["previous_due_date"] = task.due_date.isoformat() if task.due_date else None
+            metadata["new_due_date"] = new_due_date.isoformat()
+            task.due_date = new_due_date
+            task.save(update_fields=["due_date", "updated_at"])
+        record_transition(action.risk, actor, "RISK_ACTION_REVIEWED", metadata=metadata)
+        if review.outcome != ActionReviewOutcome.DELIVERED:
+            notify_holders(
+                action.risk,
+                "owner",
+                key=f"governance:risk:{action.risk_id}:action:{action.pk}:review:{review.pk}",
+                title=format_lazy(
+                    gettext_lazy("Treatment action reviewed: {value0}"), value0=review.get_outcome_display()
+                ),
+                message=review.complement_required or review.notes or str(action.display_title),
+                link=reverse("management:risk-treatment", kwargs={"pk": action.risk_id}),
+                actor=actor,
+                severity=NotificationSeverity.WARNING,
+            )
+        return review
 
 
 def remind_action_reviews(today=None) -> int:

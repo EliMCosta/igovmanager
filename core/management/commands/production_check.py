@@ -74,12 +74,13 @@ class Command(BaseCommand):
             ):
                 errors.append("SMTP_USE_TLS must be enabled when using the SMTP e-mail backend in production")
         db_cfg = settings.DATABASES["default"]
-        db_host = str(db_cfg.get("HOST") or "").strip().lower()
-        if (
-            db_host
-            and not db_host.startswith("/")
-            and db_host not in {"localhost", "127.0.0.1", "::1", "postgres", "db"}
-        ):
+        db_hosts = [str(db_cfg.get("HOST") or "").strip().lower()]
+        if getattr(settings, "PGBOUNCER_ENABLED", False):
+            direct_host = str(getattr(settings, "POSTGRES_DIRECT_HOST", "") or "").strip().lower()
+            if direct_host:
+                db_hosts.append(direct_host)
+        local_db_hosts = {"", "localhost", "127.0.0.1", "::1", "postgres", "db", "pgbouncer"}
+        if any(host and not host.startswith("/") and host not in local_db_hosts for host in db_hosts):
             sslmode = str(db_cfg.get("OPTIONS", {}).get("sslmode") or "").strip().lower()
             if sslmode not in {"require", "verify-ca", "verify-full"}:
                 errors.append(

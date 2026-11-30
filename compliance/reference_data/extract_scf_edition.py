@@ -10,7 +10,6 @@ with optional sheet/column mapping overrides when a future SCF edition renames h
 from __future__ import annotations
 
 import argparse
-import csv
 import gzip
 import hashlib
 import io
@@ -140,6 +139,49 @@ def _resolve_sheet(book, exact_name: str, prefix: str, override: str | None = No
     raise ValueError(f"Expected worksheet {exact_name!r} (or unique {prefix!r}*), found {book.sheetnames!r}")
 
 
+class _CalamineBook:
+    """Rust-backed XLSX reader (python-calamine) with openpyxl-equivalent normalized rows and sheet caching."""
+
+    def __init__(self, source_bytes: bytes):
+        from python_calamine import CalamineWorkbook
+
+        self._wb = CalamineWorkbook.from_object(io.BytesIO(source_bytes))
+        self.sheetnames: list[str] = list(self._wb.sheet_names)
+        self._sheet_cache: dict[str, list[tuple]] = {}
+
+    @staticmethod
+    def _normalize_cell(value):
+        if value == "":
+            return None
+        if isinstance(value, float) and value.is_integer():
+            return int(value)
+        return value
+
+    def rows(self, sheet_name: str) -> list[tuple]:
+        cached = self._sheet_cache.get(sheet_name)
+        if cached is not None:
+            return cached
+        sheet = self._wb.get_sheet_by_name(sheet_name)
+        if sheet.total_height > MAX_WORKSHEET_ROWS or sheet.total_width > MAX_WORKSHEET_COLUMNS:
+            raise ValueError("Worksheet dimensions exceed safety limits")
+        raw_rows = sheet.to_python(skip_empty_area=False)
+        if len(raw_rows) > MAX_WORKSHEET_ROWS:
+            raise ValueError("Worksheet dimensions exceed safety limits")
+        if any(len(row) > MAX_WORKSHEET_COLUMNS for row in raw_rows):
+            raise ValueError("Worksheet dimensions exceed safety limits")
+        normalize = self._normalize_cell
+        normalized = [tuple(normalize(cell) for cell in row[:MAX_WORKSHEET_COLUMNS]) for row in raw_rows]
+        self._sheet_cache[sheet_name] = normalized
+        return normalized
+
+    def close(self) -> None:
+        self._sheet_cache.clear()
+
+
+def _open_workbook(source_bytes: bytes) -> _CalamineBook:
+    return _CalamineBook(source_bytes)
+
+
 def inspect_workbook_headers(
     source_bytes: bytes,
     *,
@@ -147,13 +189,11 @@ def inspect_workbook_headers(
     mapping_overrides: dict | None = None,
 ) -> dict:
     """Inspect workbook sheets and headers to decide whether auto-mapping succeeds or UI mapping is needed."""
-    from openpyxl import load_workbook
-
     overrides = mapping_overrides or {}
     sheet_overrides = overrides.get("sheets") or {}
     col_overrides = overrides.get("columns") or {}
 
-    book = load_workbook(io.BytesIO(source_bytes), read_only=True, data_only=True, keep_links=False)
+    book = _open_workbook(source_bytes)
     try:
         available_sheets = list(book.sheetnames)
         detected_version = ""
@@ -191,7 +231,7 @@ def inspect_workbook_headers(
         resolved_columns: dict[str, str] = {}
         missing_columns: list[dict[str, str]] = []
         if "scf" in resolved_sheets:
-            header_row = next(_bounded_rows(book[resolved_sheets["scf"]]), ())
+            header_row = next(_bounded_rows(book, resolved_sheets["scf"]), ())
             headers = [str(cell) for cell in header_row if cell is not None and str(cell).strip()]
             available_columns = headers
             by_key = {_header_key(h): h for h in headers}
@@ -264,10 +304,13 @@ def inspect_workbook_headers(
         book.close()
 
 
-def _bounded_rows(worksheet):
+def _bounded_rows(book_or_worksheet, sheet_name: str | None = None):
+    if isinstance(book_or_worksheet, _CalamineBook):
+        assert sheet_name is not None
+        return iter(book_or_worksheet.rows(sheet_name))
+    worksheet = book_or_worksheet[sheet_name] if sheet_name is not None else book_or_worksheet
     if (worksheet.max_column or 0) > MAX_WORKSHEET_COLUMNS or (worksheet.max_row or 0) > MAX_WORKSHEET_ROWS:
         raise ValueError("Worksheet dimensions exceed safety limits")
-    # Truncate rather than pass max_col: openpyxl pads every row to max_col, changing the source width.
     return (
         row[:MAX_WORKSHEET_COLUMNS]
         for row in worksheet.iter_rows(max_row=MAX_WORKSHEET_ROWS, values_only=True)
@@ -284,7 +327,7 @@ def _extract_reference_catalog(
         ("threats", "threats", "Threat Catalog", ("NT-", "MT-")),
     ):
         sheet = _resolve_sheet(book, default_sheet, default_sheet, override=sheet_overrides.get(sheet_key))
-        rows = list(_bounded_rows(book[sheet]))
+        rows = list(_bounded_rows(book, sheet))
         expected_code_col = "Risk #" if kind == "risks" else "Threat #"
         expected_group_col = "Risk Grouping" if kind == "risks" else "Threat Grouping"
         header = next((r for r in rows if len(r) > 1 and r[1] == expected_code_col), None)
@@ -328,7 +371,7 @@ def _extract_reference_catalog(
             raise ValueError(f"No entries found in {sheet}")
 
     scf_sheet = _resolve_sheet(book, f"SCF {version}", "SCF 20", override=sheet_overrides.get("scf"))
-    rows = _bounded_rows(book[scf_sheet])
+    rows = _bounded_rows(book, scf_sheet)
     headers = next(rows, None)
     if not headers or len(headers) < 3:
         raise ValueError("Missing SCF control identity header")
@@ -388,7 +431,7 @@ def _extract_objectives(book, version: str, *, sheet_overrides: dict | None = No
         "Assessment Objectives",
         override=sheet_overrides.get("objectives"),
     )
-    rows = _bounded_rows(book[ao_sheet])
+    rows = _bounded_rows(book, ao_sheet)
     header = next(rows, None)
     if header is None or len(header) < 2 or tuple(header[:2]) != ("SCF #", "SCF AO #"):
         raise ValueError("Missing SCF assessment objective identity headers")
@@ -443,11 +486,11 @@ def _extract_controls(
     sheet_overrides: dict | None = None,
     column_overrides: dict | None = None,
 ) -> dict:
-    from compliance.services.catalog import parse_scf_csv
+    from compliance.services.catalog import parse_scf_rows
 
     sheet_overrides = sheet_overrides or {}
     scf_sheet = _resolve_sheet(book, f"SCF {version}", "SCF 20", override=sheet_overrides.get("scf"))
-    rows = list(_bounded_rows(book[scf_sheet]))
+    rows = list(_bounded_rows(book, scf_sheet))
     if not rows:
         raise ValueError("SCF controls worksheet is empty")
     headers, *values = rows
@@ -461,11 +504,9 @@ def _extract_controls(
         if code_idx is None:
             raise ValueError("Missing SCF control identity header")
     values = [row for row in values if len(row) > code_idx and str(row[code_idx] or "").strip()]
-    csv_content = io.StringIO(newline="")
-    writer = csv.writer(csv_content)
-    writer.writerow(headers)
-    writer.writerows(values)
-    parsed = asdict(parse_scf_csv(csv_content.getvalue().encode("utf-8"), column_overrides=column_overrides))
+    str_headers = ["" if cell is None else str(cell) for cell in headers]
+    str_rows = (["" if cell is None else str(cell) for cell in row] for row in values)
+    parsed = asdict(parse_scf_rows(str_headers, str_rows, column_overrides=column_overrides))
     if parsed["version"] != version:
         raise ValueError(f"Errata header version {parsed['version']!r} does not match {version!r}")
     parsed["source_columns"] = list(headers)
@@ -499,8 +540,6 @@ def extract_edition_bytes(
     mapping_overrides: dict | None = None,
 ) -> dict:
     """Extract an in-memory verified bundle dict directly from workbook bytes."""
-    from openpyxl import load_workbook
-
     overrides = mapping_overrides or {}
     sheet_overrides = dict(overrides.get("sheets") or {})
     column_overrides = dict(overrides.get("columns") or {})
@@ -508,7 +547,7 @@ def extract_edition_bytes(
         sheet_overrides["_columns"] = column_overrides
 
     source_hash = hashlib.sha256(source_bytes).hexdigest()
-    book = load_workbook(io.BytesIO(source_bytes), read_only=True, data_only=True, keep_links=False)
+    book = _open_workbook(source_bytes)
     try:
         resolved_version = _detect_version(book, version, sheet_overrides=sheet_overrides)
         catalog, matrix, rating_count = _extract_reference_catalog(

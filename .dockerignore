@@ -30,3 +30,4 @@ refs
 docs
 # Original SCF Excel workbooks are retained in source control/archives; runtime uses verified JSON/gz.
 compliance/reference_data/*/source.xlsx
+native/igov_native/target

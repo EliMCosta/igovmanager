@@ -7,6 +7,7 @@ from urllib.parse import urlencode, urlsplit
 from django import forms, template
 from django.db import DatabaseError
 from django.db.models import Q
+from django.templatetags.static import static
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 from django.utils.formats import date_format
@@ -16,12 +17,14 @@ from django.utils.translation import gettext, gettext_lazy, pgettext_lazy
 from core.form_presentation import field_describedby, field_presentation, form_layout
 from core.forms import person_label as _person_label
 from core.forms import picker_label as _picker_label
+from core.translation_catalog import javascript_catalog_url
 from core.unit_scope import scope_url
 
 register = template.Library()
 register.filter("field_presentation", field_presentation)
 register.filter("field_describedby", field_describedby)
 register.simple_tag(form_layout)
+register.simple_tag(javascript_catalog_url)
 
 
 @register.inclusion_tag("management/_help_navigation.html", takes_context=True)
@@ -439,10 +442,12 @@ def action_icon_names():
 
 @register.simple_tag
 def action_icon(name):
-    path = ACTION_ICON_PATHS[name]
+    if name not in ACTION_ICON_PATHS:
+        raise KeyError(name)
     return format_html(
-        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="{}"/></svg>',
-        path,
+        '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="{}#action-{}"/></svg>',
+        static("img/icons.svg"),
+        name,
     )
 
 
@@ -1086,18 +1091,7 @@ def planning_relations(item, user):
     return result
 
 
-@register.simple_tag(takes_context=True)
-def portfolio_reference(context, record):
-    from core.permissions import authorized_queryset
-
-    if record is None:
-        return None
-    request = context.get("request")
-    if (
-        request is None
-        or not authorized_queryset(type(record).objects.filter(pk=record.pk), request.user).exists()
-    ):
-        return None
+def _portfolio_reference_payload(record):
     kind = {
         "product": "product",
         "application": "application",
@@ -1109,6 +1103,30 @@ def portfolio_reference(context, record):
     if kind is None:
         return None
     return {"label": str(record), "url": reverse(f"management:{kind}-detail", args=[record.pk])}
+
+
+@register.simple_tag(takes_context=True)
+def portfolio_reference(context, record):
+    from core.permissions import authorized_queryset
+
+    if record is None:
+        return None
+    request = context.get("request")
+    if request is None:
+        return None
+    cache = getattr(request, "_portfolio_ref_cache", None)
+    if cache is None:
+        cache = {}
+        request._portfolio_ref_cache = cache
+    key = (record._meta.model_name, record.pk)
+    if key in cache:
+        return cache[key]
+    if not authorized_queryset(type(record).objects.filter(pk=record.pk), request.user).exists():
+        cache[key] = None
+        return None
+    payload = _portfolio_reference_payload(record)
+    cache[key] = payload
+    return payload
 
 
 @register.simple_tag(takes_context=True)
@@ -1133,7 +1151,7 @@ def portfolio_relations(context, record):
     ):
         if hasattr(record, name):
             records = authorized_queryset(getattr(record, name).all(), request.user)
-            references = [reference for item in records if (reference := portfolio_reference(context, item))]
+            references = [reference for item in records if (reference := _portfolio_reference_payload(item))]
             # An empty group would be a card saying only that nothing is linked.
             if references:
                 groups.append({"label": label, "records": references})

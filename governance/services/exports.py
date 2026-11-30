@@ -3,13 +3,14 @@ from __future__ import annotations
 import io
 from datetime import timedelta
 
+import xlsxwriter
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.base import ContentFile
 from django.db import transaction
 from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy
-from openpyxl import Workbook
 
 from core.list_filters import filter_snapshot, query_params
 from core.localization import format_date, locale_snapshot, money_label, money_number, snapshot_locale
@@ -143,14 +144,24 @@ def _csv(rows: list[list], headers=HEADERS) -> bytes:
 
 
 def _xlsx(rows: list[list], scope_label="", headers=HEADERS, title=None) -> bytes:
-    workbook = Workbook(write_only=True)
-    workbook.properties.description = scope_label
-    sheet = workbook.create_sheet(str(title or gettext("Contracts"))[:31])
-    sheet.append(neutralize_spreadsheet_row(str(header) for header in headers))
-    for row in rows:
-        sheet.append([xlsx_cell(value) for value in row])
     output = io.BytesIO()
-    workbook.save(output)
+    workbook = xlsxwriter.Workbook(
+        output,
+        {
+            "constant_memory": True,
+            "strings_to_formulas": False,
+            "strings_to_urls": False,
+            "default_date_format": "yyyy-mm-dd",
+        },
+    )
+    if scope_label:
+        workbook.set_properties({"comments": str(scope_label)})
+    sheet_name = "".join(" " if ch in "[]:*?/\\" else ch for ch in str(title or gettext("Contracts")))[:31]
+    sheet = workbook.add_worksheet(sheet_name or "Export")
+    sheet.write_row(0, 0, neutralize_spreadsheet_row(str(header) for header in headers))
+    for row_index, row in enumerate(rows, start=1):
+        sheet.write_row(row_index, 0, [xlsx_cell(value) for value in row])
+    workbook.close()
     return output.getvalue()
 
 
@@ -197,22 +208,52 @@ def _encode(export, rows, *, headers=HEADERS, title=None, basename="contracts", 
         content, extension, content_type = _report_pdf(report), "pdf", "application/pdf"
     else:
         content, extension, content_type = _pdf(rows, label, **layout), "pdf", "application/pdf"
-    export.content = content
-    export.filename = f"govtic-{basename}-{stamp}.{extension}"
+    filename = f"govtic-{basename}-{stamp}.{extension}"
+    old_file_name = export.file.name if export.file else ""
+    storage = export.file.storage
+    stored_name = storage.save(f"exports/{export.pk}-{filename}", ContentFile(content))
+    export.file.name = stored_name
+    export.legacy_content = None
+    export.filename = filename
     export.content_type = content_type
     export.status = ExportStatus.READY
     export.expires_at = timezone.now() + timedelta(days=1)
     export.error = ""
-    export.save()
+    try:
+        export.save()
+    except Exception:
+        try:
+            storage.delete(stored_name)
+        except Exception:
+            pass
+        raise
+    if old_file_name and old_file_name != stored_name:
+        transaction.on_commit(lambda name=old_file_name: storage.delete(name))
 
 
 def purge_expired_exports() -> int:
     """The daily export.purge job: an export past its expiry keeps its record and loses its file."""
-    return (
-        ExportRequest.objects.filter(expires_at__lt=timezone.now())
-        .exclude(content__isnull=True)
-        .update(content=None)
-    )
+    total = 0
+    chunk_size = 500
+    now = timezone.now()
+    while True:
+        batch = list(
+            ExportRequest.objects.filter(expires_at__lt=now)
+            .filter(Q(file__gt="") | Q(legacy_content__isnull=False))
+            .defer("legacy_content")
+            .order_by("pk")[:chunk_size]
+        )
+        if not batch:
+            break
+        cleaned_ids = []
+        for export in batch:
+            if export.file:
+                export.file.delete(save=False)
+            cleaned_ids.append(export.pk)
+        total += ExportRequest.objects.filter(pk__in=cleaned_ids).update(file="", legacy_content=None)
+        if len(batch) < chunk_size:
+            break
+    return total
 
 
 def _is_personal_task_export(resource, filters) -> bool:

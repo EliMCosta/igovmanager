@@ -1,0 +1,30 @@
+@import "tailwindcss" source(none);
+@source "../templates/base.html";
+@source "../templates/_*.html";
+@source "../templates/management/_form_errors.html";
+@source "../templates/management/_form_field.html";
+@source "../templates/management/_pagination.html";
+@source "../templates/403.html";
+@source "../templates/404.html";
+@source "../templates/500.html";
+@source "../templates/public/**/*.html";
+@source "../templates/registration/**/*.html";
+@source "../governance/templatetags/**/*.py";
+@source "../static/js/app.js";
+@source "../static/js/action-ui.js";
+@source "../static/js/dialog.js";
+@import "./tokens.css";
+@import "./components.css";
+@import "./layouts.css" layer(components);
+
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-primary: var(--gov-primary);
+  --color-muted: var(--gov-muted);
+  --color-surface: var(--gov-surface);
+  --color-danger: var(--gov-danger);
+  --color-success: var(--gov-success);
+  --color-warning: var(--gov-warning);
+}

@@ -497,9 +497,28 @@ def execution_choices(actor, process):
         bpm.processes(actor).filter(unit_id__in=line).exclude(lifecycle=m.Lifecycle.RETIRED).order_by("code")
     )
     owner = process.owner
-    if owner is not None:
+    if owner is not None and owner.is_active:
+        from core.permissions import action_capability_candidates
+
         with unit_tree_scope(), read_capability_snapshot(owner):  # the owner's grants are read once
-            processes = [row for row in candidates if bpms_engine.can_start_manually(owner, row)]
+            owner_readable_ids = set(
+                authorized_queryset(
+                    candidates,
+                    owner,
+                    roles=action_capability_candidates(CapabilityCode.PROCESSES_MANAGE, "read"),
+                ).values_list("pk", flat=True)
+            )
+            processes = [
+                row
+                for row in candidates
+                if owner.pk == row.owner_id
+                or (
+                    row.pk in owner_readable_ids
+                    and has_action_capability(
+                        owner, CapabilityCode.PROCESSES_MANAGE, "execute", unit_id=str(row.unit_id)
+                    )
+                )
+            ]
     else:
         processes = []
     # ponytail: 500 people; beyond that use a role or capability pool

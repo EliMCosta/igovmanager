@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "igov-native"
+version = "0.1.0"
+requires-python = ">=3.13,<3.15"
+description = "GIL-free Rust parsers and security scanners for iGovManager"
+
+[tool.maturin]
+module-name = "igov_native"
+features = ["extension-module"]

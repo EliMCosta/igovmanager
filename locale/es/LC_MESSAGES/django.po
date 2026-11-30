@@ -81390,3 +81390,27 @@ msgstr "Hay demasiados informes de cumplimiento en cola o solicitados recienteme
 
 msgid "Unencrypted SMTP cannot be used in production."
 msgstr "No se puede usar SMTP sin cifrado en producción."
+
+msgid "Completed job cleanup"
+msgstr "Limpieza de trabajos completados"
+
+msgid "Global search entries"
+msgstr "Entradas de búsqueda global"
+
+msgid "Global search entry"
+msgstr "Entrada de búsqueda global"
+
+msgid "Heartbeat at"
+msgstr "Latido en"
+
+msgid "Heavy"
+msgstr "Pesada"
+
+msgid "Provider key"
+msgstr "Clave del proveedor"
+
+msgid "Queue"
+msgstr "Cola"
+
+msgid "Realtime"
+msgstr "Tiempo real"

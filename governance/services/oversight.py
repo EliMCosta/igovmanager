@@ -233,7 +233,7 @@ def _overlapping_changes(
     candidates = candidates.prefetch_related("target_nodes")
     conflicts = []
     for candidate in candidates:
-        candidate_targets = {str(value) for value in candidate.target_nodes.values_list("pk", flat=True)}
+        candidate_targets = {str(node.pk) for node in candidate.target_nodes.all()}
         candidate_services = {str(item.get("id")) for item in candidate.impact_snapshot.get("services", [])}
         candidate_processes = {str(item.get("id")) for item in candidate.impact_snapshot.get("processes", [])}
         if (
@@ -1276,7 +1276,9 @@ def review_measurement_errors(review, period_start, period_end, measurements) ->
     return _review_measurement_conflicts(review, period_start, period_end, measurements)
 
 
-def _lock_contract_review(review: ContractPerformanceReview, *select_related: str) -> ContractPerformanceReview:
+def _lock_contract_review(
+    review: ContractPerformanceReview, *select_related: str
+) -> ContractPerformanceReview:
     """Lock the contract before its monitoring record (canonical order) and refresh from the DB."""
     lock_graph()
     Contract.objects.select_for_update().filter(pk=review.contract_id).first()

@@ -3,7 +3,7 @@
 {% load igovmanager %}
 {% block title %}{% translate "Work" %} {{ job.pk }}{% endblock %}
 {% block content %}
-<div id="job-status"{% if job.status == 'PENDING' or job.status == 'RUNNING' or job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:job-detail' job.pk %}{% endscope_link %}" hx-trigger="every 3s" hx-select="#job-status" hx-swap="outerHTML"{% endif %}>
+<div id="job-status"{% if job.status == 'PENDING' or job.status == 'RUNNING' or job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:job-detail' job.pk %}?poll_status={{ job.status|urlencode }}&poll_attempts={{ job.attempts }}{% endscope_link %}" hx-trigger="every 3s" hx-select="#job-status" hx-swap="outerHTML"{% endif %}>
   <header class="page-header content-heading">
     <div class="page-header-main">
       <span class="page-header-eyebrow">{% translate "Queue ·" %} <code>{{ job.job_type }}</code></span>

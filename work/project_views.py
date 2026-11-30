@@ -391,7 +391,9 @@ def workspace(request, pk, tab):
         "calendar_data": [
             {"date": c.date.isoformat(), "label": c.label, "working": c.working}
             for c in project.calendar_exceptions.all()
-        ],
+        ]
+        if tab == "gantt"
+        else [],
         "members": members,
         "member_units": member_units,
         "priorities": WorkPriority.choices,

@@ -171,13 +171,6 @@ def parse_scf_csv(content: bytes, *, column_overrides: dict[str, str] | None = N
                 limit=MAX_CATALOG_SIZE // (1024 * 1024)
             )
         )
-    overrides = {k: str(v).strip() for k, v in (column_overrides or {}).items() if str(v or "").strip()}
-
-    def _override_index(key: str) -> int | None:
-        if key not in overrides:
-            return None
-        return _optional_index(headers, overrides[key])
-
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
@@ -190,6 +183,23 @@ def parse_scf_csv(content: bytes, *, column_overrides: dict[str, str] | None = N
         headers = next(rows)
     except StopIteration as exc:
         raise CatalogParseError(gettext("The file does not contain a valid CSV header.")) from exc
+    return parse_scf_rows(headers, rows, column_overrides=column_overrides)
+
+
+def parse_scf_rows(
+    headers: list[str],
+    rows,
+    *,
+    column_overrides: dict[str, str] | None = None,
+) -> ParsedCatalog:
+    """Parse already-tokenized SCF control rows without a CSV serialize/parse round-trip."""
+    overrides = {k: str(v).strip() for k, v in (column_overrides or {}).items() if str(v or "").strip()}
+
+    def _override_index(key: str) -> int | None:
+        if key not in overrides:
+            return None
+        return _optional_index(headers, overrides[key])
+
     if len(headers) < 24:
         raise CatalogParseError(
             gettext("The CSV does not contain the expected structural columns of the SCF.")

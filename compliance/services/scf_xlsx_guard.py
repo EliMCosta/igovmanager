@@ -24,6 +24,7 @@ REQUIRED_OOXML_ENTRIES = ("[Content_Types].xml", "xl/workbook.xml")
 _WORKSHEET_REF_RE = re.compile(
     rb'(?<=[\s<])(?:ref|r)=["\']([A-Z]{1,6})(\d{1,10})(?::([A-Z]{1,6})(\d{1,10}))?["\']'
 )
+_ROW_INDEX_RE = re.compile(rb'<row\b[^>]*\sr=["\'](\d{1,10})["\']')
 
 
 def _column_index(letters: bytes) -> int:
@@ -41,6 +42,9 @@ def _check_worksheet_bounds(window: bytes) -> None:
         if col2 is not None and (
             _column_index(col2) > MAX_WORKSHEET_COLUMNS or int(row2) > MAX_WORKSHEET_ROWS
         ):
+            raise ValidationError(gettext("The workbook worksheet dimensions exceed the safety limits."))
+    for match in _ROW_INDEX_RE.finditer(window):
+        if int(match.group(1)) > MAX_WORKSHEET_ROWS:
             raise ValidationError(gettext("The workbook worksheet dimensions exceed the safety limits."))
 
 
@@ -102,6 +106,11 @@ def validate_safe_xlsx(raw_bytes: bytes, *, filename: str = "") -> str:
                 limit=MAX_XLSX_BYTES // (1024 * 1024)
             )
         )
+    from core.native import inspect_office_native
+
+    native_digest = inspect_office_native(raw_bytes, mode="scf_xlsx")
+    if native_digest is not None:
+        return native_digest
     stream = io.BytesIO(raw_bytes)
     if not zipfile.is_zipfile(stream):
         raise ValidationError(gettext("The uploaded file is not a valid .xlsx workbook."))

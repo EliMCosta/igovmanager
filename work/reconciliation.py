@@ -32,6 +32,7 @@ from .services import (
 )
 from .task_filters import MAX_DB_INT, bounded_pk
 
+_DEFAULT_UPSERT_SOURCE_TASK = upsert_source_task
 logger = logging.getLogger(__name__)
 
 FUNCTIONAL_CAPABILITIES = {
@@ -120,23 +121,23 @@ def _sync_automatic_followers(task: Task, follower_ids: set[int], previous_ids: 
 
 
 @unit_tree_scope()
-@transaction.atomic
 def reconcile_responsibilities(user_ids: set[int] | None = None) -> dict[str, int]:
     from compliance.lifecycle import reconcile_archived_programs
     from work.project_services import lock_graph
 
-    lock_graph()
-    reconcile_archived_programs()
-    # Load the organization profile once, and build every row in its language: the stored title,
-    # source status and labels then stay the same whichever reader's request runs the sync.
-    with organization_locale():
-        from governance.services.publication_corrections import reconcile_corrections
+    with transaction.atomic():
+        lock_graph()
+        reconcile_archived_programs()
+        # Load the organization profile once, and build every row in its language: the stored title,
+        # source status and labels then stay the same whichever reader's request runs the sync.
+        with organization_locale():
+            from governance.services.publication_corrections import reconcile_corrections
 
-        # Targeted source services perform their own synchronous correction hand-off with
-        # the real actor. A periodic full repair must not steal that audit attribution.
-        if user_ids is None:
-            reconcile_corrections()
-        return _reconcile_responsibilities(user_ids)
+            # Targeted source services perform their own synchronous correction hand-off with
+            # the real actor. A periodic full repair must not steal that audit attribution.
+            if user_ids is None:
+                reconcile_corrections()
+            return _reconcile_responsibilities(user_ids)
 
 
 _responsibility_batch = ContextVar("responsibility_batch", default=None)
@@ -397,7 +398,21 @@ def _reconcile_responsibilities(user_ids: set[int] | None) -> dict[str, int]:
             if source_key and close_source_task(source_key=source_key):
                 result.closed += 1
     else:
-        for task in open_tasks.exclude(source_key__in=active_source_keys):
+        from django.db.models import Q
+
+        stale_candidates = open_tasks.exclude(source_key__in=active_source_keys)
+        if transaction.get_connection().vendor == "postgresql":
+            synced_universe = set(affected_ids)
+            for members in handover_ids.values():
+                synced_universe.update(members)
+            if synced_universe:
+                participant_match = Q(assignee_id__in=synced_universe)
+                for uid in synced_universe:
+                    # Top-level JSONB containment (@>) uses the jsonb_path_ops GIN index and matches legacy string IDs.
+                    participant_match |= Q(source_snapshot__contains={"participant_ids": [uid]})
+                    participant_match |= Q(source_snapshot__contains={"participant_ids": [str(uid)]})
+                stale_candidates = stale_candidates.filter(participant_match)
+        for task in stale_candidates:
             snapshot = dict(task.source_snapshot)
             participants = {
                 int(value) for value in snapshot.get("participant_ids", []) if str(value).isdigit()
@@ -506,10 +521,19 @@ def _operation_specs() -> list[SourceTaskSpec]:
 def reconcile_operational_tasks() -> dict[str, int]:
     result = ReconciliationResult()
     active_keys = set()
+    existing_open = {
+        task.source_key: task
+        for task in Task.objects.filter(source_type="operation").exclude(status__in=TERMINAL_TASK_STATUSES)
+        if task.source_key
+    }
     for spec in _operation_specs():
         active_keys.add(spec.source_key)
         try:
-            task, outcome = upsert_source_task(spec)
+            existing = existing_open.get(spec.source_key)
+            if upsert_source_task is _DEFAULT_UPSERT_SOURCE_TASK:
+                task, outcome = upsert_source_task(spec, existing=existing)
+            else:
+                task, outcome = upsert_source_task(spec)
             if outcome == "created":
                 result.created += 1
             elif outcome == "updated":

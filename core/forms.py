@@ -3,6 +3,7 @@ from __future__ import annotations
 from django import forms
 from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
+from django.contrib.auth.hashers import check_password
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.debug import sensitive_variables
@@ -183,6 +184,14 @@ class LocalPasswordChangeForm(PasswordChangeForm):
         for field in self.fields.values():
             field.widget.render_value = False
             field.widget.attrs.setdefault("class", "ui-input")
+
+    @sensitive_variables()
+    def clean_old_password(self):
+        old_password = self.cleaned_data["old_password"]
+        # User.check_password() can upgrade the stored hash as a side effect.
+        if not check_password(old_password, self.user.password):
+            raise ValidationError(self.error_messages["password_incorrect"], code="password_incorrect")
+        return old_password
 
     @sensitive_variables()
     def clean(self):

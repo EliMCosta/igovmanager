@@ -6660,7 +6660,6 @@ def schedule_planning_alerts() -> dict[str, int]:
     return counts
 
 
-@transaction.atomic
 def register_legacy_plan(
     plan: ICTPlan,
     actor,
@@ -6680,105 +6679,112 @@ def register_legacy_plan(
     public: bool = True,
     strategic_plan_revision: ICTPlanRevision | None = None,
 ) -> ICTPlanRevision:
-    plan = ICTPlan.objects.select_for_update(of=("self",)).select_related("cycle__final_body").get(pk=plan.pk)
     ensure_cycle_manager(actor, plan.cycle, action="import")
-    _validate_decision_recorder(recorder, actor, plan.cycle, plan.cycle.final_body)
-    if plan.revisions.filter(
-        state__in=[
-            ICTPlanRevisionState.DRAFT,
-            ICTPlanRevisionState.APPRAISAL,
-            ICTPlanRevisionState.REVIEW,
-            ICTPlanRevisionState.RETURNED,
-        ]
-    ).exists():
-        raise ValidationError(gettext("The plan already has a review in progress."))
-    revision = ICTPlanRevision(
-        plan=plan,
-        revision=next_revision_number(plan.revisions),
-        origin=ICTPlanOrigin.LEGACY,
-        strategic_plan_revision=strategic_plan_revision,
-        start_date=start_date,
-        end_date=end_date,
-        next_review=next_review,
-        presentation=presentation,
-        introduction=introduction,
-        created_by=actor,
-    )
-    revision.full_clean(exclude=["approval_carried_from"])
-    revision.save()
+    # Inspect PDF uploads before taking row/audit locks.
     name, size, _mime, digest = inspect_safe_pdf(signed_upload, document_label=gettext("historical plan"))
-    snapshot = {
-        "plan": {
-            "id": str(plan.pk),
-            "revision_id": str(revision.pk),
-            "code": plan.code,
-            "title": plan.title,
-            "unit": plan.unit.name if plan.unit_id else None,
-            "kind": plan.kind,
-            "revision": revision.revision,
-            "semver": revision.semver,
-            "origin": ICTPlanOrigin.LEGACY,
-            "start_date": start_date,
-            "end_date": end_date,
-            "next_review": next_review,
-            "presentation": presentation,
-            "introduction": introduction,
+    with transaction.atomic():
+        plan = (
+            ICTPlan.objects.select_for_update(of=("self",))
+            .select_related("cycle__final_body")
+            .get(pk=plan.pk)
+        )
+        ensure_cycle_manager(actor, plan.cycle, action="import")
+        _validate_decision_recorder(recorder, actor, plan.cycle, plan.cycle.final_body)
+        if plan.revisions.filter(
+            state__in=[
+                ICTPlanRevisionState.DRAFT,
+                ICTPlanRevisionState.APPRAISAL,
+                ICTPlanRevisionState.REVIEW,
+                ICTPlanRevisionState.RETURNED,
+            ]
+        ).exists():
+            raise ValidationError(gettext("The plan already has a review in progress."))
+        revision = ICTPlanRevision(
+            plan=plan,
+            revision=next_revision_number(plan.revisions),
+            origin=ICTPlanOrigin.LEGACY,
+            strategic_plan_revision=strategic_plan_revision,
+            start_date=start_date,
+            end_date=end_date,
+            next_review=next_review,
+            presentation=presentation,
+            introduction=introduction,
+            created_by=actor,
+        )
+        revision.full_clean(exclude=["approval_carried_from"])
+        revision.save()
+        snapshot = {
+            "plan": {
+                "id": str(plan.pk),
+                "revision_id": str(revision.pk),
+                "code": plan.code,
+                "title": plan.title,
+                "unit": plan.unit.name if plan.unit_id else None,
+                "kind": plan.kind,
+                "revision": revision.revision,
+                "semver": revision.semver,
+                "origin": ICTPlanOrigin.LEGACY,
+                "start_date": start_date,
+                "end_date": end_date,
+                "next_review": next_review,
+                "presentation": presentation,
+                "introduction": introduction,
+            }
         }
-    }
-    revision.snapshot = _json_ready(
-        {
-            "restricted": snapshot,
-            "internal": snapshot,
-            "public": snapshot if public else {},
-        }
-    )
-    revision.content_hash = _plan_content_hash(revision)
-    revision.snapshot_sha256 = _hash(revision.snapshot)
-    revision.state = ICTPlanRevisionState.APPROVED
-    revision.approved_by = actor
-    revision.approved_at = timezone.now()
-    _supersede_approved_plan_revisions(plan)
-    revision.save(
-        update_fields=[
-            "snapshot",
-            "content_hash",
-            "snapshot_sha256",
-            "state",
-            "approved_by",
-            "approved_at",
-            "updated_at",
-        ]
-    )
-    artifact = PlanningArtifact(
-        plan_revision=revision,
-        kind=(PlanningArtifactKind.SIGNED_PUBLIC if public else PlanningArtifactKind.SIGNED_INTERNAL),
-        state=PlanningArtifactState.READY,
-        file=signed_upload,
-        filename=name,
-        size=size,
-        sha256=digest,
-        generated_at=timezone.now(),
-        uploaded_by=actor,
-    )
-    artifact.save()
-    _create_decision(
-        gate=PlanningGate.FINAL_DRAFT,
-        target=revision,
-        body=plan.cycle.final_body,
-        outcome=PlanningDecisionOutcome.APPROVED,
-        reference=reference,
-        decided_on=decided_on,
-        opinion=opinion,
-        submitted_by=actor,
-        recorded_by=recorder,
-        snapshot_hash=revision.content_hash,
-        upload=decision_upload,
-        evidence_url=decision_evidence_url,
-    )
-    plan.current_revision = revision
-    plan.save(update_fields=["current_revision", "updated_at"])
-    record_transition(revision, actor, "PLANNING_LEGACY_REGISTER")
-    return revision
+        revision.snapshot = _json_ready(
+            {
+                "restricted": snapshot,
+                "internal": snapshot,
+                "public": snapshot if public else {},
+            }
+        )
+        revision.content_hash = _plan_content_hash(revision)
+        revision.snapshot_sha256 = _hash(revision.snapshot)
+        revision.state = ICTPlanRevisionState.APPROVED
+        revision.approved_by = actor
+        revision.approved_at = timezone.now()
+        _supersede_approved_plan_revisions(plan)
+        revision.save(
+            update_fields=[
+                "snapshot",
+                "content_hash",
+                "snapshot_sha256",
+                "state",
+                "approved_by",
+                "approved_at",
+                "updated_at",
+            ]
+        )
+        artifact = PlanningArtifact(
+            plan_revision=revision,
+            kind=(PlanningArtifactKind.SIGNED_PUBLIC if public else PlanningArtifactKind.SIGNED_INTERNAL),
+            state=PlanningArtifactState.READY,
+            file=signed_upload,
+            filename=name,
+            size=size,
+            sha256=digest,
+            generated_at=timezone.now(),
+            uploaded_by=actor,
+        )
+        artifact.save()
+        _create_decision(
+            gate=PlanningGate.FINAL_DRAFT,
+            target=revision,
+            body=plan.cycle.final_body,
+            outcome=PlanningDecisionOutcome.APPROVED,
+            reference=reference,
+            decided_on=decided_on,
+            opinion=opinion,
+            submitted_by=actor,
+            recorded_by=recorder,
+            snapshot_hash=revision.content_hash,
+            upload=decision_upload,
+            evidence_url=decision_evidence_url,
+        )
+        plan.current_revision = revision
+        plan.save(update_fields=["current_revision", "updated_at"])
+        record_transition(revision, actor, "PLANNING_LEGACY_REGISTER")
+        return revision
 
 
 def need_disposition_rows(revision, needs) -> list[dict]:

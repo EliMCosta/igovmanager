@@ -22,6 +22,9 @@ await Promise.all(Object.entries(assets).map(([source, target]) => copyFile(`nod
 await build({ entryPoints: ['frontend/bpm-editor.js'], bundle: true, minify: true,
   outfile: `${vendor}/bpm-editor.js`, loader: { '.woff': 'file', '.woff2': 'file', '.ttf': 'file', '.eot': 'file', '.svg': 'file' },
   legalComments: 'linked', target: ['es2022'] });
+await build({ entryPoints: ['frontend/bpm-viewer.js'], bundle: true, minify: true,
+  outfile: `${vendor}/bpm-viewer.js`, loader: { '.woff': 'file', '.woff2': 'file', '.ttf': 'file', '.eot': 'file', '.svg': 'file' },
+  legalComments: 'linked', target: ['es2022'] });
 await copyFile('node_modules/bpmn-js/LICENSE', `${vendor}/bpmn-js-LICENSE.txt`);
 await build({ entryPoints: ['frontend/searchable-select.js'], bundle: true, minify: true,
   outfile: 'static/js/searchable-select.js', legalComments: 'linked', target: ['es2022'] });

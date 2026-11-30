@@ -1,20 +1,24 @@
 """Durable GLPI decisions, short business transactions and per-mapping dispatch.
 
-The session lock serializes emitters of ONE mapping, never the task graph or
-its audit chain. It has no time-based takeover: a live sender keeps ownership.
-After any uncertain send, recovery reads back; it never blindly repeats PUT.
+An advisory lock on a direct PostgreSQL session serializes emitters of one mapping.
+The lock ends with the session, including if its worker dies during an uncertain send.
+Recovery then reads back using the durable decision without repeating PUT.
 """
 
+import logging
 from contextlib import contextmanager
 from copy import deepcopy
+from datetime import timedelta
 from hashlib import sha256
 from threading import Lock
 from uuid import uuid4
 from weakref import WeakValueDictionary
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.db import DatabaseError, InterfaceError, transaction
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -24,8 +28,9 @@ from core.permissions import has_action_capability, read_capability_snapshot
 from core.telemetry import job_attempt
 from governance.services.execution_authority import require_source_execution
 from integrations.glpi import GLPIError
-from integrations.models import ExternalMapping, SyncDirection, SyncState
+from integrations.models import ExternalMapping, GLPIConnection, SyncDirection, SyncState
 
+logger = logging.getLogger(__name__)
 _ACTIVE = {"prepared", "sending"}
 _portable_locks = WeakValueDictionary()
 _portable_guard = Lock()
@@ -184,10 +189,25 @@ def _check_attempt():
         )
 
 
+def _lease_target(name: str):
+    job_timeout = max(60, int(getattr(settings, "JOB_LOCK_TIMEOUT_SECONDS", 900)))
+    if name == "resolution":
+        return (
+            ExternalMapping,
+            "reconciliation_lock_token",
+            "reconciliation_locked_until",
+            job_timeout,
+        )
+    if name == "sync":
+        lease_seconds = max(60, int(getattr(settings, "GLPI_SYNC_MAX_SECONDS", 300)) + 120)
+        return (GLPIConnection, "sync_lock_token", "sync_locked_until", lease_seconds)
+    return None
+
+
 @contextmanager
 def advisory_guard(name: str, pk, message: str, *, outside_transaction: bool = False):
-    """Run one ``name:pk`` at a time: a PostgreSQL session advisory lock across processes, plus an
-    in-process lock (also refusing re-entry from the same session, which the advisory lock allows)."""
+    """Run one ``name:pk`` at a time via a transactional DB lease (PgBouncer-safe) plus an
+    in-process lock refusing same-process re-entry. Yields the acquired lease token (if any)."""
     connection = transaction.get_connection()
     if outside_transaction and (connection.in_atomic_block or not connection.get_autocommit()):
         raise RuntimeError(f"GLPI {name} must run outside an enclosing transaction")
@@ -195,31 +215,117 @@ def advisory_guard(name: str, pk, message: str, *, outside_transaction: bool = F
         guard = _portable_locks.setdefault((connection.settings_dict["NAME"], name, str(pk)), Lock())
     if not guard.acquire(blocking=False):
         raise GLPIError(message)
+    lease_target = _lease_target(name)
+    token = str(uuid4())
+    acquired_db_lease = False
     try:
-        if connection.vendor != "postgresql":
-            yield
-            return
-        key = int.from_bytes(sha256(f"govtic:glpi:{name}:{pk}".encode()).digest()[:8], signed=True)
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_try_advisory_lock(%s)", [key])
-            if not cursor.fetchone()[0]:
-                raise GLPIError(message)
-        session = connection.connection
+        if lease_target is not None:
+            model, token_field, until_field, lease_seconds = lease_target
+            now = timezone.now()
+            until = now + timedelta(seconds=lease_seconds)
+            queryset = model.objects.filter(
+                Q(**{f"{until_field}__isnull": True}) | Q(**{f"{until_field}__lt": now}),
+                pk=pk,
+            )
+            # Operational lease only: bypass AuditQuerySetMixin so locking never acquires AUDIT_LOCK.
+            updated = QuerySet.update(queryset, **{token_field: token, until_field: until})
+            if updated == 0:
+                if model.objects.filter(pk=pk).exists():
+                    raise GLPIError(message)
+            else:
+                acquired_db_lease = True
         try:
-            yield
+            yield token if acquired_db_lease else ""
         finally:
-            # A broken transaction cannot run the unlock; the lock then ends with the session.
-            if connection.connection is session and not session.closed and not connection.needs_rollback:
-                with connection.cursor() as cursor:
-                    cursor.execute("SELECT pg_advisory_unlock(%s)", [key])
+            if acquired_db_lease and lease_target is not None and not connection.needs_rollback:
+                model, token_field, until_field, _ = lease_target
+
+                def _release() -> None:
+                    QuerySet.update(
+                        model.objects.filter(pk=pk, **{token_field: token}),
+                        **{token_field: "", until_field: None},
+                    )
+
+                try:
+                    _release()
+                except (DatabaseError, InterfaceError):
+                    try:
+                        connection.close_if_unusable_or_obsolete()
+                        _release()
+                    except Exception:
+                        logger.warning(
+                            "Could not release GLPI %s lease for %s after database error.",
+                            name,
+                            pk,
+                            exc_info=True,
+                        )
+                except Exception:
+                    logger.warning(
+                        "Unexpected error releasing GLPI %s lease for %s.",
+                        name,
+                        pk,
+                        exc_info=True,
+                    )
     finally:
         guard.release()
 
 
+@contextmanager
 def dispatch_guard(pk):
-    return advisory_guard(
-        "resolution", pk, gettext("This mapping is already being reconciled."), outside_transaction=True
-    )
+    message = gettext("This mapping is already being reconciled.")
+    lost_session = gettext("The dispatch session was lost. Retry the conciliation readback.")
+    connection = transaction.get_connection()
+    if connection.vendor != "postgresql":
+        with advisory_guard("resolution", pk, message, outside_transaction=True) as token:
+
+            def verify(current):
+                if current.reconciliation_lock_token != token:
+                    raise GLPIError(lost_session)
+
+            yield verify
+        return
+
+    if connection.in_atomic_block or not connection.get_autocommit():
+        raise RuntimeError("GLPI resolution must run outside an enclosing transaction")
+    with advisory_guard("dispatch", pk, message), _postgres_dispatch_session(connection) as session:
+        key = int.from_bytes(sha256(f"govtic:glpi:resolution:{pk}".encode()).digest()[:8], "big", signed=True)
+        with session.cursor() as cursor:
+            cursor.execute("SELECT pg_try_advisory_lock(%s)", (key,))
+            if not cursor.fetchone()[0]:
+                raise GLPIError(message)
+
+        def verify(_current):
+            try:
+                with session.cursor() as cursor:
+                    cursor.execute("SELECT 1")
+            except connection.Database.Error as exc:
+                raise GLPIError(lost_session) from exc
+
+        try:
+            yield verify
+        finally:
+            if not session.closed:
+                try:
+                    with session.cursor() as cursor:
+                        cursor.execute("SELECT pg_advisory_unlock(%s)", (key,))
+                except connection.Database.Error:
+                    # Close the session if its lock cannot be released explicitly.
+                    session.close()
+
+
+@contextmanager
+def _postgres_dispatch_session(connection):
+    if not settings.PGBOUNCER_ENABLED:
+        connection.ensure_connection()
+        yield connection.connection
+        return
+
+    if not settings.POSTGRES_DIRECT_HOST:
+        raise GLPIError(gettext("PostgreSQL direct host is required for GLPI reconciliation with PgBouncer."))
+    params = connection.get_connection_params()
+    params.update(host=settings.POSTGRES_DIRECT_HOST, port=settings.POSTGRES_DIRECT_PORT, autocommit=True)
+    with connection.Database.connect(**params) as session:
+        yield session
 
 
 def _review(mapping, intent, reason, *, external=None):
@@ -249,7 +355,7 @@ def reconcile_local(mapping, client, *, resolution_id=None):
         to_glpi_payload,
     )
 
-    with dispatch_guard(mapping.pk):
+    with dispatch_guard(mapping.pk) as verify_dispatch:
         with transaction.atomic():
             current = locked_mapping(mapping.pk)
             _check_attempt()
@@ -291,12 +397,10 @@ def reconcile_local(mapping, client, *, resolution_id=None):
             payload = to_glpi_payload(current, selected)
         # Both network operations are outside all database transactions. If PUT,
         # readback or the final commit fails, the durable phase stays 'sending'.
-        session = transaction.get_connection().connection
         if send:
+            verify_dispatch(current)
             client.update(current.external_type, current.external_id, payload)
         written_item = client.get(current.external_type, current.external_id)
-        if transaction.get_connection().connection is not session:
-            raise GLPIError(gettext("The dispatch session was lost. Retry the conciliation readback."))
         written = normalize_external(
             current.entity_type,
             current.external_type,
@@ -307,6 +411,7 @@ def reconcile_local(mapping, client, *, resolution_id=None):
         shared = _shared_external(current.entity_type, written)
         with transaction.atomic():
             current = locked_mapping(mapping.pk)
+            verify_dispatch(current)
             _check_attempt()
             authorize(intent)
             if current.reconciliation.get("id") != intent["id"]:

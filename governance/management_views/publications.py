@@ -11,7 +11,7 @@ from django.db.models import (
     Q,
 )
 from django.forms import ModelChoiceField
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -542,15 +542,14 @@ def publication_plan_preview_download(request: HttpRequest, pk) -> HttpResponse:
     )
     if not artifact.file:
         raise Http404(gettext("The public PDF to this publication is not available."))
-    response = FileResponse(
-        artifact.file.open("rb"),
-        as_attachment=True,
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        artifact.file,
         filename=artifact.filename,
         content_type="application/pdf",
     )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 # Plans and guiding documents publish their approved revision: its field labels name those keys too.

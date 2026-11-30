@@ -14,7 +14,8 @@ from tests.support.paths import REPO_ROOT
 
 ROOT = REPO_ROOT
 OUTPUT = ROOT / "artifacts/tests/performance"
-SERVICES = ("web", "worker", "postgres", "proxy")
+SERVICES = ("web", "worker-realtime", "worker-heavy", "scheduler", "pgbouncer", "postgres", "proxy")
+APP_SERVICES = ("pgbouncer", "web", "worker-realtime", "worker-heavy", "scheduler", "proxy")
 COMPOSE = ["podman", "compose", "-f", str(ROOT / "compose.performance.yml"), "-p", "govtic-performance"]
 
 
@@ -77,15 +78,31 @@ def budgets(cpu, memory, cpu_split="default"):
     if cpu_split not in {"default", "database"}:
         raise ValueError("Unknown CPU split")
     # Sum of container quotas is exactly the advertised whole-stack ceiling.
+    # Keep a >= 128 MiB floor for the Python scheduler container even under a 2 GiB stack budget.
+    total_mib = memory * 1024
+    scheduler_mib = max(128, int(total_mib * 0.03125))
+    web_mib = int(total_mib * 0.50) - (scheduler_mib - int(total_mib * 0.03125))
+    memory_by_service = {
+        "WEB": web_mib,
+        "DB": int(total_mib * 0.25),
+        "PGBOUNCER": int(total_mib * 0.03125),
+        "WORKER_REALTIME": int(total_mib * 0.0625),
+        "WORKER_HEAVY": int(total_mib * 0.09375),
+        "SCHEDULER": scheduler_mib,
+        "PROXY": int(total_mib * 0.03125),
+    }
     env = {}
-    for service, cpu_share, memory_share in (
-        ("WEB", 0.60 if cpu_split == "database" else 0.70, 0.50),
-        ("DB", 0.30 if cpu_split == "database" else 0.20, 0.3125),
-        ("WORKER", 0.075, 0.15625),
-        ("PROXY", 0.025, 0.03125),
+    for service, cpu_share in (
+        ("WEB", 0.55 if cpu_split == "database" else 0.65),
+        ("DB", 0.30 if cpu_split == "database" else 0.20),
+        ("PGBOUNCER", 0.025),
+        ("WORKER_REALTIME", 0.035),
+        ("WORKER_HEAVY", 0.05),
+        ("SCHEDULER", 0.015),
+        ("PROXY", 0.025),
     ):
         env[f"PERF_{service}_CPU"] = str(round(cpu * cpu_share, 3))
-        env[f"PERF_{service}_MEMORY"] = f"{int(memory * 1024 * memory_share)}m"
+        env[f"PERF_{service}_MEMORY"] = f"{memory_by_service[service]}m"
     return env
 
 
@@ -178,7 +195,7 @@ def snapshot():
         time.sleep(5)
     else:
         raise RuntimeError("Fixture queue did not drain within 30 minutes")
-    compose("stop", "web", "worker", "proxy")
+    compose("stop", *APP_SERVICES)
     manifest_path = OUTPUT / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
     manifest["seed_counts"] = manifest["counts"]
@@ -199,7 +216,7 @@ def snapshot():
             indent=2,
         )
     )
-    compose("up", "-d", "web", "worker", "proxy")
+    compose("up", "-d", *APP_SERVICES)
 
 
 def restore():
@@ -217,7 +234,7 @@ def restore():
         sql("SELECT count(*) FROM core_auditevent WHERE action='PERFORMANCE_HISTORY'")
     ):
         raise RuntimeError("Refusing to replace a database without the synthetic performance identity")
-    compose("stop", "web", "worker", "proxy")
+    compose("stop", *APP_SERVICES)
     # Only restore this fixed database in the verified, labeled disposable stack.
     with dump.open("rb") as source:
         db(
@@ -300,7 +317,15 @@ def run(args):
     ready()
     initial = sample()
     expected = budgets(args.cpu, args.memory, args.cpu_split)
-    for service, prefix in (("web", "WEB"), ("worker", "WORKER"), ("postgres", "DB"), ("proxy", "PROXY")):
+    for service, prefix in (
+        ("web", "WEB"),
+        ("worker-realtime", "WORKER_REALTIME"),
+        ("worker-heavy", "WORKER_HEAVY"),
+        ("scheduler", "SCHEDULER"),
+        ("pgbouncer", "PGBOUNCER"),
+        ("postgres", "DB"),
+        ("proxy", "PROXY"),
+    ):
         actual = initial["containers"][service]
         quota, period = actual["cpu.max"].split()
         if (
@@ -419,7 +444,7 @@ def run(args):
     (folder / "proxy.log").write_text(proxy_log.stdout + proxy_log.stderr)
     metadata["nginx_rate_limit_events"] = (proxy_log.stdout + proxy_log.stderr).count("limiting requests")
     (folder / "metadata.json").write_text(json.dumps(metadata, indent=2))
-    for service in ("web", "worker"):
+    for service in ("pgbouncer", "web", "worker-realtime", "worker-heavy", "scheduler"):
         logs = command(
             [
                 "podman",
@@ -585,7 +610,7 @@ def main(mode=None):
         else:
             raise RuntimeError("Disposable PostgreSQL did not become ready")
         compose("--profile", "setup", "run", "--rm", "--no-deps", "init")
-        compose("up", "-d", "web", "worker", "proxy")
+        compose("up", "-d", *APP_SERVICES)
         ready()
         with (OUTPUT / "smtp-fixture.json").open("w") as target:
             command(

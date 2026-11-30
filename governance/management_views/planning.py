@@ -19,7 +19,7 @@ from django.db.models import (
     Sum,
 )
 from django.forms import modelform_factory
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -2931,10 +2931,14 @@ def planning_artifact_download(request: HttpRequest, pk) -> HttpResponse:
             visible_renewal_snapshot(renewals, request.user)
         ) != len(renewals):
             raise PermissionDenied(gettext("The full internal PDF contains restricted items."))
-    response = FileResponse(artifact.file.open("rb"), content_type="application/pdf")
-    response["Content-Disposition"] = content_disposition_header(True, artifact.filename)
-    response["X-Content-Type-Options"] = "nosniff"
-    return response
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        artifact.file,
+        filename=artifact.filename,
+        content_type="application/pdf",
+    )
 
 
 @login_required
@@ -2968,15 +2972,14 @@ def planning_decision_evidence(request: HttpRequest, pk) -> HttpResponse:
         raise PermissionDenied
     if not decision.evidence:
         raise Http404(gettext("The decision has external evidence."))
-    response = FileResponse(
-        decision.evidence.open("rb"),
-        as_attachment=True,
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        decision.evidence,
         filename=decision.evidence_name or "evidencia.pdf",
         content_type="application/pdf",
     )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @login_required

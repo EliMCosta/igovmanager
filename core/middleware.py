@@ -173,6 +173,9 @@ class AccessTokenMiddleware:
         from .models import AccessToken
 
         now = timezone.now()
+        # Short-circuit in Python when already touched within the 1-minute telemetry window.
+        if token.last_used_at is not None and token.last_used_at >= now - timedelta(minutes=1):
+            return
         address = client_address(request)
         try:
             last_used_ip = str(ipaddress.ip_address(address))
@@ -293,21 +296,56 @@ class TotpEnforcementMiddleware:
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
         self.get_response = get_response
 
+    @staticmethod
+    def _user_key(user) -> tuple:
+        if not getattr(user, "is_authenticated", False):
+            return (None, False, False)
+        return (user.pk, getattr(user, "is_superuser", False), getattr(user, "is_active", False))
+
+    def _totp_required(self, request: HttpRequest, *, refresh: bool = False) -> bool:
+        key = self._user_key(request.user)
+        cached = getattr(request, "_totp_state", None)
+        if not refresh and cached is not None and cached[0] == key:
+            return cached[1]
+        required = requires_totp(request.user)
+        request._totp_state = (key, required, None)
+        return required
+
+    def _credential_exists(self, request: HttpRequest, *, refresh: bool = False) -> bool:
+        key = self._user_key(request.user)
+        cached = getattr(request, "_totp_state", None)
+        if not refresh and cached is not None and cached[0] == key and cached[2] is not None:
+            return cached[2]
+        exists = TotpCredential.objects.filter(user=request.user).exists()
+        required = cached[1] if cached is not None and cached[0] == key else requires_totp(request.user)
+        request._totp_state = (key, required, exists)
+        return exists
+
     def __call__(self, request: HttpRequest) -> HttpResponse:
         if getattr(request, "access_token", None) is not None:
             # AccessTokenMiddleware already checked personal keys against the current enrollment.
             return self.get_response(request)
-        if requires_totp(request.user):
+        if self._totp_required(request):
             if self._allowed_path(request):
                 return self.get_response(request)
             if response := self._blocked_response(request):
                 return response
 
+        before_key = self._user_key(request.user)
         response = self.get_response(request)
+        after_key = self._user_key(request.user)
+        # Re-check only if the view changed authentication state or executed a mutating request.
+        changed = after_key != before_key or request.method not in {"GET", "HEAD", "OPTIONS"}
         if (
-            requires_totp(request.user)
+            self._totp_required(request, refresh=changed)
             and not self._allowed_path(request)
-            and (blocked := self._blocked_response(request, target=response.headers.get("Location")))
+            and (
+                blocked := self._blocked_response(
+                    request,
+                    target=response.headers.get("Location"),
+                    refresh=changed,
+                )
+            )
         ):
             return blocked
         return response
@@ -340,8 +378,9 @@ class TotpEnforcementMiddleware:
         request: HttpRequest,
         *,
         target: str | None = None,
+        refresh: bool = False,
     ) -> HttpResponse | None:
-        credential_exists = TotpCredential.objects.filter(user=request.user).exists()
+        credential_exists = self._credential_exists(request, refresh=refresh)
         if credential_exists and is_totp_verified(request, request.user):
             return None
 
@@ -469,6 +508,7 @@ CONTENT_SECURITY_POLICY = (
 
 
 PRIVATE_NO_STORE_PREFIXES = ("/manage/", "/api/", "/mcp", "/admin/", "/account/", "/oauth/")
+PUBLIC_CACHEABLE_PATHS = ("/jsi18n/", "/organization-logo/")
 
 
 class SecurityHeadersMiddleware:
@@ -480,6 +520,20 @@ class SecurityHeadersMiddleware:
         response.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
         response.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+        if request.path in PUBLIC_CACHEABLE_PATHS:
+            # Strip Vary: Cookie on non-session public cacheables (/organization-logo/ and explicit ?lang= /jsi18n/)
+            # so Nginx shares a single cached entry across authenticated and anonymous users.
+            if request.path == "/organization-logo/" or getattr(response, "_explicit_language_param", False):
+                vary_values = [
+                    part.strip()
+                    for part in response.get("Vary", "").split(",")
+                    if part.strip() and part.strip().lower() != "cookie"
+                ]
+                if vary_values:
+                    response["Vary"] = ", ".join(vary_values)
+                elif response.has_header("Vary"):
+                    del response["Vary"]
+            return response
         user = getattr(request, "user", None)
         is_private_path = request.path.startswith(PRIVATE_NO_STORE_PREFIXES)
         if is_private_path or (user is not None and getattr(user, "is_authenticated", False)):
@@ -560,8 +614,19 @@ class OrganizationLocaleMiddleware:
         from core.localization import organization_locale
         from core.models import GovernanceSettings, UserIdentity
 
-        if request.path in {reverse("health"), "/favicon.ico"}:
+        if request.path in {reverse("health"), "/favicon.ico", "/organization-logo/"}:
             return self.get_response(request)
+        if request.path == "/jsi18n/" and (explicit_lang := (request.GET.get("lang") or "").strip()):
+            try:
+                resolved_lang = translation.get_supported_language_variant(explicit_lang)
+            except LookupError:
+                resolved_lang = None
+            if resolved_lang:
+                request.LANGUAGE_CODE = resolved_lang
+                with translation.override(resolved_lang):
+                    response = self.get_response(request)
+                response.setdefault("Content-Language", resolved_lang)
+                return response
         profile = GovernanceSettings.load()
         preference = ""
         request.display_preference = {}

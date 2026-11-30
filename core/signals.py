@@ -218,11 +218,12 @@ def should_audit(instance) -> bool:
         ),
     ):
         return False
-    # Catalog source rows are immutable after publication and audited by file hash
-    # and atomic import batches, rather than hundreds of thousands of events.
+    # Catalog source rows and reconciliation compatibility rows are audited in atomic
+    # import/reconciliation batches rather than hundreds of thousands of per-row events.
     if instance._meta.label_lower in {
         "governance.acquisitioncatalogitem",
         "governance.acquisitionclassification",
+        "governance.acquisitioncompatibility",
     }:
         return False
     # Process monitoring projections cite the audit event they derive from.
@@ -237,7 +238,7 @@ def should_audit(instance) -> bool:
         "governance.processsubscription",
     }:
         return False
-    if instance._meta.model_name in {"topologyreachability", "importrow"}:
+    if instance._meta.model_name in {"topologyreachability", "importrow", "globalsearchentry"}:
         return False
     if instance._meta.app_label == "compliance" and instance._meta.model_name.startswith("scf"):
         return False

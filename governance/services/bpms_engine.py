@@ -2439,7 +2439,7 @@ def _notify_after_commit(users, key, *, link, **notice):
         return
 
     def send():
-        with transaction.atomic():  # the step's notices together, as one commit
+        with unit_tree_scope(), transaction.atomic():  # share unit tree & commit step's notices together
             for user in users:
                 notify(user, key=f"{key}{user.pk}", link=link(user) if callable(link) else link, **notice)
 

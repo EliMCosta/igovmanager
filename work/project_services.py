@@ -1059,8 +1059,11 @@ def calculate_schedule(*, projects, tasks, dependencies, changes, project_dates=
     return proposed, list(dict.fromkeys(conflicts)), list(dict.fromkeys(warnings))
 
 
-def simulate_schedule(*, actor, project, changes, project_dates=None):
-    projects = connected_projects(project)
+def simulate_schedule(*, actor, project, changes, project_dates=None, _preloaded=None):
+    if _preloaded is not None:
+        projects, tasks, dependencies = _preloaded
+    else:
+        projects = connected_projects(project)
     from .services import baseline_dates_locked
 
     for item in projects:
@@ -1077,7 +1080,8 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
                         code=item.code
                     )
                 )
-    tasks = schedule_tasks(projects)
+    if _preloaded is None:
+        tasks = schedule_tasks(projects)
     if not can_view_tasks(actor, tasks.values()):
         raise PermissionDenied(
             gettext("The schedule contains restricted tasks; look for a manager with access to the set.")
@@ -1093,7 +1097,8 @@ def simulate_schedule(*, actor, project, changes, project_dates=None):
         if key in tasks
     ):
         raise PermissionDenied(gettext("Only the project manager plans the dates of a process step."))
-    dependencies = schedule_dependencies(projects)
+    if _preloaded is None:
+        dependencies = schedule_dependencies(projects)
     snapshot = schedule_snapshot(projects, tasks=tasks.values(), dependencies=dependencies)
     proposed, conflicts, warnings = calculate_schedule(
         projects=projects,
@@ -1145,7 +1150,13 @@ def apply_schedule(*, actor, project, token):
         key: {k: date.fromisoformat(v) for k, v in val.items()}
         for key, val in payload["project_dates"].items()
     }
-    result = simulate_schedule(actor=actor, project=project, changes=changes, project_dates=limits)
+    result = simulate_schedule(
+        actor=actor,
+        project=project,
+        changes=changes,
+        project_dates=limits,
+        _preloaded=(projects, locked, dependencies),
+    )
     if result["conflicts"]:
         raise ValidationError(result["conflicts"])
     by_key = {str(item.pk): item for item in projects}
@@ -1309,11 +1320,24 @@ def move_card(*, actor, task, version, action="", target_status=None, justificat
     else:
         siblings.append(task)
     now = timezone.now()
+    shifted_positions: dict = {}
+    moved_position = None
     for index, sibling in enumerate(siblings):
         if sibling.pk == task.pk:
-            Task.objects.filter(pk=sibling.pk).update(board_position=index, updated_at=now)
+            moved_position = index
         elif sibling.board_position != index:
-            Task.objects.filter(pk=sibling.pk).update(board_position=index)
+            shifted_positions[sibling.pk] = index
+    if moved_position is not None:
+        Task.objects.filter(pk=task.pk).update(board_position=moved_position, updated_at=now)
+    if shifted_positions:
+        from django.db.models import Case, IntegerField, Value, When
+
+        Task.objects.filter(pk__in=shifted_positions).update(
+            board_position=Case(
+                *(When(pk=pk, then=Value(pos)) for pk, pos in shifted_positions.items()),
+                output_field=IntegerField(),
+            )
+        )
     record(
         task.project,
         actor,

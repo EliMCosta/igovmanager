@@ -24,9 +24,10 @@ async function loadTranslations(page) {
 async function loadActionUI(page) {
   const response = await page.request.get("/");
   expect(response.status()).toBe(200);
-  const templates = (await response.text()).match(/<template\b[^>]*\bdata-action-icon="[^"]+"[^>]*>[\s\S]*?<\/template>/g);
-  expect(templates?.length).toBeGreaterThan(0);
-  await page.evaluate(markup => document.body.insertAdjacentHTML("beforeend", markup), templates.join("\n"));
+  const html = await response.text();
+  const spriteMatch = html.match(/data-icon-sprite="([^"]+)"/);
+  expect(spriteMatch).not.toBeNull();
+  await page.evaluate(sprite => { document.body.dataset.iconSprite = sprite; }, spriteMatch[1]);
   for (const path of ["static/vendor/floating-ui.core.min.js", "static/vendor/floating-ui.dom.min.js", "static/js/action-ui.js"]) {
     await page.addScriptTag({ path });
   }

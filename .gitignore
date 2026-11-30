@@ -24,3 +24,4 @@ locale/**/*.mo
 deploy/testbed/testbed.env
 output/
 outputs/
+native/igov_native/target/

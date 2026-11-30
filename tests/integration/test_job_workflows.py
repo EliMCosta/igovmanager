@@ -380,8 +380,9 @@ def test_worker_survives_database_failure_while_recording_handler_error(monkeypa
 
     runworker.Command().handle(once=False)
 
-    assert close_connections.call_count == 5
     close_connections.assert_called_with()
+    assert handler.call_count == 2
+    broken_job.fail.assert_called_once()
     next_job.succeed.assert_called_once_with({"processed": 1})
 
 

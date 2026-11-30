@@ -845,8 +845,13 @@ def _preview(*, actor, project, version, operations):
             ) from exc
     changes = _draft_changes(draft, operations, before, before_calendars)
     grouped = {task.parent_id for task in tasks.values() if task.parent_id}
+    deps_by_task: dict = defaultdict(list)
+    for dep in dependencies.values():
+        deps_by_task[dep.successor_id].append(dep)
+        if dep.predecessor_id != dep.successor_id:
+            deps_by_task[dep.predecessor_id].append(dep)
     transitions = {
-        ref: transition_options(actor, task, grouped, dependencies=list(dependencies.values()))
+        ref: transition_options(actor, task, grouped, dependencies=deps_by_task[task.pk])
         for ref, task in tasks.items()
     }
     return changes, steps, projects, list(dict.fromkeys(draft.warnings)), transitions
@@ -929,96 +934,115 @@ def _apply_gantt(*, actor, project, token):
     def task_for(ref):
         return Task.objects.get(pk=ids.get(ref, ref))
 
+    _clear_recalc_kinds = frozenset(
+        {
+            "create",
+            "recalculate",
+            "dates",
+            "scheduling",
+            "dependency",
+            "remove_dependency",
+            "calendar",
+            "remove_calendar",
+        }
+    )
+    project_ids = [p.pk for p in projects]
+    needs_recalc_clear = False
     for step in steps:
         op = deepcopy(step["operation"])
         kind, ref = op.pop("type"), op.pop("ref")
-        if kind == "create":
-            op["start_date"], op["due_date"] = op.pop("start"), op.pop("end")
-            for field, model in (
-                ("assignee", get_user_model()),
-                ("parent", Task),
-                ("required_role", AccessRole),
-                ("required_capability", Capability),
-            ):
-                op[field] = _related(model, op.get(field))
-            op["template"] = _template(op.get("template"))
-            task = create_task(actor=actor, project=project, **op)
-            ids[ref] = str(task.pk)
-        elif kind == "update":
-            update_task(actor=actor, task=task_for(ref), **op)
-        elif kind == "assign":
-            if op["assignee"] is None:
-                return_task_to_pool(
-                    actor=actor, task=task_for(ref), justification=op.get("justification", "")
-                )
-            else:
-                assign_task(
-                    actor=actor,
-                    task=task_for(ref),
-                    assignee=_related(get_user_model(), op["assignee"]),
-                    reason=op.get("justification", ""),
-                )
-        elif kind == "transition":
-            transition_task(actor=actor, task=task_for(ref), **op)
-        elif kind in {"dependency", "remove_dependency"}:
-            dep = (
-                TaskDependency.objects.filter(pk=ids.get(ref, ref)).first()
-                if not ref.startswith("link:") or ref in ids
-                else None
-            )
-            if kind == "remove_dependency":
-                if dep is None:
-                    raise ProjectConflict(gettext("The impacts have changed; review again before applying."))
-                save_dependency(
-                    actor=actor,
-                    instance=dep,
-                    predecessor=dep.predecessor,
-                    successor=dep.successor,
-                    remove=True,
-                    justification=op["justification"],
-                )
-            else:
-                dep = save_dependency(
-                    actor=actor,
-                    instance=dep,
-                    predecessor=task_for(op["predecessor"]),
-                    successor=task_for(op["successor"]),
-                    lag=op["lag"],
-                    dependency_type=op.get("dependency_type"),
-                    justification=op.get("justification", ""),
-                )
-                ids[ref] = str(dep.pk)
-        elif kind in {"calendar", "remove_calendar"}:
-            from .project_services import remove_resource, save_resource
-
-            instance = (
-                CalendarException.objects.filter(pk=ids.get(ref, ref)).first()
-                if ref in ids or not ref.startswith("calendar:")
-                else None
-            )
-            if kind == "remove_calendar":
-                remove_resource(
-                    actor=actor,
-                    project=project,
-                    kind="calendar",
-                    instance=instance,
-                    justification=op["justification"],
-                )
-            else:
-                reason = op.pop("justification", "")
-                instance = save_resource(
-                    actor=actor,
-                    project=project,
-                    kind="calendar",
-                    instance=instance,
-                    values=op,
-                    justification=reason,
-                )
-                ids[ref] = str(instance.pk)
-        # One rollup per project on exit instead of one per saved task.
+        if needs_recalc_clear and kind not in _clear_recalc_kinds:
+            Project.objects.filter(pk__in=project_ids).update(schedule_needs_recalculation=False)
+            needs_recalc_clear = False
+        # Coalesce rollups within each step (matching _preview, which rolls up after every step).
         with deferred_rollup():
             for item in projects:
                 defer_rollup(item)
+            if kind == "create":
+                op["start_date"], op["due_date"] = op.pop("start"), op.pop("end")
+                for field, model in (
+                    ("assignee", get_user_model()),
+                    ("parent", Task),
+                    ("required_role", AccessRole),
+                    ("required_capability", Capability),
+                ):
+                    op[field] = _related(model, op.get(field))
+                op["template"] = _template(op.get("template"))
+                task = create_task(actor=actor, project=project, **op)
+                ids[ref] = str(task.pk)
+            elif kind == "update":
+                update_task(actor=actor, task=task_for(ref), **op)
+            elif kind == "assign":
+                if op["assignee"] is None:
+                    return_task_to_pool(
+                        actor=actor, task=task_for(ref), justification=op.get("justification", "")
+                    )
+                else:
+                    assign_task(
+                        actor=actor,
+                        task=task_for(ref),
+                        assignee=_related(get_user_model(), op["assignee"]),
+                        reason=op.get("justification", ""),
+                    )
+            elif kind == "transition":
+                transition_task(actor=actor, task=task_for(ref), **op)
+            elif kind in {"dependency", "remove_dependency"}:
+                dep = (
+                    TaskDependency.objects.filter(pk=ids.get(ref, ref)).first()
+                    if not ref.startswith("link:") or ref in ids
+                    else None
+                )
+                if kind == "remove_dependency":
+                    if dep is None:
+                        raise ProjectConflict(
+                            gettext("The impacts have changed; review again before applying.")
+                        )
+                    save_dependency(
+                        actor=actor,
+                        instance=dep,
+                        predecessor=dep.predecessor,
+                        successor=dep.successor,
+                        remove=True,
+                        justification=op["justification"],
+                    )
+                else:
+                    dep = save_dependency(
+                        actor=actor,
+                        instance=dep,
+                        predecessor=task_for(op["predecessor"]),
+                        successor=task_for(op["successor"]),
+                        lag=op["lag"],
+                        dependency_type=op.get("dependency_type"),
+                        justification=op.get("justification", ""),
+                    )
+                    ids[ref] = str(dep.pk)
+            elif kind in {"calendar", "remove_calendar"}:
+                from .project_services import remove_resource, save_resource
+
+                instance = (
+                    CalendarException.objects.filter(pk=ids.get(ref, ref)).first()
+                    if ref in ids or not ref.startswith("calendar:")
+                    else None
+                )
+                if kind == "remove_calendar":
+                    remove_resource(
+                        actor=actor,
+                        project=project,
+                        kind="calendar",
+                        instance=instance,
+                        justification=op["justification"],
+                    )
+                else:
+                    reason = op.pop("justification", "")
+                    instance = save_resource(
+                        actor=actor,
+                        project=project,
+                        kind="calendar",
+                        instance=instance,
+                        values=op,
+                        justification=reason,
+                    )
+                    ids[ref] = str(instance.pk)
             if step["inputs"]:
                 task = task_for(ref)
                 for name, value in step["inputs"].items():
@@ -1034,17 +1058,10 @@ def _apply_gantt(*, actor, project, token):
                 task.updated_by = actor
                 task.full_clean()
                 task.save()
-        if kind in {
-            "create",
-            "recalculate",
-            "dates",
-            "scheduling",
-            "dependency",
-            "remove_dependency",
-            "calendar",
-            "remove_calendar",
-        }:
-            Project.objects.filter(pk__in=[p.pk for p in projects]).update(schedule_needs_recalculation=False)
+        if kind in _clear_recalc_kinds:
+            needs_recalc_clear = True
+    if needs_recalc_clear:
+        Project.objects.filter(pk__in=project_ids).update(schedule_needs_recalculation=False)
     committed_changes = deepcopy(changes)
     for change in committed_changes:
         change["id"] = ids.get(change["id"], change["id"])

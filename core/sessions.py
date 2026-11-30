@@ -108,11 +108,22 @@ class SessionLifetimeMiddleware:
         return response
 
     @staticmethod
-    def _record_activity(request):
-        started, _active = request._session_clocks
+    def _record_activity(request, *, force: bool = False):
+        started, last_active = request._session_clocks
         active = time()
+        # Debounce session DB writes on interactive GET/HEAD reads to at most once per 60s
+        # (scaled down when SESSION_IDLE_TIMEOUT is short), while keeping mutations immediate.
+        debounce_seconds = min(60.0, max(1.0, float(settings.SESSION_IDLE_TIMEOUT) / 4.0))
+        if (
+            not force
+            and request.method in {"GET", "HEAD", "OPTIONS"}
+            and active - last_active < debounce_seconds
+        ):
+            request.session_lifetime = _remaining(request, active)
+            return
         request.session[ACTIVE] = active
         _set_expiry(request, started, active)
+        request._session_clocks = (started, active)
         request.session_lifetime = _remaining(request, active)
 
     def process_view(self, request, view_func, view_args, view_kwargs):
@@ -126,7 +137,9 @@ class SessionLifetimeMiddleware:
             or request.headers.get("HX-Request")
             or request.headers.get("Sec-Fetch-Mode") in {"cors", "same-origin", "no-cors"}
         )
-        if request.method not in {"GET", "HEAD", "OPTIONS"} or not background:
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            self._record_activity(request, force=True)
+        elif not background:
             self._record_activity(request)
         return None
 
@@ -149,11 +162,22 @@ def session_status(request):
     )
 
 
+def _request_requires_totp(request) -> bool:
+    cached = getattr(request, "_totp_state", None)
+    user = request.user
+    key = (getattr(user, "pk", None), getattr(user, "is_superuser", False), getattr(user, "is_active", False))
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    required = requires_totp(user)
+    request._totp_state = (key, required, None)
+    return required
+
+
 def session_context(request):
     if (
         not request.user.is_authenticated
         or not hasattr(request, "session_lifetime")
-        or (requires_totp(request.user) and not is_totp_verified(request, request.user))
+        or (_request_requires_totp(request) and not is_totp_verified(request, request.user))
         or requires_password_change(request.user, request=request)
     ):
         return {}

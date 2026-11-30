@@ -81847,3 +81847,27 @@ msgstr "Há relatórios de conformidade demais na fila ou solicitados recentemen
 
 msgid "Unencrypted SMTP cannot be used in production."
 msgstr "SMTP sem criptografia não pode ser usado em produção."
+
+msgid "Completed job cleanup"
+msgstr "Limpeza de tarefas concluídas"
+
+msgid "Global search entries"
+msgstr "Entradas de busca global"
+
+msgid "Global search entry"
+msgstr "Entrada de busca global"
+
+msgid "Heartbeat at"
+msgstr "Sinal de atividade em"
+
+msgid "Heavy"
+msgstr "Pesada"
+
+msgid "Provider key"
+msgstr "Chave do provedor"
+
+msgid "Queue"
+msgstr "Fila"
+
+msgid "Realtime"
+msgstr "Tempo real"

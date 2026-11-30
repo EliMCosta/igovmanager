@@ -49,6 +49,12 @@ def provision():
                 sql.Identifier(connection.settings_dict["NAME"]), sql.Identifier(role)
             )
         )
+        # PgBouncer discards the client's PGOPTIONS. Set the default for new runtime sessions.
+        cursor.execute(
+            sql.SQL("ALTER ROLE {} IN DATABASE {} SET jit TO off").format(
+                sql.Identifier(role), sql.Identifier(connection.settings_dict["NAME"])
+            )
+        )
         cursor.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
         cursor.execute(sql.SQL("REVOKE ALL ON SCHEMA public FROM {}").format(sql.Identifier(role)))
         cursor.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(sql.Identifier(role)))

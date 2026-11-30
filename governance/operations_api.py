@@ -354,8 +354,23 @@ class ExportViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [navigation_read("exports")]
 
     def get_queryset(self):
+        from django.db.models import BooleanField, Case, Q, Value, When
+
         if getattr(self, "swagger_fake_view", False) or self.action != "list":
-            return ExportRequest.objects.select_related("requested_by")
+            return (
+                ExportRequest.objects.select_related("requested_by")
+                .defer("legacy_content")
+                .annotate(
+                    _has_content=Case(
+                        When(
+                            Q(file__gt="") | (Q(legacy_content__isnull=False) & ~Q(legacy_content=b"")),
+                            then=Value(True),
+                        ),
+                        default=Value(False),
+                        output_field=BooleanField(),
+                    )
+                )
+            )
         return filter_exports(self.request.user, self.request.query_params)[0]
 
     def get_object(self):

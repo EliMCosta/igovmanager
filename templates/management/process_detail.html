@@ -2,7 +2,7 @@
 {% load i18n static %}
 {% load igovmanager %}
 {% block title %}{{ process.name }}{% endblock %}
-{% block head_extra %}{% if reference_document.xml or steps_model.viewer %}<link rel="stylesheet" href="{% static 'vendor/bpm-editor.css' %}">{% endif %}{% endblock %}
+{% block head_extra %}{% if reference_document.xml or steps_model.viewer %}<link rel="stylesheet" href="{% static 'vendor/bpm-viewer.css' %}">{% endif %}{% endblock %}
 {% block content %}
 <div class="process-workspace">
 <header class="page-header content-heading">
@@ -206,4 +206,4 @@
 {% endblock %}
 
 {% block local_navigation %}{% endblock %}
-{% block scripts %}{% if reference_document.xml or steps_model.viewer %}<script src="{% static 'vendor/bpm-editor.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}{% if reference_document.xml or steps_model.viewer %}<script src="{% static 'vendor/bpm-viewer.js' %}" defer></script>{% endif %}{% endblock %}

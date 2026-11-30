@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 from collections import defaultdict, deque
+from contextlib import contextmanager
+from contextvars import ContextVar
 
 from django.core.exceptions import ValidationError
 from django.db import connection, transaction
@@ -117,6 +119,29 @@ def validate_edge(edge: TopologyEdge) -> None:
         raise ValidationError(gettext("The relationship would create a cycle in topology."))
 
 
+_defer_rebuild_depth: ContextVar[int] = ContextVar("topology_defer_rebuild_depth", default=0)
+_defer_rebuild_dirty: ContextVar[bool] = ContextVar("topology_defer_rebuild_dirty", default=False)
+
+
+@contextmanager
+def defer_topology_rebuild():
+    """Coalesce multiple topology edge deletes/updates within one operation into a single rebuild."""
+    depth = _defer_rebuild_depth.get()
+    token = _defer_rebuild_depth.set(depth + 1)
+    dirty_token = _defer_rebuild_dirty.set(False) if depth == 0 else None
+    succeeded = False
+    try:
+        yield
+        succeeded = True
+    finally:
+        needs_rebuild = depth == 0 and _defer_rebuild_dirty.get()
+        _defer_rebuild_depth.reset(token)
+        if dirty_token is not None:
+            _defer_rebuild_dirty.reset(dirty_token)
+        if needs_rebuild and succeeded and not connection.needs_rollback:
+            rebuild_closure()
+
+
 def _rebuild_postgresql() -> None:
     with connection.cursor() as cursor:
         cursor.execute("DELETE FROM governance_topologyreachability")
@@ -126,31 +151,24 @@ def _rebuild_postgresql() -> None:
             SELECT id, id, 0 FROM governance_topologynode
             """
         )
-        cursor.execute(
-            """
-            WITH RECURSIVE paths(ancestor_id, descendant_id, depth, trail) AS (
-                SELECT source_id, target_id, 1, ARRAY[source_id, target_id]::uuid[]
-                FROM governance_topologyedge
-                UNION ALL
-                SELECT paths.ancestor_id, edge.target_id, paths.depth + 1,
-                       paths.trail || edge.target_id
-                FROM paths
-                JOIN governance_topologyedge edge ON edge.source_id = paths.descendant_id
-                WHERE NOT edge.target_id = ANY(paths.trail)
-            ), shortest AS (
-                SELECT ancestor_id, descendant_id, MIN(depth) AS depth
-                FROM paths
-                GROUP BY ancestor_id, descendant_id
+        # Iterative shortest-path BFS frontier: every (ancestor, descendant) pair is inserted
+        # at most once at its minimum depth, avoiding O(2^|V|) simple-path enumeration in DAGs.
+        depth = 0
+        while True:
+            depth += 1
+            cursor.execute(
+                """
+                INSERT INTO governance_topologyreachability (ancestor_id, descendant_id, depth)
+                SELECT DISTINCT r.ancestor_id, edge.target_id, %s
+                FROM governance_topologyreachability r
+                JOIN governance_topologyedge edge ON edge.source_id = r.descendant_id
+                WHERE r.depth = %s
+                ON CONFLICT (ancestor_id, descendant_id) DO NOTHING
+                """,
+                [depth, depth - 1],
             )
-            INSERT INTO governance_topologyreachability (ancestor_id, descendant_id, depth)
-            SELECT ancestor_id, descendant_id, depth FROM shortest
-            ON CONFLICT (ancestor_id, descendant_id)
-            DO UPDATE SET depth = LEAST(
-                governance_topologyreachability.depth,
-                EXCLUDED.depth
-            )
-            """
-        )
+            if cursor.rowcount == 0:
+                break
 
 
 def _rebuild_portable() -> None:
@@ -216,6 +234,9 @@ def add_edge_to_closure(edge: TopologyEdge) -> None:
 
 @transaction.atomic
 def rebuild_closure() -> None:
+    if _defer_rebuild_depth.get() > 0:
+        _defer_rebuild_dirty.set(True)
+        return
     if connection.vendor == "postgresql":
         lock_closure()
         _rebuild_postgresql()
@@ -368,8 +389,9 @@ def set_process_services(
     )
     current_by_service = {edge.target.service_id: edge for edge in current.select_related("target__service")}
     removable_ids = (set(current_by_service) & editable_ids) - requested_ids
-    if removable_ids:
-        current.filter(target__service_id__in=removable_ids).delete()
+    with defer_topology_rebuild():
+        if removable_ids:
+            current.filter(target__service_id__in=removable_ids).delete()
 
     missing_ids = requested_ids - set(current_by_service)
     targets = TopologyNode.objects.filter(service_id__in=missing_ids).select_related("service")

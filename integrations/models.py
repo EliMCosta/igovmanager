@@ -89,6 +89,9 @@ class GLPIConnection(TimeStampedUUIDModel):
     # Start of the last run that read every operational type completely; the incremental watermark.
     operational_synced_at = models.DateTimeField(null=True, blank=True, editable=False)
     last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
+    # Transactional lease replacing PostgreSQL session advisory locks (PgBouncer-safe).
+    sync_lock_token = models.CharField(max_length=64, blank=True, default="", editable=False)
+    sync_locked_until = models.DateTimeField(null=True, blank=True, editable=False)
 
     class Meta:
         verbose_name = gettext_lazy("Glpi connection")
@@ -195,6 +198,9 @@ class ExternalMapping(TimeStampedUUIDModel):
     conflict = models.JSONField(default=dict, blank=True, verbose_name=gettext_lazy("Conflict"))
     # Durable decision/readback state; deliberately absent from public serializers.
     reconciliation = models.JSONField(default=dict, db_default={}, blank=True, editable=False)
+    # Transactional lease replacing PostgreSQL session advisory locks (PgBouncer-safe).
+    reconciliation_lock_token = models.CharField(max_length=64, blank=True, default="", editable=False)
+    reconciliation_locked_until = models.DateTimeField(null=True, blank=True, editable=False)
     last_error = models.TextField(blank=True, verbose_name=gettext_lazy("Last error"))
     last_synced_at = models.DateTimeField(null=True, blank=True, verbose_name=gettext_lazy("Last synced at"))
 
@@ -230,7 +236,18 @@ class ExternalMapping(TimeStampedUUIDModel):
         self.conflict = {}
         self.last_error = ""
         self.last_synced_at = timezone.now()
-        self.save()
+        self.save(
+            update_fields=[
+                "state",
+                "baseline_local",
+                "baseline_external",
+                "conflict",
+                "reconciliation",
+                "last_error",
+                "last_synced_at",
+                "updated_at",
+            ]
+        )
 
 
 def webhook_secret():

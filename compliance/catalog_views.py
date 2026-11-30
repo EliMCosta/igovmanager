@@ -183,7 +183,9 @@ def import_detail(request: HttpRequest, pk) -> HttpResponse:
     if not can_view_catalog_imports(request.user):
         raise PermissionDenied
     batch = get_object_or_404(
-        SCFCatalogImport.objects.select_related("uploaded_by", "confirmed_by", "installed_release"),
+        SCFCatalogImport.objects.select_related("uploaded_by", "confirmed_by", "installed_release").defer(
+            "source_content", "staged_bundle"
+        ),
         pk=pk,
     )
     mapping_state = (
@@ -230,7 +232,9 @@ def catalog_import_create(request: HttpRequest) -> HttpResponse:
         "compliance/catalog_import_upload.html",
         {
             "error": error,
-            "recent_imports": SCFCatalogImport.objects.filter(import_format=CatalogImportFormat.XLSX)[:10],
+            "recent_imports": SCFCatalogImport.objects.filter(import_format=CatalogImportFormat.XLSX).defer(
+                "source_content", "staged_bundle"
+            )[:10],
         },
     )
 
@@ -240,7 +244,7 @@ def catalog_import_create(request: HttpRequest) -> HttpResponse:
 def catalog_import_map(request: HttpRequest, pk) -> HttpResponse:
     if not can_manage_catalog_imports(request.user):
         raise PermissionDenied
-    batch = get_object_or_404(SCFCatalogImport, pk=pk)
+    batch = get_object_or_404(SCFCatalogImport.objects.defer("source_content", "staged_bundle"), pk=pk)
     from compliance.services.scf_ui_import import save_import_mapping_overrides
 
     sheet_overrides = {
@@ -272,7 +276,7 @@ def catalog_import_map(request: HttpRequest, pk) -> HttpResponse:
 def catalog_import_confirm(request: HttpRequest, pk) -> HttpResponse:
     if not can_manage_catalog_imports(request.user):
         raise PermissionDenied
-    batch = get_object_or_404(SCFCatalogImport, pk=pk)
+    batch = get_object_or_404(SCFCatalogImport.objects.defer("source_content", "staged_bundle"), pk=pk)
     from compliance.services.scf_ui_import import confirm_xlsx_import
 
     try:

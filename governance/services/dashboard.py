@@ -40,7 +40,7 @@ from compliance.models import (
     ExternalAuditDiligenceStatus,
     FindingSeverity,
 )
-from compliance.permissions import scoped_external_audit_engagements
+from compliance.permissions import is_audit_user, scoped_external_audit_engagements
 from compliance.services.dashboard import compliance_chart, compliance_posture
 from core.jobs import visible_jobs
 from core.models import CapabilityCode, JobStatus
@@ -1043,7 +1043,12 @@ def _compliance_overview(*, access, horizon, selected_scope, selected_unit, toda
     findings = None
     posture = None
     rasci_gaps = None
-    compliance_unit_ids = access.capability_unit_ids(CapabilityCode.COMPLIANCE_VIEW)
+    compliance_capability = (
+        CapabilityCode.COMPLIANCE_ASSURANCE_READ
+        if is_audit_user(access.user)
+        else CapabilityCode.COMPLIANCE_VIEW
+    )
+    compliance_unit_ids = access.capability_unit_ids(compliance_capability)
     all_scoped_assessments = operational(ControlAssessment.objects.all()).select_related(
         "campaign__program__unit",
         "program_control__control",
@@ -1612,7 +1617,7 @@ def _attention_priorities(
     return priorities
 
 
-def _grc_decision_priorities(user, *, today, risk_policy) -> list[dict]:
+def _grc_decision_priorities(user, *, today, risk_policy, section: str | None = None) -> list[dict]:
     """GRC items waiting on this user: their decision lists, overdue audit requests, reports to review."""
     from governance.services.grc_work import waiting_decisions
 
@@ -1634,9 +1639,11 @@ def _grc_decision_priorities(user, *, today, risk_policy) -> list[dict]:
             ),
             "unit": "—",
         }
-        for entry in waiting_decisions(user, risk_policy=risk_policy)
+        for entry in waiting_decisions(user, risk_policy=risk_policy, section=section)
     ]
-    if has_action_capability(user, CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, "update"):
+    if section in (None, "grc") and has_action_capability(
+        user, CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, "update"
+    ):
         # Only the audits of units where the user manages external audits, not every one they read.
         managed = CapabilityGrants(user).scope_q(
             CapabilityCode.COMPLIANCE_EXTERNAL_AUDIT_MANAGE, "update", "program__unit_id"
@@ -1663,7 +1670,7 @@ def _grc_decision_priorities(user, *, today, risk_policy) -> list[dict]:
                 )
             )
     # Only who may prepare reports is ever designated to review one (grc_reports.review_report).
-    if has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "export"):
+    if section in (None, "grc") and has_action_capability(user, CapabilityCode.GOVERNANCE_MANAGE, "export"):
         reports = GRCReport.objects.filter(state="REVIEW", reviewer=user).select_related("unit")
         for item in reports.order_by("due_date")[:SCOPE_PRIORITY_LIMIT]:
             priorities.append(
@@ -1926,85 +1933,128 @@ def _overview_extra_kpis(
     compliance_state,
     priorities,
     rasci_gaps,
+    section,
     selected_unit,
     supplier_actions_overdue,
     today,
     user,
 ):
     """Headline cards for what the KPI builder does not count; finance alerts also join the priorities."""
+    from collections import defaultdict
+
     from work.models import ProjectStatus as WorkProjectStatus
+    from work.models import Task as WorkTask
     from work.permissions import project_queryset_for_user
 
-    work_projects = project_queryset_for_user(user).filter(status=WorkProjectStatus.ACTIVE)
-    if selected_unit is not None:
-        work_projects = work_projects.filter(unit_scope_query(selected_unit, "unit"))
-    active_projects = list(work_projects)
-    attention_projects = [
-        project for project in active_projects if project.health in {"OVERDUE", "ATTENTION"}
-    ]
-    active_projects_url = _filtered_url("management:project-list", status=WorkProjectStatus.ACTIVE)
-    supplier_scores_url = _filtered_url("management:supplier-evaluation-list", focus="latest-approved")
-
-    kpis = [
-        {
-            "label": gettext("RASCI gaps"),
-            "value": rasci_gaps,
-            "detail": gettext("Controls missing an assigned role"),
-            "icon": "users",
-            "tone": "attention" if rasci_gaps else "default",
-            "url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
-            "value_url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
-            "format": "number",
-            "state": compliance_state,
-        },
-        {
-            "label": gettext("Projects needing attention"),
-            "value": len(attention_projects),
-            "detail": ngettext(
-                "of {value0} active project", "of {value0} active projects", len(active_projects)
-            ).format(value0=f"{len(active_projects)}"),
-            "icon": "kanban",
-            "tone": "attention" if attention_projects else "default",
-            "by_unit": Counter(_unit_key(project.unit_id) for project in attention_projects),
-            "url": active_projects_url,
-            "value_url": _filtered_url(
-                "management:project-list", status=WorkProjectStatus.ACTIVE, automatic_health="ACTION_REQUIRED"
-            ),
-            "detail_url": active_projects_url,
-            "format": "number",
-        },
-        {
-            "label": gettext("Changes awaiting decision"),
-            "value": changes_waiting,
-            "icon": "change",
-            "tone": "attention" if changes_waiting else "default",
-            "url": _filtered_url("management:change-list", focus="action-required"),
-            "value_url": _filtered_url("management:change-list", focus="action-required"),
-            "format": "number",
-        },
-        {
-            "label": gettext("Overdue supplier actions"),
-            "value": supplier_actions_overdue,
-            "detail": gettext("Average supplier score {value0}").format(
-                value0=floatformat(average_supplier_score, 2)
-            )
-            if average_supplier_score is not None
-            else gettext("No approved supplier evaluation"),
-            "icon": "supplier-score",
-            "tone": "attention" if supplier_actions_overdue else "default",
-            "url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
-            "value_url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
-            "detail_url": supplier_scores_url,
-            "format": "number",
-            # The score is a fact of its own: at zero overdue actions the "Nothing pending in" line keeps it.
-            "clear_detail": True,
-        },
-    ]
+    kpis = []
+    if section == "grc":
+        kpis.append(
+            {
+                "label": gettext("RASCI gaps"),
+                "value": rasci_gaps,
+                "detail": gettext("Controls missing an assigned role"),
+                "icon": "users",
+                "tone": "attention" if rasci_gaps else "default",
+                "url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
+                "value_url": _filtered_url("compliance:effective-control-list", issue="rasci-gap"),
+                "format": "number",
+                "state": compliance_state,
+            }
+        )
+    if section == "portfolio":
+        work_projects = project_queryset_for_user(user).filter(status=WorkProjectStatus.ACTIVE)
+        if selected_unit is not None:
+            work_projects = work_projects.filter(unit_scope_query(selected_unit, "unit"))
+        active_projects = list(work_projects)
+        # Batch task loads into one narrow query instead of N per-project self.tasks.all() queries.
+        attention_projects = []
+        need_task_check = []
+        for project in active_projects:
+            if project.planned_end < today:
+                attention_projects.append(project)
+            else:
+                need_task_check.append(project)
+        if need_task_check:
+            tasks_by_project: dict = defaultdict(list)
+            for task in WorkTask.objects.filter(
+                project_id__in=[project.pk for project in need_task_check]
+            ).only(
+                "id",
+                "project_id",
+                "parent_id",
+                "status",
+                "due_date",
+                "structure_type",
+                "estimated_hours",
+                "percent_complete",
+            ):
+                tasks_by_project[task.project_id].append(task)
+            for project in need_task_check:
+                if project.health_from_tasks(tasks_by_project[project.pk], today=today) in {
+                    "OVERDUE",
+                    "ATTENTION",
+                }:
+                    attention_projects.append(project)
+        active_projects_url = _filtered_url("management:project-list", status=WorkProjectStatus.ACTIVE)
+        kpis.append(
+            {
+                "label": gettext("Projects needing attention"),
+                "value": len(attention_projects),
+                "detail": ngettext(
+                    "of {value0} active project", "of {value0} active projects", len(active_projects)
+                ).format(value0=f"{len(active_projects)}"),
+                "icon": "kanban",
+                "tone": "attention" if attention_projects else "default",
+                "by_unit": Counter(_unit_key(project.unit_id) for project in attention_projects),
+                "url": active_projects_url,
+                "value_url": _filtered_url(
+                    "management:project-list",
+                    status=WorkProjectStatus.ACTIVE,
+                    automatic_health="ACTION_REQUIRED",
+                ),
+                "detail_url": active_projects_url,
+                "format": "number",
+            }
+        )
+    if section == "management":
+        supplier_scores_url = _filtered_url("management:supplier-evaluation-list", focus="latest-approved")
+        kpis.extend(
+            [
+                {
+                    "label": gettext("Changes awaiting decision"),
+                    "value": changes_waiting,
+                    "icon": "change",
+                    "tone": "attention" if changes_waiting else "default",
+                    "url": _filtered_url("management:change-list", focus="action-required"),
+                    "value_url": _filtered_url("management:change-list", focus="action-required"),
+                    "format": "number",
+                },
+                {
+                    "label": gettext("Overdue supplier actions"),
+                    "value": supplier_actions_overdue,
+                    "detail": gettext("Average supplier score {value0}").format(
+                        value0=floatformat(average_supplier_score, 2)
+                    )
+                    if average_supplier_score is not None
+                    else gettext("No approved supplier evaluation"),
+                    "icon": "supplier-score",
+                    "tone": "attention" if supplier_actions_overdue else "default",
+                    "url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
+                    "value_url": _filtered_url("management:supplier-evaluation-list", focus="overdue"),
+                    "detail_url": supplier_scores_url,
+                    "format": "number",
+                    # The score is a fact of its own: at zero overdue actions the "Nothing pending in" line keeps it.
+                    "clear_detail": True,
+                },
+            ]
+        )
 
     # Finance alerts call for action: only those who may act on the budget compute them. Overdue
     # payments link to the contract, so the module switch is checked here, not by the card's URL.
-    if current_availability().enabled("finance") and has_action_capability(
-        user, CapabilityCode.BUDGET_MANAGE, "update"
+    if (
+        section == ITEMS["finance"].section
+        and current_availability().enabled("finance")
+        and has_action_capability(user, CapabilityCode.BUDGET_MANAGE, "update")
     ):
         from core.models import OrganizationUnit
         from governance.services import finance
@@ -2074,6 +2124,45 @@ def _overview_extra_kpis(
     return kpis
 
 
+class _LazyCharts(dict):
+    """Evaluate off-section chart entries only when explicitly accessed by legacy callers."""
+
+    def __init__(self, initial: dict, lazy: dict):
+        super().__init__(initial)
+        self._lazy = dict(lazy)
+
+    def _materialize(self, key):
+        factory = self._lazy.pop(key, None)
+        if factory is None:
+            return False
+        chart = factory()
+        if chart is None:
+            return False
+        super().__setitem__(key, chart)
+        return True
+
+    def __getitem__(self, key):
+        if super().__contains__(key):
+            return super().__getitem__(key)
+        if self._materialize(key):
+            return super().__getitem__(key)
+        raise KeyError(key)
+
+    def get(self, key, default=None):
+        if super().__contains__(key):
+            return super().__getitem__(key)
+        if self._materialize(key):
+            return super().__getitem__(key)
+        return default
+
+    def __contains__(self, key):
+        if super().__contains__(key):
+            return True
+        if key in self._lazy:
+            return self._materialize(key)
+        return False
+
+
 def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dict:
     if section not in OVERVIEW_SECTIONS:
         raise ValueError(f"Unknown overview section: {section}")
@@ -2081,125 +2170,230 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         return _operation_overview(user, raw_unit, section)
     today = timezone.localdate()
     horizon = today + timedelta(days=ATTENTION_HORIZON_DAYS)
-    risk_policy = RiskPolicy.current()
+    risk_policy = RiskPolicy.current() if section == "grc" else None
     access = _DashboardAccess(user)
     unit_rows = list(available_management_units(user).values_list("pk", "parent_id", "code", "name"))
     units, selected_unit = _resolve_unit(raw_unit.strip(), {pk for pk, *_ in unit_rows}, user)
+    selected_scope = collection_scope(selected_unit)
 
     def resource_unit_ids(*capabilities):
         return access.capability_unit_ids(*capabilities)
 
-    objective_summary = objective_dashboard_summary(
-        user,
-        selected_unit=selected_unit,
-        today=today,
-        limit=SCOPE_PRIORITY_LIMIT,
-    )
+    # Gate each domain overview by the active section so we do not execute ~10 unused domain queries
+    # only to discard their KPIs and priorities afterward.
+    if section == "management":
+        objective_summary = objective_dashboard_summary(
+            user,
+            selected_unit=selected_unit,
+            today=today,
+            limit=SCOPE_PRIORITY_LIMIT,
+        )
+    else:
+        objective_summary = {
+            "counts": {},
+            "open": 0,
+            "attention": 0,
+            "items": [],
+            "attention_by_unit": Counter(),
+        }
     objective_counts = Counter(objective_summary["counts"])
     open_objective_count = objective_summary["open"]
     attention_objective_count = objective_summary["attention"]
     attention_objectives = objective_summary["items"]
 
-    decision_queryset, decisions, decisions_by_unit, decisions_open, decisions_overdue = _decision_overview(
-        horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
-    )
+    if section == "governance":
+        decision_queryset, decisions, decisions_by_unit, decisions_open, decisions_overdue = (
+            _decision_overview(
+                horizon=horizon,
+                resource_unit_ids=resource_unit_ids,
+                selected_unit=selected_unit,
+                today=today,
+            )
+        )
+    else:
+        decision_queryset = GovernanceDecision.objects.none()
+        decisions, decisions_by_unit, decisions_open, decisions_overdue = (
+            [],
+            {"overdue": Counter()},
+            0,
+            0,
+        )
 
-    high_risk_count, high_risks_by_unit, open_risk_count, risk_cells, risks = _risk_overview(
-        risk_policy=risk_policy,
-        resource_unit_ids=resource_unit_ids,
-        selected_unit=selected_unit,
-        today=today,
-    )
+    if section == "grc":
+        high_risk_count, high_risks_by_unit, open_risk_count, risk_cells, risks = _risk_overview(
+            risk_policy=risk_policy,
+            resource_unit_ids=resource_unit_ids,
+            selected_unit=selected_unit,
+            today=today,
+        )
+    else:
+        high_risk_count, high_risks_by_unit, open_risk_count, risk_cells, risks = (
+            0,
+            Counter(),
+            0,
+            Counter(),
+            [],
+        )
 
-    (
-        active_indicator_count,
-        indicator_counts,
-        indicators,
-        indicators_attention,
-        indicators_attention_by_unit,
-        indicators_without_data,
-    ) = _indicator_overview(
-        access=access, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, user=user
-    )
-
-    changes, changes_waiting = _change_overview(
-        resource_unit_ids=resource_unit_ids, selected_unit=selected_unit
-    )
-
-    active_plan_count, attention_plan_count, plans, plans_by_unit = _continuity_overview(
-        horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
-    )
-
-    process_counts, processes, processes_by_unit, service_counts, services_by_unit = (
-        _service_process_overview(
+    if section == "management":
+        (
+            active_indicator_count,
+            indicator_counts,
+            indicators,
+            indicators_attention,
+            indicators_attention_by_unit,
+            indicators_without_data,
+        ) = _indicator_overview(
+            access=access, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, user=user
+        )
+        changes, changes_waiting = _change_overview(
+            resource_unit_ids=resource_unit_ids, selected_unit=selected_unit
+        )
+        active_plan_count, attention_plan_count, plans, plans_by_unit = _continuity_overview(
             horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
         )
-    )
+        average_supplier_score, evaluations, supplier_actions_overdue = _supplier_evaluation_overview(
+            horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
+        )
+    else:
+        (
+            active_indicator_count,
+            indicator_counts,
+            indicators,
+            indicators_attention,
+            indicators_attention_by_unit,
+            indicators_without_data,
+        ) = (0, Counter(), [], 0, Counter(), 0)
+        changes, changes_waiting = [], 0
+        active_plan_count, attention_plan_count, plans, plans_by_unit = (
+            0,
+            0,
+            [],
+            {"attention": Counter()},
+        )
+        average_supplier_score, evaluations, supplier_actions_overdue = None, [], 0
 
-    (
-        action_contracts,
-        active_contract_queryset,
-        critical_action_counts,
-        critical_action_total,
-        critical_contracts_by_unit,
-        obligations,
-        renewal_counts,
-        status_counts,
-    ) = _contract_overview(
-        horizon=horizon,
-        resource_unit_ids=resource_unit_ids,
-        selected_unit=selected_unit,
-        user=user,
-        today=today,
-    )
+    if section == "portfolio":
+        process_counts, processes, processes_by_unit, service_counts, services_by_unit = (
+            _service_process_overview(
+                horizon=horizon,
+                resource_unit_ids=resource_unit_ids,
+                selected_unit=selected_unit,
+                today=today,
+            )
+        )
+        (
+            action_contracts,
+            active_contract_queryset,
+            critical_action_counts,
+            critical_action_total,
+            critical_contracts_by_unit,
+            obligations,
+            renewal_counts,
+            status_counts,
+        ) = _contract_overview(
+            horizon=horizon,
+            resource_unit_ids=resource_unit_ids,
+            selected_unit=selected_unit,
+            user=user,
+            today=today,
+        )
+        blocked_supplier_count, _supplier_scope, supplier_count, supplier_queryset = _supplier_overview(
+            access=access, selected_unit=selected_unit
+        )
+    else:
+        process_counts = {"active": 0, "overdue": 0}
+        processes, processes_by_unit = [], {"overdue": Counter()}
+        service_counts = {"active": 0, "critical": 0}
+        services_by_unit = {"critical": Counter()}
+        action_contracts = []
+        active_contract_queryset = Contract.objects.none()
+        critical_action_counts = Counter()
+        critical_action_total = 0
+        critical_contracts_by_unit = Counter()
+        obligations = []
+        renewal_counts = Counter()
+        status_counts = Counter()
+        blocked_supplier_count, supplier_count, supplier_queryset = 0, 0, Supplier.objects.none()
 
-    blocked_supplier_count, selected_scope, supplier_count, supplier_queryset = _supplier_overview(
-        access=access, selected_unit=selected_unit
-    )
+    if section == "governance":
+        (
+            guiding_document_total,
+            guiding_documents,
+            guiding_documents_attention,
+            guiding_documents_by_unit,
+        ) = _guiding_document_overview(access=access, selected_unit=selected_unit, today=today, user=user)
+        arch_kpis, arch_priorities, arch_chart = _architecture_overview(
+            horizon=horizon, selected_scope=selected_scope, today=today, user=user
+        )
+    else:
+        guiding_document_total, guiding_documents, guiding_documents_attention, guiding_documents_by_unit = (
+            0,
+            [],
+            0,
+            {"attention": Counter()},
+        )
+        arch_kpis, arch_priorities, arch_chart = [], [], None
 
-    guiding_document_total, guiding_documents, guiding_documents_attention, guiding_documents_by_unit = (
-        _guiding_document_overview(access=access, selected_unit=selected_unit, today=today, user=user)
+    objective_segments = (
+        _objective_chart(objective_counts=objective_counts) if section == "management" else []
     )
-    arch_kpis, arch_priorities, arch_chart = (
-        _architecture_overview(horizon=horizon, selected_scope=selected_scope, today=today, user=user)
-        if section == "governance"
-        else ([], [], None)
+    risk_matrix = _risk_matrix(risk_policy=risk_policy, risk_cells=risk_cells) if section == "grc" else []
+    indicator_segments = (
+        _indicator_chart(indicator_counts=indicator_counts, indicators_without_data=indicators_without_data)
+        if section == "management"
+        else []
     )
+    if section == "grc":
+        (
+            assessment_candidates,
+            compliance_access,
+            compliance_results,
+            compliance_state,
+            findings,
+            posture,
+            rasci_gaps,
+        ) = _compliance_overview(
+            access=access,
+            horizon=horizon,
+            selected_scope=selected_scope,
+            selected_unit=selected_unit,
+            today=today,
+        )
+    else:
+        (
+            assessment_candidates,
+            compliance_access,
+            compliance_results,
+            compliance_state,
+            findings,
+            posture,
+            rasci_gaps,
+        ) = (
+            [],
+            False,
+            Counter(),
+            "restricted",
+            [],
+            {"coverage": None, "total": 0, "evaluated": 0, "results": Counter(), "classification_rows": []},
+            0,
+        )
 
-    average_supplier_score, evaluations, supplier_actions_overdue = _supplier_evaluation_overview(
-        horizon=horizon, resource_unit_ids=resource_unit_ids, selected_unit=selected_unit, today=today
-    )
-
-    objective_segments = _objective_chart(objective_counts=objective_counts)
-
-    risk_matrix = _risk_matrix(risk_policy=risk_policy, risk_cells=risk_cells)
-
-    indicator_segments = _indicator_chart(
-        indicator_counts=indicator_counts, indicators_without_data=indicators_without_data
-    )
-    (
-        assessment_candidates,
-        compliance_access,
-        compliance_results,
-        compliance_state,
-        findings,
-        posture,
-        rasci_gaps,
-    ) = _compliance_overview(
-        access=access,
-        horizon=horizon,
-        selected_scope=selected_scope,
-        selected_unit=selected_unit,
-        today=today,
-    )
     # Open contracts that expired recently get their own slice; closed ones stay off the dashboard.
-    renewal_segments = _renewal_chart(
-        active_contract_queryset=active_contract_queryset, renewal_counts=renewal_counts, today=today
+    renewal_segments = (
+        _renewal_chart(
+            active_contract_queryset=active_contract_queryset, renewal_counts=renewal_counts, today=today
+        )
+        if section == "portfolio"
+        else []
     )
 
-    pdca_attention, planning_overview, visible_cycles = _planning_overview(
-        access=access, selected_scope=selected_scope, today=today, user=user
-    )
+    if section == "management":
+        pdca_attention, planning_overview, visible_cycles = _planning_overview(
+            access=access, selected_scope=selected_scope, today=today, user=user
+        )
+    else:
+        pdca_attention, planning_overview, visible_cycles = [], [], []
 
     priorities = _attention_priorities(
         risk_policy=risk_policy,
@@ -2224,7 +2418,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
     if section == "management":
         priorities += _overdue_period_priorities(visible_cycles, today=today)
     priorities += arch_priorities
-    priorities += _grc_decision_priorities(user, today=today, risk_policy=risk_policy)
+    priorities += _grc_decision_priorities(user, today=today, risk_policy=risk_policy, section=section)
 
     kpis = _dashboard_kpis(
         active_plan_count=active_plan_count,
@@ -2267,6 +2461,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         compliance_state=compliance_state,
         priorities=priorities,
         rasci_gaps=rasci_gaps,
+        section=section,
         selected_unit=selected_unit,
         supplier_actions_overdue=supplier_actions_overdue,
         today=today,
@@ -2301,6 +2496,145 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         kpis, _breakdown_rows(unit_rows, str(selected_unit.pk) if selected_unit else "")
     )
 
+    eager_charts = {
+        name: chart
+        for name, chart in {
+            **(
+                {
+                    "objectives": {
+                        "total": sum(objective_counts.values()),
+                        "segments": objective_segments,
+                        "url": _filtered_url("management:objective-list", focus="current"),
+                    },
+                    "indicators": {
+                        "total": active_indicator_count,
+                        "measured": active_indicator_count - indicators_without_data,
+                        "segments": indicator_segments,
+                        "donut": _as_donut(indicator_segments),
+                        "style": _donut_style(indicator_segments),
+                        "url": _filtered_url("management:indicator-list", focus="active"),
+                        "measured_url": _filtered_url("management:indicator-list", focus="measured"),
+                    },
+                }
+                if section == "management"
+                else {}
+            ),
+            **(
+                {
+                    "risk_matrix": {
+                        "total": open_risk_count,
+                        "rows": risk_matrix,
+                        "levels": _risk_levels(risk_matrix),
+                        "url": _filtered_url("management:risk-list", focus="open"),
+                    },
+                    "compliance": compliance_chart(posture, state=compliance_state),
+                }
+                if section == "grc"
+                else {}
+            ),
+            **(
+                {
+                    "renewals": _donut_chart(
+                        renewal_segments,
+                        url=_filtered_url("management:contract-list", focus="renewals", status=""),
+                        title=gettext("Renewal status"),
+                        eyebrow=gettext("Active and recently expired contracts"),
+                        center=lambda total: npgettext("chart total", "contract", "contracts", total),
+                        empty=gettext("No active contract in this scope."),
+                    ),
+                    "contract_status": _status_donut(
+                        status_counts,
+                        [
+                            choice
+                            for choice in CONTRACT_EFFECTIVE_STATUSES
+                            if choice[0] != ContractStatus.CLOSED
+                        ],
+                        {
+                            ContractStatus.NORMAL: "success",
+                            CONTRACT_EXPIRED_STATUS: "danger",
+                            ContractStatus.SUSPENDED: "warning",
+                        },
+                        route="management:contract-list",
+                        parameter="status",
+                        title=gettext("Contracts by status"),
+                        eyebrow=gettext("Contract portfolio"),
+                        center=lambda total: npgettext("chart total", "contract", "contracts", total),
+                        empty=gettext("No contract in this scope."),
+                    ),
+                }
+                if section == "portfolio"
+                else {}
+            ),
+            **(
+                {
+                    "decisions": _status_donut(
+                        dict(decision_queryset.values_list("status").annotate(total=Count("pk"))),
+                        DecisionStatus.choices,
+                        {
+                            DecisionStatus.OPEN: "warning",
+                            DecisionStatus.IN_PROGRESS: "info",
+                            DecisionStatus.IMPLEMENTED: "success",
+                            DecisionStatus.CANCELLED: "neutral",
+                        },
+                        route="management:decision-list",
+                        parameter="status",
+                        title=gettext("Decisions by status"),
+                        eyebrow=gettext("Governance decisions"),
+                        center=lambda total: npgettext("chart total", "decision", "decisions", total),
+                        empty=gettext("No decision in this scope."),
+                    ),
+                    **({"architecture_layers": arch_chart} if arch_chart else {}),
+                }
+                if section == "governance"
+                else {}
+            ),
+        }.items()
+        if "url" not in chart or readable(chart["url"])
+    }
+
+    lazy_charts: dict = {}
+    if section != "grc":
+
+        def _lazy_compliance():
+            _, _, _, lazy_state, _, lazy_posture, _ = _compliance_overview(
+                access=access,
+                horizon=horizon,
+                selected_scope=selected_scope,
+                selected_unit=selected_unit,
+                today=today,
+            )
+            chart = compliance_chart(lazy_posture, state=lazy_state)
+            return chart if "url" not in chart or readable(chart["url"]) else None
+
+        lazy_charts["compliance"] = _lazy_compliance
+    if section != "portfolio":
+
+        def _lazy_renewals():
+            url = _filtered_url("management:contract-list", focus="renewals", status="")
+            if not readable(url):
+                return None
+            _, lazy_active, _, _, _, _, lazy_renewals, _ = _contract_overview(
+                horizon=horizon,
+                resource_unit_ids=resource_unit_ids,
+                selected_unit=selected_unit,
+                user=user,
+                today=today,
+            )
+            return _donut_chart(
+                _renewal_chart(
+                    active_contract_queryset=lazy_active,
+                    renewal_counts=lazy_renewals,
+                    today=today,
+                ),
+                url=url,
+                title=gettext("Renewal status"),
+                eyebrow=gettext("Active and recently expired contracts"),
+                center=lambda total: npgettext("chart total", "contract", "contracts", total),
+                empty=gettext("No active contract in this scope."),
+            )
+
+        lazy_charts["renewals"] = _lazy_renewals
+
     return {
         "filters": {
             "units": units,
@@ -2312,89 +2646,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         },
         "kpis": kpis,
         "unit_breakdown": unit_breakdown,
-        "charts": {
-            name: chart
-            for name, chart in {
-                "objectives": {
-                    "total": sum(objective_counts.values()),
-                    "segments": objective_segments,
-                    "url": _filtered_url("management:objective-list", focus="current"),
-                },
-                "indicators": {
-                    "total": active_indicator_count,
-                    "measured": active_indicator_count - indicators_without_data,
-                    "segments": indicator_segments,
-                    "donut": _as_donut(indicator_segments),
-                    "style": _donut_style(indicator_segments),
-                    "url": _filtered_url("management:indicator-list", focus="active"),
-                    "measured_url": _filtered_url("management:indicator-list", focus="measured"),
-                },
-                "risk_matrix": {
-                    "total": open_risk_count,
-                    "rows": risk_matrix,
-                    "levels": _risk_levels(risk_matrix),
-                    "url": _filtered_url("management:risk-list", focus="open"),
-                },
-                "compliance": compliance_chart(posture, state=compliance_state),
-                "renewals": _donut_chart(
-                    renewal_segments,
-                    url=_filtered_url("management:contract-list", focus="renewals", status=""),
-                    title=gettext("Renewal status"),
-                    eyebrow=gettext("Active and recently expired contracts"),
-                    center=lambda total: npgettext("chart total", "contract", "contracts", total),
-                    empty=gettext("No active contract in this scope."),
-                ),
-                **(
-                    {
-                        "contract_status": _status_donut(
-                            status_counts,
-                            [
-                                choice
-                                for choice in CONTRACT_EFFECTIVE_STATUSES
-                                if choice[0] != ContractStatus.CLOSED
-                            ],
-                            {
-                                ContractStatus.NORMAL: "success",
-                                CONTRACT_EXPIRED_STATUS: "danger",
-                                ContractStatus.SUSPENDED: "warning",
-                            },
-                            route="management:contract-list",
-                            parameter="status",
-                            title=gettext("Contracts by status"),
-                            eyebrow=gettext("Contract portfolio"),
-                            center=lambda total: npgettext("chart total", "contract", "contracts", total),
-                            empty=gettext("No contract in this scope."),
-                        )
-                    }
-                    if section == "portfolio"
-                    else {}
-                ),
-                **(
-                    {
-                        "decisions": _status_donut(
-                            dict(decision_queryset.values_list("status").annotate(total=Count("pk"))),
-                            DecisionStatus.choices,
-                            {
-                                DecisionStatus.OPEN: "warning",
-                                DecisionStatus.IN_PROGRESS: "info",
-                                DecisionStatus.IMPLEMENTED: "success",
-                                DecisionStatus.CANCELLED: "neutral",
-                            },
-                            route="management:decision-list",
-                            parameter="status",
-                            title=gettext("Decisions by status"),
-                            eyebrow=gettext("Governance decisions"),
-                            center=lambda total: npgettext("chart total", "decision", "decisions", total),
-                            empty=gettext("No decision in this scope."),
-                        ),
-                        **({"architecture_layers": arch_chart} if arch_chart else {}),
-                    }
-                    if section == "governance"
-                    else {}
-                ),
-            }.items()
-            if "url" not in chart or readable(chart["url"])
-        },
+        "charts": _LazyCharts(eager_charts, lazy_charts),
         "priorities": _present_priorities(_balanced_priorities(priorities, limit=SCOPE_PRIORITY_LIMIT)),
         "planning_overview": planning_overview
         if section == "management" and readable(reverse("management:planning-list"))
@@ -2405,6 +2657,7 @@ def build_management_dashboard(user, raw_unit: str = "", *, section: str) -> dic
         )
         if section == "management" and readable(reverse("management:planning-list"))
         else None,
+        "_compliance_posture": posture if section == "grc" and compliance_access else None,
         "generated_at": timezone.localtime(),
     }
 

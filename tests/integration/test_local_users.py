@@ -455,9 +455,7 @@ def test_voluntary_self_service_password_change_and_menu_visibility(client, user
     client.force_login(admin)
     assert _create_local_user_via_form(client, username="voluntary.local").status_code == 302
     local_user = get_user_model().objects.get(username="voluntary.local")
-    UserIdentity.objects.filter(user=local_user).update(
-        must_change_password=False, preferred_language="en"
-    )
+    UserIdentity.objects.filter(user=local_user).update(must_change_password=False, preferred_language="en")
 
     user_client = Client()
     user_client.force_login(local_user)
@@ -487,6 +485,31 @@ def test_voluntary_self_service_password_change_and_menu_visibility(client, user
         action="settings.user.password_changed", object_id=str(local_user.pk)
     ).latest("id")
     assert event.metadata == {"username": "voluntary.local", "forced": False}
+
+
+def test_password_change_form_verifies_old_hash_without_saving(user_factory, settings, monkeypatch):
+    from django.contrib.auth.hashers import PBKDF2PasswordHasher, verify_password
+
+    from core.forms import LocalPasswordChangeForm
+
+    settings.PASSWORD_HASHERS = ["django.contrib.auth.hashers.PBKDF2PasswordHasher"]
+    user = user_factory()
+    user.password = PBKDF2PasswordHasher().encode(INITIAL_PASSWORD, "test-salt", iterations=100)
+    assert verify_password(INITIAL_PASSWORD, user.password) == (True, True)
+
+    def unexpected_save(*args, **kwargs):
+        pytest.fail("Credential validation must not save the user")
+
+    monkeypatch.setattr(user, "save", unexpected_save)
+    form = LocalPasswordChangeForm(
+        user=user,
+        data={
+            "old_password": INITIAL_PASSWORD,
+            "new_password1": SECOND_PASSWORD,
+            "new_password2": SECOND_PASSWORD,
+        },
+    )
+    assert form.is_valid(), form.errors
 
 
 def test_non_local_users_cannot_access_password_change_or_see_link(client, user_factory):

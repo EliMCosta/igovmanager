@@ -206,7 +206,8 @@ def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict
             "metadata": _sanitize_ci_metadata(raw),
         }
         source = f"GLPI:{mapping.connection_id}"
-        if item is None or item.external_source == source:
+        should_normalize_id = item is None or item.external_source == source
+        if should_normalize_id:
             candidates = TopologyNode.objects.alias(identifier=ExternalNumber(after_type=True)).filter(
                 external_source=source, identifier=canonical_external_id
             )
@@ -219,12 +220,16 @@ def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict
                 )
             if matches:
                 item = matches[0]
-            if item:
-                item.external_id = canonical_external_id
         if item:
-            for field, value in defaults.items():
-                setattr(item, field, value)
-            item.save()
+            changed_fields = [field for field, value in defaults.items() if getattr(item, field) != value]
+            if should_normalize_id and item.external_id != canonical_external_id:
+                item.external_id = canonical_external_id
+                changed_fields.append("external_id")
+            if changed_fields:
+                for field in changed_fields:
+                    if field in defaults:
+                        setattr(item, field, defaults[field])
+                item.save()
         else:
             item, _ = TopologyNode.objects.update_or_create(
                 external_source=f"GLPI:{mapping.connection_id}",
@@ -247,8 +252,10 @@ def _apply_observed_external(mapping: ExternalMapping, external: dict, raw: dict
         item.save()
     else:
         return None
-    mapping.local_id = item.pk if item else None
-    mapping.save(update_fields=["local_id", "updated_at"])
+    target_local_id = item.pk if item else None
+    if mapping.local_id != target_local_id:
+        mapping.local_id = target_local_id
+        mapping.save(update_fields=["local_id", "updated_at"])
     return item
 
 
@@ -360,7 +367,16 @@ def sync_external_item(
         mapping.conflict = {}
         mapping.last_error = ""
         mapping.last_synced_at = timezone.now()
-        mapping.save()
+        mapping.save(
+            update_fields=[
+                "state",
+                "baseline_external",
+                "conflict",
+                "last_error",
+                "last_synced_at",
+                "updated_at",
+            ]
+        )
         return mapping
 
     if not mapping.local_id:
@@ -448,16 +464,18 @@ def _verify_sync_lease() -> None:
     if attempt is None:
         return
     pk, number, locked_at, worker = attempt
-    now = timezone.now()
-    if locked_at is not None and locked_at < now - timedelta(seconds=settings.JOB_LOCK_TIMEOUT_SECONDS):
-        raise SyncLeaseLostError("GLPI synchronization worker lease expired.")
     current = (
         BackgroundJob.objects.filter(pk=pk)
-        .values_list("status", "attempts", "locked_at", "locked_by")
+        .values_list("status", "attempts", "locked_at", "locked_by", "heartbeat_at")
         .first()
     )
-    if current != (JobStatus.RUNNING, number, locked_at, worker):
+    if current is None or current[:4] != (JobStatus.RUNNING, number, locked_at, worker):
         raise SyncLeaseLostError("GLPI synchronization worker lease is no longer active.")
+    last_seen = current[4] or locked_at
+    if last_seen is not None and last_seen < timezone.now() - timedelta(
+        seconds=settings.JOB_LOCK_TIMEOUT_SECONDS
+    ):
+        raise SyncLeaseLostError("GLPI synchronization worker lease expired.")
 
 
 def _create_mapping_for_local(

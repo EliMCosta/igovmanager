@@ -11,10 +11,10 @@
   <title>{% block title %}{% translate "ICT governance" %}{% endblock %}</title>
   <link rel="icon" href="{% static 'img/favicon.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
-  <link rel="stylesheet" href="{% static 'css/igovmanager.css' %}">
+  <link rel="stylesheet" href="{% static 'css/public.css' %}">
   {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% static 'css/session-lifetime.css' %}">{% endif %}
   {{ locale_config|json_script:"locale-config" }}
-  <script src="{% url 'javascript-catalog' %}"></script>
+  <script src="{% javascript_catalog_url %}"></script>
   <script src="{% static 'js/localization.js' %}"></script>
 </head>
 <body class="{% block body_class %}public-body{% endblock %}" data-icon-sprite="{% static 'img/icons.svg' %}">
@@ -84,14 +84,10 @@
      and kanban.js (GovKanban) before work-boards.js or project-workspace.js.{% endcomment %}
   <script src="{% static 'vendor/floating-ui.core.min.js' %}"></script>
   <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
-  <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  {% include "_action_icon_templates.html" %}
   <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>
-  <script src="{% static 'js/searchable-select.js' %}"></script>
   {% include "_session_lifetime.html" %}
-  <script src="{% static 'js/semver.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

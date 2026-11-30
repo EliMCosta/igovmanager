@@ -1762,7 +1762,7 @@ def test_t4_scenario_07_editorial_publication_and_public_portal_security(repo_ro
     assert detail_resp.status_code == 200
     assert "public" in detail_resp["Cache-Control"]
     detail_html = detail_resp.content.decode("utf-8")
-    assert detail_html.index("js/theme.js") < detail_html.index("css/igovmanager.css")
+    assert detail_html.index("js/theme.js") < detail_html.index("css/public.css")
     for forbidden in FORBIDDEN_BOOTSTRAP_CLASSES:
         assert forbidden not in detail_html
 

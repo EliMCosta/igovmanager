@@ -130,6 +130,12 @@ def inspect_safe_pdf(
         )
     if not content.startswith(b"%PDF-"):
         raise ValidationError(gettext("File signature does not match PDF."))
+    from core.native import inspect_pdf_native
+
+    native_result = inspect_pdf_native(content, strict_uri=False)
+    if native_result is not None:
+        digest, _pages = native_result
+        return name, len(content), "application/pdf", digest
     try:
         reader = PdfReader(BytesIO(content), strict=True)
         if reader.is_encrypted:

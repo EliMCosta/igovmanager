@@ -45,7 +45,6 @@ def test_contract_renewals_are_contract_notifications():
 
 
 def test_failed_digest_stays_queued_and_the_job_retries(user_factory, monkeypatch):
-
     user = user_factory(role=Role.VIEWER)
     type(user).objects.filter(pk=user.pk).update(email="person@example.org")
     NotificationPreference.objects.create(user=user, category="PLANNING", delivery="DIGEST")
@@ -61,6 +60,30 @@ def test_failed_digest_stays_queued_and_the_job_retries(user_factory, monkeypatc
     assert (item.email_state, item.email_error) == ("DIGEST", "SMTP down")
     monkeypatch.undo()
     assert send_notification_digests({}) == {"digests": 1}
+
+
+def test_digest_delivery_is_recorded_before_the_next_recipient(user_factory, monkeypatch):
+    from core.email_transport import DeliveryResult
+
+    items = []
+    for index in range(2):
+        user = user_factory(role=Role.VIEWER)
+        type(user).objects.filter(pk=user.pk).update(email=f"person-{index}@example.org")
+        NotificationPreference.objects.create(user=user, category="PLANNING", delivery="DIGEST")
+        items.append(notify(user, key=f"planning-test:{index}", title="Plan", message="m", link="/manage/"))
+
+    def deliver(*args, **kwargs):
+        item = next(pending)
+        item.refresh_from_db()
+        assert item.email_state == "DIGEST"
+        if item is items[1]:
+            items[0].refresh_from_db()
+            assert items[0].email_state == "SENT"
+        return DeliveryResult(sent=1)
+
+    pending = iter(items)
+    monkeypatch.setattr("governance.jobs.deliver_email", deliver)
+    assert send_notification_digests({}) == {"digests": 2}
 
 
 def test_drawer_lists_unread_before_newer_read_notifications(client, user_factory):
@@ -87,7 +110,6 @@ def test_notification_list_filters_by_category(client, user_factory):
 
 def test_refused_digest_address_fails_without_retrying(user_factory, monkeypatch):
     from smtplib import SMTPRecipientsRefused
-
 
     user = user_factory(role=Role.VIEWER)
     type(user).objects.filter(pk=user.pk).update(email="gone@example.org")
@@ -249,9 +271,11 @@ def test_per_user_task_due_soon_lead_time_in_deadline_alerts(unit, user_factory)
     assert alice_notice.event_type == NotificationEventType.WORK_TASK_DUE_SOON
     assert "5 days" in alice_notice.display_title
     # Alice did NOT get a D-3 alert because she configured D-5.
-    assert not Notification.objects.filter(
-        recipient=alice, dedup_key__contains=str(task_in_3_alice.pk)
-    ).exclude(dedup_key__contains=":assigned:").exists()
+    assert (
+        not Notification.objects.filter(recipient=alice, dedup_key__contains=str(task_in_3_alice.pk))
+        .exclude(dedup_key__contains=":assigned:")
+        .exists()
+    )
 
     bob_notice = Notification.objects.get(
         recipient=bob,

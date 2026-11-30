@@ -2,11 +2,13 @@ from __future__ import annotations
 
 from django.apps import apps
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import CharField, Exists, OuterRef, Q, Value
+from django.db import connection
+from django.db.models import CharField, Exists, Func, OuterRef, Q, UUIDField, Value
 from django.db.models.functions import Cast, Replace
 from django.utils.module_loading import import_string
 from django.utils.translation import gettext, gettext_lazy
 
+from core import cache_epochs
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
 
@@ -108,18 +110,35 @@ def _hidden_sources(user, grants=None) -> dict:
     }
 
 
+class _SafePgUUID(Func):
+    """Cast a text/JSONB UUID string to PostgreSQL uuid safely so PK B-tree indexes are used."""
+
+    output_field = UUIDField()
+    _UUID_RE = "^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$|^[0-9a-fA-F]{32}$"
+
+    def as_sql(self, compiler, connection, function=None, template=None, arg_joiner=None, **extra_context):
+        expr_sql, expr_params = compiler.compile(self.source_expressions[0])
+        sql = f"(CASE WHEN ({expr_sql}) ~ '{self._UUID_RE}' THEN ({expr_sql})::uuid ELSE NULL END)"
+        return sql, [*expr_params, *expr_params]
+
+
 def _bare_id(expression):
     # A UUID as text without hyphens, alike on PostgreSQL and SQLite (which stores it as 32 hex digits).
     return Replace(expression, Value("-"), Value(""))
+
+
+def _match_outer_pk(records, outer_expr):
+    """Filter ``records`` by PK matching ``outer_expr`` using B-tree index on PostgreSQL."""
+    if connection.vendor == "postgresql" and records.model._meta.pk.get_internal_type() == "UUIDField":
+        return records.filter(pk=_SafePgUUID(outer_expr))
+    return records.annotate(_bare=_bare_id(Cast("pk", CharField()))).filter(_bare=_bare_id(outer_expr))
 
 
 def _hidden_sources_q(user, grants) -> Q:
     """Tasks whose source is a restricted record ``user`` doesn't read, in SQL (``has_key``: NULL-safe)."""
     hidden = Q(pk__in=[])
     for label, records in _hidden_sources(user, grants).items():
-        same = records.annotate(_bare=_bare_id(Cast("pk", CharField()))).filter(
-            _bare=_bare_id(OuterRef("source_object_id"))
-        )
+        same = _match_outer_pk(records, OuterRef("source_object_id"))
         hidden |= Q(source_snapshot__has_key="model_label", source_snapshot__model_label=label) & Q(
             Exists(same)
         )
@@ -127,6 +146,8 @@ def _hidden_sources_q(user, grants) -> Q:
 
 
 class ResponsibilitySourceAdapter:
+    visibility_group = "responsibility"
+
     def __init__(self, source_type: str):
         self.source_type = source_type
 
@@ -247,17 +268,20 @@ class OperationSourceAdapter:
     def visibility_q(self, *, user, grants):
         from .models import Task
 
+        capabilities = cache_epochs.get_or_load(
+            "work_op_caps",
+            lambda: tuple(
+                cap
+                for cap in Task.objects.filter(source_type=self.source_type)
+                .order_by()
+                .values_list("source_snapshot__access_capability", flat=True)
+                .distinct()
+                if cap
+            ),
+        )
         visible = Q(pk__in=[])
-        for capability in (
-            Task.objects.filter(source_type=self.source_type)
-            .order_by()
-            .values_list("source_snapshot__access_capability", flat=True)
-            .distinct()
-        ):
-            if capability:
-                visible |= Q(source_snapshot__access_capability=capability) & grants.scope_q(
-                    capability, "read"
-                )
+        for capability in capabilities:
+            visible |= Q(source_snapshot__access_capability=capability) & grants.scope_q(capability, "read")
         # Dead-job alerts copy the job error and inherit the job detail rules.
         return visible, visible & Q(source_key__endswith=":dead-job")
 
@@ -271,20 +295,13 @@ register_adapter(ResponsibilitySourceAdapter("compliance"))
 register_adapter(OperationSourceAdapter())
 
 
-def _grc_source_visible(source_type: str, user, pk) -> bool:
-    """Mirror each GRC module's detail-page access rule for its pending item."""
+def _grc_source_scope(source_type: str, user) -> dict | None:
+    """Return ORM filter kwargs matching ``_grc_source_visible`` when SQL-expressible, else None."""
     from compliance.permissions import scoped_external_audit_diligences, scoped_findings, scoped_programs
-    from governance.services import bpm, grc_reports, planning_access
+    from governance.services import bpm
     from governance.services.institutional_risks import visible_risks
 
-    rows = apps.get_model(source_type).objects.filter(pk=pk)
-    if source_type == "governance.grcreport":
-        report = rows.first()
-        return report is not None and grc_reports.can_report(user, kind=report.kind, unit_id=report.unit_id)
-    if source_type == "governance.planningexecutionauthorization":
-        item = rows.select_related("action__plan_revision__plan__cycle").first()
-        return item is not None and planning_access.can_view_cycle(user, item.action.plan_revision.plan.cycle)
-    scope = {
+    builders = {
         "governance.processcycle": lambda: {"pk__in": bpm.visible(user).values("pk")},
         "governance.processmodelrevision": lambda: {"cycle__in": bpm.visible(user).values("pk")},
         # Its destination manager sees it through the task assignment (GrcPendingAdapter.can_view).
@@ -308,7 +325,25 @@ def _grc_source_visible(source_type: str, user, pk) -> bool:
         "governance.risktreatmentreferral": lambda: {"risk__in": visible_risks(user).values("pk")},
         "governance.risktreatmentaction": lambda: {"risk__in": visible_risks(user).values("pk")},
         "governance.governancerisk": lambda: {"pk__in": visible_risks(user).values("pk")},
-    }[source_type]()
+    }
+    builder = builders.get(source_type)
+    return builder() if builder is not None else None
+
+
+def _grc_source_visible(source_type: str, user, pk) -> bool:
+    """Mirror each GRC module's detail-page access rule for its pending item."""
+    from governance.services import grc_reports, planning_access
+
+    rows = apps.get_model(source_type).objects.filter(pk=pk)
+    if source_type == "governance.grcreport":
+        report = rows.first()
+        return report is not None and grc_reports.can_report(user, kind=report.kind, unit_id=report.unit_id)
+    if source_type == "governance.planningexecutionauthorization":
+        item = rows.select_related("action__plan_revision__plan__cycle").first()
+        return item is not None and planning_access.can_view_cycle(user, item.action.plan_revision.plan.cycle)
+    scope = _grc_source_scope(source_type, user)
+    if scope is None:
+        return False
     return rows.filter(**scope).exists()
 
 
@@ -322,6 +357,14 @@ class GrcPendingAdapter:
         return task.assignee_id == user.pk or _grc_source_visible(
             self.source_type, user, task.source_object_id
         )
+
+    def visibility_q(self, *, user, grants):
+        scope = _grc_source_scope(self.source_type, user)
+        if scope is None:
+            return Q(assignee_id=user.pk), ~Q(assignee_id=user.pk)
+        records = apps.get_model(self.source_type).objects.filter(**scope)
+        visible = Q(assignee_id=user.pk) | Exists(_match_outer_pk(records, OuterRef("source_object_id")))
+        return visible, Q(pk__in=[])
 
     def apply_assignment(self, *, task, assignee, actor, reason="") -> None:
         if task.required_role_id or task.required_capability_id:
@@ -368,13 +411,17 @@ def _pool_member_q(source_type, user, grants):
         role__active=True,
     )
     visible = Q(required_role__isnull=False) & Exists(role_holder)
-    for capability in (
-        Task.objects.filter(source_type=source_type, required_role__isnull=True)
-        .exclude(required_capability__isnull=True)
-        .order_by()
-        .values_list("required_capability_id", flat=True)
-        .distinct()
-    ):
+    source_caps = cache_epochs.get_or_load(
+        f"work_src_caps:{source_type}",
+        lambda: tuple(
+            Task.objects.filter(source_type=source_type, required_role__isnull=True)
+            .exclude(required_capability__isnull=True)
+            .order_by()
+            .values_list("required_capability_id", flat=True)
+            .distinct()
+        ),
+    )
+    for capability in source_caps:
         visible |= Q(required_role__isnull=True, required_capability_id=capability) & grants.scope_q(
             capability, required_capability_action(capability)
         )
@@ -422,22 +469,26 @@ def _context_reader(user, task) -> bool:
 def _context_reader_q(user):
     """SQL twin of _context_reader: the snapshot's subject (its id without dashes) among the records the user
     reads, per flow type."""
-    from django.db.models import CharField, Value
-    from django.db.models.fields.json import KT
-    from django.db.models.functions import Cast, Replace
+    from django.db.models.fields.json import KT, KeyTextTransform
     from django.db.models.lookups import In
 
     from .flow_types import flow_types
 
     condition = Q(pk__in=[])
     for code, flow_type in flow_types().items():
-        # uuid::varchar has dashes on PostgreSQL, SQLite stores the hex digits: compare without them.
-        subjects = flow_type.visible_subjects(user).annotate(
-            _subject=Replace(Cast("pk", CharField()), Value("-"), Value(""))
-        )
-        condition |= Q(source_snapshot__context=code) & Q(
-            In(KT("source_snapshot__subject"), subjects.values("_subject"))
-        )
+        if connection.vendor == "postgresql" and flow_type.model._meta.pk.get_internal_type() == "UUIDField":
+            subjects = flow_type.visible_subjects(user).filter(
+                pk=_SafePgUUID(KeyTextTransform("subject", OuterRef("source_snapshot")))
+            )
+            condition |= Q(source_snapshot__context=code) & Exists(subjects)
+        else:
+            # uuid::varchar has dashes on PostgreSQL, SQLite stores the hex digits: compare without them.
+            subjects = flow_type.visible_subjects(user).annotate(
+                _subject=Replace(Cast("pk", CharField()), Value("-"), Value(""))
+            )
+            condition |= Q(source_snapshot__context=code) & Q(
+                In(KT("source_snapshot__subject"), subjects.values("_subject"))
+            )
     return condition
 
 

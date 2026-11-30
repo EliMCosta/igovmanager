@@ -14,7 +14,7 @@
   <link rel="stylesheet" href="{% static 'css/igovmanager.css' %}">
   <link rel="stylesheet" href="{% static 'css/session-lifetime.css' %}">
   {{ locale_config|json_script:"locale-config" }}
-  <script src="{% url 'javascript-catalog' %}"></script>
+  <script src="{% javascript_catalog_url %}"></script>
   <script src="{% static 'js/localization.js' %}"></script>
   {% block head_extra %}{% endblock %}
 </head>
@@ -229,7 +229,6 @@
   <script src="{% static 'vendor/floating-ui.core.min.js' %}"></script>
   <script src="{% static 'vendor/floating-ui.dom.min.js' %}"></script>
   <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  {% include "_action_icon_templates.html" %}
   <script src="{% static 'js/action-ui.js' %}"></script>
   <script src="{% static 'js/dialog.js' %}"></script>
   <script src="{% static 'js/app.js' %}"></script>

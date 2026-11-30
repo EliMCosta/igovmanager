@@ -307,7 +307,7 @@
 {% endif %}{% endif %}
 {% process_cycles subject %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/ppm-usability.js' %}"></script>{% if view == 'gantt' %}
-  <script src="{% static 'vendor/frappe-gantt.umd.js' %}"></script><script src="{% static 'js/gantt-dependencies.js' %}"></script><script src="{% static 'js/ppm-gantt.js' %}"></script>{% endif %}{% endblock %}
+{% block scripts %}<script src="{% static 'js/ppm-usability.js' %}" defer></script>{% if view == 'gantt' %}
+  <script src="{% static 'vendor/frappe-gantt.umd.js' %}" defer></script><script src="{% static 'js/gantt-dependencies.js' %}" defer></script><script src="{% static 'js/ppm-gantt.js' %}" defer></script>{% endif %}{% endblock %}
 
 {% block local_navigation %}{% endblock %}

@@ -33,6 +33,19 @@ def test_search_returns_only_records_the_user_can_open(client, unit, other_unit,
     assert client.get(url, {"q": "x" * 101}).json()["results"] == []
 
 
+def test_search_finds_task_after_bulk_rename(client, unit, user_factory):
+    from work.models import Task
+
+    user = user_factory(role=Role.PROJECT_MANAGER, unit=unit)
+    grant_work_management(user, unit=unit)
+    task = create_task(actor=user, title="Replace old switch", unit=unit, assignee=user)
+    Task.objects.filter(pk=task.pk).update(title="Upgrade fibre circuit")
+
+    client.force_login(user)
+    results = client.get(reverse("management:global-search"), {"q": "fibre circuit"}).json()["results"]
+    assert reverse("management:task-detail", args=[task.pk]) in {row["url"] for row in results}
+
+
 def test_search_ranks_mirror_tasks_after_their_source_record(client, unit, user_factory):
     from datetime import date
 

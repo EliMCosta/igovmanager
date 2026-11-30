@@ -10,6 +10,43 @@ from django.utils.translation import gettext, gettext_lazy
 JobHandler = Callable[[dict[str, Any]], dict[str, Any] | None]
 handlers: dict[str, JobHandler] = {}
 
+JOB_QUEUE_REALTIME = "realtime"
+JOB_QUEUE_HEAVY = "heavy"
+
+# CPU/memory/I/O-intensive jobs run on the isolated heavy pool so interactive notifications,
+# BPMS signals, and webhooks never suffer head-of-line blocking.
+HEAVY_JOB_TYPES = frozenset(
+    {
+        "acquisition.compatibility",
+        "acquisition.import",
+        "acquisition.item_compatibility",
+        "bpms.purge",
+        "bpms.reproject",
+        "compliance.catalog.import",
+        "compliance.catalog.install_xlsx",
+        "compliance.catalog.validate",
+        "compliance.catalog.validate_xlsx",
+        "compliance.report.generate",
+        "contract.import_batch",
+        "contract.stage_import",
+        "core.purge_jobs",
+        "export.generate",
+        "export.purge",
+        "glpi.reconcile_mapping",
+        "glpi.sync_connection",
+        "grc.report.generate",
+        "notification.digest",
+        "planning.generate_artifacts",
+        "process_monitoring.maintain",
+        "work.reconcile",
+        "work.routines",
+    }
+)
+
+
+def job_queue_for(job_type: str) -> str:
+    return JOB_QUEUE_HEAVY if job_type in HEAVY_JOB_TYPES else JOB_QUEUE_REALTIME
+
 
 def job_handler(name: str):
     def decorator(function: JobHandler) -> JobHandler:
@@ -55,6 +92,7 @@ JOB_TYPE_LABELS = {
     "contract.import_batch": gettext_lazy("Contract import"),
     "contract.renewal_alerts": gettext_lazy("Contract renewal alerts"),
     "contract.stage_import": gettext_lazy("Contract import validation"),
+    "core.purge_jobs": gettext_lazy("Completed job cleanup"),
     "export.generate": gettext_lazy("Export generation"),
     "export.purge": gettext_lazy("Expired export cleanup"),
     "glpi.governance_update": gettext_lazy("GLPI update"),
@@ -98,3 +136,35 @@ def visible_jobs(user):
         # Integration settings holders follow their synchronizations without reading the rest of the queue.
         return BackgroundJob.objects.filter(job_type__startswith="glpi.")
     return BackgroundJob.objects.none()
+
+
+@job_handler("core.purge_jobs")
+def purge_completed_jobs(_payload: dict[str, Any]) -> dict[str, int]:
+    """Delete aged SUCCEEDED non-BPMS jobs in bounded chunks without hydrating rows."""
+    from datetime import timedelta
+
+    from django.conf import settings
+    from django.utils import timezone
+
+    from core.models import BackgroundJob, JobStatus
+
+    retention_days = max(1, int(getattr(settings, "JOB_RETENTION_DAYS", 30)))
+    cutoff = timezone.now() - timedelta(days=retention_days)
+    deleted = 0
+    batch_size = 5000
+    while True:
+        ids = list(
+            BackgroundJob.objects.filter(
+                status=JobStatus.SUCCEEDED,
+                finished_at__lt=cutoff,
+            )
+            .exclude(job_type__startswith="bpms.")
+            .values_list("pk", flat=True)[:batch_size]
+        )
+        if not ids:
+            break
+        removed = BackgroundJob.objects.filter(pk__in=ids)._raw_delete(BackgroundJob.objects.db)
+        deleted += int(removed or 0)
+        if len(ids) < batch_size:
+            break
+    return {"deleted": deleted}

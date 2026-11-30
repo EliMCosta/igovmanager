@@ -4,7 +4,8 @@
   if (!element) return;
   const config = JSON.parse(element.textContent);
   const dialog = document.getElementById("session-dialog");
-  const find = name => dialog.querySelector(`[data-session-${name}]`);
+  const nodes = Object.create(null);
+  const find = name => (nodes[name] ||= dialog.querySelector(`[data-session-${name}]`));
   let idle = Date.now() + config.idle * 1000;
   let absolute = Date.now() + config.absolute * 1000;
   let expired = false;
@@ -24,8 +25,10 @@
   };
   const render = () => {
     const now = Date.now();
+    const remaining = Math.min(idle, absolute) - now;
+    if (!dialog.open && !expired && remaining > config.warning * 1000) return;
     const wasExpired = expired;
-    expired ||= Math.min(idle, absolute) <= now;
+    expired ||= remaining <= 0;
     if (expired && !wasExpired) clearPaletteRecents();
     const absoluteWarning = absolute - now <= config.warning * 1000;
     find("warning").hidden = expired || absoluteWarning;
@@ -35,7 +38,7 @@
     find("dismiss").hidden = expired;
     find("login").hidden = !expired && !absoluteWarning;
     find("check").hidden = !expired && !absoluteWarning;
-    if (expired || (Math.min(idle, absolute) - now <= config.warning * 1000 && now >= dismissedUntil)) open();
+    if (expired || (remaining <= config.warning * 1000 && now >= dismissedUntil)) open();
   };
   const requestStatus = async (activity, retryTimeout = false) => {
     const signal = AbortSignal.timeout(10000);
@@ -131,7 +134,8 @@
   // Check before navigation so an expired native POST cannot discard the open form.
   document.addEventListener("submit", async event => {
     const form = event.target;
-    if (form.method === "dialog" || form.matches?.("[data-client-only]")) return;
+    const method = (form.getAttribute?.("method") || form.method || "get").toLowerCase();
+    if (method === "dialog" || method === "get" || form.matches?.("[data-client-only]")) return;
     if (allowedSubmissions.has(form)) { allowedSubmissions.delete(form); return; }
     event.preventDefault(); event.stopImmediatePropagation();
     if (expired) { render(); return; }
@@ -163,6 +167,5 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) void status(); });
   setInterval(render, 1000);
   setInterval(() => { if (!document.hidden) void status(); }, 30000);
-  void status();
   render();
 })();

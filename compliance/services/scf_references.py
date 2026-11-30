@@ -4,6 +4,8 @@ import gzip
 import hashlib
 import json
 import re
+import threading
+from collections import OrderedDict
 from functools import lru_cache
 from pathlib import Path
 
@@ -72,40 +74,87 @@ def bundle(version):
         raise ImproperlyConfigured(f"SCF {version} reference assets are missing or invalid") from exc
 
 
-@lru_cache(maxsize=16)
-def _stored_bundle(version, source_hash, catalog_hash, matrix_hash, catalog_payload, matrix_payload):
+_STORED_BUNDLE_CACHE: OrderedDict[tuple, tuple] = OrderedDict()
+_STORED_BUNDLE_LOCK = threading.Lock()
+_STORED_BUNDLE_MAXSIZE = 16
+
+
+def _clear_stored_bundle_cache() -> None:
+    with _STORED_BUNDLE_LOCK:
+        _STORED_BUNDLE_CACHE.clear()
+
+
+def _stored_bundle_cached(edition):
+    cat_bytes = memoryview(edition.catalog_payload)
+    mat_bytes = memoryview(edition.matrix_payload)
+    cache_key = (
+        str(edition.pk),
+        edition.version,
+        edition.source_hash,
+        edition.catalog_hash,
+        edition.matrix_hash,
+        edition.updated_at.isoformat() if edition.updated_at else "",
+        hashlib.sha256(cat_bytes).digest(),
+        hashlib.sha256(mat_bytes).digest(),
+    )
+    with _STORED_BUNDLE_LOCK:
+        cached = _STORED_BUNDLE_CACHE.get(cache_key)
+        if cached is not None:
+            _STORED_BUNDLE_CACHE.move_to_end(cache_key)
+            return cached
     try:
-        catalog_raw = gzip.decompress(catalog_payload)
-        matrix_raw = gzip.decompress(matrix_payload)
-        if hashlib.sha256(catalog_raw).hexdigest() != catalog_hash:
+        catalog_raw = gzip.decompress(cat_bytes)
+        matrix_raw = gzip.decompress(mat_bytes)
+        if hashlib.sha256(catalog_raw).hexdigest() != edition.catalog_hash:
             raise ValueError("SCF stored catalog hash mismatch")
-        if hashlib.sha256(matrix_raw).hexdigest() != matrix_hash:
+        if hashlib.sha256(matrix_raw).hexdigest() != edition.matrix_hash:
             raise ValueError("SCF stored matrix hash mismatch")
         catalog = json.loads(catalog_raw)
         matrix = json.loads(matrix_raw)
     except (OSError, ValueError, KeyError) as exc:
-        raise ImproperlyConfigured(f"SCF {version} stored reference assets are invalid") from exc
+        raise ImproperlyConfigured(f"SCF {edition.version} stored reference assets are invalid") from exc
     manifest = {
-        "version": version,
+        "version": edition.version,
         "files": {
-            "source.xlsx": source_hash,
-            "catalog.json": catalog_hash,
-            "matrix.json": matrix_hash,
+            "source.xlsx": edition.source_hash,
+            "catalog.json": edition.catalog_hash,
+            "matrix.json": edition.matrix_hash,
         },
     }
-    return manifest, catalog, matrix, _build_inverse(matrix)
+    result = (manifest, catalog, matrix, _build_inverse(matrix))
+    with _STORED_BUNDLE_LOCK:
+        _STORED_BUNDLE_CACHE[cache_key] = result
+        _STORED_BUNDLE_CACHE.move_to_end(cache_key)
+        while len(_STORED_BUNDLE_CACHE) > _STORED_BUNDLE_MAXSIZE:
+            _STORED_BUNDLE_CACHE.popitem(last=False)
+    return result
+
+
+def _stored_bundle(version, source_hash, catalog_hash, matrix_hash, catalog_payload, matrix_payload):
+    """Backwards-compatible entry point (with .cache_clear()) for tests and callers."""
+    from types import SimpleNamespace
+
+    return _stored_bundle_cached(
+        SimpleNamespace(
+            pk="",
+            version=version,
+            source_hash=source_hash,
+            catalog_hash=catalog_hash,
+            matrix_hash=matrix_hash,
+            updated_at=None,
+            catalog_payload=catalog_payload,
+            matrix_payload=matrix_payload,
+        )
+    )
+
+
+_stored_bundle.cache_clear = _clear_stored_bundle_cache
+_stored_bundle_cached.cache_clear = _clear_stored_bundle_cache
 
 
 def edition_bundle(edition):
     if edition.catalog_payload and edition.matrix_payload:
-        return _stored_bundle(
-            edition.version,
-            edition.source_hash,
-            edition.catalog_hash,
-            edition.matrix_hash,
-            bytes(edition.catalog_payload),
-            bytes(edition.matrix_payload),
-        )
+        return _stored_bundle_cached(edition)
     result = bundle(edition.version)
     files = result[0]["files"]
     if (edition.source_hash, edition.catalog_hash, edition.matrix_hash) != (

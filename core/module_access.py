@@ -241,12 +241,17 @@ def read_module_availability(*, enabled):
 
 
 def invalidate_module_availability(instance):
-    snapshot = _read_availability.get()
-    if snapshot is not None and instance._meta.label_lower == "core.moduleconfiguration":
-        snapshot.clear()
+    if instance._meta.label_lower == "core.moduleconfiguration":
+        from core import cache_epochs
+
+        cache_epochs.invalidate("modules")
+        snapshot = _read_availability.get()
+        if snapshot is not None:
+            snapshot.clear()
 
 
 def current_availability():
+    from core import cache_epochs
     from core.models import ModuleConfiguration
 
     snapshot = _read_availability.get()
@@ -258,8 +263,12 @@ def current_availability():
         if connection.needs_rollback:
             snapshot = None
     if snapshot is None or "value" not in snapshot:
-        disabled = ModuleConfiguration.objects.filter(pk=1).values_list("disabled_keys", flat=True).first()
-        result = ModuleAvailability(disabled or ())
+        result = cache_epochs.get_or_load(
+            "modules",
+            lambda: ModuleAvailability(
+                ModuleConfiguration.objects.filter(pk=1).values_list("disabled_keys", flat=True).first() or ()
+            ),
+        )
         if snapshot is None:
             return result
         snapshot["value"] = result

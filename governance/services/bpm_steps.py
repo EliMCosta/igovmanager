@@ -11,10 +11,10 @@ import heapq
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 
-from defusedxml.ElementTree import fromstring
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
 
+from core.xml_safe import safe_xml_fromstring
 from governance.services import bpms_compile
 
 BPMN = bpms_compile.BPMN
@@ -109,7 +109,7 @@ def _frame(graph):
 def _places(xml):
     """{element id: (x, y)} of the diagram's shapes."""
     places = {}
-    for shape in fromstring(xml, forbid_dtd=True).iter(f"{{{BPMNDI}}}BPMNShape"):
+    for shape in safe_xml_fromstring(xml).iter(f"{{{BPMNDI}}}BPMNShape"):
         bounds = shape.find(f"{{{DC}}}Bounds")
         if bounds is not None:
             try:
@@ -406,7 +406,7 @@ def rearranged(xml):
     steps, responsibilities, problems, frame = steps_from_xml(xml)
     if problems or not steps:
         return False
-    process = fromstring(xml, forbid_dtd=True).find(f"{{{BPMN}}}process")
+    process = safe_xml_fromstring(xml).find(f"{{{BPMN}}}process")
     again = xml_from_steps(
         steps, responsibilities, process_code=process.get("id", ""), name=process.get("name", ""), frame=frame
     )

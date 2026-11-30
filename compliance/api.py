@@ -3,9 +3,8 @@ from __future__ import annotations
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404
-from django.utils.http import content_disposition_header
 from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view, inline_serializer
@@ -1044,14 +1043,14 @@ class EvidenceViewSet(
             source="API",
             metadata={"filename": evidence.original_name, "sha256": evidence.sha256},
         )
-        response = FileResponse(
-            evidence.file.open("rb"),
+        from core.media_response import serve_private_file
+
+        return serve_private_file(
+            request,
+            evidence.file,
+            filename=evidence.original_name,
             content_type=evidence.mime_type or "application/octet-stream",
         )
-        response["Content-Disposition"] = content_disposition_header(True, evidence.original_name)
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
-        return response
 
 
 class ExternalAuditEngagementViewSet(
@@ -1205,14 +1204,14 @@ class ExternalAuditDiligenceArtifactViewSet(
             source="API",
             metadata={"filename": artifact.original_name, "sha256": artifact.sha256},
         )
-        response = FileResponse(
-            artifact.file.open("rb"),
+        from core.media_response import serve_private_file
+
+        return serve_private_file(
+            request,
+            artifact.file,
+            filename=artifact.original_name,
             content_type=artifact.mime_type or "application/octet-stream",
         )
-        response["Content-Disposition"] = content_disposition_header(True, artifact.original_name)
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
-        return response
 
 
 class ExternalAuditDiligenceResponseViewSet(
@@ -1401,11 +1400,14 @@ class ExternalAuditReportViewSet(
             source="API",
             metadata={"filename": report.original_name, "sha256": report.sha256},
         )
-        response = FileResponse(report.file.open("rb"), content_type=report.mime_type)
-        response["Content-Disposition"] = content_disposition_header(True, report.original_name)
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
-        return response
+        from core.media_response import serve_private_file
+
+        return serve_private_file(
+            request,
+            report.file,
+            filename=report.original_name,
+            content_type=report.mime_type or "application/octet-stream",
+        )
 
 
 class FindingViewSet(
@@ -1819,17 +1821,20 @@ class ReportViewSet(
             source="API",
             metadata={"filename": report.filename, "sha256": report.sha256},
         )
+        from core.media_response import serve_private_file
+
         content_type = "application/pdf" if report.format == "PDF" else "text/csv; charset=utf-8"
-        response = FileResponse(report.file.open("rb"), content_type=content_type)
-        response["Content-Disposition"] = content_disposition_header(True, report.filename)
-        response["X-Content-Type-Options"] = "nosniff"
-        response["Cache-Control"] = "private, no-store"
-        return response
+        return serve_private_file(
+            request,
+            report.file,
+            filename=report.filename,
+            content_type=content_type,
+        )
 
 
 class CatalogImportViewSet(ComplianceViewSetMixin, viewsets.ReadOnlyModelViewSet):
     serializer_class = CatalogImportSerializer
-    queryset = SCFCatalogImport.objects.all()
+    queryset = SCFCatalogImport.objects.defer("source_content", "staged_bundle")
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)

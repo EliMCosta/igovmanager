@@ -7,7 +7,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext, gettext_lazy, ngettext
@@ -341,15 +341,14 @@ def action_review_evidence(request, pk):
     AuditEvent.append(
         action="DOWNLOAD", object_type=review._meta.label_lower, object_id=str(review.pk), actor=request.user
     )
-    response = FileResponse(
-        review.evidence.open("rb"),
-        as_attachment=True,
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        review.evidence,
         filename=review.evidence_name or "evidence.pdf",
         content_type="application/pdf",
     )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @login_required
@@ -372,12 +371,14 @@ def referral_download(request, pk):
         object_id=str(item.pk),
         actor=request.user,
     )
-    response = FileResponse(
-        document.open("rb"), as_attachment=True, filename=filename, content_type="application/pdf"
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        document,
+        filename=filename,
+        content_type="application/pdf",
     )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @navigation_read_required("risk-reports")
@@ -603,9 +604,7 @@ def report_action(request, pk, action):
             if not form.is_valid():
                 raise ValidationError(
                     [
-                        f"{form[name].label}: {' '.join(errors)}"
-                        if name in form.fields
-                        else " ".join(errors)
+                        f"{form[name].label}: {' '.join(errors)}" if name in form.fields else " ".join(errors)
                         for name, errors in form.errors.items()
                     ]
                 )
@@ -636,15 +635,14 @@ def report_download(request, pk, format):
         actor=request.user,
         metadata={"format": format, "sha256": item.file_hashes.get(format)},
     )
-    response = FileResponse(
-        field.open("rb"),
-        as_attachment=True,
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        field,
         filename=f"report-v{item.version}.{format.lower()}",
         content_type="application/pdf" if format == "PDF" else "text/csv; charset=utf-8",
     )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @login_required
@@ -666,12 +664,14 @@ def correspondence_download(request, pk):
         object_id=str(item.pk),
         actor=request.user,
     )
-    response = FileResponse(
-        item.document.open("rb"), as_attachment=True, filename="document.pdf", content_type="application/pdf"
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        item.document,
+        filename="document.pdf",
+        content_type="application/pdf",
     )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @login_required

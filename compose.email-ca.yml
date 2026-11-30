@@ -21,6 +21,24 @@ services:
     volumes:
       - *email_ca_mount
 
+  worker-realtime:
+    environment:
+      EMAIL_API_CA_BUNDLE: /etc/govtic/email-ca.pem
+    volumes:
+      - *email_ca_mount
+
+  worker-heavy:
+    environment:
+      EMAIL_API_CA_BUNDLE: /etc/govtic/email-ca.pem
+    volumes:
+      - *email_ca_mount
+
+  scheduler:
+    environment:
+      EMAIL_API_CA_BUNDLE: /etc/govtic/email-ca.pem
+    volumes:
+      - *email_ca_mount
+
   maintenance:
     environment:
       EMAIL_API_CA_BUNDLE: /etc/govtic/email-ca.pem

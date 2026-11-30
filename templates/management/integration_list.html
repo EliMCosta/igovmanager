@@ -16,10 +16,10 @@
 </header>
 {% include "management/_local_navigation.html" with navigation=management_navigation.local_navigation %}
 
-<div class="grid grid-cols-12 gap-4">
+<div id="integration-connections" class="grid grid-cols-12 gap-4"{% if has_active_jobs %} hx-get="{% scope_link %}{% url 'management:integration-list' %}?poll_state={{ poll_state|urlencode }}{% endscope_link %}" hx-trigger="every 5s" hx-select="#integration-connections" hx-swap="outerHTML"{% endif %}>
   {% for item in connections %}
   <div class="col-span-12 lg:col-span-6">
-    <article class="panel h-full" id="connection-{{ item.pk }}"{% if item.latest_job.status == 'PENDING' or item.latest_job.status == 'RUNNING' or item.latest_job.status == 'RETRY' %} hx-get="{% scope_link %}{% url 'management:integration-list' %}{% endscope_link %}" hx-trigger="every 3s" hx-select="#connection-{{ item.pk }}" hx-swap="outerHTML"{% endif %}>
+    <article class="panel h-full" id="connection-{{ item.pk }}">
     <div class="panel-heading">
       <div>
         <h2>{{ item.name }}</h2>

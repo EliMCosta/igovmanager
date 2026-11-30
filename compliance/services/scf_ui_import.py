@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import gzip
 import hashlib
-import json
+import io
 import logging
+import zipfile
 import zlib
 from pathlib import Path
 from uuid import uuid4
 
+import orjson
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import DatabaseError, IntegrityError, transaction
 from django.utils import timezone
@@ -99,21 +101,65 @@ def enqueue_xlsx_import(upload, actor) -> SCFCatalogImport:
 
 
 def _pack_staged_bundle(extracted: dict, eq_plan: dict) -> bytes:
-    payload = {
+    """Pack pre-encoded bundle assets into a ZIP archive without re-serializing or re-gzipping."""
+    raw = extracted.get("raw") or {}
+    catalog_raw = raw.get("catalog.json") or encode(extracted["catalog"])
+    matrix_raw = raw.get("matrix.json") or encode(extracted["matrix"])
+    controls_raw = raw.get("controls.json.gz") or gzip.compress(encode(extracted["controls"]), mtime=0)
+    objectives_raw = raw.get("objectives.json.gz") or gzip.compress(encode(extracted["objectives"]), mtime=0)
+    meta = {
         "version": extracted["version"],
         "source_hash": extracted["source_hash"],
         "manifest": extracted["manifest"],
-        "catalog": extracted["catalog"],
-        "matrix": extracted["matrix"],
-        "controls": extracted["controls"],
-        "objectives": extracted["objectives"],
         "equivalence_plan": eq_plan,
     }
-    return gzip.compress(encode(payload), mtime=0)
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("meta.json", encode(meta), compress_type=zipfile.ZIP_DEFLATED)
+        zf.writestr("catalog.json", catalog_raw, compress_type=zipfile.ZIP_DEFLATED)
+        zf.writestr("matrix.json", matrix_raw, compress_type=zipfile.ZIP_DEFLATED)
+        zf.writestr("controls.json.gz", controls_raw, compress_type=zipfile.ZIP_STORED)
+        zf.writestr("objectives.json.gz", objectives_raw, compress_type=zipfile.ZIP_STORED)
+    return buf.getvalue()
 
 
 def _unpack_staged_bundle(staged_bytes: bytes) -> tuple[dict, dict]:
-    payload = json.loads(gzip.decompress(staged_bytes))
+    if staged_bytes[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(staged_bytes), "r") as zf:
+            meta = orjson.loads(zf.read("meta.json"))
+            catalog_raw = zf.read("catalog.json")
+            matrix_raw = zf.read("matrix.json")
+            controls_raw = zf.read("controls.json.gz")
+            objectives_raw = zf.read("objectives.json.gz")
+        manifest = meta["manifest"]
+        expected = manifest["files"]
+        for name, raw in (
+            ("catalog.json", catalog_raw),
+            ("matrix.json", matrix_raw),
+            ("controls.json.gz", controls_raw),
+            ("objectives.json.gz", objectives_raw),
+        ):
+            if hashlib.sha256(raw).hexdigest() != expected.get(name):
+                raise ValueError(f"Staged SCF bundle integrity mismatch: {name}")
+        bundle = {
+            "version": meta["version"],
+            "manifest": manifest,
+            "source_hash": meta["source_hash"],
+            "raw": {
+                "catalog.json": catalog_raw,
+                "matrix.json": matrix_raw,
+                "controls.json.gz": controls_raw,
+                "objectives.json.gz": objectives_raw,
+            },
+            "catalog": orjson.loads(catalog_raw),
+            "matrix": orjson.loads(matrix_raw),
+            "controls": orjson.loads(gzip.decompress(controls_raw)),
+            "objectives": orjson.loads(gzip.decompress(objectives_raw)),
+        }
+        return bundle, meta.get("equivalence_plan") or {}
+
+    # Legacy gzip-JSON staged format fallback.
+    payload = orjson.loads(gzip.decompress(staged_bytes))
     manifest = payload["manifest"]
     catalog_raw = encode(payload["catalog"])
     matrix_raw = encode(payload["matrix"])
@@ -371,7 +417,7 @@ def run_install_xlsx_job(batch_id: str, *, confirmed_at: str | None = None) -> d
         )
         _queue_validation(batch)
         return {"status": "REVALIDATION_QUEUED", "batch_id": str(batch.pk)}
-    except (ValueError, ValidationError, KeyError, OSError, EOFError, zlib.error) as exc:
+    except (ValueError, ValidationError, KeyError, OSError, EOFError, zipfile.BadZipFile, zlib.error) as exc:
         message = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
         batch.status = CatalogImportStatus.FAILED
         batch.error = message
@@ -381,6 +427,7 @@ def run_install_xlsx_job(batch_id: str, *, confirmed_at: str | None = None) -> d
     batch.status = CatalogImportStatus.COMPLETED
     batch.completed_at = timezone.now()
     batch.installed_release_id = result["release_id"]
+    batch.source_content = None
     batch.staged_bundle = None
     batch.error = ""
     batch.save(
@@ -388,6 +435,7 @@ def run_install_xlsx_job(batch_id: str, *, confirmed_at: str | None = None) -> d
             "status",
             "completed_at",
             "installed_release",
+            "source_content",
             "staged_bundle",
             "error",
             "updated_at",

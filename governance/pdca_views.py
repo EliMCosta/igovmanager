@@ -7,7 +7,7 @@ from django.core.exceptions import BadRequest, PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Q
-from django.http import FileResponse, Http404
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -577,15 +577,14 @@ def authorization_evidence(request, pk, authorization_pk):
     )
     if not authorization.evidence:
         raise Http404(gettext("The authorization has external evidence."))
-    response = FileResponse(
-        authorization.evidence.open("rb"),
-        as_attachment=True,
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        authorization.evidence,
         filename=authorization.evidence_name or "evidencia.pdf",
         content_type="application/pdf",
     )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @login_required

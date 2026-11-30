@@ -18,6 +18,8 @@ Import `deploy/observability/dashboard.json` into Grafana with a Prometheus sour
 
 Assign operational owners and alert recipients, configure an HTTPS probe outside the iGovManager host, and verify alert delivery. The local monitor cannot detect loss of its own host. Alerts cover availability/missing telemetry, errors above 1%, p95 above 1s, worker inactivity over 900s (coordinate with `JOB_LOCK_TIMEOUT_SECONDS`), late/dead jobs, backups older than 24h and drill failures (only exported with `BACKUP_ENABLED=true`), audit/repository failures, free space below 15%, and certificates expiring within 14 days.
 
+The split deployment checks the realtime pool, heavy pool, and scheduler independently. Five minutes without samples from any one of them satisfies that pool's missing-heartbeat condition. Scope the rule to the split deployment when running a legacy worker during rollback.
+
 
 ## Scheduling
 

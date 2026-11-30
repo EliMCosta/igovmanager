@@ -5,8 +5,6 @@ from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from xml.etree.ElementTree import Element, SubElement, tostring
 
-from defusedxml import ElementTree
-from defusedxml.common import DefusedXmlException
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -14,6 +12,7 @@ from django.utils.translation import gettext, gettext_lazy, pgettext
 
 from core.models import CapabilityCode
 from core.permissions import has_action_capability
+from core.xml_safe import XMLParseError, safe_xml_fromstring
 from work.models import SchedulingMode
 
 from .models import Project, Task, TaskDependency, TaskStatus, TaskStructure
@@ -186,8 +185,8 @@ def _parse(content):
     if len(content) > MAX_IMPORT_BYTES:
         raise ValidationError(gettext("The file exceeds the 5 MB import limit."))
     try:
-        root = ElementTree.fromstring(content, forbid_dtd=True)
-    except (ElementTree.ParseError, DefusedXmlException, ValueError) as exc:
+        root = safe_xml_fromstring(content)
+    except XMLParseError as exc:
         raise ValidationError(gettext("The file is not a valid Microsoft Project XML schedule.")) from exc
     if root.tag != f"{{{NAMESPACE}}}Project":
         raise ValidationError(gettext("The file is not a valid Microsoft Project XML schedule."))

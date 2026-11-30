@@ -315,6 +315,13 @@ def job_detail(request: HttpRequest, pk) -> HttpResponse:
     job = get_object_or_404(BackgroundJob, pk=pk)
     if not _can_view_job(request.user, job):
         raise PermissionDenied
+    if (
+        request.headers.get("HX-Request") == "true"
+        and job.status in {JobStatus.PENDING, JobStatus.RUNNING, JobStatus.RETRY}
+        and request.GET.get("poll_status") == job.status
+        and request.GET.get("poll_attempts") == str(job.attempts)
+    ):
+        return HttpResponse(status=204)
     return render(
         request,
         "management/job_detail.html",
@@ -393,7 +400,23 @@ def filter_exports(user, params) -> tuple:
 
     The page and the API share it so they list the same exports.
     """
-    queryset = ExportRequest.objects.select_related("requested_by").order_by("-created_at")
+    from django.db.models import BooleanField, Case, Value, When
+
+    queryset = (
+        ExportRequest.objects.select_related("requested_by")
+        .defer("legacy_content")
+        .annotate(
+            _has_content=Case(
+                When(
+                    Q(file__gt="") | (Q(legacy_content__isnull=False) & ~Q(legacy_content=b"")),
+                    then=Value(True),
+                ),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        )
+        .order_by("-created_at")
+    )
     if not _reads_all_exports(user):
         queryset = queryset.filter(requested_by=user)
     query = params.get("q", "").strip()
@@ -452,9 +475,23 @@ def _export_download_available(request, export):
 
 @login_required
 def export_detail(request: HttpRequest, pk) -> HttpResponse:
+    from django.db.models import BooleanField, Case, Value, When
+
     if not _can_export_contracts(request.user):
         raise PermissionDenied
-    export = get_object_or_404(ExportRequest, pk=pk)
+    export = get_object_or_404(
+        ExportRequest.objects.defer("legacy_content").annotate(
+            _has_content=Case(
+                When(
+                    Q(file__gt="") | (Q(legacy_content__isnull=False) & ~Q(legacy_content=b"")),
+                    then=Value(True),
+                ),
+                default=Value(False),
+                output_field=BooleanField(),
+            )
+        ),
+        pk=pk,
+    )
     if not can_open_export(request.user, export):
         raise PermissionDenied
     if (
@@ -540,10 +577,30 @@ def export_download(request: HttpRequest, pk, *, recovery_page=True) -> HttpResp
         if not recovery_page:
             return HttpResponse(gettext("Export expired."), status=410)
         return render(request, "management/export_detail.html", _export_context(request, export), status=410)
-    if not export.content:
+    if not export.has_content:
         raise Http404
     if not can_download_export(export, request.user):
         raise PermissionDenied
+    if export.file:
+        from core.media_response import serve_private_file
+
+        # Build the download response first so missing storage files raise Http404 before auditing DOWNLOAD.
+        response = serve_private_file(
+            request,
+            export.file,
+            filename=export.filename,
+            content_type=export.content_type,
+            inline=False,
+            # An HTML report runs its script once saved; never on this origin if a browser renders it inline.
+            csp="sandbox; default-src 'none'",
+            buffered_fallback=True,
+        )
+    else:
+        response = HttpResponse(bytes(export.legacy_content), content_type=export.content_type)
+        response["Content-Disposition"] = content_disposition_header(True, export.filename)
+        response["Cache-Control"] = "private, no-store"
+        # An HTML report runs its script once saved; never on this origin if a browser renders it inline.
+        response["Content-Security-Policy"] = "sandbox; default-src 'none'"
     export.downloaded_at = timezone.now()
     export.save(update_fields=["downloaded_at", "updated_at"])
     AuditEvent.append(
@@ -554,11 +611,6 @@ def export_download(request: HttpRequest, pk, *, recovery_page=True) -> HttpResp
         request_id=getattr(request, "request_id", None),
         metadata={"resource": export.resource, "format": export.format, "filename": export.filename},
     )
-    response = HttpResponse(bytes(export.content), content_type=export.content_type)
-    response["Content-Disposition"] = content_disposition_header(True, export.filename)
-    response["Cache-Control"] = "private, no-store"
-    # An HTML report runs its script once saved; never on this origin if a browser renders it inline.
-    response["Content-Security-Policy"] = "sandbox; default-src 'none'"
     return response
 
 
@@ -819,7 +871,13 @@ def import_list(request: HttpRequest) -> HttpResponse:
     CapabilityCode.CONTRACT_IMPORT_MANAGE,
 )
 def import_detail(request: HttpRequest, pk) -> HttpResponse:
-    batch = get_object_or_404(ImportBatch, pk=pk)
+    batch = get_object_or_404(ImportBatch.objects.defer("source_content"), pk=pk)
+    if (
+        request.headers.get("HX-Request") == "true"
+        and batch.status in {"UPLOADED", "PROCESSING"}
+        and request.GET.get("poll_status") == batch.status
+    ):
+        return HttpResponse(status=204)
     selected_row_statuses = filter_values(request.GET, "row_status", allowed=ImportRowStatus.values)
     row_status = selected_row_statuses[0] if selected_row_statuses else ""
     rows = batch.rows.select_related("contract")

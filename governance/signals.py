@@ -140,16 +140,26 @@ def ensure_self_reachability(sender, instance: TopologyNode, **kwargs) -> None:
 
 @receiver(pre_save, sender=TopologyEdge)
 def enforce_edge_rules(sender, instance: TopologyEdge, raw=False, **kwargs) -> None:
-    if not raw:
-        validate_edge(instance)
+    if raw:
+        return
+    instance._previous_endpoints = (
+        None
+        if instance._state.adding
+        else TopologyEdge.objects.filter(pk=instance.pk).values_list("source_id", "target_id").first()
+    )
+    validate_edge(instance)
 
 
 @receiver(post_save, sender=TopologyEdge)
 def extend_reachability(sender, instance: TopologyEdge, created: bool, **kwargs) -> None:
     if created:
         add_edge_to_closure(instance)
-    else:
-        rebuild_closure()
+        return
+    previous = getattr(instance, "_previous_endpoints", None)
+    if previous is not None and previous == (instance.source_id, instance.target_id):
+        # Metadata-only edits (e.g. notes, relation label) do not alter graph reachability.
+        return
+    rebuild_closure()
 
 
 @receiver(post_delete, sender=TopologyEdge)

@@ -514,6 +514,7 @@
     "contract.stage_import": "Platform data-loading mechanics; the loaded records follow the business process that owns them.",
     "export.generate": "Platform export mechanics; the report contents belong to the business process of the exported records.",
     "export.purge": "Platform export mechanics: retention of expired export files; the report contents belong to the business process of the exported records.",
+    "core.purge_jobs": "Platform queue retention mechanics: cleans aged completed non-BPMS background jobs; no independent business decision or workflow task.",
     "bpms.signal": "Runtime of executable process models; each deployed model documents its own workflow.",
     "bpms.start_timers": "Runtime of executable process models: timer starts; each deployed model documents its own workflow.",
     "bpms.date_starts": "Runtime of executable process models: record date starts; each deployed model documents its own workflow.",

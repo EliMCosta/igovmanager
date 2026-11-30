@@ -8,6 +8,7 @@ os.environ.setdefault("CREDENTIAL_ENCRYPTION_KEYS", "dGVzdC1vbmx5LWtleS0zMi1ieXR
 from config.settings import *  # noqa: F403
 
 PRODUCTION_CHECKS = False
+CACHE_EPOCHS_TTL_SECONDS = 0
 
 # PDF rendering logs progress and unsupported-CSS notes for every report; keep test output readable.
 LOGGING = {

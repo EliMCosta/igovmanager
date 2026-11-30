@@ -303,8 +303,13 @@
   }
 
   // A list row read as a phone card wraps its meta line; the value that ends a line hides its "·" (CSS keeps
-  // its width, so nothing reflows). All positions are read before any mark is written.
+  // its width, so nothing reflows). All positions are read before any mark is written. On desktop layouts
+  // (display: table), skip the per-cell getBoundingClientRect() reflow pass altogether.
   const markLineEnds = (table) => {
+    if (getComputedStyle(table).display !== "block") {
+      table.querySelectorAll(":scope > tbody > tr > td[data-line-end]").forEach((cell) => cell.removeAttribute("data-line-end"));
+      return;
+    }
     const cells = Array.from(table.querySelectorAll(":scope > tbody > tr > td"));
     const ends = cells.map((cell) => {
       const next = cell.nextElementSibling;

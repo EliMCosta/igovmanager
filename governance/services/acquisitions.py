@@ -280,26 +280,35 @@ def upload(actor, catalog, uploaded, profile):
             temporary.write(chunk)
         if not size:
             raise ValidationError(_("The catalog file is empty."))
-        with transaction.atomic():
-            lock_graph()
-            catalog = AcquisitionCatalog.objects.select_for_update().get(pk=catalog.pk)
-            existing = catalog.versions.filter(
-                source_hash=digest.hexdigest(),
-                profile_hash=hashlib.sha256(json.dumps(mapping, sort_keys=True).encode()).hexdigest(),
-            ).first()
-            if existing:
-                existing._reused = True
-                return existing
-            temporary.seek(0)
-            version = AcquisitionCatalogVersion(
-                catalog=catalog,
-                source_hash=digest.hexdigest(),
-                source_name=_sanitize_filename(uploaded.name),
-                profile_snapshot=mapping,
-                created_by=actor,
-            )
-            version.source_file.save(f"{version.pk}.csv", File(temporary), save=False)
-            try:
+        source_hash = digest.hexdigest()
+        profile_hash = hashlib.sha256(json.dumps(mapping, sort_keys=True).encode()).hexdigest()
+        existing = catalog.versions.filter(source_hash=source_hash, profile_hash=profile_hash).first()
+        if existing:
+            existing._reused = True
+            return existing
+        # Stream up to 256 MiB to storage/S3 before taking global advisory locks.
+        temporary.seek(0)
+        version = AcquisitionCatalogVersion(
+            catalog=catalog,
+            source_hash=source_hash,
+            source_name=_sanitize_filename(uploaded.name),
+            profile_snapshot=mapping,
+            created_by=actor,
+        )
+        version.source_file.save(f"{version.pk}.csv", File(temporary), save=False)
+        try:
+            with transaction.atomic():
+                lock_graph()
+                catalog = AcquisitionCatalog.objects.select_for_update().get(pk=catalog.pk)
+                existing = catalog.versions.filter(
+                    source_hash=source_hash,
+                    profile_hash=profile_hash,
+                ).first()
+                if existing:
+                    version.source_file.delete(save=False)
+                    existing._reused = True
+                    return existing
+                version.catalog = catalog
                 version.save()
                 BackgroundJob.enqueue(
                     "acquisition.import",
@@ -307,9 +316,9 @@ def upload(actor, catalog, uploaded, profile):
                     unique_key=f"acquisition.import:{version.pk}",
                 )
                 record_transition(version, actor, "ACQUISITION_UPLOAD")
-            except Exception:
-                version.source_file.delete(save=False)
-                raise
+        except Exception:
+            version.source_file.delete(save=False)
+            raise
     version._reused = False
     return version
 
@@ -366,6 +375,11 @@ def _columns(profile):
 
 
 def classification_path_hash(path) -> str:
+    from core.native import classification_path_hash_native
+
+    native = classification_path_hash_native(path)
+    if native is not None:
+        return native
     return hashlib.sha256(json.dumps(path, ensure_ascii=False).encode()).hexdigest()
 
 
@@ -453,11 +467,11 @@ def import_version(version_id):
     try:
         # A profile snapshot taken before a rule was tightened ends the version, not the job.
         profile = validate_profile(version.profile_snapshot)
+        encoding = profile.get("encoding", "utf-8-sig")
+        delimiter = profile.get("delimiter", ";")
         with version.source_file.open("rb") as source:
-            with io.TextIOWrapper(
-                source, encoding=profile.get("encoding", "utf-8-sig"), newline=""
-            ) as stream:
-                reader = csv.DictReader(stream, delimiter=profile.get("delimiter", ";"), strict=True)
+            with io.TextIOWrapper(source, encoding=encoding, newline="") as stream:
+                reader = csv.DictReader(stream, delimiter=delimiter, strict=True)
                 headers = reader.fieldnames or []
                 profile = _profile_for_columns(profile, headers, report)
                 _require_columns(profile, headers)

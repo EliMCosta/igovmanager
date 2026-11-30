@@ -122,6 +122,6 @@
 {% else %}<div class="panel">{% if query %}{% include "management/_empty_state.html" with icon="filter" title=_("No node matches the search in its scope.") filtered=True variant="compact" %}{% else %}{% include "management/_empty_state.html" with icon="inbox" title=_("No node matches the search in its scope.") variant="compact" %}{% endif %}</div>{% endif %}
 {% if root %}{% include "management/_topology_interventions.html" %}{% endif %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}"></script><script src="{% static 'js/topology.js' %}"></script>{% endblock %}
+{% block scripts %}<script src="{% static 'vendor/cytoscape.min.js' %}" defer></script><script src="{% static 'js/topology.js' %}" defer></script>{% endblock %}
 
 {% block local_navigation %}{% endblock %}

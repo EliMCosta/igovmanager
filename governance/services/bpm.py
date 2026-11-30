@@ -5,8 +5,6 @@ import xml.etree.ElementTree as ET
 from datetime import timedelta
 from urllib.parse import urlencode
 
-from defusedxml.common import DefusedXmlException
-from defusedxml.ElementTree import fromstring as safe_fromstring
 from django.apps import apps
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -29,6 +27,7 @@ from core.permissions import (
 )
 from core.review import notify, record_transition, request_subject, reviewer_queryset, settle_requests
 from core.unit_scope import authorization_only
+from core.xml_safe import XMLParseError, safe_xml_fromstring
 from governance import models as m
 from governance.bpm_models import (
     BPM_TARGETS,
@@ -371,18 +370,18 @@ def changed(cycle, actor, action, **metadata):
     _sync_owner_task(cycle)
 
 
-def parse_xml(xml, *, complete=False):
+def _parse_xml_with_root(xml, *, complete=False):
     if not isinstance(xml, str) or len(xml.encode("utf-8")) > 2_000_000:
         raise ValidationError(_("BPMN files must be UTF-8 XML smaller than 2 MB."))
     if any(token in xml.upper() for token in ("<!DOCTYPE", "<!ENTITY")):
         raise ValidationError(_("XML entities and document types are not allowed."))
     try:
-        root = safe_fromstring(xml, forbid_dtd=True)
-    except (ET.ParseError, ValueError, DefusedXmlException) as exc:
+        root = safe_xml_fromstring(xml)
+    except XMLParseError as exc:
         raise ValidationError(_("Invalid BPMN XML.")) from exc
     if root.tag != f"{{{BPMN}}}definitions" or not root.findall("b:process", NS):
         raise ValidationError(_("The file must contain BPMN 2.0 definitions and a process."))
-    elements = list(root.iter())
+    elements = list(root.iter("*"))
     if len(elements) > 10000:
         raise ValidationError(_("This diagram exceeds the 10,000 element limit."))
     for element in elements:
@@ -395,7 +394,7 @@ def parse_xml(xml, *, complete=False):
         raise ValidationError(_("BPMN element identifiers must be unique."))
     for container in elements:
         flows = container.findall("b:sequenceFlow", NS)
-        local_ids = {e.get("id") for e in container if e.get("id")}
+        local_ids = {e.get("id") for e in container if isinstance(e.tag, str) and e.get("id")}
         for flow in flows:
             if any(flow.get(attr) not in local_ids for attr in ("sourceRef", "targetRef")):
                 raise ValidationError(
@@ -417,6 +416,11 @@ def parse_xml(xml, *, complete=False):
                 raise ValidationError(_("Include a start and end event before submitting this process."))
             if not process.findall("b:sequenceFlow", NS):
                 raise ValidationError(_("Connect the process activities before submitting."))
+    return outline, root
+
+
+def parse_xml(xml, *, complete=False):
+    outline, _root = _parse_xml_with_root(xml, complete=complete)
     return outline
 
 
@@ -700,10 +704,10 @@ def create_revision(actor, cycle, purpose, parent=None, *, semver=None):
     return _create_revision_locked(cycle, purpose, actor=actor, author=actor, parent=parent, semver=semver)
 
 
-def _code_elements(process_id, xml, known):
+def _code_elements(process_id, xml, known, *, root=None):
     """Codes the model elements under the process row lock (after the cycle's): (xml, {old id: new id})."""
     process = m.ITProcess.objects.select_for_update().get(pk=process_id)
-    xml, counter, id_map = bpmn_ids.assign(xml, counter=process.next_element_seq, known=known)
+    xml, counter, id_map = bpmn_ids.assign(xml, counter=process.next_element_seq, known=known, root=root)
     if counter != process.next_element_seq:  # an audited write only when a number was taken
         m.ITProcess.objects.filter(pk=process_id).update(next_element_seq=counter)
     return xml, id_map
@@ -722,11 +726,12 @@ def save_revision(actor, revision, *, xml, version, title=None):
         raise ValidationError(
             _("Another editor saved this model. Download your work and reload before merging.")
         )
-    elements = {e["id"] for e in parse_xml(xml)}
+    outline, parsed_root = _parse_xml_with_root(xml)
+    elements = {e["id"] for e in outline}
     if revision.element_references.exclude(element_id__in=elements).exists():
         raise ValidationError(_("Remove the activity's context links before deleting it from the diagram."))
     known = bpmn_ids.ids(revision.xml) | (bpmn_ids.ids(revision.parent.xml) if revision.parent_id else set())
-    xml, id_map = _code_elements(cycle.process_id, xml, known)
+    xml, id_map = _code_elements(cycle.process_id, xml, known, root=parsed_root)
     if id_map:  # only a legacy or hand-typed id is recoded; its links follow it
         revision.element_references.filter(element_id__in=id_map).update(
             element_id=Case(*(When(element_id=old, then=Value(new)) for old, new in id_map.items()))
@@ -1920,8 +1925,8 @@ def save_steps(actor, revision, *, steps, responsibilities, version, convert=Fal
             raise ValidationError(_("Enter a safety margin between 0 and 3,650 working days."))
         frame = {**frame, "margin": margin}
     try:
-        element = safe_fromstring(revision.xml, forbid_dtd=True).find("b:process", NS)
-    except (ET.ParseError, ValueError, DefusedXmlException):
+        element = safe_xml_fromstring(revision.xml).find("b:process", NS)
+    except XMLParseError:
         element = None
     xml = bpm_steps.xml_from_steps(
         steps,

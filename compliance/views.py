@@ -11,11 +11,10 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Case, Count, Exists, OuterRef, Prefetch, Q, Subquery, Value, When
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.http import content_disposition_header
 from django.utils.text import format_lazy
 from django.utils.translation import gettext, gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_POST
@@ -3413,13 +3412,14 @@ def evidence_download(request: HttpRequest, pk) -> HttpResponse:
         source="WEB",
         metadata={"filename": evidence.original_name, "sha256": evidence.sha256},
     )
-    response = FileResponse(
-        evidence.file.open("rb"), content_type=evidence.mime_type or "application/octet-stream"
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        evidence.file,
+        filename=evidence.original_name,
+        content_type=evidence.mime_type or "application/octet-stream",
     )
-    response["Content-Disposition"] = content_disposition_header(True, evidence.original_name)
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 ENGAGEMENT_SORT_FIELDS = {
@@ -3768,14 +3768,14 @@ def external_audit_diligence_artifact_download(request: HttpRequest, pk) -> Http
         source="WEB",
         metadata={"filename": artifact.original_name, "sha256": artifact.sha256},
     )
-    response = FileResponse(
-        artifact.file.open("rb"),
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        artifact.file,
+        filename=artifact.original_name,
         content_type=artifact.mime_type or "application/octet-stream",
     )
-    response["Content-Disposition"] = content_disposition_header(True, artifact.original_name)
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @login_required
@@ -4127,11 +4127,14 @@ def external_report_download(request: HttpRequest, pk) -> HttpResponse:
         source="WEB",
         metadata={"filename": report.original_name, "sha256": report.sha256},
     )
-    response = FileResponse(report.file.open("rb"), content_type=report.mime_type)
-    response["Content-Disposition"] = content_disposition_header(True, report.original_name)
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+    from core.media_response import serve_private_file
+
+    return serve_private_file(
+        request,
+        report.file,
+        filename=report.original_name,
+        content_type=report.mime_type or "application/octet-stream",
+    )
 
 
 @login_required
@@ -4893,6 +4896,14 @@ def report_list(request: HttpRequest) -> HttpResponse:
     )
     reports = apply_sort(reports, request, REPORT_SORT_FIELDS)
     page = _page(request, reports)
+    has_pending_reports = any(item.status in {ReportStatus.PENDING, ReportStatus.PROCESSING} for item in page)
+    poll_state = ",".join(f"{item.pk}:{item.status}" for item in page)
+    if (
+        request.headers.get("HX-Request") == "true"
+        and request.GET.get("poll_state") is not None
+        and request.GET.get("poll_state") == poll_state
+    ):
+        return HttpResponse(status=204)
     filters = list_filter_context(
         clear_url=reverse("compliance:report-list"),
         total=page.paginator.count,
@@ -4925,14 +4936,17 @@ def report_list(request: HttpRequest) -> HttpResponse:
             dict(ReportFormat.choices).get(report_format),
         ],
     )
+    poll_params = request.GET.copy()
+    poll_params["poll_state"] = poll_state
+    report_poll_url = f"{reverse('compliance:report-list')}?{poll_params.urlencode()}"
     return render(
         request,
         "compliance/report_list.html",
         {
             "reports": page,
-            "has_pending_reports": any(
-                item.status in {ReportStatus.PENDING, ReportStatus.PROCESSING} for item in page
-            ),
+            "has_pending_reports": has_pending_reports,
+            "report_poll_state": poll_state,
+            "report_poll_url": report_poll_url,
             "page": page,
             "query": query,
             "status": status,
@@ -5032,9 +5046,12 @@ def report_download(request: HttpRequest, pk) -> HttpResponse:
         source="WEB",
         metadata={"filename": report.filename, "sha256": report.sha256},
     )
+    from core.media_response import serve_private_file
+
     content_type = "application/pdf" if report.format == "PDF" else "text/csv; charset=utf-8"
-    response = FileResponse(report.file.open("rb"), content_type=content_type)
-    response["Content-Disposition"] = content_disposition_header(True, report.filename)
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
+    return serve_private_file(
+        request,
+        report.file,
+        filename=report.filename,
+        content_type=content_type,
+    )

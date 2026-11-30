@@ -355,10 +355,16 @@ def schedule_float(project, rows, dependencies, external=()) -> dict[str, int]:
     # The last working day on or before the finish: a task may end on a holiday.
     finish = last_working(min(max(end for _, end in tasks.values()), project.planned_end))
     late_start, late_finish = {}, {}
+    spans: dict[str, int] = {}
 
     def span(task_id):
+        cached = spans.get(task_id)
+        if cached is not None:
+            return cached
         start, end = tasks[task_id]
-        return max(calendar.duration(start, end), 1) - 1
+        value = max(calendar.duration(start, end), 1) - 1
+        spans[task_id] = value
+        return value
 
     def latest_origin(task_id, dependency_type, lag, successor_start, successor_end):
         event = successor_start if dependency_type[1] == "S" else successor_end

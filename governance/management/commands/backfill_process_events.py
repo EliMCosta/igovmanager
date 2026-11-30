@@ -17,7 +17,7 @@ class Command(BaseCommand):
         before = ProcessEvent.objects.count()
         with transaction.atomic():
             ingested = recover(ingestion=EventIngestion.BACKFILL)
-            divergences = reconcile()
+            divergences = reconcile(full=True)
             if dry_run:
                 transaction.set_rollback(True)
         self.stdout.write(

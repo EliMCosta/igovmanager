@@ -80,16 +80,29 @@ def latest_approved_assessments(controls, queryset=None) -> dict:
     ancestors = equivalent_control_ancestors([item.control for item in controls])
     ancestor_ids = set().union(*ancestors.values())
     targets = {item.pk: source_revision(item) for item in controls}
-    candidates = (
-        queryset.filter(
-            Q(program_control__control__code__in={item.control.code for item in controls})
-            | Q(program_control__control_id__in=ancestor_ids),
-            state=AssessmentState.APPROVED,
-            program_control__baseline__program_id__in={revision.program_id for revision in targets.values()},
+    from django.db import connection
+
+    candidates = queryset.filter(
+        Q(program_control__control__code__in={item.control.code for item in controls})
+        | Q(program_control__control_id__in=ancestor_ids),
+        state=AssessmentState.APPROVED,
+        program_control__baseline__program_id__in={revision.program_id for revision in targets.values()},
+    ).select_related("campaign__program", "program_control__baseline", "program_control__control")
+    if connection.vendor == "postgresql":
+        # Keep only the newest approved assessment per (program, control, baseline revision) in SQL.
+        candidates = candidates.order_by(
+            "program_control__baseline__program_id",
+            "program_control__control_id",
+            "program_control__baseline__revision",
+            F("approved_at").desc(nulls_last=True),
+            "-pk",
+        ).distinct(
+            "program_control__baseline__program_id",
+            "program_control__control_id",
+            "program_control__baseline__revision",
         )
-        .select_related("campaign__program", "program_control__baseline", "program_control__control")
-        .order_by("-approved_at", "-pk")
-    )
+    else:
+        candidates = candidates.order_by("-approved_at", "-pk")
     by_code = defaultdict(list)
     by_control = defaultdict(list)
     for assessment in candidates:
@@ -502,7 +515,7 @@ def with_finding_status(queryset, today=None):
     )
 
 
-def build_compliance_dashboard(user) -> dict:
+def build_compliance_dashboard(user, *, posture: dict | None = None) -> dict:
     from core.unit_scope import authorization_only
     from governance.services.grc_work import decision_count
 
@@ -521,7 +534,7 @@ def build_compliance_dashboard(user) -> dict:
         ExternalAuditDiligenceStatus.IN_PROGRESS,
         ExternalAuditDiligenceStatus.UNDER_REVIEW,
     }
-    posture = compliance_posture(programs)
+    posture = posture if posture is not None else compliance_posture(programs)
     today = timezone.localdate()
     operational_assessments = assessments.filter(campaign__status=CampaignStatus.ACTIVE).exclude(
         state__in=CLOSED_ASSESSMENT_STATES

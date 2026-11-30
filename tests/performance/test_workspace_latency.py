@@ -99,7 +99,7 @@ def test_database_cpu_split_keeps_total_and_memory_budget():
     changed = budgets(4, 4, "database")
     assert sum(float(v) for k, v in changed.items() if k.endswith("CPU")) == pytest.approx(4)
     assert changed["PERF_DB_CPU"] == "1.2"
-    assert changed["PERF_WEB_CPU"] == "2.4"
+    assert changed["PERF_WEB_CPU"] == "2.2"
     assert {k: v for k, v in changed.items() if k.endswith("MEMORY")} == {
         k: v for k, v in original.items() if k.endswith("MEMORY")
     }

@@ -53,13 +53,29 @@ def integration_list(request: HttpRequest) -> HttpResponse:
     connections = list(
         GLPIConnection.objects.prefetch_related(
             Prefetch("webhook_subscriptions", queryset=GLPIWebhookSubscription.objects.order_by("item_type"))
-        ).annotate(latest_sync_job_id=Subquery(sync_jobs.values("pk")[:1]))
+        )
+        .annotate(latest_sync_job_id=Subquery(sync_jobs.values("pk")[:1]))
+        .order_by("name", "pk")
     )
     latest_jobs = BackgroundJob.objects.in_bulk(
         {row.latest_sync_job_id for row in connections if row.latest_sync_job_id}
     )
+    poll_parts = []
+    has_active_jobs = False
     for connection in connections:
         connection.latest_job = latest_jobs.get(connection.latest_sync_job_id)
+        job = connection.latest_job
+        if job is not None:
+            if job.status in {"PENDING", "RUNNING", "RETRY"}:
+                has_active_jobs = True
+            poll_parts.append(f"{connection.pk}:{job.pk}:{job.status}:{job.attempts}")
+    poll_state = ",".join(poll_parts)
+    if (
+        request.headers.get("HX-Request") == "true"
+        and request.GET.get("poll_state") is not None
+        and request.GET.get("poll_state") == poll_state
+    ):
+        return HttpResponse(status=204)
     can_view_synced_data = has_action_capability(
         request.user, CapabilityCode.SYNCED_DATA_VIEW, "read", unit_id=""
     )
@@ -90,6 +106,8 @@ def integration_list(request: HttpRequest) -> HttpResponse:
         "management/integration_list.html",
         {
             "connections": connections,
+            "has_active_jobs": has_active_jobs,
+            "poll_state": poll_state,
             "conflict_page": Paginator(conflicts, PAGE_SIZE).get_page(request.GET.get("page")),
             "query": query,
             "connection_filter": connection_filter,

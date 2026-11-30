@@ -9,10 +9,7 @@ import zipfile
 import zlib
 from io import BytesIO
 from pathlib import Path, PurePosixPath
-from xml.etree import ElementTree
 
-from defusedxml.common import DefusedXmlException
-from defusedxml.ElementTree import fromstring as safe_fromstring
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Case, IntegerField, Q, Value, When
@@ -22,7 +19,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 
-from compliance.lifecycle import program_write
+from compliance.lifecycle import program_write, writable_programs
 from compliance.models import (
     CLOSED_ACTION_STATUSES,
     AssessmentState,
@@ -38,6 +35,7 @@ from compliance.permissions import (
     hidden_campaigns,
 )
 from core.holders import holds
+from core.xml_safe import XMLParseError, safe_xml_fromstring
 
 MAX_EVIDENCE_SIZE = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".csv", ".xlsx", ".docx"}
@@ -107,6 +105,10 @@ def _resolve_pdf_value(value):
 
 
 def _validate_passive_pdf(content: bytes) -> None:
+    from core.native import inspect_pdf_native
+
+    if inspect_pdf_native(content, strict_uri=True) is not None:
+        return
     try:
         reader = PdfReader(BytesIO(content), strict=True)
         if reader.is_encrypted:
@@ -213,6 +215,11 @@ def _is_xlsx_dde(elem) -> bool:
 
 
 def _validate_passive_office(content: bytes, extension: str) -> None:
+    from core.native import inspect_office_native
+
+    mode = "evidence_xlsx" if extension == ".xlsx" else "evidence_docx"
+    if inspect_office_native(content, mode=mode) is not None:
+        return
     try:
         with zipfile.ZipFile(BytesIO(content)) as archive:
             infos = archive.infolist()
@@ -261,14 +268,14 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                 if b"<!doctype" in normalized or b"<!entity" in normalized:
                     raise ValidationError(gettext("The Office document contains unsafe XML statements."))
                 try:
-                    root = safe_fromstring(xml, forbid_dtd=True)
-                except (ElementTree.ParseError, DefusedXmlException) as exc:
+                    root = safe_xml_fromstring(xml)
+                except XMLParseError as exc:
                     raise ValidationError(gettext("The Office document contains invalid XML.")) from exc
-                if extension == ".xlsx" and any(_is_xlsx_dde(elem) for elem in root.iter()):
+                if extension == ".xlsx" and any(_is_xlsx_dde(elem) for elem in root.iter("*")):
                     raise ValidationError(gettext("The document contains active, embedded or macro content."))
                 if extension == ".docx" and name.endswith(".xml"):
                     instr_texts: list[str] = []
-                    for elem in root.iter():
+                    for elem in root.iter("*"):
                         local = elem.tag.rsplit("}", 1)[-1].casefold()
                         if local == "instrtext" and elem.text:
                             instr_texts.append(elem.text)
@@ -293,7 +300,7 @@ def _validate_passive_office(content: bytes, extension: str) -> None:
                     if b"macroenabled" in normalized or b"vba" in normalized:
                         raise ValidationError(gettext("The Office document declares macro content."))
                 if name.endswith(".rels"):
-                    for relationship in root.iter():
+                    for relationship in root.iter("*"):
                         attributes = {key.casefold(): value for key, value in relationship.attrib.items()}
                         if attributes.get("targetmode", "").casefold() == "external":
                             raise ValidationError(
@@ -546,8 +553,6 @@ def reuse_evidence(*, actor, assessment, source: EvidenceArtifact) -> EvidenceAr
     return item
 
 
-@program_write("action")
-@transaction.atomic
 def create_action_evidence(
     *,
     actor,
@@ -556,38 +561,40 @@ def create_action_evidence(
     description: str = "",
     upload=None,
 ) -> EvidenceArtifact:
-    from work.project_services import lock_graph
-
-    # Graph before rows and audit, as every compliance write on these records takes them.
-    lock_graph()
-    action = (
-        FindingAction.objects.select_for_update(of=("self",))
-        .select_related("finding__program", "finding__owner", "owner")
-        .get(pk=action.pk)
-    )
     if not can_handle_finding_action(actor, action, permission_action="create"):
         raise ValidationError(gettext("The user cannot add evidence to this action."))
     if action.status in CLOSED_ACTION_STATUSES:
         raise ValidationError(gettext("It is not possible to alter evidence of completed action."))
     if not upload:
         raise ValidationError(gettext("Attach the evidence file."))
+    # Scan up to 20 MiB PDF/Office files before taking the program/task-graph/audit locks.
     original_name, size, mime_type, digest = inspect_evidence_file(upload)
-    item = EvidenceArtifact(
-        program=action.finding.program,
-        finding_action=action,
-        kind=EvidenceKind.FILE,
-        title=title,
-        description=description,
-        file=upload,
-        original_name=original_name,
-        mime_type=mime_type,
-        size=size,
-        sha256=digest,
-        uploaded_by=actor,
-    )
-    item.full_clean()
-    item.save()
-    return item
+    with writable_programs(action):
+        action = (
+            FindingAction.objects.select_for_update(of=("self",))
+            .select_related("finding__program", "finding__owner", "owner")
+            .get(pk=action.pk)
+        )
+        if not can_handle_finding_action(actor, action, permission_action="create"):
+            raise ValidationError(gettext("The user cannot add evidence to this action."))
+        if action.status in CLOSED_ACTION_STATUSES:
+            raise ValidationError(gettext("It is not possible to alter evidence of completed action."))
+        item = EvidenceArtifact(
+            program=action.finding.program,
+            finding_action=action,
+            kind=EvidenceKind.FILE,
+            title=title,
+            description=description,
+            file=upload,
+            original_name=original_name,
+            mime_type=mime_type,
+            size=size,
+            sha256=digest,
+            uploaded_by=actor,
+        )
+        item.full_clean()
+        item.save()
+        return item
 
 
 @program_write("evidence")

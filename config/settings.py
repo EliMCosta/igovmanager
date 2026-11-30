@@ -134,6 +134,16 @@ TEMPLATES = [
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
+PGBOUNCER_ENABLED = env_bool("PGBOUNCER_ENABLED")
+POSTGRES_DIRECT_HOST = os.getenv("POSTGRES_DIRECT_HOST", "").strip()
+POSTGRES_DIRECT_PORT = int(
+    os.getenv("POSTGRES_DIRECT_PORT")
+    or ("5432" if POSTGRES_DIRECT_HOST else os.getenv("POSTGRES_PORT", "5432"))
+)
+# PostgreSQL-only epoch cache TTL (disabled by default on SQLite test runs so rollback tests stay isolated).
+CACHE_EPOCHS_TTL_SECONDS = float(
+    os.getenv("CACHE_EPOCHS_TTL_SECONDS", "0" if env_bool("DJANGO_TEST_SQLITE") else "10")
+)
 if env_bool("DJANGO_TEST_SQLITE"):
     DATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": BASE_DIR / ".test.sqlite3"}}
 else:
@@ -145,8 +155,11 @@ else:
             "PASSWORD": os.getenv("POSTGRES_PASSWORD", "govtic" if DEBUG else ""),
             "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
             "PORT": int(os.getenv("POSTGRES_PORT", "5432")),
+            # Persistent client sockets to PgBouncer avoid per-request SCRAM PBKDF2 handshakes while
+            # transaction pooling still multiplexes PostgreSQL backends; disable server-side cursors.
             "CONN_MAX_AGE": int(os.getenv("DB_CONN_MAX_AGE", "60")),
             "CONN_HEALTH_CHECKS": True,
+            "DISABLE_SERVER_SIDE_CURSORS": PGBOUNCER_ENABLED,
             "OPTIONS": {
                 "connect_timeout": int(os.getenv("DB_CONNECT_TIMEOUT", "5")),
                 # Compiling the permission predicates dominates short, paginated reads.
@@ -208,6 +221,10 @@ STORAGES = {
     },
 }
 MEDIA_ROOT = Path(os.getenv("PRIVATE_MEDIA_ROOT", BASE_DIR / "private-media"))
+# Internal Nginx X-Accel-Redirect prefix (e.g. "/_protected_media") for zero-copy local file offload.
+MEDIA_X_ACCEL_PREFIX = os.getenv("MEDIA_X_ACCEL_PREFIX", "").strip().rstrip("/")
+MEDIA_S3_PRESIGNED_REDIRECT = env_bool("MEDIA_S3_PRESIGNED_REDIRECT", default=False)
+MEDIA_S3_PRESIGNED_URL_TTL = int(os.getenv("MEDIA_S3_PRESIGNED_URL_TTL", "60"))
 # Optional S3-compatible object storage for private media; filesystem remains the default.
 if MEDIA_S3_BUCKET := os.getenv("MEDIA_S3_BUCKET", "").strip():
     MEDIA_S3_ENDPOINT_URL = os.getenv("MEDIA_S3_ENDPOINT_URL", "").strip() or None
@@ -435,6 +452,7 @@ PUBLIC_CACHE_SECONDS = int(os.getenv("PUBLIC_CACHE_SECONDS", "60"))
 JOB_POLL_SECONDS = float(os.getenv("JOB_POLL_SECONDS", "1"))
 JOB_LOCK_TIMEOUT_SECONDS = int(os.getenv("JOB_LOCK_TIMEOUT_SECONDS", "900"))
 JOB_MAX_ATTEMPTS = int(os.getenv("JOB_MAX_ATTEMPTS", "8"))
+JOB_RETENTION_DAYS = int(os.getenv("JOB_RETENTION_DAYS", "30"))
 
 LOGGING = {
     "version": 1,

@@ -414,6 +414,8 @@ def backup_operations(tmp_path, monkeypatch, project, *, fail_dump=False):
     def compose(*args, **kwargs):
         if fail_dump and "pg_dump" in args:
             raise RuntimeError("Dump failed")
+        if "media-init" in args:
+            return b""
         kwargs["output"].write(b"captured data")
 
     ops.compose = Mock(side_effect=compose)
@@ -449,6 +451,8 @@ def test_backup_publishes_sealed_sets_and_keeps_rollback_points(tmp_path, monkey
     assert status_after_rollback == status
     dump = next(call.args for call in ops.compose.call_args_list if "pg_dump" in call.args)
     assert "-Z0" in dump
+    archive = next(index for index, call in enumerate(ops.compose.call_args_list) if "tar" in call.args)
+    assert ops.compose.call_args_list[archive - 1].args == ("run", "--rm", "--no-deps", "-T", "media-init")
 
 
 def test_monitor_skips_disk_ratio_for_stopped_containers_but_reports_zero_for_running_df_failure(
@@ -539,7 +543,14 @@ def test_start_recreates_containers_and_verifies_selected_image_before_ingress(
     env_file.chmod(0o600)
     ops = Operations(env_file)
     ops.env["GOVTIC_IMAGE"] = "registry/govtic@sha256:" + "a" * 64
-    ops.compose = Mock()
+
+    def assert_legacy_configuration(*args):
+        assert "--profile" in ops.compose_command() and "legacy" in ops.compose_command()
+        assert ops.env["POSTGRES_POOL_HOST"] == "postgres"
+        assert ops.env["POSTGRES_POOL_PORT"] == "5432"
+        assert ops.env["PGBOUNCER_ENABLED"] == "false"
+
+    ops.compose = Mock(side_effect=assert_legacy_configuration)
     ops.wait_healthy = Mock()
     ops.run = Mock(return_value=b'[{"Id": "selected-image"}]')
     ops.inspect = Mock(return_value={"Image": actual_image})

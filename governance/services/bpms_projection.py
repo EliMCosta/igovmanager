@@ -375,18 +375,26 @@ def reconcile_instance(instance_id):
 
 
 def reconcile_instances(limit=200):
+    from django.db import connection
     from django.db.models import CharField, Exists, OuterRef, Subquery
     from django.db.models.functions import Cast, Replace
 
     from governance.bpms_models import ProcessInstance, ProcessToken
 
-    observations = (
-        ProcessExecution.objects.filter(subject_type=SUBJECT)
-        .annotate(
-            _instance=Replace("subject_id", Value("-"), Value("")),
+    if connection.vendor == "postgresql":
+        # subject_id is stored as canonical str(instance.pk); direct equality uses the B-tree index.
+        observations = ProcessExecution.objects.filter(
+            subject_type=SUBJECT,
+            subject_id=Cast(OuterRef("pk"), CharField()),
         )
-        .filter(_instance=Replace(Cast(OuterRef("pk"), CharField()), Value("-"), Value("")))
-    )
+    else:
+        observations = (
+            ProcessExecution.objects.filter(subject_type=SUBJECT)
+            .annotate(
+                _instance=Replace("subject_id", Value("-"), Value("")),
+            )
+            .filter(_instance=Replace(Cast(OuterRef("pk"), CharField()), Value("-"), Value("")))
+        )
     tokens = ProcessToken.objects.filter(instance=OuterRef("pk")).order_by("-updated_at")
     pending = (
         ProcessInstance.objects.filter(is_test=False)

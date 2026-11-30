@@ -2,13 +2,14 @@
   "name": "igovmanager-assets",
   "private": true,
   "scripts": {
-    "build": "node frontend/build.mjs && npm run build:css",
+    "build": "node frontend/build.mjs && npm run build:css && npm run build:css:public",
     "test:acceptance": "playwright test --config tests/acceptance/playwright.config.js --project=chromium",
     "test:acceptance:compliance": "playwright test --config tests/acceptance/playwright.config.js compliance.spec.js --project=chromium",
     "test:acceptance:all": "playwright test --config tests/acceptance/playwright.config.js",
     "test:acceptance:complete": ".venv/bin/python -m tests.acceptance.run",
     "diagrams:check": "node frontend/build-process-diagrams.mjs --check",
     "build:css": "tailwindcss -i frontend/app.css -o static/css/igovmanager.css --minify",
+    "build:css:public": "tailwindcss -i frontend/public.css -o static/css/public.css --minify",
     "watch:css": "tailwindcss -i frontend/app.css -o static/css/igovmanager.css --watch"
   },
   "dependencies": {

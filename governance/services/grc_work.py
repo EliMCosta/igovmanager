@@ -145,7 +145,7 @@ def decision_count(sources, route, **params) -> tuple[int, str]:
     return sum(queryset.count() for queryset, _field in sources), f"{reverse(route)}?{urlencode(params)}"
 
 
-def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
+def waiting_decisions(user, *, risk_policy=None, section: str | None = None) -> list[dict]:
     """The GRC decisions waiting for this user, one entry per list showing them: domain, label, count, url.
 
     Counted from the source records with the deciding services' own rules, so a closed task pool
@@ -172,30 +172,33 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
         if count:
             entries.append({"domain": domain, "label": label, "count": count, "url": url})
 
-    if sources := decision_sources(user):
-        add(
-            "conformidade",
-            gettext_lazy("Awaiting my decision"),
-            [(queryset, field) for queryset, field, _row in sources],
-            "compliance:awaiting-decision-list",
-        )
-    if can_manage_risk(user):
-        policy = risk_policy or RiskPolicy.current()
-        add(
-            "riscos",
-            gettext_lazy("Risk acceptances to approve"),
-            [(acceptances_awaiting_approval(user, policy), "unit_id")],
-            "management:risk-list",
-            focus="acceptance_pending",
-        )
-        add(
-            "riscos",
-            gettext_lazy("External returns to record"),
-            [(returns_to_record(user), "risk__unit_id")],
-            "management:risk-list",
-            focus="return_pending",
-        )
-    if has_action_capability(user, CapabilityCode.GUIDING_DOCUMENTS_REVIEW, "review"):
+    if section in (None, "grc"):
+        if sources := decision_sources(user):
+            add(
+                "conformidade",
+                gettext_lazy("Awaiting my decision"),
+                [(queryset, field) for queryset, field, _row in sources],
+                "compliance:awaiting-decision-list",
+            )
+        if can_manage_risk(user):
+            policy = risk_policy or RiskPolicy.current()
+            add(
+                "riscos",
+                gettext_lazy("Risk acceptances to approve"),
+                [(acceptances_awaiting_approval(user, policy), "unit_id")],
+                "management:risk-list",
+                focus="acceptance_pending",
+            )
+            add(
+                "riscos",
+                gettext_lazy("External returns to record"),
+                [(returns_to_record(user), "risk__unit_id")],
+                "management:risk-list",
+                focus="return_pending",
+            )
+    if section in (None, "governance") and has_action_capability(
+        user, CapabilityCode.GUIDING_DOCUMENTS_REVIEW, "review"
+    ):
         add(
             "documentos-direcionadores",
             gettext_lazy("Guiding documents to review"),
@@ -203,7 +206,9 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
             "management:guiding-document-list",
             focus="review",
         )
-    if has_action_capability(user, CapabilityCode.PLANNING_MANAGE, "update"):
+    if section in (None, "grc", "management", "portfolio") and has_action_capability(
+        user, CapabilityCode.PLANNING_MANAGE, "update"
+    ):
         requests = coverage_requests_to_answer(user)
         if (
             oldest := requests.select_related("risk", "baseline", "indicator", "project")
@@ -218,22 +223,23 @@ def waiting_decisions(user, *, risk_policy=None) -> list[dict]:
                     "url": oldest.subject_url,
                 }
             )
-    # Process reviews have no list of their own: link the oldest, as coverage requests do.
-    models, measuring = reviews_waiting(user)
-    for label, rows, route in (
-        (gettext_lazy("Process models to review"), models, "management:bpm-model"),
-        (gettext_lazy("Process improvements to verify"), measuring, "management:bpm-cycle"),
-    ):
-        if rows:
-            entries.append(
-                {
-                    "domain": "processos",
-                    "label": label,
-                    "count": len(rows),
-                    "url": reverse(route, args=[rows[0].pk]),
-                }
-            )
-    if pending := authorizations_to_deliberate(user):
+    if section in (None, "portfolio"):
+        # Process reviews have no list of their own: link the oldest, as coverage requests do.
+        models, measuring = reviews_waiting(user)
+        for label, rows, route in (
+            (gettext_lazy("Process models to review"), models, "management:bpm-model"),
+            (gettext_lazy("Process improvements to verify"), measuring, "management:bpm-cycle"),
+        ):
+            if rows:
+                entries.append(
+                    {
+                        "domain": "processos",
+                        "label": label,
+                        "count": len(rows),
+                        "url": reverse(route, args=[rows[0].pk]),
+                    }
+                )
+    if section in (None, "management") and (pending := authorizations_to_deliberate(user)):
         revisions = {item.action.plan_revision_id for item in pending}
         entries.append(
             {

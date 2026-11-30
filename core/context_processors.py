@@ -41,12 +41,16 @@ def navigation_context(request):
             "command_palette_actions": [],
             "unread_notifications": 0,
         }
+    from core.permissions import read_snapshot_assignment_rows
+
     availability = availability_for_request(request)
-    assignment_rows = list(
-        RoleAssignment.objects.filter(user=request.user, role__active=True)
-        .values_list("role_id", "unit_id", "role__capabilities__code")
-        .distinct()
-    )
+    assignment_rows = read_snapshot_assignment_rows(request.user)
+    if assignment_rows is None:
+        assignment_rows = list(
+            RoleAssignment.objects.filter(user=request.user, role__active=True)
+            .values_list("role_id", "unit_id", "role__capabilities__code")
+            .distinct()
+        )
     assigned_roles = {role_id for role_id, _, _ in assignment_rows}
     capabilities = {
         capability

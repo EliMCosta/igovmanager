@@ -233,8 +233,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await expect(page.locator('.detail-header-meta .ui-badge').first()).toHaveText('Completed');
     } else if (data.step === 'incident') {
       await go(data.instance);
-      await expect(page.locator('head link[href*="bpm-editor.css"]')).toHaveCount(1);
-      await expect(page.locator('body link[href*="bpm-editor.css"]')).toHaveCount(0);
+      await expect(page.locator('head link[href*="bpm-viewer.css"]')).toHaveCount(1);
+      await expect(page.locator('body link[href*="bpm-viewer.css"]')).toHaveCount(0);
       await expect(page.locator('[data-bpm-status]')).toHaveText('Model ready.');
       await expect(page.locator('[data-bpm-canvas] [data-element-id="UT-0962"].bpm-overlay-incident')).toHaveCount(1);
       await expect(page.locator('[data-bpm-canvas] .bpm-incident-badge')).toHaveAttribute('title', 'Incident');
@@ -273,8 +273,8 @@ const data = JSON.parse(fs.readFileSync(0, 'utf8'));
       await page.screenshot({ path: `${data.artifacts}/instance-completed.png`, fullPage: true });
 
       await go(data.monitoring);
-      await expect(page.locator('head link[href*="bpm-editor.css"]')).toHaveCount(1);
-      await expect(page.locator('body link[href*="bpm-editor.css"]')).toHaveCount(0);
+      await expect(page.locator('head link[href*="bpm-viewer.css"]')).toHaveCount(1);
+      await expect(page.locator('body link[href*="bpm-viewer.css"]')).toHaveCount(0);
       await expect(page.locator('table th:not([scope])')).toHaveCount(0);
       await check();
       await go(data.executions);

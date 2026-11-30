@@ -21,6 +21,24 @@ services:
     volumes:
       - *s3_ca_mount
 
+  worker-realtime:
+    environment:
+      MEDIA_S3_CA_BUNDLE: /etc/govtic/s3-ca.pem
+    volumes:
+      - *s3_ca_mount
+
+  worker-heavy:
+    environment:
+      MEDIA_S3_CA_BUNDLE: /etc/govtic/s3-ca.pem
+    volumes:
+      - *s3_ca_mount
+
+  scheduler:
+    environment:
+      MEDIA_S3_CA_BUNDLE: /etc/govtic/s3-ca.pem
+    volumes:
+      - *s3_ca_mount
+
   maintenance:
     environment:
       MEDIA_S3_CA_BUNDLE: /etc/govtic/s3-ca.pem

@@ -10,10 +10,7 @@ for a page that shows either.
 import re
 from collections import defaultdict
 from urllib.parse import unquote, urlsplit
-from xml.etree.ElementTree import ParseError
 
-from defusedxml.common import DefusedXmlException
-from defusedxml.ElementTree import fromstring
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
@@ -24,6 +21,7 @@ from core.forms import person_label
 from core.holders import resolve_position
 from core.models import AccessRole, Capability, CapabilityCode, OrganizationUnit, Position, Role
 from core.permissions import action_capability_candidates, has_action_capability
+from core.xml_safe import XMLParseError, safe_xml_fromstring
 from governance import models as m
 from governance.bpms_models import RESERVED_VARIABLES, reserved_problem, unit_line, usable_connectors
 from governance.services import bpmn_ids, bpms_events
@@ -118,11 +116,13 @@ KEY = re.compile(r"[a-z][a-z0-9_]*")
 
 
 def _name(element):
-    return element.tag.rsplit("}", 1)[-1]
+    tag = element.tag
+    return tag.rsplit("}", 1)[-1] if isinstance(tag, str) else ""
 
 
 def _space(element):
-    return element.tag[1:].split("}", 1)[0] if element.tag.startswith("{") else ""
+    tag = element.tag
+    return tag[1:].split("}", 1)[0] if isinstance(tag, str) and tag.startswith("{") else ""
 
 
 def _attr(element, name):
@@ -135,8 +135,8 @@ def _text(element):
 
 def _parse(xml):
     try:
-        return fromstring(xml, forbid_dtd=True)
-    except (ParseError, ValueError, DefusedXmlException) as exc:
+        return safe_xml_fromstring(xml, remove_comments=True, remove_pis=True)
+    except XMLParseError as exc:
         raise ValidationError(_("Invalid BPMN XML.")) from exc
 
 

@@ -21,22 +21,45 @@ from core.models import CapabilityCode, Role
 from core.permissions import has_action_capability, has_role
 
 
-def control_readiness(item, *, on_date=None, busy=None, role_members_cache=None):
+def control_readiness(item, *, on_date=None, busy=None, role_members_cache=None, capability_cache=None):
     on_date = on_date or timezone.localdate()
     program = item.baseline.program
     program_unit = str(program.unit_id or "")
     tests = approved_tests(item)
     rereview = procedures_requiring_rereview(item)
     cache = role_members_cache if role_members_cache is not None else {}
+    cap_cache = capability_cache if capability_cache is not None else {}
 
     def eligible(person):
-        return bool(person and person.is_active and can_execute_program(person, program))
+        if not (person and person.is_active):
+            return False
+        key = ("exec", person.pk, program.pk)
+        cached = cap_cache.get(key)
+        if cached is None:
+            cached = bool(can_execute_program(person, program))
+            cap_cache[key] = cached
+        return cached
+
+    def can_review(person):
+        if not (person and person.is_active):
+            return False
+        key = ("review", person.pk, program.pk)
+        cached = cap_cache.get(key)
+        if cached is None:
+            cached = bool(can_review_program(person, program))
+            cap_cache[key] = cached
+        return cached
 
     def role_held(holder, capability, action):
+        if not (holder and holder.role_id):
+            return False
+        grant_key = ("role_grant", holder.pk, capability, action, program_unit)
+        granted = cap_cache.get(grant_key)
+        if granted is None:
+            granted = bool(role_grants(holder, capability, action, program_unit))
+            cap_cache[grant_key] = granted
         return bool(
-            holder
-            and holder.role_id
-            and role_grants(holder, capability, action, program_unit)
+            granted
             and (
                 role_has_program_executor(holder, program, cache=cache)
                 if action == "execute"
@@ -93,11 +116,7 @@ def control_readiness(item, *, on_date=None, busy=None, role_members_cache=None)
         reason = "busy"
     reviewer = (
         item.default_reviewer
-        if (
-            getattr(item, "default_reviewer_id", None)
-            and item.default_reviewer.is_active
-            and can_review_program(item.default_reviewer, program)
-        )
+        if (getattr(item, "default_reviewer_id", None) and can_review(item.default_reviewer))
         else None
     )
     reviewer_holder = getattr(item, "default_reviewer_holder", None)
@@ -536,12 +555,14 @@ def program_journey(program, user, *, on_date=None):
         )
         rows = []
         role_members_cache: dict = {}
+        capability_cache: dict = {}
         for item in items:
             check = control_readiness(
                 item,
                 on_date=on_date,
                 busy=item.control.code in busy_controls,
                 role_members_cache=role_members_cache,
+                capability_cache=capability_cache,
             )
             rows.append(
                 {

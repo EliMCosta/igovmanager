@@ -11,7 +11,7 @@ from django.core.exceptions import ObjectDoesNotExist, PermissionDenied, Validat
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import F, Q
-from django.http import FileResponse, Http404, HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import formats, timezone
@@ -111,9 +111,7 @@ def _format_unit_price(value, currency):
 
 
 def _receipt_summary(receipt):
-    return _(
-        "Provisional receipt of {value0} by {value1}: {value2}{value3}. Evidence: {value4}."
-    ).format(
+    return _("Provisional receipt of {value0} by {value1}: {value2}{value3}. Evidence: {value4}.").format(
         value0=format_date(receipt.effective_on),
         value1=person_label(receipt.created_by),
         value2=format_quantity(receipt.quantity, receipt.unit),
@@ -311,19 +309,19 @@ def version_detail(request, pk):
 def download(request, pk):
     service.require(request.user, "import", shared=True)
     version = get_object_or_404(AcquisitionCatalogVersion, pk=pk)
+    from core.media_response import serve_private_file
+
+    if not version.source_file:
+        raise Http404(_("The source file is no longer available."))
     try:
-        stream = version.source_file.open("rb")
-    except (FileNotFoundError, ValueError) as exc:
+        return serve_private_file(
+            request,
+            version.source_file,
+            filename=version.source_name,
+            content_type="text/csv",
+        )
+    except (FileNotFoundError, ValueError, Http404) as exc:
         raise Http404(_("The source file is no longer available.")) from exc
-    response = FileResponse(
-        stream,
-        as_attachment=True,
-        filename=version.source_name,
-        content_type="text/csv",
-    )
-    response["X-Content-Type-Options"] = "nosniff"
-    response["Cache-Control"] = "private, no-store"
-    return response
 
 
 @catalog_view
@@ -710,7 +708,9 @@ def resolve(request, pk):
                 try:
                     target_id = UUID(raw_target)
                 except ValueError as exc:
-                    raise ValidationError(_("Select an eligible replacement in the current version.")) from exc
+                    raise ValidationError(
+                        _("Select an eligible replacement in the current version.")
+                    ) from exc
                 target = AcquisitionCatalogItem.objects.filter(pk=target_id, version=version).first()
                 if target is None:
                     raise ValidationError(_("Select an eligible replacement in the current version."))
@@ -824,9 +824,7 @@ def _item_next_action(item, summary, actions, who_acts, pending, receipt_blocker
     if receipt_blockers:
         blocker_path = receipt_blockers[0][0]
         if blocker_path == "contract-ceiling":
-            can_declare = any(
-                path == "contract-ceiling" and not blocked for path, _label, blocked in actions
-            )
+            can_declare = any(path == "contract-ceiling" and not blocked for path, _label, blocked in actions)
             return {
                 "action": _("Declare the shared contract ceiling before recording receipts"),
                 "action_url": reverse(

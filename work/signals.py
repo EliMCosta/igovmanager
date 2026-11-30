@@ -248,6 +248,18 @@ def synchronize_source_responsibilities(sender, instance, raw=False, **kwargs):
     ):
         # Classification is audited normally, but none of these fields changes a task.
         return
+    if label == "work.taskpoolpolicy":
+        from core import cache_epochs
+
+        cache_epochs.invalidate("work_pool_caps")
+    elif label == "work.task":
+        from core import cache_epochs
+
+        source_type = getattr(instance, "source_type", "")
+        if source_type == "operation":
+            cache_epochs.invalidate("work_op_caps")
+        if source_type:
+            cache_epochs.invalidate(f"work_src_caps:{source_type}")
     if label in RESPONSIBILITY_SOURCE_MODELS:
         user_ids = set(getattr(instance, "_work_source_user_ids", set()))
         user_ids.update(_related_user_ids(instance))
@@ -351,6 +363,18 @@ def synchronize_deleted_source_responsibilities(sender, instance, **kwargs):
     """A deleted source takes its open tasks with it: settle the people it named once the delete commits, so
     a cascade reconciles once, after its parent is gone."""
     label = instance._meta.label_lower
+    if label == "work.taskpoolpolicy":
+        from core import cache_epochs
+
+        cache_epochs.invalidate("work_pool_caps")
+    elif label == "work.task":
+        from core import cache_epochs
+
+        source_type = getattr(instance, "source_type", "")
+        if source_type == "operation":
+            cache_epochs.invalidate("work_op_caps")
+        if source_type:
+            cache_epochs.invalidate(f"work_src_caps:{source_type}")
     if label not in RESPONSIBILITY_SOURCE_MODELS:
         return
     user_ids = _related_user_ids(instance)
