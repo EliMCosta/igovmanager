@@ -134,4 +134,6 @@ English is canonical for maintained documentation, source messages, and fixed ro
 - Read [contribution conventions](docs/development/contributing.md) and the [testing guide](docs/development/testing.md) before opening changes.
 - Keep secrets, institutional data, database backups, and generated validation artifacts out of version control.
 
+Copyright (C) 2026 EliMCosta
+
 iGovManager is licensed under **[AGPL-3.0-only](LICENSE)**.
