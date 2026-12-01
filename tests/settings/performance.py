@@ -13,6 +13,7 @@ if (
 from config.settings import *  # noqa: E402,F403
 
 DEBUG = False
+ENABLE_ALL_MODULES_BY_DEFAULT = True  # The benchmark includes unreleased workflows.
 PRODUCTION_CHECKS = False  # The isolated HTTP fixture has no production TLS/directory.
 SESSION_COOKIE_SECURE = False
 CSRF_COOKIE_SECURE = False

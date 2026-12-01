@@ -50,7 +50,7 @@ from core.models import (
     UserIdentity,
     UserIdentitySource,
 )
-from core.module_access import MODULES, availability_for_request
+from core.module_access import MODULES, availability_for_request, default_disabled_module_keys
 from core.module_forms import ModuleConfigurationForm
 from core.permissions import (
     has_action_capability,
@@ -101,7 +101,9 @@ def module_settings(request: HttpRequest) -> HttpResponse:
     if request.method == "POST" and form.is_valid():
         disabled = sorted(set(MODULES) - set(form.cleaned_data["enabled_keys"]))
         with transaction.atomic():
-            ModuleConfiguration.objects.get_or_create(pk=1)
+            ModuleConfiguration.objects.get_or_create(
+                pk=1, defaults={"disabled_keys": default_disabled_module_keys()}
+            )
             configuration = ModuleConfiguration.objects.select_for_update().get(pk=1)
             before = list(configuration.disabled_keys)
             configuration.disabled_keys = disabled

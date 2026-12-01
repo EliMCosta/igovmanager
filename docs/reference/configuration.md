@@ -51,6 +51,8 @@ These values are consumed by web, worker, and application management commands.
 
 Production checks require PostgreSQL 15+, nonadministrative runtime privileges, applied migrations, writable storage, strong secrets, secure hosts/origins, an HTTPS `GOVTIC_PUBLIC_URL`, a non-loopback SMTP relay, and valid telemetry. See [production_check](../../core/management/commands/production_check.py). Changing a PostgreSQL environment password does not update an already initialized role.
 
+Before an administrator saves a module selection, the application enables GRC (Governance, Risks and Compliance, and Audit), Suppliers, and Contracts. The shared Tasks inbox is available for GRC and contract follow-up. Administrators can change availability under **Settings → Modules**. Saved selections take precedence over the initial release defaults.
+
 ## LDAP
 
 Web/authentication consumes these settings; workers may also initialize the same settings module. See [LDAP mapping](integrations.md#ldap-identity-and-roles).

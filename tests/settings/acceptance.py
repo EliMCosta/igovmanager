@@ -13,3 +13,4 @@ INSTALLED_APPS = [*INSTALLED_APPS, "tests.support.apps.TestSupportConfig"]  # no
 # DJANGO_DEBUG=true. Turn DEBUG off afterwards so errors render as in production: the
 # application 404/500 pages instead of Django's technical pages with the URL map.
 DEBUG = False
+ENABLE_ALL_MODULES_BY_DEFAULT = True  # The acceptance fixtures exercise the full catalog.

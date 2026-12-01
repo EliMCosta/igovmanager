@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured, PermissionDenied
 from django.db import connection
 from django.urls import Resolver404, resolve, reverse
@@ -94,6 +95,51 @@ def _catalog():
 
 MODULES = _catalog()
 FIXED_ITEMS = frozenset(key for key, item in ITEMS.items() if item.section == "settings" or not item.section)
+
+# Governance, risks and compliance, plus suppliers and contracts. The shared task inbox
+# supports GRC decisions and contract follow-up without enabling the rest of Management.
+INITIAL_RELEASE_MODULES = frozenset(
+    {
+        "section-governance",
+        "governance-overview",
+        "guiding_documents",
+        "architecture",
+        "decisions",
+        "organization",
+        "section-grc",
+        "grc-overview",
+        "risks",
+        "compliance",
+        "compliance-dashboard",
+        "compliance-programs",
+        "compliance-exceptions",
+        "compliance-assessment",
+        "compliance-campaigns",
+        "compliance-assessments",
+        "compliance-evidence",
+        "compliance-external-audit",
+        "compliance-external-audits",
+        "compliance-external-reports",
+        "compliance-results",
+        "compliance-findings",
+        "compliance-reports",
+        "audit",
+        "section-management",
+        "tasks",
+        "section-portfolio",
+        "suppliers",
+        "contracts",
+        "contracts-register",
+        "contract-reviews",
+    }
+)
+
+
+def default_disabled_module_keys():
+    if getattr(settings, "ENABLE_ALL_MODULES_BY_DEFAULT", False):
+        return []
+    return sorted(set(MODULES) - INITIAL_RELEASE_MODULES)
+
 
 # Requirements beyond the owning screen: these routes execute another module's work.
 HTML_EXTRA_REQUIREMENTS = {
@@ -216,6 +262,13 @@ class ModuleAvailability:
     def __init__(self, disabled=()):
         self.disabled = frozenset(disabled)
 
+    @classmethod
+    def load(cls):
+        from core.models import ModuleConfiguration
+
+        disabled = ModuleConfiguration.objects.filter(pk=1).values_list("disabled_keys", flat=True).first()
+        return cls(default_disabled_module_keys() if disabled is None else disabled)
+
     def enabled(self, key):
         while key:
             if key in self.disabled:
@@ -279,7 +332,6 @@ def invalidate_module_availability(instance):
 
 def current_availability():
     from core import cache_epochs
-    from core.models import ModuleConfiguration
 
     snapshot = _read_availability.get()
     if snapshot is not None:
@@ -290,12 +342,7 @@ def current_availability():
         if connection.needs_rollback:
             snapshot = None
     if snapshot is None or "value" not in snapshot:
-        result = cache_epochs.get_or_load(
-            "modules",
-            lambda: ModuleAvailability(
-                ModuleConfiguration.objects.filter(pk=1).values_list("disabled_keys", flat=True).first() or ()
-            ),
-        )
+        result = cache_epochs.get_or_load("modules", ModuleAvailability.load)
         if snapshot is None:
             return result
         snapshot["value"] = result

@@ -6,7 +6,7 @@ from datetime import date, timedelta
 from unittest.mock import patch
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.template.loader import render_to_string
 from django.test import RequestFactory
@@ -30,7 +30,7 @@ from compliance.models import (
 )
 from compliance.review_models import FindingDisposition
 from core.models import ModuleConfiguration, Role
-from core.module_access import MODULES, ModuleAvailability
+from core.module_access import MODULES, ModuleAvailability, current_availability
 from governance.grc_models import RiskContingencyPlan
 from governance.models import (
     Contract,
@@ -40,6 +40,7 @@ from governance.models import (
     RiskResponse,
     Supplier,
 )
+from governance.services.architecture import require_module
 
 INITIAL_RELEASE_ENABLED = {
     "section-governance",
@@ -78,11 +79,21 @@ INITIAL_RELEASE_DISABLED = sorted(set(MODULES) - INITIAL_RELEASE_ENABLED)
 
 
 @pytest.fixture
-def initial_release_modules(db):
-    config, _ = ModuleConfiguration.objects.update_or_create(
-        pk=1, defaults={"disabled_keys": INITIAL_RELEASE_DISABLED}
-    )
-    return config
+def initial_release_modules(db, settings):
+    settings.ENABLE_ALL_MODULES_BY_DEFAULT = False
+    availability = current_availability()
+    assert {key for key in MODULES if availability.enabled(key)} == INITIAL_RELEASE_ENABLED
+    assert not ModuleConfiguration.objects.exists()
+
+
+@pytest.mark.django_db
+def test_saved_all_enabled_selection_takes_precedence_over_release_defaults(initial_release_modules):
+    with pytest.raises(PermissionDenied):
+        require_module("projects")
+
+    ModuleConfiguration.objects.create(disabled_keys=[])
+    assert all(current_availability().enabled(key) for key in MODULES)
+    require_module("projects")
 
 
 @pytest.mark.django_db

@@ -23,7 +23,6 @@ from django.utils.translation import gettext_lazy
 from core.localization import localized_date
 from core.models import (
     CapabilityCode,
-    ModuleConfiguration,
     Notification,
     NotificationEventType,
     NotificationSeverity,
@@ -65,8 +64,7 @@ def digest(value):
 
 
 def require_module(key="architecture"):
-    disabled = ModuleConfiguration.objects.filter(pk=1).values_list("disabled_keys", flat=True).first()
-    if not ModuleAvailability(disabled or ()).enabled(key):
+    if not ModuleAvailability.load().enabled(key):
         raise PermissionDenied(_("A required module is disabled; the analysis cannot be waived."))
 
 

@@ -9,6 +9,7 @@ from config.settings import *  # noqa: F403
 
 PRODUCTION_CHECKS = False
 CACHE_EPOCHS_TTL_SECONDS = 0
+ENABLE_ALL_MODULES_BY_DEFAULT = True  # The full regression suite exercises unreleased modules too.
 
 # PDF rendering logs progress and unsupported-CSS notes for every report; keep test output readable.
 LOGGING = {
