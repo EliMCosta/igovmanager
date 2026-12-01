@@ -27,6 +27,7 @@ from django.utils.translation import get_language, gettext, gettext_lazy, ngette
 
 from core.localization import format_money, organization_settings
 from core.models import AuditEvent
+from core.pdf import render_pdf_from_html
 from governance.models import (
     CONTRACT_EFFECTIVE_STATUSES,
     Contract,
@@ -115,6 +116,43 @@ def month_label(month) -> str:
     return date_format(month, "M/y")
 
 
+def _ledger_effect(entry_type, reversed_type, amount):
+    if entry_type == FinancialEntryType.REVERSAL:
+        return FINANCE_KEYS.get(reversed_type), -amount
+    return FINANCE_KEYS.get(entry_type), amount
+
+
+def _uncommitted_balance(value, money):
+    return None if value is None else value + money["adjustments"] - money["committed"]
+
+
+def render_contract_financial_pdf(contract: Contract) -> bytes:
+    entries = list(
+        contract.financial_entries.select_related("reversal_of").order_by("occurred_on", "created_at", "pk")
+    )
+    # Use the same ledger snapshot for the printed rows and their totals.
+    money = dict.fromkeys(FINANCE_KEYS.values(), ZERO)
+    for entry in entries:
+        reversed_type = entry.reversal_of.entry_type if entry.reversal_of_id else None
+        key, amount = _ledger_effect(entry.entry_type, reversed_type, entry.amount)
+        if key is not None:
+            money[key] += amount
+    html = render_to_string(
+        "exports/contract_financial_pdf.html",
+        {
+            "contract": contract,
+            "entries": entries,
+            "today": timezone.localdate(),
+            "currency": organization_settings().currency,
+            "money": money,
+            "uncommitted": _uncommitted_balance(contract.current_value, money),
+            "awaiting_recognition": money["committed"] - money["settled"],
+            "awaiting_payment": money["settled"] - money["paid"],
+        },
+    )
+    return render_pdf_from_html(html)
+
+
 def finance_totals(contract_ids) -> tuple[dict, dict]:
     """Net ledger totals per contract and net movements per month, aggregated in SQL.
 
@@ -132,23 +170,20 @@ def finance_totals(contract_ids) -> tuple[dict, dict]:
         .annotate(total=Sum("amount"))
         .order_by()
     ):
-        reversal = row["entry_type"] == FinancialEntryType.REVERSAL
-        key = FINANCE_KEYS.get(row["reversal_of__entry_type"] if reversal else row["entry_type"])
-        if key is None or row["total"] is None:
-            continue
-        totals[row["contract_id"]][key] += -row["total"] if reversal else row["total"]
+        key, amount = _ledger_effect(row["entry_type"], row["reversal_of__entry_type"], row["total"] or ZERO)
+        if key is not None:
+            totals[row["contract_id"]][key] += amount
     for row in (
         base.annotate(month=TruncMonth("occurred_on"))
         .values("month", "entry_type", "reversal_of__entry_type")
         .annotate(total=Sum("amount"))
         .order_by()
     ):
-        reversal = row["entry_type"] == FinancialEntryType.REVERSAL
-        key = FINANCE_KEYS.get(row["reversal_of__entry_type"] if reversal else row["entry_type"])
-        if key is None or key == "adjustments" or row["total"] is None or row["month"] is None:
+        key, amount = _ledger_effect(row["entry_type"], row["reversal_of__entry_type"], row["total"] or ZERO)
+        if key is None or key == "adjustments" or row["month"] is None:
             continue
         month_date = row["month"].date() if hasattr(row["month"], "date") else row["month"]
-        months[month_date.replace(day=1)][key] += -row["total"] if reversal else row["total"]
+        months[month_date.replace(day=1)][key] += amount
     return totals, months
 
 
@@ -180,7 +215,7 @@ def _contract_row(contract, *, profile, today, finance) -> dict:
     state = RenewalState(contract_renewal_state(contract, profile, today))
     money = finance.get(contract.pk) or dict.fromkeys(FINANCE_KEYS.values(), ZERO)
     value = contract.current_value
-    balance = None if value is None else value + money["adjustments"] - money["committed"]
+    balance = _uncommitted_balance(value, money)
     current = [item for item in contract.assignments.all() if item.is_current(today)]
     instruments = list(contract.instruments.all())
     starts = [item.start_date for item in instruments if item.start_date]

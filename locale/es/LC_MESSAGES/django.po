@@ -81414,3 +81414,34 @@ msgstr "Cola"
 
 msgid "Realtime"
 msgstr "Tiempo real"
+
+msgid "Contract financial report"
+msgstr "Situación financiera del contrato"
+
+msgid "Generate financial PDF"
+msgstr "Generar PDF financiero"
+
+msgid "Financial balances"
+msgstr "Saldos financieros"
+
+msgid "Balance"
+msgstr "Saldo"
+
+msgid "Committed awaiting recognition"
+msgstr "Comprometido pendiente de reconocimiento"
+
+msgid "Recognized awaiting payment"
+msgstr "Reconocido pendiente de pago"
+
+msgid "Current value + adjustments − committed"
+msgstr "Valor actual + ajustes − comprometido"
+
+msgid "Committed − recognized"
+msgstr "Comprometido − reconocido"
+
+msgid "Recognized − paid"
+msgstr "Reconocido − pagado"
+
+#, python-format
+msgid "Reverses %(reference)s"
+msgstr "Revierte %(reference)s"

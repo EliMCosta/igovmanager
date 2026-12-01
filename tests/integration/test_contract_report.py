@@ -13,11 +13,13 @@ from random import Random
 
 import pytest
 from babel.numbers import get_currency_precision
+from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
+from pypdf import PdfReader
 
 from core.localization import format_money, organization_locale, organization_settings
-from core.models import OrganizationUnit
+from core.models import AuditEvent, ModuleConfiguration, OrganizationUnit, Role
 from governance.models import Contract, ContractInstrument, FinancialEntry, Supplier
 from governance.services.contract_report import build_contract_report, render_report, report_xlsx
 from governance.services.finance import add_months
@@ -57,6 +59,95 @@ def report_records(unit):
         )
 
     return contract, entry
+
+
+def test_contract_financial_pdf_from_detail_in_initial_release(
+    client, settings, user_factory, report_records
+):
+    settings.ENABLE_ALL_MODULES_BY_DEFAULT = False
+    make, entry = report_records
+    contract = make("FIN-042", value="480000")
+    other = make("FIN-OTHER")
+    commitment = entry(contract, "COMMITMENT", "310000")
+    reversal = entry(contract, "REVERSAL", "10000", reversal_of=commitment)
+    adjustment = entry(contract, "ADJUSTMENT", "2500")
+    recognition = entry(contract, "SETTLEMENT", "40000")
+    payment = entry(contract, "PAYMENT", "30000")
+    excluded = entry(other, "COMMITMENT", "750")
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    client.force_login(manager)
+
+    detail = reverse("management:contract-detail", args=[contract.pk])
+    url = reverse("management:contract-financial-pdf", args=[contract.pk])
+    page = client.get(detail)
+    assert page.status_code == 200
+    assert f'action="{url}' in page.text
+    assert "Generate financial PDF" in page.text
+    assert client.get(url).status_code == 405
+
+    response = client.post(url)
+    assert response.status_code == 200
+    assert response.headers["Content-Type"] == "application/pdf"
+    assert (
+        'attachment; filename="govtic-contract-fin-042-financial.pdf"'
+        == response.headers["Content-Disposition"]
+    )
+    assert response.headers["Cache-Control"] == "private, no-store"
+    pdf = PdfReader(io.BytesIO(response.content))
+    assert pdf.trailer["/Root"]["/MarkInfo"]["/Marked"]
+    text = " ".join(" ".join(page.extract_text().split()) for page in pdf.pages)
+    assert "Uncommitted balance Current value + adjustments − committed 182,500.00" in text
+    assert "Committed awaiting recognition Committed − recognized 260,000.00" in text
+    assert "Recognized awaiting payment Recognized − paid 10,000.00" in text
+    assert "-10,000.00" in text
+    for item in (commitment, reversal, adjustment, recognition, payment):
+        assert item.reference in text
+    assert excluded.reference not in text
+    event = AuditEvent.objects.get(action="DOWNLOAD", object_id=str(contract.pk), actor=manager)
+    assert event.metadata["resource"] == "CONTRACT_FINANCIAL_REPORT"
+
+
+def test_contract_financial_pdf_requires_export_permission_and_contract_access(
+    client, user_factory, report_records, other_unit
+):
+    make, _ = report_records
+    contract = make("FIN-PRIVATE")
+    other = make("FIN-OTHER-UNIT", owner_unit=other_unit)
+    detail = reverse("management:contract-detail", args=[contract.pk])
+    url = reverse("management:contract-financial-pdf", args=[contract.pk])
+    client.force_login(user_factory(role=Role.VIEWER, unit=contract.unit))
+    page = client.get(detail)
+    assert page.status_code == 200
+    assert "Generate financial PDF" not in page.text
+    assert client.post(url).status_code == 403
+
+    client.force_login(user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit))
+    assert client.post(reverse("management:contract-financial-pdf", args=[other.pk])).status_code == 404
+
+
+@pytest.mark.locale("en-gb")
+def test_contract_financial_pdf_edge_cases_and_module_gating(client, user_factory, report_records):
+    make, _ = report_records
+    contract = make("", value=None)
+    manager = user_factory(role=Role.CONTRACT_MANAGER, unit=contract.unit)
+    client.force_login(manager)
+    url = reverse("management:contract-financial-pdf", args=[contract.pk])
+
+    response = client.post(url)
+    assert response.status_code == 200
+    assert (
+        f'attachment; filename="govtic-contract-{contract.pk}-financial.pdf"'
+        == response.headers["Content-Disposition"]
+    )
+    pdf = PdfReader(io.BytesIO(response.content))
+    text = " ".join(" ".join(page.extract_text().split()) for page in pdf.pages)
+    assert "Uncommitted balance Current value + adjustments − committed —" in text
+    assert "Committed awaiting recognition Committed − recognised 0.00" in text
+    assert "Recognised awaiting payment Recognised − paid 0.00" in text
+    assert "No entries." in text
+
+    ModuleConfiguration.objects.create(disabled_keys=["contracts-register"])
+    assert client.post(url).status_code == 403
 
 
 @pytest.mark.parametrize(

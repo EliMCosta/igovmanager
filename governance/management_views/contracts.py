@@ -21,7 +21,8 @@ from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.text import format_lazy
+from django.utils.http import content_disposition_header
+from django.utils.text import format_lazy, slugify
 from django.utils.translation import gettext, gettext_lazy
 from django.views.decorators.http import require_POST
 
@@ -35,7 +36,7 @@ from core.list_filters import (
     search_filter,
 )
 from core.localization import format_date, format_money
-from core.models import CapabilityCode, OrganizationUnit
+from core.models import AuditEvent, CapabilityCode, OrganizationUnit
 from core.module_access import current_availability
 from core.navigation import navigation_read_required
 from core.permissions import (
@@ -560,6 +561,9 @@ def contract_detail(request: HttpRequest, pk) -> HttpResponse:
             "budget_rows": contract_budget_rows(contract),
             "hidden_action_ids": hidden_action_ids(request.user),
             "can_edit": can_edit,
+            "can_export_financial_pdf": has_action_capability(
+                request.user, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=str(contract.unit_id)
+            ),
             # Closed contracts are read-only, apart from settling their ledger.
             "can_create_records": not contract.is_closed
             and has_action_capability(
@@ -801,6 +805,42 @@ def contract_reopen(request: HttpRequest, pk) -> HttpResponse:
     except ValidationError as exc:
         messages.error(request, _error_message(exc))
     return redirect("management:contract-detail", pk=contract.pk)
+
+
+@login_required
+@require_POST
+def contract_financial_pdf(request: HttpRequest, pk) -> HttpResponse:
+    # Per-contract report owned by contracts-register, deliberately not gated on
+    # exports-contracts (bulk exports, off in the initial release).
+    # ponytail: renders synchronously and unbounded; move to the export pipeline if ledgers grow large.
+    from governance.services.contract_report import render_contract_financial_pdf
+
+    contract = get_object_or_404(
+        scope_queryset(Contract.objects.select_related("supplier", "unit"), request.user),
+        pk=pk,
+    )
+    if not has_action_capability(
+        request.user, CapabilityCode.CONTRACTS_MANAGE, "export", unit_id=str(contract.unit_id)
+    ):
+        raise PermissionDenied
+
+    raw_number = (
+        f"{contract.number}-{contract.year}" if contract.number and contract.year else contract.number
+    )
+    number = slugify(raw_number.replace("/", "-")) or str(contract.pk)
+    filename = f"govtic-contract-{number}-financial.pdf"
+    response = HttpResponse(render_contract_financial_pdf(contract), content_type="application/pdf")
+    response["Content-Disposition"] = content_disposition_header(True, filename)
+    response["Cache-Control"] = "private, no-store"
+    AuditEvent.append(
+        action="DOWNLOAD",
+        object_type=contract._meta.label_lower,
+        object_id=str(contract.pk),
+        actor=request.user,
+        request_id=getattr(request, "request_id", None),
+        metadata={"resource": "CONTRACT_FINANCIAL_REPORT", "format": "PDF", "filename": filename},
+    )
+    return response
 
 
 def _contract_child(

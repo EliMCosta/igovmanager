@@ -2121,6 +2121,13 @@ urlpatterns = [
         label_source="contract.display_number",
     ),
     nav_path(
+        "portfolio/contracts/<uuid:pk>/financial-report.pdf",
+        contracts.contract_financial_pdf,
+        name="contract-financial-pdf",
+        item="contracts",
+        label=gettext_lazy("Contract financial report"),
+    ),
+    nav_path(
         "portfolio/contracts/<uuid:pk>/comment/",
         discussion_views.record_comment,
         {"kind": "contract"},

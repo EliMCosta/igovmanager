@@ -1317,3 +1317,12 @@ msgstr "Committed, not recognised"
 
 msgid "All authorized contracts"
 msgstr "All authorised contracts"
+
+msgid "Committed − recognized"
+msgstr "Committed − recognised"
+
+msgid "Recognized awaiting payment"
+msgstr "Recognised awaiting payment"
+
+msgid "Recognized − paid"
+msgstr "Recognised − paid"

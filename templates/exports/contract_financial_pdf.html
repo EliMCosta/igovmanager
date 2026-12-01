@@ -1,0 +1,100 @@
+{% load i18n igovmanager %}{% get_current_language as language %}
+<!doctype html>
+<html lang="{{ language }}">
+<head>
+  <meta charset="utf-8">
+  <title>{% translate "Contract financial report" %} · {{ contract.display_number }}</title>
+  <style>
+    @page {
+      size: A4;
+      margin: 14mm 15mm 16mm;
+      @bottom-right { content: "{% translate 'Page' %} " counter(page) " {% translate 'of' %} " counter(pages); font: 8pt "DejaVu Sans", sans-serif; color: #475d62; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: #192c36; font: 9.5pt/1.4 "DejaVu Sans", sans-serif; }
+    header { background: #125a55; color: #fff; padding: 6mm; overflow-wrap: break-word; }
+    header p { color: #e4f2f0; margin: 0; }
+    h1 { margin: 1.5mm 0; font-size: 21pt; line-height: 1.2; }
+    h2 { color: #125a55; font-size: 13pt; margin: 5mm 0 2.5mm; break-after: avoid; }
+    .scope { display: flex; gap: 3mm; padding: 3mm; background: #eef5f3; }
+    .scope div { flex: 1; min-width: 0; overflow-wrap: break-word; }
+    .scope strong { display: block; }
+    .summary { break-inside: avoid; }
+    table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+    th, td { padding: 2mm; border-bottom: 1px solid #dce8e6; text-align: left; vertical-align: top; overflow-wrap: break-word; }
+    thead { display: table-header-group; }
+    thead th { color: #244b48; background: #edf4f3; font-size: 8.5pt; }
+    tbody tr { break-inside: avoid; }
+    .amount { text-align: right; font-variant-numeric: tabular-nums; }
+    .detail { display: block; font-size: 8pt; color: #435a64; }
+  </style>
+</head>
+<body>
+  <header>
+    <p>{% translate "iGovManager · IT management" %}</p>
+    <h1>{% translate "Contract financial report" %}</h1>
+    <p>{{ contract.display_number }} · {{ contract.supplier.legal_name }}</p>
+  </header>
+  <div class="scope">
+    <div><strong>{% translate "Unit" %}</strong>{{ contract.unit }}</div>
+    <div><strong>{% translate "Reference date" %}</strong>{{ today|date:"SHORT_DATE_FORMAT" }}</div>
+    {% if currency %}<div><strong>{% translate "Currency" %}</strong>{{ currency }}</div>{% endif %}
+  </div>
+  <main>
+    <section class="summary" aria-labelledby="totals">
+      <h2 id="totals">{% translate "Financial execution" %}</h2>
+      <table aria-labelledby="totals">
+        <thead><tr>
+          <th class="amount" scope="col">{% translate "Current value" %}</th>
+          <th class="amount" scope="col">{% translate "Adjustments" %}</th>
+          <th class="amount" scope="col">{% translate "Committed" %}</th>
+          <th class="amount" scope="col">{% translate "Recognized" %}</th>
+          <th class="amount" scope="col">{% translate "Paid" %}</th>
+        </tr></thead>
+        <tbody><tr>
+          <td class="amount">{{ contract.current_value|money }}</td>
+          <td class="amount">{{ money.adjustments|money }}</td>
+          <td class="amount">{{ money.committed|money }}</td>
+          <td class="amount">{{ money.settled|money }}</td>
+          <td class="amount">{{ money.paid|money }}</td>
+        </tr></tbody>
+      </table>
+    </section>
+    <section class="summary" aria-labelledby="balances">
+      <h2 id="balances">{% translate "Financial balances" %}</h2>
+      <table aria-labelledby="balances">
+        <colgroup><col style="width:42%"><col style="width:36%"><col style="width:22%"></colgroup>
+        <thead><tr><th scope="col">{% translate "Balance" %}</th><th scope="col">{% translate "Calculation" %}</th><th class="amount" scope="col">{% translate "Amount" %}</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">{% translate "Uncommitted balance" %}</th><td>{% translate "Current value + adjustments − committed" %}</td><td class="amount">{{ uncommitted|money }}</td></tr>
+          <tr><th scope="row">{% translate "Committed awaiting recognition" %}</th><td>{% translate "Committed − recognized" %}</td><td class="amount">{{ awaiting_recognition|money }}</td></tr>
+          <tr><th scope="row">{% translate "Recognized awaiting payment" %}</th><td>{% translate "Recognized − paid" %}</td><td class="amount">{{ awaiting_payment|money }}</td></tr>
+        </tbody>
+      </table>
+    </section>
+    <section aria-labelledby="entries">
+      <h2 id="entries">{% translate "Financial entries" %}</h2>
+      <table aria-labelledby="entries">
+        <colgroup><col style="width:14%"><col style="width:15%"><col style="width:22%"><col style="width:12%"><col style="width:15%"><col style="width:22%"></colgroup>
+        <thead><tr>
+          <th scope="col">{% translate "Date" %}</th><th scope="col">{% translate "Type" %}</th>
+          <th scope="col">{% translate "Reference" %}</th><th scope="col">{% translate "Fiscal year" %}</th>
+          <th scope="col">{% translate "Accrual month" %}</th><th class="amount" scope="col">{% translate "Amount" %}</th>
+        </tr></thead>
+        <tbody>
+          {% for entry in entries %}
+            <tr>
+              <td>{{ entry.occurred_on|date:"SHORT_DATE_FORMAT" }}</td><td>{{ entry.get_entry_type_display }}</td>
+              <td>{{ entry.reference }}{% if entry.reversal_of_id %}<span class="detail">{% blocktranslate with reference=entry.reversal_of.reference %}Reverses {{ reference }}{% endblocktranslate %}</span>{% endif %}</td>
+              <td>{{ entry.fiscal_year }}</td><td>{{ entry.accrual_period|date:"m/Y"|default:"—" }}</td>
+              <td class="amount">{{ entry|entry_amount }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="6">{% translate "No entries." %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

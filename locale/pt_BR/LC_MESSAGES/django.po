@@ -81874,3 +81874,34 @@ msgstr "Tempo real"
 
 msgid "Target scenarios and architecture transitions require the IT planning module."
 msgstr "Cenários pretendidos e transições arquiteturais exigem o módulo de Planejamento de TI."
+
+msgid "Contract financial report"
+msgstr "Situação financeira do contrato"
+
+msgid "Generate financial PDF"
+msgstr "Gerar PDF financeiro"
+
+msgid "Financial balances"
+msgstr "Saldos financeiros"
+
+msgid "Balance"
+msgstr "Saldo"
+
+msgid "Committed awaiting recognition"
+msgstr "Empenhado a liquidar"
+
+msgid "Recognized awaiting payment"
+msgstr "Liquidado a pagar"
+
+msgid "Current value + adjustments − committed"
+msgstr "Valor atual + ajustes − empenhado"
+
+msgid "Committed − recognized"
+msgstr "Empenhado − liquidado"
+
+msgid "Recognized − paid"
+msgstr "Liquidado − pago"
+
+#, python-format
+msgid "Reverses %(reference)s"
+msgstr "Estorna %(reference)s"

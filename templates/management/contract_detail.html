@@ -108,6 +108,12 @@
         <div><dt>{% translate "Paid" %}</dt><dd>{{ contract.paid_amount|breakable_money }}</dd></div>
       </dl>
       <a href="#contract-financial">{% translate "View financial entries" %} ({{ ledger|length }})</a>
+      {% if can_export_financial_pdf %}
+        <form class="mt-3" method="post" action="{% scope_link %}{% url 'management:contract-financial-pdf' contract.pk %}{% endscope_link %}">
+          {% csrf_token %}
+          <button type="submit" class="ui-button ui-button-secondary">{% include "_action_icon.html" with name="download" label=_("Generate financial PDF") %}</button>
+        </form>
+      {% endif %}
     </section>
 </div>
 {% if returned_monitoring %}
